@@ -58,7 +58,7 @@ class GamepadIntro {
   }
   get isOpen() { return !this.panel.hidden; }
   open() {
-    this.panel.querySelector('.padIntroBody').innerHTML = padGuideSvg(this.pad);
+    this.panel.querySelector('.padIntroBody').innerHTML = this.pad.isWii ? wiiGuideHtml() : padGuideSvg(this.pad);
     this.panel.querySelector('.padIntroGo button').textContent = `Got it (${this.pad.label('A')})`;
     this.panel.hidden = false;
   }
@@ -66,4 +66,11 @@ class GamepadIntro {
   /** Has the player seen it already? (kept in this browser) */
   static seen() { try { return localStorage.getItem(PAD_INTRO_KEY) === '1'; } catch (e) { return false; } }
   static markSeen() { try { localStorage.setItem(PAD_INTRO_KEY, '1'); } catch (e) { /* shown again next visit */ } }
+}
+
+/** A Wii Remote has no picture of its own here: a table of what every button (and the shift combos) does, for the grip in use. */
+function wiiGuideHtml() {
+  const g = WiiRemote.grip();
+  return `<div class="wiiGuide"><div class="wiiGrip">Wii Remote · ${padGuideEscape(g.name)}</div>` +
+    WiiRemote.layoutRows().map(([b, t]) => `<div class="wiiRow"><kbd class="padBtn stick">${padGuideEscape(b)}</kbd><span>${padGuideEscape(t)}</span></div>`).join('') + '</div>';
 }

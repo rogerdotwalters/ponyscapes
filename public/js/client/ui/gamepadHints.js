@@ -16,8 +16,9 @@ class GamepadHints {
 
   /** Button name -> a printed chip: round for the face buttons, a pill for the shoulders, a wide one for the sticks. */
   chip(name) {
-    const shape = 'ABXY'.includes(name) && name.length === 1 ? 'face' : /^(L|R|ZL|ZR)$/.test(name) ? 'shoulder' : /STICK|DPAD/.test(name) ? 'stick' : 'small';
-    return `<kbd class="padBtn ${shape}" data-b="${name}">${this.pad.label(name)}</kbd>`;
+    const text = this.pad.label(name);
+    const shape = text.length > 2 ? 'stick' : 'ABXY'.includes(name) && name.length === 1 ? 'face' : /^(L|R|ZL|ZR)$/.test(name) ? 'shoulder' : /STICK|DPAD/.test(name) ? 'stick' : 'small';   // (a Wii Remote combo such as "A+2" gets a wide chip)
+    return `<kbd class="padBtn ${shape}" data-b="${name}">${padEscape(text)}</kbd>`;
   }
   row(h) { return `<div class="padHint">${this.chip(h.button)}<span>${padEscape(h.text)}</span></div>`; }
 

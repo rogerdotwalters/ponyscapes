@@ -17,10 +17,10 @@ Behaviors.register({
       const notice = AnimalSenses.range(a, def, h);                                         // its senses (by level) against your Dexterity and Animal Friendship
       if (d < notice && d < threatDist) { threat = h; threatDist = d; }
     }
-    if (threat) { a.state = 'flee'; a.fleeT = def.fleeSeconds; a.fx = a.x - threat.x; a.fy = a.y - threat.y; a.trustT = 0; }
+    if (threat) { a.state = 'flee'; a.fleeT = def.fleeSeconds; a.fx = a.x - threat.x; a.fy = a.y - threat.y; a.fleeFrom = threat.id; a.trustT = 0; }
     else if (lured && a.state !== 'flee') {
       a.state = 'lured'; a.trustT = luredBy.trust;
-      sys._steerAlong(a, lured.x - a.x, lured.y - a.y, luredDist > LURE_STOP ? def.wanderSpeed * luredBy.approach : 0);
+      sys._steerTo(a, lured, luredDist > LURE_STOP ? def.wanderSpeed * luredBy.approach : 0);
       return;
     }
     else if (trusting && a.state === 'lured') { sys._steerAlong(a, 0, 0, 0); return; }     // stand still and wait for you
@@ -28,7 +28,11 @@ Behaviors.register({
     else if (a.state === 'lured') { a.state = 'idle'; a.timer = 1.5; }
 
     const flee = def.pony ? PonySpeed.flee(a.type, a.level) : AnimalSenses.flee(def, a.level);            // a wild pony runs at its kind's speed for its level: outrun it to catch it
-    if (a.state === 'flee') { sys._steerAlong(a, a.fx, a.fy, flee * (a.hurt ? HURT_SPEED_FACTOR : 1)); return; }
+    if (a.state === 'flee') {                                                                  // run from whoever spooked it, down the flee map round them (crowdAI.js)
+      const from = humans.find(h => h.id === a.fleeFrom), speed = flee * (a.hurt ? HURT_SPEED_FACTOR : 1);
+      if (from) sys._steerFrom(a, from, speed); else sys._steerAlong(a, a.fx, a.fy, speed);
+      return;
+    }
     sys._wander(a, def, dt);
   }
 });

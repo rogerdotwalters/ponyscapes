@@ -41,6 +41,7 @@
     "test:connect4": "node tools/test-connect4.js",
     "test:memory": "node tools/test-memory.js",
     "test:lassos": "node tools/test-lassos.js",
+    "test:crowd": "node tools/test-crowd.js",
     "bench:server": "node tools/bench-ponies.js",
     "bench:render": "node tools/bench-render.js"
   },

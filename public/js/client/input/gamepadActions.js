@@ -36,7 +36,9 @@ class GamepadActions {
 
   /** Once per frame, from the game loop. */
   update(ms) {
-    const pad = this.pad; pad.poll();
+    const pad = this.pad;
+    pad.menuMode = !!(this.panels && this.panels.anyOpen());                         // (before the poll: a Wii Remote's + pad walks in the world but jumps between buttons in a window)
+    pad.poll();
     if (!pad.connected) return;
     const open = this.panels.anyOpen();
     if (open !== this.menuMode) { this.menuMode = open; if (open) this._enterMenu(); else this._leaveMenu(); }
@@ -126,6 +128,10 @@ class GamepadActions {
    *  other things to step to. The rest go in the corner strip. */
   hints() {
     const out = [], g = this.game, L = g.local;
+    if (this.menuMode && this.pad.isWii) {                                          // a Wii Remote: the + pad itself moves between buttons, SHIFT + the + pad scrolls
+      out.push({ button: 'A', text: 'Select' }, { button: 'B', text: 'Back' }, { button: 'LSTICK', text: 'Move' }, { button: 'DPAD', text: 'Scroll' }, { button: 'PLUS', text: 'Menu' }, { button: 'MINUS', text: 'Map' });
+      return out;
+    }
     if (this.menuMode) {
       out.push({ button: 'A', text: 'Select' }, { button: 'B', text: 'Back' }, { button: 'DPAD', text: 'Move' }, { button: 'RSTICK', text: 'Pointer' }, { button: 'L', text: 'Hold + R Stick: scroll' }, { button: 'PLUS', text: 'Menu' }, { button: 'MINUS', text: 'Map' });
       return out;

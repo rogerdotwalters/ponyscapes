@@ -14,6 +14,8 @@ class ControlsUI {
       if (e.target.id === 'ctlRenderer') { try { localStorage.setItem('ponyscapes.renderer', e.target.value); } catch (err) { /* kept for this visit only */ } this.note = 'Graphics: restart the game to use the ' + (e.target.value === 'canvas' ? 'canvas' : 'WebGL') + ' renderer.'; this.refresh(); return; }
       if (e.target.id === 'ctlDebug') { const d = this.hooks.debug && this.hooks.debug(); if (d && d.shown !== e.target.checked) d.toggle(); return; }
       if (e.target.dataset && e.target.dataset.setting && this.hooks.game && this.hooks.game.isHost) { this.hooks.game.setSetting(e.target.dataset.setting, e.target.checked); return; }
+      const wii = { wiiMode: 'setMode', wiiGrip: 'setGrip', wiiBig: 'setBigTools' }[e.target.id];
+      if (wii) { WiiRemote[wii](e.target.value); this.refresh(); return; }
       const set = { ctlTapMove: 'setTapToMove', ctlFixedStick: 'setFixedJoystick', ctlWalkToAct: 'setWalkToAct' }[e.target.id];
       if (set) { Controls[set](e.target.checked); this.refresh(); }
     });
@@ -27,7 +29,7 @@ class ControlsUI {
 
   get isOpen() { return !this.panel.hidden; }
   open() { this.panel.hidden = false; this.show(this.tab); }
-  close() { this._stopWaiting(); this.panel.hidden = true; }
+  close() { this._stopWaiting(); WiiRemote.stopLearning(); this.panel.hidden = true; }
   /** The tabs of the Options window: Controls (keys), Mouse & touch, Controller, Sound, Soundtrack, Graphics and, for the host, Dev settings. */
   _buildTabs() {
     const tabs = [['keys', 'Controls'], ['pointer', 'Mouse & touch'], ['pad', 'Controller'], ['sound', 'Sound'], ['music', 'Soundtrack'], ['graphics', 'Graphics']];
@@ -53,6 +55,8 @@ class ControlsUI {
     const act = e.target.closest('button[data-act]');
     if (act) {
       if (act.dataset.act === 'dev') { if (this.hooks.openDev) this.hooks.openDev(); return; }
+      const wiiAct = { wiiLearn: () => WiiRemote.startLearning(() => { if (this.isOpen && this.tab === 'pad') this.refresh(); }), wiiSkip: () => WiiRemote.skipStep(), wiiStop: () => WiiRemote.stopLearning(), wiiReset: () => WiiRemote.resetMap() }[act.dataset.act];
+      if (wiiAct) { wiiAct(); this.refresh(); return; }
       const m = PonyMusic.current;
       if (m && GameAudio.ctx) { if (act.dataset.act === 'next') m.skip(1); else if (act.dataset.act === 'prev') m.skip(-1); else if (act.dataset.act === 'amb') m.setAmbient(!m.forcedAmb); else if (m.paused) m.resume(); else m.pause(); }
       else this.note = 'Tap or press a key once to start the sound.';
@@ -118,11 +122,24 @@ class ControlsUI {
 
   /** The controller tab: the Switch layout, printed with the names of the pad in use. */
   _pad() {
-    const pad = this.pad, name = b => (pad ? pad.label(b) : b);
-    const status = pad && pad.connected ? `Connected: ${escapeAttr(pad.id)}` : 'No controller found yet. Plug one in or pair it by Bluetooth, then press any button on it.';
-    const rows = PAD_LAYOUT.map(r => `<div class="ctlHelpRow"><b>${name(r.button)}</b><span>${r.world || '-'}${r.menu ? `<br><i>In a window: ${r.menu}</i>` : ''}</span></div>`).join('');
-    return `<div class="ctlHelp">${status}</div>` + (pad ? padGuideSvg(pad) : '') + '<div class="gtitle">Every button</div>' + rows +
-      '<div class="menunote">The layout follows the Nintendo Switch pad. Xbox and PlayStation pads work the same: the buttons sit in the same places and are printed with their own names here and in the on-screen prompts. The prompts at the bottom right of the game change with what is next to you and go away when you use the keyboard or mouse. Controller buttons cannot be rebound.</div>';
+    const pad = this.pad, name = b => (pad ? pad.label(b) : b), wii = !!(pad && pad.isWii);
+    const status = pad && pad.connected ? `Connected: ${escapeAttr(pad.id)}${wii ? ' (as a Wii Remote)' : ''}` : 'No controller found yet. Plug one in or pair it by Bluetooth, then press any button on it.';
+    const rows = wii ? WiiRemote.layoutRows().map(([b, t]) => `<div class="ctlHelpRow"><b>${escapeAttr(b)}</b><span>${escapeAttr(t)}</span></div>`).join('')
+      : PAD_LAYOUT.map(r => `<div class="ctlHelpRow"><b>${name(r.button)}</b><span>${r.world || '-'}${r.menu ? `<br><i>In a window: ${r.menu}</i>` : ''}</span></div>`).join('');
+    return `<div class="ctlHelp">${status}</div>` + this._wii() + (pad && !wii ? padGuideSvg(pad) : '') + '<div class="gtitle">Every button</div>' + rows +
+      '<div class="menunote">The layout follows the Nintendo Switch pad. Xbox and PlayStation pads work the same: the buttons sit in the same places and are printed with their own names here and in the on-screen prompts. A Wii Remote is turned into the same layout (see above). The prompts at the bottom right of the game change with what is next to you and go away when you use the keyboard or a touch screen. Controller buttons cannot be rebound; a Wii Remote\'s buttons can be set up.</div>';
+  }
+  /** The Wii Remote block of the Controller tab: when to treat a pad as one, how it is held, the big tool bar, and the press-each-button set-up. */
+  _wii() {
+    const S = WiiRemote.settings, opt = (v, t, cur) => `<option value="${v}"${cur === v ? ' selected' : ''}>${t}</option>`;
+    const learn = WiiRemote.learning
+      ? `<div class="wiiLearn">Press <b>${escapeAttr(WiiRemote.learnPrompt())}</b> on the Wii Remote <i>(${WiiRemote.learnProgress()})</i><div class="admRow"><button class="craftBtn" data-act="wiiSkip" tabindex="-1">It has none: skip</button><button class="craftBtn" data-act="wiiStop" tabindex="-1">Cancel</button></div></div>`
+      : `<div class="admRow"><button class="craftBtn" data-act="wiiLearn" tabindex="-1">Set up the buttons (press each one)</button><button class="craftBtn" data-act="wiiReset" tabindex="-1"${S.map ? '' : ' disabled'}>Use the preset</button></div>`;
+    return '<div class="gtitle">Wii Remote</div><div class="wiiBox">' +
+      `<label class="ctlSel"><span>Wii Remote</span><select id="wiiMode">${opt('auto', 'Found by its name', S.mode)}${opt('on', 'Treat this controller as one', S.mode)}${opt('off', 'Never', S.mode)}</select></label>` +
+      `<label class="ctlSel"><span>Held</span><select id="wiiGrip">${Object.entries(WII_GRIPS).map(([id, g]) => opt(id, g.name, S.grip)).join('')}</select></label>` +
+      `<label class="ctlSel"><span>Big tool bar</span><select id="wiiBig">${opt('auto', 'While a Wii Remote is in use', S.bigTools)}${opt('on', 'Always', S.bigTools)}${opt('off', 'Never', S.bigTools)}</select></label>` +
+      learn + `<div class="menunote">${S.map ? 'Using the buttons you set up.' : 'Using the preset layout.'} No sticks: the + pad walks, and the ${WII_NAMES[WiiRemote.grip().shift]} button is a shift. Tap it for the next tool, hold it and the + pad steps through your tools on the big tool wheel. Aiming at the screen moves the pointer like a mouse where the browser supports it.</div></div>`;
   }
 
   /** Sound: the volumes (0 is off) and the villager murmur. The soundtrack player has its own tab. */

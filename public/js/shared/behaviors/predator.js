@@ -31,6 +31,6 @@ Behaviors.register({
         sys.damagePlayer(target.id, def.attack.damage * AnimalLevels.damageFactor(a.level));
         sys.emit({ type: ranged ? 'breath' : 'bite', x: a.x, y: a.y, tx: target.x, ty: target.y, kind: def.sprite && def.sprite.kind });
       }
-    } else sys._steerAlong(a, target.x - a.x, target.y - a.y, def.chaseSpeed || def.fleeSpeed);
+    } else sys._steerTo(a, target, def.chaseSpeed || def.fleeSpeed);                    // round obstacles, down the field kept round its prey (crowdAI.js)
   }
 });
