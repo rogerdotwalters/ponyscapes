@@ -10,7 +10,7 @@
  *   └ left thumb: stick       health | hunger | thirst | energy / TOOL BAR (bottom centre) / emote       right thumb: [Let go Ride Rot Board] / [Apple Leash Power] / [Bag Tool] ┘
  */
 const SYSTEM_BUTTONS = [{ id: 'btnFs', w: 36 }, { id: 'btnDbg', w: 40 }];             // (the Menu and the two coin bags are small buttons on the tool bar; the mini map is the Map button)
-const MIN_TOUCH_SLOT = 34, MAX_SLOT = 46, MIN_PANEL_SLOT = 30;
+const MIN_TOUCH_SLOT = 34, MAX_SLOT = 46, MIN_PANEL_SLOT = 30, BIG_TOOL_SCALE = 1.5;
 
 const INV_ACTIONS_H = 22 + 36;                      // what you picked, and the Wear / To pony / Drop / Destroy row
 const INV_CHROME = 6 + 16, MIN_INV_SLOT = 26;       // the panel's two 3px borders + the bag's scroll handle (16px) eat into the width the nine columns get
@@ -50,7 +50,7 @@ function layoutTouchControls({ k, left, right, bottom, m, w, h, topUsed }) {
  * @param {{w:number, h:number, insets?:{top,right,bottom,left}, touch:boolean, host?:boolean}} screen  CSS pixels
  * @returns {{k, topButtons, toolbar, health, hunger, thirst, energy, clock, season, emote, touch, panels, debug, hint}} every rect is { x, y, w, h }
  */
-function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0 }, touch, host = false }) {
+function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0 }, touch, host = false, bigTools = false }) {
   const k = clamp(Math.min(w, h) / 380, 0.8, 1.25);          // phones ~1, tablets / desktop a little larger
   const m = Math.round(10 * k), gap = Math.round(6 * k);
   const left = insets.left + m, right = w - insets.right - m, top = insets.top + m, bottom = h - insets.bottom - m;
@@ -87,7 +87,7 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
   const CAPS = 3, capW = s => Math.round(s * 0.85);                                        // Menu, Bag and Emote: the buttons built into the row
   const rise = Math.round(16 * k), vitalsStrip = rise + Math.round(14 * k);                   // the arched top, health | energy running along the whole frame: `rise` is how far the arch climbs, the strip is its tallest (middle) height
   const barW = s => slots * s + (slots - 1) * slotGap + 2 * pad + CAPS * (capW(s) + slotGap), barH = s => vitalsStrip + s + 2 * pad;
-  const maxSlot = Math.round(MAX_SLOT * Math.max(k, 1)), minSlot = Math.round(MIN_TOUCH_SLOT * k);
+  const maxSlot = Math.round(MAX_SLOT * Math.max(k, 1) * (bigTools ? BIG_TOOL_SCALE : 1)), minSlot = Math.round(MIN_TOUCH_SLOT * k);      // bigTools: a Wii Remote's pointer (or anyone who asks) gets bigger slots to aim at
   const fitSlot = space => Math.floor((space - 2 * pad - (slots - 1) * slotGap - CAPS * slotGap) / (slots + CAPS * 0.85));
 
   /* ---- touch controls: both thumbs' controls must fit side by side, so they shrink on narrow screens ---- */
@@ -101,7 +101,8 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
   const freeLeft = touch ? touchLayout.base.x + touchLayout.base.w + m : left, freeRight = touch ? touchLayout.bag.x - m : right;      // the bottom row between the thumbs
 
   /* ---- the tool bar: bottom centre, as wide as the room between the thumbs allows ---- */
-  const slot = touch ? clamp(fitSlot(2 * Math.min(w / 2 - freeLeft, freeRight - w / 2)), Math.round(MIN_TOUCH_SLOT * 0.75), maxSlot) : maxSlot;
+  const slot = touch ? clamp(fitSlot(2 * Math.min(w / 2 - freeLeft, freeRight - w / 2)), Math.round(MIN_TOUCH_SLOT * 0.75), maxSlot)
+    : bigTools ? clamp(fitSlot(w * 0.66), Math.round(MAX_SLOT * Math.max(k, 1)), maxSlot) : maxSlot;                // (a big bar still leaves room for the hints either side)
   const toolbar = makeRect(w / 2 - barW(slot) / 2, bottom - barH(slot), barW(slot), barH(slot));
 
   /* ---- the vitals are in the frame now: these rectangles are only where the controls that used to be there are looked up from ---- */
@@ -134,7 +135,9 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
   const invW = Math.min(invRegion.w, Math.max(INV_COLS * invSlot + (INV_COLS - 1) * ig + 2 * pp + INV_CHROME, Math.round(300 * k)));
   const invH = Math.min(invRegion.h, header + 2 * pp + INV_ACTIONS_H + INV_ROWS * (invSlot + ig) + 3 * sectionH);         // (the sections scroll inside when there is more)
   const craftW = Math.min(Math.round(350 * k), region.w);
-  const sidePanel = makeRect(region.x + (region.w - craftW) / 2, region.y, craftW, region.h);   // crafting, gear, trade and host settings share one rect
+  const sidePanel = makeRect(region.x + (region.w - craftW) / 2, region.y, craftW, region.h);   // gear, trade and host settings share one rect
+  const craftWideW = Math.min(Math.round(680 * k), region.w);                                   // crafting: a wider window, recipes on the left and the one picked on the right
+  const craftWide = makeRect(region.x + (region.w - craftWideW) / 2, region.y, craftWideW, region.h);
   const mapW = Math.min(right - left, 720), mapH = Math.min(bottom - top, 470);                 // the map is view-only, so it may cover the thumb controls: a big window in the middle
   const mapRect = makeRect(Math.round((w - mapW) / 2), Math.round((h - mapH) / 2), mapW, mapH);
   const confW = Math.min(right - left, 360), confH = Math.min(bottom - top, 190);
@@ -142,7 +145,7 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
   const panels = {
     region, slot: invSlot, gap: pg, invGap: ig, pad: pp, header, coversHud,
     inventory: makeRect(invRegion.x + (invRegion.w - invW) / 2, invRegion.y + Math.max(0, (invRegion.h - invH) / 2), invW, invH),
-    crafting: sidePanel, settings: sidePanel, gear: sidePanel, trade: sidePanel, map: mapRect, confirm: confirmRect,
+    crafting: sidePanel, craftingWide: craftWide, settings: sidePanel, gear: sidePanel, trade: sidePanel, map: mapRect, confirm: confirmRect,
     craftListMaxHeight: Math.max(60, region.h - header - 2 * pp),
     invBodyMaxHeight: Math.max(invSlot + 10, invH - header - 2 * pp - INV_ACTIONS_H - INV_CHROME)         // (less the borders and gaps the panel adds around the body)
   };
@@ -160,7 +163,7 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
 /** Applies a computed layout to the DOM and re-computes it whenever the screen changes. */
 class UiLayout {
   constructor({ dom, touchControls }) {
-    this.dom = dom; this.touchControls = touchControls;
+    this.dom = dom; this.touchControls = touchControls; this.bigTools = () => false;          // (main.js: a Wii Remote in use asks for the big tool bar)
     const update = () => this.update();
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', () => setTimeout(update, 150));
@@ -172,7 +175,8 @@ class UiLayout {
   get isHost() { return !!this.dom.isHost(); }
 
   update() {
-    this.layout = computeUiLayout({ w: window.innerWidth, h: window.innerHeight, insets: this._readSafeInsets(), touch: this.touchActive, host: this.isHost });
+    this.layout = computeUiLayout({ w: window.innerWidth, h: window.innerHeight, insets: this._readSafeInsets(), touch: this.touchActive, host: this.isHost, bigTools: !!this.bigTools() });
+    document.body.classList.toggle('bigTools', !!this.bigTools());
     this._apply(this.layout);
   }
 
@@ -197,11 +201,13 @@ class UiLayout {
     bar.style.setProperty('--slot', t.slot + 'px'); bar.style.setProperty('--gap', t.gap + 'px'); bar.style.setProperty('--pad', t.pad + 'px'); bar.style.setProperty('--cap', t.cap + 'px'); bar.style.setProperty('--strip', t.strip + 'px'); bar.style.setProperty('--rise', t.rise + 'px');
 
     const P = L.panels;
-    for (const [el, r] of [[dom.inventoryPanel, P.inventory], [dom.craftPanel, P.crafting], [dom.settingsPanel, P.settings], [dom.gearPanel, P.inventory], [dom.ponyPanel, P.gear], [dom.posterPanel, P.gear], [dom.journalPanel, P.gear], [dom.menuPanel, P.gear], [dom.sessionPanel, P.gear], [dom.townPanel, P.gear], [dom.shopPanel, P.gear], [dom.controlsPanel, P.gear], [dom.dialoguePanel, P.gear], [dom.puzzlePanel, P.gear], [dom.stablePanel, P.gear], [dom.mapPanel, P.map], [dom.coinPanel, P.gear], [dom.confirmPanel, P.confirm], [dom.tradePanel, P.trade]]) {
+    for (const [el, r] of [[dom.inventoryPanel, P.inventory], [dom.craftPanel, P.craftingWide], [dom.settingsPanel, P.settings], [dom.gearPanel, P.inventory], [dom.ponyPanel, P.gear], [dom.posterPanel, P.gear], [dom.journalPanel, P.gear], [dom.menuPanel, P.gear], [dom.sessionPanel, P.gear], [dom.townPanel, P.gear], [dom.shopPanel, P.gear], [dom.controlsPanel, P.gear], [dom.dialoguePanel, P.gear], [dom.puzzlePanel, P.gear], [dom.stablePanel, P.gear], [dom.mapPanel, P.map], [dom.coinPanel, P.gear], [dom.confirmPanel, P.confirm], [dom.tradePanel, P.trade]]) {
       el.style.left = r.x + 'px'; el.style.top = r.y + 'px';
       el.style.setProperty('--slot', P.slot + 'px'); el.style.setProperty('--gap', P.gap + 'px'); el.style.setProperty('--pad', P.pad + 'px');
     }
-    for (const el of [dom.coinPanel, dom.craftPanel, dom.settingsPanel, dom.gearPanel, dom.ponyPanel, dom.posterPanel, dom.journalPanel, dom.menuPanel, dom.sessionPanel, dom.townPanel, dom.shopPanel, dom.tradePanel, dom.controlsPanel, dom.dialoguePanel, dom.puzzlePanel, dom.stablePanel]) el.style.width = P.crafting.w + 'px';
+    dom.craftPanel.style.width = P.craftingWide.w + 'px';
+    dom.craftList.style.height = Math.round(Math.min(P.craftListMaxHeight, 520 * L.k)) + 'px';                     // (fixed: the recipe grid scrolls inside, the picked recipe stays put)
+    for (const el of [dom.coinPanel, dom.settingsPanel, dom.gearPanel, dom.ponyPanel, dom.posterPanel, dom.journalPanel, dom.menuPanel, dom.sessionPanel, dom.townPanel, dom.shopPanel, dom.tradePanel, dom.controlsPanel, dom.dialoguePanel, dom.puzzlePanel, dom.stablePanel]) el.style.width = P.crafting.w + 'px';
     for (const el of [dom.craftList, dom.settingsList, dom.gearBody, dom.ponyBody, dom.posterBody, dom.townBody, dom.shopBody, dom.tradeBody, dom.stableBody]) el.style.maxHeight = P.craftListMaxHeight + 'px';
     dom.controlsBody.style.maxHeight = Math.max(60, P.craftListMaxHeight - 38) + 'px';
     dom.journalBody.style.maxHeight = Math.max(60, P.craftListMaxHeight - 38) + 'px';

@@ -39,7 +39,7 @@ const ponyFollows = a => !!a && !a.stay && !!(a.main || a.follow);
 
 class AnimalSystem {
   /** @param {{map, mapOf:(animal)=>World, rng, getTick, emit, damagePlayer:(id,amount)=>void, getLights:()=>Array}} deps  (map: the overworld) */
-  constructor(deps) { Object.assign(this, deps); this.animals = {}; this.nodes = {}; this.hostilesOff = false; this.nextId = 1; this.respawns = []; this.active = null; if (!this.mapOf) this.mapOf = () => this.map; }
+  constructor(deps) { Object.assign(this, deps); this.animals = {}; this.nodes = {}; this.hostilesOff = false; this.nextId = 1; this.respawns = []; this.active = null; if (!this.mapOf) this.mapOf = () => this.map; this.crowd = new CrowdAI(this); }
 
   /** @param {number} [gene] decides a pony's look (a chunk's herd always looks the same)
    *  @param {{level?:number, variant?:number, grid?:string, nodeId?:string}} [opts] born level (default: from the distance to the origin), pony variety (default: from the biome here), grid ('' = overworld) */
@@ -71,19 +71,25 @@ class AnimalSystem {
   update(tick, humans) {
     const byGrid = {};                                                                   // an animal only reacts to people on its own grid
     for (const h of humans) (byGrid[gridOf(h)] = byGrid[gridOf(h)] || []).push(h);
-    const moved = [];                                                                    // the animals that moved this tick (they push each other apart below)
+    const moved = [];                                                                    // the animals that move this tick (they push each other apart below)
     for (const id in this.animals) {
       const a = this.animals[id], near = byGrid[gridOf(a)];
       if (a.game) continue;                                                              // a minigame's animal: its system moves it (roundupSystem.js)
       if (a.shornUntil && tick >= a.shornUntil) a.shornUntil = 0;                       // its wool has grown back
       if (a.rider || !near || !near.some(h => Math.hypot(h.x - a.x, h.y - a.y) < ANIMAL_ACTIVE_RADIUS)) continue;     // a ridden pony is steered by its rider
-      const def = AnimalDefs[a.type];
-      this.active = a;                                                                   // (what it does is shown on its grid: see GameServer's events)
-      this._think(a, def, near, TICK_DT);
-      this._move(a, def, TICK_DT);
       moved.push(a);
     }
+    this.crowd.plan(moved, humans, TICK_DT);                                            // flock groups and their leaders (crowdAI.js)
+    for (const a of moved) {
+      const def = AnimalDefs[a.type], near = byGrid[gridOf(a)];
+      this.active = a;                                                                   // (what it does is shown on its grid: see GameServer's events)
+      a.goal = null;
+      this._think(a, def, near, TICK_DT);
+      if (this.animals[a.id] === a) { this.crowd.refine(a, def, TICK_DT); this._applyWish(a); }   // weighted movement: the field, the flock, round obstacles
+      this._move(a, def, TICK_DT);
+    }
     this._separate(moved, TICK_DT);
+    this.crowd.finish();                                                                 // the queued field builds and paths (a few a tick, oldest first)
     this.active = null;
     this._runRespawns(tick, byGrid[''] || []);
     if (tick % 30 === 0) this._runNodes(tick, byGrid[''] || []);
@@ -121,7 +127,8 @@ class AnimalSystem {
       const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
       const moving = Math.hypot(a.vx, a.vy) > 0.25 * def.wanderSpeed;
       a.stuckT = moving ? 0 : a.stuckT + dt;
-      if (d < 0.2 || a.timer <= 0 || a.stuckT > 0.8) { a.state = 'idle'; a.timer = 2 + this.rng() * 4; a.stuckT = 0; }
+      if (a.stuckT > 0.8 && d > 3 && !a.nav && a._leader !== false && this.crowd.requestPath(a, a.tx, a.ty)) { a.stuckT = 0; a.timer = Math.max(a.timer, 4); }   // a long walk blocked: one of the few that asks for a path
+      if (d < 0.2 || a.timer <= 0 || a.stuckT > 0.8) { a.state = 'idle'; a.timer = 2 + this.rng() * 4; a.stuckT = 0; a.nav = null; }
       else this._steerAlong(a, dx, dy, def.wanderSpeed);
     }
   }
@@ -165,7 +172,7 @@ class AnimalSystem {
       return;
     }
     a.state = d > distance ? 'follow' : 'idle';
-    this._steerAlong(a, owner.x - a.x, owner.y - a.y, d > distance ? Math.min(def.followSpeed || def.wanderSpeed * 3, 0.5 + d * 1.5) : 0);
+    this._steerTo(a, owner, d > distance ? Math.min(def.followSpeed || def.wanderSpeed * 3, 0.5 + d * 1.5) : 0);       // round trees and fences on the map kept round its owner
   }
 
   /** A CAUGHT wild pony on the lasso. It pulls away from you (harder the less calm it is) until the rope reaches ROPE_LENGTH and comes under tension:
@@ -234,10 +241,20 @@ class AnimalSystem {
     a.tx = tx; a.ty = ty; a.state = 'wander'; a.timer = 8; a.stuckT = 0;
   }
 
+  /** The wish for this tick: go (dx, dy) at `speed`. CrowdAI.refine may bend the direction (round a tree, along the flock, down a field); _applyWish sets the velocity. */
   _steerAlong(a, dx, dy, speed) {
-    const d = Math.hypot(dx, dy) || 1;
-    let ux = dx / d, uy = dy / d;
-    if (speed > 0 && d > 1e-6) [ux, uy] = isoNormalize(ux, uy);                      // same constant ON-SCREEN speed in every direction, like the player
+    const d = Math.hypot(dx, dy);
+    a._wx = d > 1e-6 ? dx / d : 0; a._wy = d > 1e-6 ? dy / d : 0; a._spd = d > 1e-6 ? speed : 0;
+    this._applyWish(a);
+  }
+  /** Go to a player (follow, chase, come for food): steered down the field kept round them. */
+  _steerTo(a, who, speed) { a.goal = speed > 0 ? { who, flee: false } : null; this._steerAlong(a, who.x - a.x, who.y - a.y, speed); }
+  /** Run from a player: steered down the flee map round them (away, and never into a corner). */
+  _steerFrom(a, who, speed) { a.goal = { who, flee: true }; a.fx = a.x - who.x; a.fy = a.y - who.y; this._steerAlong(a, a.fx, a.fy, speed); }
+  _applyWish(a) {
+    let ux = a._wx || 0, uy = a._wy || 0;
+    const speed = a._spd || 0;
+    if (speed > 0 && (ux || uy)) [ux, uy] = isoNormalize(ux, uy);                   // same constant ON-SCREEN speed in every direction, like the player
     a.tvx = ux * speed; a.tvy = uy * speed;
   }
 
