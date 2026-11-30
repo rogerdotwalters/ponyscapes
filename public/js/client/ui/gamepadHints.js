@@ -14,12 +14,8 @@ class GamepadHints {
     this.bubbles = new Map();                       // target id -> { el, target, key }
   }
 
-  /** Button name -> a printed chip: round for the face buttons, a pill for the shoulders, a wide one for the sticks. */
-  chip(name) {
-    const text = this.pad.label(name);
-    const shape = text.length > 2 ? 'stick' : 'ABXY'.includes(name) && name.length === 1 ? 'face' : /^(L|R|ZL|ZR)$/.test(name) ? 'shoulder' : /STICK|DPAD/.test(name) ? 'stick' : 'small';   // (a Wii Remote combo such as "A+2" gets a wide chip)
-    return `<kbd class="padBtn ${shape}" data-b="${name}">${padEscape(text)}</kbd>`;
-  }
+  /** Button name -> its icon (padIcons.js): the four face buttons with the right one lit, a trigger facing the right way, the D-pad arm, the stick... */
+  chip(name) { return padIcon(name, this.pad); }
   row(h) { return `<div class="padHint">${this.chip(h.button)}<span>${padEscape(h.text)}</span></div>`; }
 
   /** Once per frame, AFTER the camera has moved (the bubbles are placed on screen from it). */

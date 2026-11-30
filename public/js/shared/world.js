@@ -21,6 +21,7 @@ class World {
     this.chunks = new Map();            // chunkKey -> chunk
     this.built = {};                    // tileKey -> { n|e|s|w: structureType }   (authoritative on the server)
     this.slabs = {};                    // tileKey -> [[x0,y0,x1,y1], ...]          derived collision boxes
+    this.hasSlabs = false;              // true once anything was built (buildSystem.js): until then collision does not look
     this.floors = {};                   // tileKey -> floor type (a floor coexists with walls, tables, ...)
     this.treeStates = {};               // tileKey -> { hp, alive } for damaged / felled trees only
     this.forageStates = {};             // tileKey -> { ripe: false } for picked bushes / stones only

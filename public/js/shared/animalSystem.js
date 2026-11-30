@@ -4,7 +4,7 @@
  * Animals only think while a player is within ANIMAL_ACTIVE_RADIUS, so a big world costs nothing.
  * GRIDS: every animal lives on one grid (a.grid: '' the overworld, or an instance such as a cave). It only sees, chases and is reached by players
  * on the same grid, and moves through that grid's World (deps.mapOf). */
-const ANIMAL_ACCEL = 14, ANIMAL_TURN_RATE = 8, HURT_SPEED_FACTOR = 0.75;
+const ANIMAL_ACCEL = 14, ANIMAL_TURN_RATE = 8, HURT_SPEED_FACTOR = 0.75, ANIMAL_ACTIVE_SQ = ANIMAL_ACTIVE_RADIUS * ANIMAL_ACTIVE_RADIUS, ANIMAL_FAR_SQ = 28 * 28, ANIMAL_FAR_EVERY = 3;
 /** SENSES: how far an animal notices a player. Everyone always moves at full speed (there is no sneaking), so it is the ANIMAL and the PLAYER
  *  that decide it: an animal's own senses (its kind's `detect`: standing still or moving) grow with its level, and a player's Dexterity and
  *  Animal Friendship let them get closer before it notices. All of it is tuned on the Admin page (GameSettings). */
@@ -76,7 +76,15 @@ class AnimalSystem {
       const a = this.animals[id], near = byGrid[gridOf(a)];
       if (a.game) continue;                                                              // a minigame's animal: its system moves it (roundupSystem.js)
       if (a.shornUntil && tick >= a.shornUntil) a.shornUntil = 0;                       // its wool has grown back
-      if (a.rider || !near || !near.some(h => Math.hypot(h.x - a.x, h.y - a.y) < ANIMAL_ACTIVE_RADIUS)) continue;     // a ridden pony is steered by its rider
+      if (a.rider || !near) continue;                                                    // a ridden pony is steered by its rider
+      let nearest = Infinity;                                                            // (squared distance to the closest player on its grid, no closure: this runs for every animal in the world every tick)
+      for (let i = 0; i < near.length; i++) { const dx = near[i].x - a.x, dy = near[i].y - a.y, d2 = dx * dx + dy * dy; if (d2 < nearest) nearest = d2; }
+      if (nearest >= ANIMAL_ACTIVE_SQ) continue;
+      if (nearest > ANIMAL_FAR_SQ) {                                                     // out of sight: it thinks and moves every third tick (staggered by its number), three ticks' worth at once
+        if (a._ix === undefined) a._ix = parseInt(a.id.slice(1), 10) || 0;
+        if ((tick + a._ix) % ANIMAL_FAR_EVERY) continue;
+        a._dt = TICK_DT * ANIMAL_FAR_EVERY;
+      } else a._dt = TICK_DT;
       moved.push(a);
     }
     this.crowd.plan(moved, humans, TICK_DT);                                            // flock groups and their leaders (crowdAI.js)
@@ -84,9 +92,9 @@ class AnimalSystem {
       const def = AnimalDefs[a.type], near = byGrid[gridOf(a)];
       this.active = a;                                                                   // (what it does is shown on its grid: see GameServer's events)
       a.goal = null;
-      this._think(a, def, near, TICK_DT);
-      if (this.animals[a.id] === a) { this.crowd.refine(a, def, TICK_DT); this._applyWish(a); }   // weighted movement: the field, the flock, round obstacles
-      this._move(a, def, TICK_DT);
+      this._think(a, def, near, a._dt);
+      if (this.animals[a.id] === a) { this.crowd.refine(a, def, a._dt); this._applyWish(a); }   // weighted movement: the field, the flock, round obstacles
+      this._move(a, def, a._dt);
     }
     this._separate(moved, TICK_DT);
     this.crowd.finish();                                                                 // the queued field builds and paths (a few a tick, oldest first)
@@ -262,7 +270,14 @@ class AnimalSystem {
     let pace = def.pony ? 1 : AnimalLevels.speedFactor(a.level);          // higher-level animals are a little quicker (a pony's level is already in its speed curve)
     pace *= GameSettings.speed();                                        // (the Admin page's global speed)
     if (a.slowT > 0) { a.slowT -= dt; pace *= a.slowF || 1; }             // chilled by a Frost Nova
-    accelerateToward(a, (a.tvx || 0) * pace, (a.tvy || 0) * pace, ANIMAL_ACCEL * dt);
+    const wx = (a.tvx || 0) * pace, wy = (a.tvy || 0) * pace;
+    if (wx === 0 && wy === 0 && a.vx === 0 && a.vy === 0) {              // standing still (most animals, most of the time): nothing to integrate; look at the ground again twice a second, in case something was built on it
+      if (a._still === undefined) a._still = (this._stillN = (this._stillN || 0) + 1) % 15;
+      if (++a._still >= 15) { a._still = 0; resolveCollisions(this.mapOf(a), a, def.radius); }
+      if (a.stall && a.stallBox) { const b = a.stallBox; a.x = clamp(a.x, b.x0 + def.radius, b.x1 - def.radius); a.y = clamp(a.y, b.y0 + def.radius, b.y1 - def.radius); }
+      return;
+    }
+    accelerateToward(a, wx, wy, ANIMAL_ACCEL * dt);
     a.x += a.vx * dt; a.y += a.vy * dt;
     resolveCollisions(this.mapOf(a), a, def.radius);                    // water, trees, walls (of its own grid): animals stay out of them too
     if (a.stall && a.stallBox) { const b = a.stallBox; a.x = clamp(a.x, b.x0 + def.radius, b.x1 - def.radius); a.y = clamp(a.y, b.y0 + def.radius, b.y1 - def.radius); }   // (never out of its pen)
@@ -276,34 +291,39 @@ class AnimalSystem {
    *  (their rider steers them). Positions only: walls, water and trees still win (resolveCollisions). */
   _separate(list, dt) {
     if (list.length < 2) return;
-    const cell = new Map(), CELL = 2, pulled = a => !!(a.leashed || a.captor || a.state === 'follow');
-    for (const a of list) {
-      if (a.rider) continue;
-      const key = gridOf(a) + '|' + Math.floor(a.x / CELL) + ',' + Math.floor(a.y / CELL);
-      (cell.get(key) || cell.set(key, []).get(key)).push(a);
+    /* a bucket grid with numeric keys and the animals chained through a._nx (no strings, no arrays made per tick); each animal's radius and "being pulled" are looked up once */
+    const CELL = 2, SX = 65536 * 64, SY = 64, head = this._sepHead || (this._sepHead = new Map()), gids = this._gids || (this._gids = new Map()), items = this._sepItems || (this._sepItems = []), hit = this._sepHit || (this._sepHit = []);
+    head.clear(); items.length = 0; hit.length = 0;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i]; if (a.rider) continue;
+      const g = gridOf(a); let gid = gids.get(g); if (gid === undefined) { gid = gids.size % 64; gids.set(g, gid); }
+      const cx = Math.floor(a.x / CELL), cy = Math.floor(a.y / CELL), key = (cx + 32768) * SX + (cy + 32768) * SY + gid;
+      a._si = items.length; items.push(a); a._sg = g; a._sr = AnimalDefs[a.type].radius; a._sp = !!(a.leashed || a.captor || a.state === 'follow'); a._sk = key; a._px = 0; a._py = 0; a._ph = false;
+      a._nx = head.get(key); head.set(key, a);
     }
-    const push = new Map();                                                              // animal -> [dx, dy] to add (gathered first so the order does not matter)
-    const add = (a, dx, dy) => { const v = push.get(a) || push.set(a, [0, 0]).get(a); v[0] += dx; v[1] += dy; };
-    for (const a of list) {
-      if (a.rider) continue;
-      const g = gridOf(a), cx = Math.floor(a.x / CELL), cy = Math.floor(a.y / CELL), ra = AnimalDefs[a.type].radius;
-      for (let ix = cx - 1; ix <= cx + 1; ix++) for (let iy = cy - 1; iy <= cy + 1; iy++) {
-        for (const b of cell.get(g + '|' + ix + ',' + iy) || []) {
-          if (b === a || a.id >= b.id) continue;                                         // (each pair once)
-          let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
-          const soft = pulled(a) || pulled(b), contact = (ra + AnimalDefs[b.type].radius) * (soft ? 0.65 : 1);
-          if (d >= contact) continue;
+    for (let i = 0; i < items.length; i++) {
+      const a = items[i], key = a._sk;
+      for (let ix = -1; ix <= 1; ix++) for (let iy = -1; iy <= 1; iy++) {
+        for (let b = head.get(key + ix * SX + iy * SY); b; b = b._nx) {
+          if (b._si <= a._si || b._sg !== a._sg) continue;                                  // (each pair once, on its own grid)
+          let dx = b.x - a.x, dy = b.y - a.y;
+          const soft = a._sp || b._sp, contact = (a._sr + b._sr) * (soft ? 0.65 : 1), d2 = dx * dx + dy * dy;
+          if (d2 >= contact * contact) continue;
+          let d = Math.sqrt(d2);
           if (d < 1e-4) { const ang = ((a.id.length * 7 + b.id.length * 13 + a.id.charCodeAt(a.id.length - 1)) % 628) / 100; dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
-          const overlap = contact - Math.hypot(dx, dy), k = Math.min(0.5, (soft ? 4 : 9) * dt) * overlap * 0.5;
-          const ux = dx / d, uy = dy / d;
-          add(a, -ux * k, -uy * k); add(b, ux * k, uy * k);
+          const overlap = contact - Math.hypot(dx, dy), k = Math.min(0.5, (soft ? 4 : 9) * dt) * overlap * 0.5, ux = dx / d, uy = dy / d;
+          a._px -= ux * k; a._py -= uy * k; b._px += ux * k; b._py += uy * k;
+          if (!a._ph) { a._ph = true; hit.push(a); }
+          if (!b._ph) { b._ph = true; hit.push(b); }
         }
       }
     }
-    for (const [a, [dx, dy]] of push) {
-      a.x += dx; a.y += dy;
-      resolveCollisions(this.mapOf(a), a, AnimalDefs[a.type].radius);
+    for (let i = 0; i < hit.length; i++) {                                                  // (gathered first so the order does not matter)
+      const a = hit[i];
+      a.x += a._px; a.y += a._py;
+      resolveCollisions(this.mapOf(a), a, a._sr);
     }
+    for (let i = 0; i < items.length; i++) items[i]._nx = null;                              // (do not keep animals alive through each other)
   }
 
   /** Nearest animal whose body is within `reach` of the player: { id, animal, gap } or null. */

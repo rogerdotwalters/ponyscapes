@@ -1,20 +1,19 @@
 'use strict';
 /* TOOLS - checks the pony limits and Follow / Stay in Node:  node tools/test-ponycap.js
- * twenty ponies per person (spawner, lasso), at most ten wild ponies in view, and a pony told to follow goes where you go while one told to stay waits. */
+ * no pony cap (spawner, lasso, vendor), at most ten wild ponies in view, and a pony told to follow goes where you go while one told to stay waits. */
 const assert = require('assert');
 const { run } = require('./headless')();
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { console.error('  FAIL ' + name + '\n       ' + (e.stack || e).split('\n').slice(0, 5).join('\n       ')); process.exitCode = 1; } };
 const fresh = () => run(`globalThis.S = new GameServer(31); globalThis.a = S.joinHuman(null, 'host', null, 'ka'); globalThis.owned = id => Object.values(S.animals.animals).filter(x => x.owner === id && AnimalDefs[x.type].pony).length;`);
 
-test('nobody keeps more than twenty ponies', () => {
+test('there is no limit on the ponies one person keeps', () => {
   fresh();
-  assert.strictEqual(run(`CONFIG.sim.ponyCap.base + CONFIG.sim.ponyCap.perLevel * (CONFIG.sim.ponyCap.cost.length - 1)`), 20);
+  assert.strictEqual(run(`S._ponyCapOf(a)`), Infinity);
   run(`for (let i = 0; i < 5; i++) S._devSpawnPonies('random', 12, '')`);
-  assert.strictEqual(run(`owned(a)`), 20);
+  assert.strictEqual(run(`owned(a)`) >= 60, true, 'sixty ponies and more');
   run(`S._devSpawnLegend('applejack')`);
-  assert.strictEqual(run(`owned(a)`), 20, 'a legend does not get past it either');
-  assert.strictEqual(run(`S._ponyCount(a) >= S._ponyCapOf(a)`), true);
+  assert.strictEqual(run(`S._ponyCount(a) < S._ponyCapOf(a)`), true);
 });
 
 test('only ten wild ponies come into view', () => {

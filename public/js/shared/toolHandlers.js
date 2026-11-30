@@ -261,7 +261,7 @@ class LeashHandler {
       return;
     }
     const room = def.pony && !mine ? this.ponyRoom(id) : null;
-    if (room && room.have >= room.max) {                                                // twenty ponies is the most anybody keeps
+    if (room && room.have >= room.max) {                                                // (only when a cap is set: CONFIG.sim.ponyCap)
       this.emit({ type: 'notice', to: id, text: `You already keep ${room.max} ponies: let one go before you catch another` });
       return;
     }
