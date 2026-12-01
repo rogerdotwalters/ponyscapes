@@ -20,7 +20,11 @@ const TERRAIN = Object.freeze({
   seaLevel: -0.15, wadeBand: 0.06, beachWidth: 0.04, rockLevel: 0.26,    // deep water below seaLevel - wadeBand, a wadeable shallow band up to seaLevel
   dryMoisture: -0.2, wetMoisture: 0.22, forestScore: 0.07,
   clayBand: 0.10, clayMoisture: 0.0, clayPatch: 0.1,
-  treeBase: 0.012, treeMax: 0.40
+  treeBase: 0.012, treeMax: 0.40,
+  /* TREES GROW IN GROVES: a slow noise (groveScale tiles across) decides where a bunch stands. Inside one the old density is multiplied by groveBoost (never past
+   * groveMax); between them only loneFactor of it is left, so a tree on its own is rare. groveLo..groveHi is how far into the noise a grove fades in (soft edges, so
+   * a bunch thins out at its rim); groveWet pushes the noise up where the old density was high, so forests have more and bigger groves than meadows. */
+  groveScale: 10, groveLo: 0.2, groveHi: 0.38, groveWet: 0.6, groveBoost: 6, groveMax: 0.4, loneFactor: 0.02
 });
 
 const VILLAGE_LAND_LIFT = 1.2;
@@ -37,6 +41,7 @@ class TerrainGenerator {
     this.patchNoise = new PerlinNoise(this.seed + 606);
     this.rockNoise = new PerlinNoise(this.seed + 707);
     this.clayNoise = new PerlinNoise(this.seed + 808);
+    this.groveNoise = new PerlinNoise(this.seed + 909);
     this.layers = new WorldLayers(this, this.seed);                         // zones, biomes, dungeons: each its own class
     this.caveSites = new CaveSites(this, this.layers.rings);                // hand-made cliffs and cave mouths, stamped on top of the land (layers/caveSites.js)
   }
@@ -94,7 +99,10 @@ class TerrainGenerator {
     if (tileType !== TILE.GRASS || Village.blocksTrees(tx, ty)) return false;
     const T = TERRAIN;
     const biome = this.layers.biomes.at(tx, ty);
-    const flora = Flora.get(biome), density = GameSettings.treeDensity(biome, (T.treeBase + 0.9 * Math.max(0, this.forestiness(tx, ty) * 0.9 + this.moisture(tx, ty) * 0.5 - 0.02) + TreeBoost[biome]) * (flora && flora.treeScale !== undefined ? flora.treeScale : 1), T.treeMax);   // (the biome's plant list can thin or thicken its trees: `treeScale`)   // (the Admin page's amount and cap per biome)
+    const flora = Flora.get(biome);
+    const raw = (T.treeBase + 0.9 * Math.max(0, this.forestiness(tx, ty) * 0.9 + this.moisture(tx, ty) * 0.5 - 0.02) + TreeBoost[biome]) * (flora && flora.treeScale !== undefined ? flora.treeScale : 1);   // (the old, even density; the biome's plant list can thin or thicken its trees: `treeScale`)
+    const x = (this.groveNoise.fractal(tx / T.groveScale, ty / T.groveScale, 2) + raw * T.groveWet - T.groveLo) / (T.groveHi - T.groveLo), gate = x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);   // 0 between groves, 1 in the middle of one
+    const density = GameSettings.treeDensity(biome, raw * T.loneFactor + gate * Math.min(raw * T.groveBoost, T.groveMax), T.treeMax);   // (the Admin page's amount and cap per biome)
     return hash3(this.seed, tx, ty, 1) < density;
   }
 

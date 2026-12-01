@@ -43,6 +43,7 @@
     "test:lassos": "node tools/test-lassos.js",
     "test:crowd": "node tools/test-crowd.js",
     "test:padmap": "node tools/test-padmap.js",
+    "test:trees": "node tools/test-trees.js",
     "bench:server": "node tools/bench-ponies.js",
     "bench:render": "node tools/bench-render.js"
   },
