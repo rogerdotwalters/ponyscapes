@@ -37,4 +37,10 @@ L('fluttershy', 'Fluttershy', 'Pegasus', 'w', '#fbe48e', ['#f2a0c3', '#fbc8dd'],
 L('applejack', 'Applejack', 'Earth Pony', '', '#f8b45c', ['#f1d65e', '#fff0a0'], 'apples', 'leaves', '#ffc66b', 9106, 0,
   { epithet: 'Element of Honesty', quote: 'Ah never go back on a promise, sugarcube.', color: '#ffb74d', color2: '#e5483a', glyph: '\u{1F34E}', font: "'Rye'" },
   ['Apple Buck', 'A mighty two-hoofed buck hurts hostile creatures ahead and sends the wild ones running', 9, '\u{1F34E}', '#ff7043', dmg(24, 4.8, 'cone'), scare(4.8, 'cone')]);
+L('celestia', 'Princess Celestia', 'Alicorn', 'wh', '#fbf6ff', ['#6fe0d0', '#ff9ccf', '#a98cf5'], 'sun', 'rays', '#ffe9a8', 9107, 3,
+  { epithet: 'Ruler of the Day', quote: 'The sun rises for everyone, little one.', color: '#ffe9a8', color2: '#ff9ccf', glyph: '\u2600', font: "'Cinzel Decorative'" },
+  ['Dawn Beam', 'A golden beam hurts hostile creatures ahead and warms you and your friends back to health', 12, '\u2600', '#ffd36b', dmg(26, 5.6, 'cone'), heal(30, 5)]);
+L('luna', 'Princess Luna', 'Alicorn', 'wh', '#3a4aa6', ['#58d6e8', '#8f9bff', '#2b3a9a'], 'moon', 'stars', '#9fb4ff', 9108, 2,
+  { epithet: 'Keeper of the Night', quote: 'Even the darkest night is full of stars.', color: '#9fb4ff', color2: '#58d6e8', glyph: '\u263E', font: "'Cinzel Decorative'" },
+  ['Moonlit Calm', 'Cool moonlight slows the wild animals round you to a crawl and heals you and your friends', 12, '\u263E', '#9fb4ff', slow(80, 5.6, 5), heal(28, 5)]);
 })();
