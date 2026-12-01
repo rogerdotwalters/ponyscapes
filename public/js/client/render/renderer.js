@@ -243,6 +243,22 @@ class Renderer {
     return out;
   }
 
+  /** A villager who is a pony (her data's `pony`: a legendary kind, data/ponies/legends.js): the pony's own sprite with a name tag, her hearts, a quest mark and what she says. */
+  _drawPonyVillager(item, n, def, sx, sy, friend, close, now) {
+    const g = this.g, kind = 'pony_' + def.pony, cache = this._ponyLooks || (this._ponyLooks = {});
+    const look = cache[def.pony] || (cache[def.pony] = PonyLook.fromGene(9100, PonyVariants.findIndex(v => v.id === def.pony), 'legendary'));
+    this.animalSprite.draw({ type: kind, look, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', level: 1 }, item.id, sx, sy, now, null);
+    const tag = sy - 63, top = tag - 40, font = 'bold 11px Georgia, serif', label = `${n.name} \u00b7 ${def.role}`, width = SpriteCache.textWidth(font, label) + 10;
+    SpriteCache.stamp(this.ctx, `v|${label}`, width, 14, width / 2, 24, g2 => {                                         // (the tag is painted once, then stamped)
+      const c = g2.ctx; c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle';
+      g2.roundRect(-width / 2, -24, width, 14, 6); c.fillStyle = 'rgba(10,18,28,.6)'; c.fill(); c.fillStyle = '#ffe9a8'; c.fillText(label, 0, -17);
+    }, sx, tag);
+    if (friend || close < 2.8) HeartMeter.draw(g.ctx, sx, top, friend, now);                                              // (the same heights as a person's: hearts above the tag)
+    const mark = n.say ? '' : QuestLog.markerFor(this.game.questLog, n.type);
+    if (mark) QuestSprites.marker(g.ctx, sx, top - 12, mark, now);
+    if (n.say) this._drawBubble(g, sx, top - 44, n.say);
+  }
+
   _drawItem(item, now) {
     if (item.kind === 'trail') return RainbowTrail.drawPiece(this.ctx, item, now);
     if (item.kind === 'grass') { const sm = this.ctx.imageSmoothingEnabled; this.ctx.imageSmoothingEnabled = false; item.draw(); this.ctx.imageSmoothingEnabled = sm; return; }
@@ -273,6 +289,7 @@ class Renderer {
     if (item.kind === 'npc') {                                                           // a villager: drawn with the same sprite as a player
       const n = item.npc, sx = isoX(n.x, n.y), sy = isoY(n.x, n.y), def = Npcs.get(n.type), friend = this.game.friendOf(item.id), close = Math.hypot(n.x - this.game.local.x, n.y - this.game.local.y);
       if (n.type === 'roundup_rival') RoundupSprites.ring(this.ctx, sx, sy, 14, 6, 1);
+      if (def && def.pony) return this._drawPonyVillager(item, n, def, sx, sy, friend, close, now);                  // a pony villager (Princess Celestia, Princess Luna): drawn as the pony she is
       const pose = this.playerSprite.draw({ id: item.id, slot: [...item.id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 8, name: def ? `${n.name} \u00b7 ${def.role}` : n.name, appearance: n.look, gear: n.gear, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', held: '', swingT: 0, hurtT: 0, mount: '', boat: '', emote: '', emoteT: 0 }, item.id, sx, sy, false, now, 0, false);
       const top = pose.headY - 40;
       if (friend || close < 2.8) HeartMeter.draw(g.ctx, sx, top, friend, now);
