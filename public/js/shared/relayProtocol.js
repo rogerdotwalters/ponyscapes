@@ -21,6 +21,13 @@ const RelayProtocol = (() => {
     CODE_ALPHABET: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CODE_LENGTH: 5,
     MAX_NAME: 16,
 
+    /** A secret random token (a host's, so it can take its own room back after a drop). 24 characters of A-Z a-z 0-9. */
+    makeToken(rng) {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; let s = '';
+      if (!rng && typeof crypto !== 'undefined' && crypto.getRandomValues) { const b = new Uint8Array(24); crypto.getRandomValues(b); for (const v of b) s += chars[v % 62]; return s; }
+      for (let i = 0; i < 24; i++) s += chars[Math.floor((rng || Math.random)() * 62)];
+      return s;
+    },
     makeCode(rng = Math.random) { let s = ''; for (let i = 0; i < P.CODE_LENGTH; i++) s += P.CODE_ALPHABET[Math.floor(rng() * P.CODE_ALPHABET.length)]; return s; },
     normalizeCode: text => String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
     isCode: text => typeof text === 'string' && text.length === P.CODE_LENGTH && [...text].every(c => P.CODE_ALPHABET.includes(c)),

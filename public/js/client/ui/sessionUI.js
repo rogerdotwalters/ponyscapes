@@ -14,6 +14,7 @@ class SessionUI {
   /** @param {{panel, body, closeButton, badge, endOverlay, adapter, toasts, confirm}} o  confirm: ConfirmUI */
   constructor(o) {
     Object.assign(this, o); this.since = 1e9; this.finished = false;
+    this.banner = document.createElement('div'); this.banner.id = 'netBanner'; this.banner.hidden = true; document.body.appendChild(this.banner);          // "Waiting for the host..." while snapshots have stopped
     o.closeButton.addEventListener('click', () => this.close());
     o.body.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) this._act(b.dataset.act, b.dataset); });
     o.adapter.onSession(ev => this._onEvent(ev));
@@ -101,16 +102,45 @@ class SessionUI {
     else if (ev.type === 'left') T.show(ev.name + (ev.why === 'kicked' ? ' was removed' : ' left') + '. Their character was saved', 'info');
     else if (ev.type === 'saved') { if (ev.reason !== 'created' && ev.reason !== 'background') T.show(ev.reason === 'autosave' ? 'Game auto-saved' : 'Game saved', 'ok', 2200); }
     else if (ev.type === 'saveFailed') T.show('Could not save: ' + ev.error, 'bad', 7000);
-    else if (ev.type === 'relayLost') T.show('Lost the connection to the relay. Friends were disconnected; your game continues offline and was saved.', 'bad', 9000);
-    else if (ev.type === 'online') T.show('Room ' + ev.code + ' is open', 'ok');
-    else if (ev.type === 'ended' && !this.isHost) this._ended(ev.text);
+    else if (ev.type === 'relayLost') T.show('Lost the connection to the relay. Your game carries on and was saved. Friends were disconnected: they are rejoining, and you are taking room ' + (ev.code || '') + ' back...', 'bad', 9000);
+    else if (ev.type === 'online') T.show(ev.restored ? 'Back online in room ' + ev.code + ': friends can rejoin' : 'Room ' + ev.code + ' is open', 'ok');
+    else if (ev.type === 'relayGaveUp') T.show('Could not get back online. Open the Session panel and press Go online for a new room.', 'bad', 9000);
+    else if (ev.type === 'congested') T.show('Your connection is too slow to keep up: friends may see the game lag until it clears', 'bad', 6000);
+    else if (ev.type === 'stalled') { this.banner.textContent = 'Waiting for the host...'; this.banner.hidden = false; }
+    else if (ev.type === 'resumed') this.banner.hidden = true;
+    else if (ev.type === 'ended' && !this.isHost) { this.banner.hidden = true; if (ev.retry) this._reconnect(ev); else this._ended(ev.text); }
     if (this.isOpen) this.render();
     this.updateBadge();
   }
 
   _ended(text) {
     if (this.finished) return; this.finished = true;
+    this.endOverlay.querySelector('h2').textContent = 'Session over';
     this.endOverlay.querySelector('#endText').textContent = text; this.endOverlay.hidden = false;
+    this.endOverlay.querySelector('#endBack').textContent = 'Back to the lobby';
     this.endOverlay.querySelector('#endBack').onclick = () => { location.href = location.pathname; };
+  }
+
+  /** The connection was lost by accident (a network drop, a host that went away): do not strand the player on a dead screen. Wait until this page's own server answers again (a reload
+   *  while offline would only show the browser's error page), then reload straight into joining the same room again (the lobby keeps trying for a couple of minutes: it is the host that may be
+   *  the one reconnecting). The host kept the character, so they come back as they were. */
+  _reconnect(ev) {
+    if (this.finished) return; this.finished = true;
+    const code = this.adapter.code, started = Date.now(), card = this.endOverlay, back = card.querySelector('#endBack');
+    card.querySelector('h2').textContent = 'Connection lost';
+    const say = text => { card.querySelector('#endText').textContent = text; };
+    say(ev.text + ' Reconnecting to room ' + code + '...'); card.hidden = false;
+    back.textContent = 'Give up'; let stop = false;
+    back.onclick = () => { stop = true; try { sessionStorage.removeItem('ponyscapes.rejoin'); } catch (e) { /* none kept */ } location.href = location.pathname; };
+    const attempt = async () => {
+      if (stop) return;
+      if (Date.now() - started > 150000) { say('Could not get back into the game. Check your connection and the host, then use the room code ' + code + ' to join again.'); back.textContent = 'Back to the lobby'; return; }
+      try {
+        const r = await fetch(location.pathname + '?probe=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+        if (r.ok) { try { sessionStorage.setItem('ponyscapes.rejoin', JSON.stringify({ code, since: started })); } catch (e) { /* the lobby will just ask */ } location.replace(location.pathname + '?join=' + code + '&rejoin=1'); return; }
+      } catch (e) { /* still offline */ }
+      say(ev.text + ' Waiting for your connection to come back (' + Math.round((Date.now() - started) / 1000) + ' s)...'); setTimeout(attempt, 2500);
+    };
+    setTimeout(attempt, 1200);
   }
 }

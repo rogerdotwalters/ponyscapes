@@ -12,6 +12,7 @@ export class PonyscapesRoom extends DurableObject {
     // keep-alive: the relay answers "ping" itself, without waking this object (and without it being billed as a request)
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.buckets = new WeakMap();
+    this.heard = new WeakMap();                              // ws -> when its last real message came (memory only: after a hibernation the join time and the last keep-alive ping are what is left)
     this.deferred = null;
     // The room keeps NO state in memory (it may hibernate): who is host / which client is c2 lives in each socket's attachment.
     this.io = {
@@ -22,7 +23,12 @@ export class PonyscapesRoom extends DurableObject {
         try { ws.close(code, reason); } catch (e) { console.warn('relay close failed:', String(e)); }
       },
       setAtt: (ws, att) => ws.serializeAttachment(att),
-      allow: ws => this.allow(ws)
+      allow: ws => this.allow(ws),
+      /** How long this socket has been silent: since its last message, its last keep-alive "ping" (answered without waking this object) or its join. */
+      idleMs: (ws, att) => {
+        const ping = this.ctx.getWebSocketAutoResponseTimestamp(ws), last = Math.max((att && att.at) || 0, ping ? ping.getTime() : 0, this.heard.get(ws) || 0);
+        return last ? Date.now() - last : 0;
+      }
     };
   }
 
@@ -32,7 +38,7 @@ export class PonyscapesRoom extends DurableObject {
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);                         // hibernation API: no CPU or memory is billed while the room is quiet
     this.deferred = [];
-    RelayLogic.open(this.io, server, { role: url.searchParams.get('role'), name: url.searchParams.get('name') });
+    RelayLogic.open(this.io, server, { role: url.searchParams.get('role'), name: url.searchParams.get('name'), hk: url.searchParams.get('hk'), ck: url.searchParams.get('ck') });
     const closes = this.deferred; this.deferred = null;
     if (closes.length) {                                      // a refused guest is told why (already sent), and only THEN hung up on, once the handshake is complete
       this.ctx.waitUntil(new Promise(done => setTimeout(() => { for (const c of closes) { try { c.ws.close(c.code, c.reason); } catch (e) { /* gone */ } } done(); }, 100)));
@@ -40,7 +46,7 @@ export class PonyscapesRoom extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  webSocketMessage(ws, message) { RelayLogic.message(this.io, ws, ws.deserializeAttachment(), message); }
+  webSocketMessage(ws, message) { this.heard.set(ws, Date.now()); RelayLogic.message(this.io, ws, ws.deserializeAttachment(), message); }
   // (no ws.close() here: with this compatibility date the runtime completes the close handshake itself)
   webSocketClose(ws) { RelayLogic.close(this.io, ws, ws.deserializeAttachment()); }
   webSocketError(ws) { RelayLogic.close(this.io, ws, ws.deserializeAttachment()); }

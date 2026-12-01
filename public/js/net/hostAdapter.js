@@ -6,6 +6,9 @@
  *     saved when someone leaves, and saved once more when the host ends the session.
  *
  * The simulation is driven by a Web Worker timer so it keeps running at full speed while the host's tab is in the background. */
+const HOST_BACKLOG_STOP = 96 * 1024, HOST_BACKLOG_GO = 24 * 1024;     // bytes waiting in the socket: above the first the friends' snapshots are held back (see _sendSnapshot), below the second they flow again
+const HOST_SILENT_MS = 100000;                                          // a friend who has sent nothing (not even their 3-second ping) for this long has lost their connection
+const HOST_RECONNECT_MS = 180000;                                       // after the relay drops, how long the host keeps trying to take its room back
 class HostAdapter extends LocalAdapter {
   /** @param {{store, world:{id,name,seed,createdAt,data?}, key:string, name:string, online?:boolean, relayBase?:string, autosaveMs?:number}} options */
   constructor(options) {
@@ -18,6 +21,8 @@ class HostAdapter extends LocalAdapter {
     this.listeners = []; this.saving = null; this.lastSavedAt = 0; this.nextAutoAt = 0; this.lastPingAt = 0; this.partId = 0;
     this.tickWorker = null;
     this.known = new Set();                  // every player key that has a character in this world (shown as "N players" in the lobby)
+    this.hk = RelayProtocol.makeToken();     // this host's secret room token: with it the relay lets it take its own room back at once after a drop, instead of calling it "in use"
+    this.congested = false; this.net = { skipped: 0 }; this.reconnecting = false;
   }
 
   /* ------------------------------------ lifecycle ------------------------------------ */
@@ -78,11 +83,26 @@ class HostAdapter extends LocalAdapter {
   }
 
   _sendSnapshot() {
-    const ids = this.server.humanIds(), snaps = SnapshotBuilder.snapshotsFor(this.server, ids);     // ONE call: drains the events and personalises for everybody
+    /* BACKPRESSURE. If the host's uplink cannot keep up, the socket's queue grows without limit and every friend sees the world seconds behind, ever further. So while more than
+     * HOST_BACKLOG_STOP bytes wait in the queue the friends get NO snapshot (the next one they get is whole: the deltas are made only for what is really sent); the host's own game and
+     * everyone's one-time events are kept: those events ride on the first snapshot after the jam. */
+    const buffered = this.conn && this.conn.isOpen ? this.conn.buffered : 0;
+    if (!this.congested && buffered > HOST_BACKLOG_STOP) { this.congested = true; this._emit({ type: 'congested' }); }
+    else if (this.congested && buffered < HOST_BACKLOG_GO) { this.congested = false; this._emit({ type: 'uncongested' }); }
+    const server = this.server, base = server.takeSnapshot(), ready = Object.values(this.remotes).filter(r => r.ready && server.players[r.id]);
+    const snaps = { [this.id]: SnapshotBuilder.personalize(server, base, this.id) };
+    if (this.congested) {
+      this.net.skipped++;
+      for (const r of ready) r.carry = (r.carry || []).concat(SnapshotBuilder.eventsFor(base.events, r.id, gridOf(server.players[r.id]))).slice(-300);
+    } else for (const r of ready) snaps[r.id] = SnapshotBuilder.personalize(server, base, r.id);                                                  // (not for a held-back friend: personalising marks "sent" what has not been)
     const snap = SnapshotBuilder.copyForLocal(snaps[this.id], this.localMemo || (this.localMemo = {}));
     this._deliver('down', () => { if (this.callback) this.callback(snap); else this.backlog.push(snap); });
     const items = [], shared = new Map();                                       // (shared: each player / villager is rounded once, however many friends there are)
-    for (const cid in this.remotes) { const r = this.remotes[cid]; if (r.ready && snaps[r.id]) items.push({ cid, body: JSON.stringify(this._encodeFor(r, snaps[r.id], shared)) }); }
+    for (const r of ready) {
+      const s = snaps[r.id]; if (!s) continue;
+      if (r.carry && r.carry.length) { s.events = r.carry.concat(s.events); r.carry = null; }
+      items.push({ cid: r.cid, body: JSON.stringify(this._encodeFor(r, s, shared)) });
+    }
     if (items.length) this._sendFrames(items);
   }
 
@@ -130,7 +150,7 @@ class HostAdapter extends LocalAdapter {
       const base = this.o.relayBase || RelayConnection.baseUrl();
       let hosting = false;
       const conn = new RelayConnection({
-        url: RelayConnection.urlFor(base, { room: code, role: 'host', name: this.o.name }),
+        url: RelayConnection.urlFor(base, { room: code, role: 'host', name: this.o.name, hk: this.hk }),
         onFrame: raw => this._onFrame(raw),
         onRelay: msg => {
           if (msg.ev === 'hosting') { hosting = true; this.conn = conn; resolve(); }
@@ -139,6 +159,7 @@ class HostAdapter extends LocalAdapter {
         },
         onEnd: (reason, detail) => {
           if (!hosting) { const err = new Error(detail.text || 'The relay refused the room'); err.reason = detail.code || reason; reject(err); return; }
+          if (conn !== this.conn) return;                                 // (a connection that was already replaced by a newer one of ours: nothing is lost)
           if (!this.ended) this._relayLost(reason);
         }
       });
@@ -149,7 +170,7 @@ class HostAdapter extends LocalAdapter {
 
   _onPeerJoin(msg) {
     const cid = msg.cid;
-    this.remotes[cid] = { cid, name: RelayProtocol.cleanName(msg.name), state: 'joining', ready: false, errors: 0, rtt: null };
+    this.remotes[cid] = { cid, name: RelayProtocol.cleanName(msg.name), state: 'joining', ready: false, errors: 0, rtt: null, lastHeard: Date.now() };
     setTimeout(() => { const r = this.remotes[cid]; if (r && r.state === 'joining') this.kick(cid, 'No hello'); }, 10000);          // somebody who never introduces themselves is dropped
   }
 
@@ -161,6 +182,7 @@ class HostAdapter extends LocalAdapter {
   _onClient(cid, body) {
     const r = this.remotes[cid];
     if (!r) return;
+    r.lastHeard = Date.now();
     let msg; try { msg = JSON.parse(body); } catch (e) { return; }
     if (!msg || typeof msg.t !== 'string') return;
     try {
@@ -184,6 +206,9 @@ class HostAdapter extends LocalAdapter {
     const deny = (reason, text, extra) => { this._sendJson(r.cid, Object.assign({ t: 'denied', reason, text }, extra)); delete this.remotes[r.cid]; setTimeout(() => { if (this.conn) this.conn.send(JSON.stringify({ t: 'kick', cid: r.cid, reason: text })); }, 200); };
     if (msg.v !== RelayProtocol.VERSION) return deny('version', 'This game version does not match the host. Reload the page and try again.');
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(String(msg.key))) return deny('bad_key', 'Invalid player key.');
+    if (msg.key === this.keys[this.id]) return deny('duplicate', 'That is the host\'s own player key: you cannot join your own game from here.');
+    const holder = Object.values(this.remotes).find(x => x !== r && x.key === msg.key && x.ready);
+    if (holder) { await this.kick(holder.cid, 'You joined this game again from another connection'); if (!this.remotes[r.cid] || this.ended) return; }       // the same player coming back (their old connection is dead, or this is a second tab): the new connection wins; the old one's character is saved first
     if (Object.values(this.keys).includes(msg.key)) return deny('duplicate', 'You are already in this game (another tab or device).');
     const name = RelayProtocol.cleanName(msg.name) || r.name || 'Player';
     let record = null; try { record = await this.store.getCharacter(this.world.id, msg.key); } catch (e) { record = null; }
@@ -259,8 +284,12 @@ class HostAdapter extends LocalAdapter {
   }
 
   _pingRemotes() {
-    const items = [];
-    for (const cid in this.remotes) if (this.remotes[cid].ready) items.push({ cid, body: JSON.stringify({ t: 'ping', ts: Date.now() }) });
+    const items = [], now = Date.now();
+    for (const cid in this.remotes) {
+      const r = this.remotes[cid];
+      if (now - r.lastHeard > HOST_SILENT_MS) { this.kick(cid, 'Connection lost'); continue; }          // nothing for 100 s, not even their ping: their network is gone. Their character is saved and their seat freed (their avatar would otherwise stand frozen in the world)
+      if (r.ready) items.push({ cid, body: JSON.stringify({ t: 'ping', ts: now }) });
+    }
     if (items.length) this._sendFrames(items);
   }
 
@@ -273,11 +302,34 @@ class HostAdapter extends LocalAdapter {
 
   /** The relay connection dropped under us: friends are gone, but the host's game carries on offline. */
   async _relayLost(reason) {
+    const code = this.code;
     this.online = false; this.code = '';
     const remotes = Object.values(this.remotes); this.remotes = {};
     for (const r of remotes) if (r.ready) { const data = SaveData.exportCharacter(this.server, r.id); delete this.keys[r.id]; this.server.leaveHuman(r.id); try { if (data) await this.store.putCharacter(this.world.id, r.key, r.name, data); } catch (e) { /* reported by the save below */ } }
-    this._emit({ type: 'relayLost', reason });
+    this._emit({ type: 'relayLost', reason, code });
     await this.saveAll('relay lost');
+    if (code && !this.ended) this._reconnectRoom(code);
+  }
+
+  /** The relay dropped us (a network blip, a sleeping laptop): take the SAME room back, so the code on everybody's screen still works and the friends, who are retrying, find the
+   *  host again. Backs off from 1.5 s to 8 s, for up to HOST_RECONNECT_MS; the game carries on offline meanwhile. */
+  async _reconnectRoom(code) {
+    if (this.reconnecting) return;
+    this.reconnecting = true;
+    const started = Date.now(); let wait = 1500, attempts = 0;
+    while (!this.ended && !this.online && Date.now() - started < HOST_RECONNECT_MS) {         // (online: the host opened a new room by hand meanwhile)
+      await new Promise(r => setTimeout(r, wait)); wait = Math.min(8000, wait * 1.6);
+      if (this.ended || this.online) break;
+      attempts++;
+      try {
+        await this._openRoom(code);
+        this.code = code; this.online = true; this.reconnecting = false;
+        this._emit({ type: 'online', code, restored: true, attempts });
+        return;
+      } catch (e) { /* still offline, or the relay has not let go of the old connection yet: try again */ }
+    }
+    this.reconnecting = false;
+    if (!this.ended && !this.online) this._emit({ type: 'relayGaveUp', code });
   }
 
   /* ------------------------------------ saving ------------------------------------ */
