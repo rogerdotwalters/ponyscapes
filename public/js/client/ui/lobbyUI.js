@@ -30,6 +30,7 @@ class LobbyUI {
       this.$('#lobbyMenu').onclick = () => this._pane('lobbyHome');
       this.$('#lobbyEditorGo').onclick = () => this._editor(this.$('#lobbyEditorCode').value);
       this.$('#lobbyEditorCode').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') this._editor(this.$('#lobbyEditorCode').value); };
+      if (this.query.has('join') && this.query.has('rejoin') && this._rejoin()) return;            // the connection was lost: straight back in, trying again until the host answers
       if (this.query.has('join')) this._enter();                                                   // an invite link goes straight to joining: no main menu
       else this._home();
     });
@@ -231,15 +232,38 @@ class LobbyUI {
     this.$('#joinCode').oninput = e => { e.target.value = RelayProtocol.normalizeCode(e.target.value).slice(0, RelayProtocol.CODE_LENGTH); };
     this._pane('lobbyJoinPane');
   }
+  /** Coming back after a lost connection (the game reloaded itself with ?join=CODE&rejoin=1): join the same room again, and keep trying for a couple of minutes. Returns false if there is nothing to resume. */
+  _rejoin() {
+    let saved = null; try { saved = JSON.parse(sessionStorage.getItem('ponyscapes.rejoin') || 'null'); } catch (e) { saved = null; }
+    const code = RelayProtocol.normalizeCode(this.query.get('join'));
+    if (!saved || saved.code !== code || !(Date.now() - saved.since < 170000) || !this._load('ponyscapes.character')) { try { sessionStorage.removeItem('ponyscapes.rejoin'); } catch (e) { /* none */ } return false; }
+    this.rejoin = { code, since: saved.since, attempts: 0 };
+    this._showJoin(code); this._startJoin();
+    return true;
+  }
+  _endRejoin() { this.rejoin = null; clearTimeout(this.rejoinTimer); try { sessionStorage.removeItem('ponyscapes.rejoin'); } catch (e) { /* none */ } }
+  /** A join attempt during a rejoin failed: if it is the kind that may pass (the host is reconnecting, a seat is still being freed), wait and try again; else stop and say why. */
+  _retryJoin(code, e) {
+    const R = this.rejoin, why = { unreachable: 'the connection is not back yet', no_host: 'the host has not come back yet', room_full: 'the game is full for the moment', timeout: 'the host is slow to answer', closed: 'the connection dropped', host_left: 'the host has not come back yet', duplicate: 'your old connection is still being cleared' }[e.reason];
+    if (!why || Date.now() - R.since > 150000) { this._endRejoin(); this._showJoin(code); this._error(why ? 'Could not get back into the game (' + why + '). You can try again, or check with the host.' : e.message); return; }
+    R.attempts++;
+    this._busy('Reconnecting to ' + code + '... ' + why + ' (try ' + R.attempts + '). Back in a moment.');
+    let cancel = this.$('#lobbyBusyCancel');
+    if (!cancel) { cancel = document.createElement('button'); cancel.id = 'lobbyBusyCancel'; cancel.className = 'ghost'; cancel.textContent = 'Stop trying'; this.$('#lobbyBusy').appendChild(cancel); }
+    cancel.hidden = false; cancel.onclick = () => { this._endRejoin(); cancel.hidden = true; this._showJoin(code); };
+    this.rejoinTimer = setTimeout(() => this._startJoin(), 3000);
+  }
   async _startJoin(fresh = false) {
     const code = RelayProtocol.normalizeCode(this.$('#joinCode').value);
     if (!RelayProtocol.isCode(code)) { this._error('Enter the 5-character code the host gave you.'); return; }
     const name = this._name(), key = this._key(), base = this._relay();
     this._busy('Joining ' + code + '...');
     const adapter = new RemoteAdapter({ base, code, name, key, appearance: this._look(), fresh });
-    try { const welcome = await adapter.connect(); this._finish({ adapter, welcome }); }
+    try { const welcome = await adapter.connect(); this._endRejoin(); const c = this.$('#lobbyBusyCancel'); if (c) c.hidden = true; this._finish({ adapter, welcome }); }
     catch (e) {
-      adapter.disconnect(); this._showJoin(code);
+      adapter.disconnect();
+      if (this.rejoin) { this._retryJoin(code, e); return; }
+      this._showJoin(code);
       if (!fresh && (e.reason === 'character_mismatch' || e.reason === 'character_missing')) { this._error(e.message); this._askNewCharacter(e); return; }
       this._error(e.message);
     }

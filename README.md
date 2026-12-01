@@ -44,6 +44,14 @@ Useful query switches: `?solo=1`, `?kit=0` (start with only an axe), `?debug=1`,
  friend ─┘                                   └─ host (runs the whole game, keeps the saves in ITS OWN browser database)
 ```
 
+**When the connection breaks** (tested end to end by `node tools/test-multiplayer.js`, which cuts and stalls a real network through `tools/netproxy.js`; run the relay with `npx wrangler dev -c relay/wrangler.toml --port 8787` first; the room rules alone are `node tools/test-relay.js`):
+
+* **A friend's connection drops** (a network blip, a sleeping phone): the game shows *Connection lost* and rejoins by itself, waiting for the network to come back first and then trying for up to two and a half minutes (the host has kept the character, so they return as they were). Only a deliberate end (kicked, the host ended the session, you left) stops it.
+* **A friend who vanished without a goodbye no longer blocks their own return.** Each friend's connection carries a token (a hash of their player key, not the key); a new connection with the same token replaces the old one at once, the host saves the character first, and a host that still thinks the old one is there lets the new one take over ("you are already in this game" is now only for the host's own key). A room full of dead seats sweeps them away when somebody wants one (silent for 150 s), and the host removes a friend it has heard nothing from for 100 s so their avatar does not stand frozen in the world.
+* **The host's connection drops:** the host's game carries on offline and saved, then it takes the **same room code** back (its own secret room token lets the relay hand the room back at once instead of calling it "in use"), retrying for three minutes; the friends, retrying meanwhile, come back to the same code.
+* **The host freezes or its link goes half-dead** (the relay keeps answering the friends' keep-alive pings, so they used to see a frozen world and no message): after 4 s without a snapshot a *Waiting for the host...* banner shows, and after 25 s the friend treats the connection as lost and rejoins.
+* **A slow uplink no longer builds a growing delay:** while more than 96 KB wait in the host's socket queue the friends' snapshots are held back (one-time events ride on the next one, and what each friend has already been sent is not marked sent), the host's own game is never held, and a toast tells the host. A dead link is noticed within 45 s (the relay answers a ping every 20 s).
+
 ## Deploy to Cloudflare Pages (about 10 minutes)
 
 You need a free Cloudflare account. Two pieces go up: the **Pages site** (the game) and the **relay Worker** (multiplayer rooms, a Durable Object;

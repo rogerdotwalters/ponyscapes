@@ -16,6 +16,7 @@ class RemoteAdapter extends NetAdapter {
     this.lastSnapshotAt = 0; this.jitterMs = 0; this.interpDelay = RemoteAdapter.MIN_DELAY;      // adaptive interpolation delay (see _trackJitter)
   }
 
+  static get RETRY() { return ['closed', 'timeout', 'host_left']; }     // ways a session ends by accident (a network drop, a host that went away): the game then tries to rejoin by itself
   static get MIN_DELAY() { return 5; }                                  // ticks: the smallest buffer behind the host (a steady connection)
   static get MAX_DELAY() { return 12; }                                 // ticks: the most we will ever hold back for a bad one (0.4 s)
 
@@ -25,18 +26,19 @@ class RemoteAdapter extends NetAdapter {
       unreachable: 'Could not reach the relay server. Check your connection (and the relay address in the lobby).', timeout: 'The host did not answer in time.',
       host_left: 'The host left the game.', kicked: detail.text || 'You were removed by the host.', ended: 'The host ended the session.', host_ended: 'The host ended the session. Your character was saved.',
       character_mismatch: 'The character on this device is not the one the host has saved for you.', character_missing: 'The host has no character saved for you in this world.', no_home: 'Every home in this world is taken.',
-      closed: 'The connection was lost.', local: 'You left the game.', version: 'This game version does not match the host. Reload the page and try again.', bad_request: 'Could not join that game.'
+      closed: 'The connection was lost.', replaced: 'You joined this game again from another connection.', local: 'You left the game.', version: 'This game version does not match the host. Reload the page and try again.', bad_request: 'Could not join that game.'
     })[reason] || detail.text || 'Could not join the game.';
   }
 
-  connect() {
+  async connect() {
+    this.ck = await RelayConnection.tokenOf(this.o.key);                   // (a hash of the player key: lets the relay replace this player's own dead connection at once)
     CONFIG.net.interpDelayTicks = RemoteAdapter.MIN_DELAY;                // snapshots arrive over the internet: buffer a little more (and more still if they turn out to be jittery: _trackJitter)
     const base = this.o.base || RelayConnection.baseUrl();
     return new Promise((resolve, reject) => {
       this.pending = { resolve, reject };
       const fail = reason => { if (this.pending) { const p = this.pending; this.pending = null; const err = new Error(RemoteAdapter.explain(reason.reason || reason, reason)); err.reason = reason.reason || reason; p.reject(err); } };
       this.conn = new RelayConnection({
-        url: RelayConnection.urlFor(base, { room: this.code, role: 'client', name: this.o.name }),
+        url: RelayConnection.urlFor(base, { room: this.code, role: 'client', name: this.o.name, ck: this.ck }),
         onFrame: raw => this._onFrame(raw),
         onRelay: msg => { if (msg.ev === 'joined') this._sendJson({ t: 'hello', v: RelayProtocol.VERSION, name: this.o.name, key: this.o.key, appearance: this.o.appearance, claims: ClientSaves.claims(), fresh: this.o.fresh === true }); },
         onEnd: (reason, detail) => {
@@ -77,6 +79,8 @@ class RemoteAdapter extends NetAdapter {
     this.npcDecoder.players = JSON.parse(JSON.stringify(msg.npcs || {}));
     this.decoder.reset(msg.animals); this.trees = msg.trees || {}; this.forage = msg.forage || {}; this.boats = msg.boats || {}; this.drops = msg.drops || {};
     this.flushTimer = setInterval(() => this._flush(), 66);
+    this.lastSnapshotAt = performance.now(); this.watchAt = this.lastSnapshotAt; this.stalled = false;
+    this.watchTimer = setInterval(() => this._watch(), 1000);
     this.pingTimer = setInterval(() => this._sendJson({ t: 'ping', ts: Date.now() }), CONFIG.net.hostPingMs);
     const p = this.pending; this.pending = null; delete msg.t; p.resolve(msg);
   }
@@ -117,16 +121,28 @@ class RemoteAdapter extends NetAdapter {
     this.lastSnapshotAt = now;
   }
 
+  /** The relay answers our keep-alive pings by itself, so a dead or frozen HOST looks like a healthy connection: the only sign is that snapshots stop. Say so after 4 s, and treat it as a lost
+   *  connection (the game tries to rejoin) after 25 s. (A page that was frozen or throttled in the background wakes up with old timestamps: that is not the host's fault.) */
+  _watch() {
+    if (this.ended || !this.welcomed) return;
+    const now = performance.now(), gap = now - this.watchAt; this.watchAt = now;
+    if (gap > 3000) { this.lastSnapshotAt = now; return; }
+    const quiet = now - this.lastSnapshotAt;
+    if (quiet > 4000 && !this.stalled) { this.stalled = true; this._emit({ type: 'stalled' }); }
+    else if (quiet <= 4000 && this.stalled) { this.stalled = false; this._emit({ type: 'resumed' }); }
+    if (quiet > 25000) { this._finish('timeout', {}); try { this.conn.close(); } catch (e) { /* gone */ } }          // (finish FIRST: closing the connection would otherwise end the session as "you left")
+  }
+
   _finish(reason, detail) {
     if (this.ended) return;
-    this.ended = true; clearInterval(this.flushTimer); clearInterval(this.pingTimer);
-    this._emit({ type: 'ended', reason, text: RemoteAdapter.explain(reason, detail) });
+    this.ended = true; clearInterval(this.flushTimer); clearInterval(this.pingTimer); clearInterval(this.watchTimer);
+    this._emit({ type: 'ended', reason, text: RemoteAdapter.explain(reason, detail), retry: this.welcomed && RemoteAdapter.RETRY.includes(reason) });      // (retry: a connection that was lost, not a session that was ended on purpose)
   }
 
   disconnect() {
     if (this.ended) return;
     try { this._flush(); this._sendJson({ t: 'bye' }); } catch (e) { /* socket already gone */ }
-    clearInterval(this.flushTimer); clearInterval(this.pingTimer); this.ended = true;
+    clearInterval(this.flushTimer); clearInterval(this.pingTimer); clearInterval(this.watchTimer); this.ended = true;
     if (this.conn) this.conn.close();                                // (frames already sent are delivered before the close)
   }
 

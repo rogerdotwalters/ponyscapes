@@ -14,8 +14,17 @@ class RelayConnection {
     if (chosen) return chosen;
     return (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws';
   }
-  static urlFor(base, { room, role, name }) {
-    return base + (base.includes('?') ? '&' : '?') + 'room=' + encodeURIComponent(room) + '&role=' + role + '&name=' + encodeURIComponent(name || '');
+  static urlFor(base, { room, role, name, hk, ck }) {
+    return base + (base.includes('?') ? '&' : '?') + 'room=' + encodeURIComponent(room) + '&role=' + role + '&name=' + encodeURIComponent(name || '') + (hk ? '&hk=' + encodeURIComponent(hk) : '') + (ck ? '&ck=' + encodeURIComponent(ck) : '');
+  }
+  /** A token for a player that is NOT their secret key but stands for it (a hash): the relay uses it only to see that two connections are the same player's, so a
+   *  new connection replaces the old (dead) one at once. Always 8+ characters of A-Za-z0-9. */
+  static async tokenOf(text) {
+    try {
+      if (typeof crypto !== 'undefined' && crypto.subtle) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ponyscapes|' + text)); return 'k' + Array.from(new Uint8Array(h).slice(0, 12), b => b.toString(16).padStart(2, '0')).join(''); }
+    } catch (e) { /* no crypto.subtle (an insecure page): the simple hash below */ }
+    let a = 0x811c9dc5, b = 0x1b873593; for (const ch of 'ponyscapes|' + text) { a = Math.imul(a ^ ch.charCodeAt(0), 16777619); b = Math.imul(b + ch.charCodeAt(0), 2246822519) ^ (b >>> 13); }
+    return 'k' + (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
   }
 
   /** Resolves when the socket is open; rejects (with .reason = 'unreachable') if it cannot connect. */
@@ -40,7 +49,7 @@ class RelayConnection {
     if (data.charCodeAt(0) === 123 && data.startsWith('{"t":"relay"')) {              // a message from the relay itself
       let msg; try { msg = JSON.parse(data); } catch (e) { return; }
       this.onRelay(msg);
-      if (msg.ev === 'error' || msg.ev === 'host_left' || msg.ev === 'kicked' || msg.ev === 'ended') this._end(msg.ev, msg);
+      if (msg.ev === 'error' || msg.ev === 'host_left' || msg.ev === 'kicked' || msg.ev === 'ended' || msg.ev === 'replaced') this._end(msg.ev, msg);
       return;
     }
     this.onFrame(data);
@@ -48,7 +57,7 @@ class RelayConnection {
 
   _startKeepAlive() {
     this.keepAlive = setInterval(() => {
-      if (Date.now() - this.lastSeen > 60000) { this._end('timeout'); return; }          // nothing (not even a pong) for a minute
+      if (Date.now() - this.lastSeen > 45000) { this._end('timeout'); return; }          // nothing (not even a pong, which the relay sends every 20 s) for 45 s: the connection is dead
       this.send('ping');
     }, 20000);
   }
