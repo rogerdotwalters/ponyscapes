@@ -1,8 +1,7 @@
 'use strict';
 /* CLIENT - the TOOL WHEEL: the five character tools in one big row in the middle of the lower screen, so stepping through them from a controller
- * is easy to follow from the sofa. It shows while a Wii Remote's shift button is held (the + pad then steps left / right through the tools) and for
- * a moment after a controller changed the tool (D-pad, a tap of the shift button). The keyboard, mouse and touch never bring it up: the tool bar
- * is right there for them. It only shows the choice; the choosing is ClientGame.selectSlot / cycleSlot, as everywhere else. */
+ * is easy to follow from the sofa. It shows for a moment after a controller changed the tool (D-pad left / right). The keyboard, mouse and touch
+ * never bring it up: the tool bar is right there for them. It only shows the choice; the choosing is ClientGame.selectSlot / cycleSlot, as everywhere else. */
 const TOOL_WHEEL_FLASH_MS = 1300;
 
 class ToolWheelUI {
@@ -20,15 +19,14 @@ class ToolWheelUI {
 
   /** Once per frame. */
   update() {
-    const show = this.pad.connected && this.pad.active && (this.pad.wiiShift || performance.now() < this.until) && !this.pad.menuMode;
-    if (this.el.hidden === show) { this.el.hidden = !show; this.el.classList.toggle('held', !!this.pad.wiiShift); }
+    const show = this.pad.connected && this.pad.active && performance.now() < this.until && !this.pad.setupActive;
+    if (this.el.hidden === show) this.el.hidden = !show;
     if (show) this._render();
   }
 
   _render() {
     const g = this.game, gear = g.gear || {}, inHand = g.hand >= 0 ? g.inventory.getSlot(g.hand) : null;
     const key = ToolSlots.map(n => gear[n] || '').join(',') + '|' + g.selectedSlot + '|' + (inHand ? inHand.id : '') + '|' + this.pad.family;
-    this.el.classList.toggle('held', !!this.pad.wiiShift);
     if (key === this.key) return;
     this.key = key;
     this.row.innerHTML = ToolSlots.map((slot, i) => {
@@ -38,6 +36,6 @@ class ToolWheelUI {
     }).join('');
     const cur = gear[ToolSlots[g.selectedSlot]];
     this.name.textContent = inHand ? `${ItemDefs[inHand.id] ? ItemDefs[inHand.id].name : inHand.id} (in hand)` : cur && ItemDefs[cur] ? `${ItemDefs[cur].name} · ${toolVerb(cur)}` : `${TOOL_SLOT_NAMES[ToolSlots[g.selectedSlot]]} slot: empty`;
-    this.hint.textContent = `${this.pad.label('LEFT')} / ${this.pad.label('RIGHT')} step`;
+    this.hint.innerHTML = `${padIcon('LEFT', this.pad)}${padIcon('RIGHT', this.pad)} step`;
   }
 }

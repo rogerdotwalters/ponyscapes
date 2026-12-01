@@ -163,7 +163,7 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
 /** Applies a computed layout to the DOM and re-computes it whenever the screen changes. */
 class UiLayout {
   constructor({ dom, touchControls }) {
-    this.dom = dom; this.touchControls = touchControls; this.bigTools = () => false;          // (main.js: a Wii Remote in use asks for the big tool bar)
+    this.dom = dom; this.touchControls = touchControls; this.bigTools = () => false;          // (main.js: a controller in use asks for the big tool bar)
     const update = () => this.update();
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', () => setTimeout(update, 150));

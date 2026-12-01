@@ -14,14 +14,15 @@ const SETUP = `
   const pony = (main = false, type = 'pony_plain') => { const id = S.animals.spawn(type, P.x, P.y, 0, { level: 3 }), a = S.animals.animals[id]; a.owner = A; a.grid = gridOf(P); a.main = main; return a; };
   const bank = () => S._bankOfRoom(P), coin = PonyCoins.itemOf(PonyCoins.ids[0]), gold = () => Math.floor(S.inventories[A].purse / Coins.value('gold_coin'));`;
 
-test('you may keep twenty ponies, and a stable upgrade adds none', () => {
-  assert.strictEqual(JSON.parse(run('JSON.stringify([CONFIG.sim.ponyCap.base, CONFIG.sim.ponyCap.perLevel, CONFIG.sim.ponyCap.cost.length, SaveData.MAX_PETS])')).join(), '20,0,1,400');
+test('there is no pony limit, and a stable upgrade adds none', () => {
+  assert.strictEqual(run('CONFIG.sim.ponyCap.base'), Infinity);
+  assert.strictEqual(run('SaveData.MAX_PETS') >= 1000, true);
   const r = JSON.parse(run(`(() => { ${SETUP}
     at(desk); const out = { cap0: S._ponyCapOf(A) };
     bank().add(coin, 200);
     S._deskPick(A, { act: 'upCap', fx: desk.x, fy: desk.y }); out.cap1 = S._ponyCapOf(A);
     return JSON.stringify(out); })()`));
-  assert.strictEqual(r.cap0, 20); assert.strictEqual(r.cap1, 20, 'there is no bigger stable');
+  assert.strictEqual(r.cap0, null); assert.strictEqual(r.cap1, null, 'there is no bigger stable (Infinity is null in JSON)');
 });
 test('breeding stops at the limit', () => {
   const r = JSON.parse(run(`(() => { ${SETUP} CONFIG.sim.ponyCap.base = 30; CONFIG.sim.ponyCap.perLevel = 25;

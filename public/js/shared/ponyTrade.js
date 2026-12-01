@@ -71,7 +71,7 @@ Object.assign(GameServer.prototype, {
     });
     const mine = Object.values(this.animals.animals).filter(a => a.owner === id && AnimalDefs[a.type].pony && !a.trial);
     const sell = mine.map(a => Object.assign({ id: a.id, price: PonyTrade.sellPrice(a.type, a.level || 1, a.look), main: !!a.main, locked: Stable.locked(a), ridden: !!a.rider }, PonyTrade.describe(a.type, a.level || 1, a.look)));
-    return { fx: f.x, fy: f.y, buy, sell, gold: Math.floor((inv.purse || 0) / Coins.value('gold_coin')), have: mine.length, cap };
+    return { fx: f.x, fy: f.y, buy, sell, gold: Math.floor((inv.purse || 0) / Coins.value('gold_coin')), have: mine.length, cap: isFinite(cap) ? cap : -1 };
   },
   _useVendor(id, p, action) {
     const hit = this._vendorNear(p, action.fx, action.fy); if (!hit || p.asleep) return;

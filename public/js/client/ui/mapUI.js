@@ -99,18 +99,39 @@ class MapUI {
     return AREA_COLORS[tile] || '#6aa84f';
   }
 
-  /** A big terrain image around a centre, re-made only when you wander far from where it was made. */
-  _terrain(cx, cy) {
-    if (this.layer && Math.hypot(this.layer.cx - cx, this.layer.cy - cy) < 5) return this.layer;
-    const R = AREA_MAP_LAYER_RADIUS, px = AREA_MAP_PX, size = (2 * R + 1) * px, canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext('2d'), T = this.game.worldMap.terrain, fx = Math.floor(cx), fy = Math.floor(cy);
-    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
-      const tx = fx + dx, ty = fy + dy, tile = T.tile(tx, ty), x = (dx + R) * px, y = (dy + R) * px;
-      ctx.fillStyle = this._color(T, tx, ty); ctx.fillRect(x, y, px, px);
-      if (tile === TILE.GRASS && T.hasTree(tx, ty, tile)) { ctx.fillStyle = 'rgba(20,60,25,.55)'; ctx.fillRect(x + 1, y + 1, px - 2, px - 2); }
+  /** A big terrain image (117 x 117 tiles: some 13,000 noise lookups, about 55 ms) around a centre. The view only needs `need` tiles of it from its middle (the
+   *  mini map about 32, the big map about 49), so it is NOT re-made until the view is within a dozen tiles of its edge, and then it is made in the BACKGROUND, a few
+   *  rows a frame (advance()), centred a little ahead of you; the old image keeps being shown until the new one is whole. (Re-made at once when asked to
+   *  by the big map with nothing to show, or at the very start.) Riding a fast pony used to freeze the game for ~55 ms every few tiles. */
+  _terrain(cx, cy, need = AREA_MAP_LAYER_RADIUS - 8, wait = false) {
+    const L = AREA_MAP_LAYER_RADIUS, cur = this.layer;
+    const slack = c => (c ? L - need - Math.max(Math.abs(c.cx - cx), Math.abs(c.cy - cy)) : -Infinity);          // tiles to spare before a corner of the view leaves the image
+    if (!cur) { this._startLayer(cx, cy); this.advance(Infinity); return this.layer; }                           // (the first one: there is nothing to show until it is made)
+    if (slack(cur) < 12 && !this.job) { const v = this.game.local || {}; this._startLayer(cx + (v.vx || 0) * 0.6, cy + (v.vy || 0) * 0.6); }
+    if (wait && slack(cur) < 0) this.advance(Infinity);                                                          // (the big map must not open on an empty picture)
+    return this.layer;
+  }
+  _startLayer(cx, cy) {
+    const R = AREA_MAP_LAYER_RADIUS, size = (2 * R + 1) * AREA_MAP_PX, canvas = this.spareLayer || document.createElement('canvas');
+    this.spareLayer = null;
+    if (canvas.width !== size) canvas.width = canvas.height = size;
+    this.job = { canvas, ctx: canvas.getContext('2d'), fx: Math.floor(cx), fy: Math.floor(cy), dy: -R };
+  }
+  /** Paint rows of the next terrain image for up to `ms` milliseconds (called every frame by the mini map); the finished image replaces the old one. */
+  advance(ms = 3) {
+    const j = this.job; if (!j) return;
+    const R = AREA_MAP_LAYER_RADIUS, px = AREA_MAP_PX, T = this.game.worldMap.terrain, ctx = j.ctx, t0 = performance.now();
+    while (j.dy <= R) {
+      for (let dx = -R; dx <= R; dx++) {
+        const tx = j.fx + dx, ty = j.fy + j.dy, tile = T.tile(tx, ty), x = (dx + R) * px, y = (j.dy + R) * px;
+        ctx.fillStyle = this._color(T, tx, ty); ctx.fillRect(x, y, px, px);
+        if (tile === TILE.GRASS && T.hasTree(tx, ty, tile)) { ctx.fillStyle = 'rgba(20,60,25,.55)'; ctx.fillRect(x + 1, y + 1, px - 2, px - 2); }
+      }
+      j.dy++;
+      if (j.dy <= R && performance.now() - t0 >= ms) return;
     }
-    return (this.layer = { canvas, cx: fx + 0.5, cy: fy + 0.5 });
+    if (this.layer) this.spareLayer = this.layer.canvas;                                                         // (the old canvas is painted over next time: no new one each time)
+    this.layer = { canvas: j.canvas, cx: j.fx + 0.5, cy: j.fy + 0.5 }; this.job = null;
   }
 
   /** The zoomed-out terrain: every 4th tile, 1 px each, remade when you have moved 50 tiles. */
@@ -143,7 +164,7 @@ class MapUI {
       const layer = this._farTerrain(view.x, view.y); ctx.scale(px, px);
       ctx.drawImage(layer.canvas, -(view.x - layer.cx + 0.5 + FAR_MAP_LAYER / 2), -(view.y - layer.cy + 0.5 + FAR_MAP_LAYER / 2));
     } else {
-      const layer = this._terrain(view.x, view.y), L = AREA_MAP_LAYER_RADIUS;
+      const layer = this._terrain(view.x, view.y, Math.ceil(AREA_MAP_RADIUS * 1.5) + 1, true), L = AREA_MAP_LAYER_RADIUS;
       ctx.drawImage(layer.canvas, -((view.x - layer.cx + L + 0.5) * px), -((view.y - layer.cy + L + 0.5) * px));
     }
     ctx.restore();

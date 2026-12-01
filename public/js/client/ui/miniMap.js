@@ -14,6 +14,7 @@ class MiniMap {
   }
 
   tick(frameMs) {
+    this.mapUI.advance(3);                                                   // (the terrain image is made in the background a few rows a frame: mapUI.js)
     this.since += frameMs;
     if (this.since < MINI_EVERY_MS) return;
     this.since = 0;
@@ -44,7 +45,7 @@ class MiniMap {
     const me = g.grid && !inCave ? Object.assign({}, g.local, g.outsidePosition()) : g.local;
     const tilePx = size / (2 * MINI_RADIUS + 1), K1 = 1, K2 = 0.5;
     ctx.fillStyle = '#1f4f73'; ctx.fillRect(0, 0, size, size);
-    const layer = inCave ? this._caveLayer(g.map, g.grid, me.x, me.y) : this.mapUI._terrain(me.x, me.y), L = inCave ? MINI_CAVE_RADIUS : AREA_MAP_LAYER_RADIUS;
+    const layer = inCave ? this._caveLayer(g.map, g.grid, me.x, me.y) : this.mapUI._terrain(me.x, me.y, Math.ceil(MINI_RADIUS * 1.5) + 2), L = inCave ? MINI_CAVE_RADIUS : AREA_MAP_LAYER_RADIUS;
     ctx.save(); ctx.translate(mid, mid); ctx.transform(K1, K2, -K1, K2, 0, 0); ctx.scale(tilePx / AREA_MAP_PX, tilePx / AREA_MAP_PX);
     ctx.drawImage(layer.canvas, -((me.x - layer.cx + L + 0.5) * AREA_MAP_PX), -((me.y - layer.cy + L + 0.5) * AREA_MAP_PX));
     ctx.restore();

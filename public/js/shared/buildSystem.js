@@ -84,7 +84,7 @@ function setBuiltSide(map, tx, ty, slot, type) {
   const slots = Object.keys(tile);
   if (!slots.length) { delete map.built[key]; delete map.slabs[key]; return; }
   const boxes = slots.filter(s => StructureDefs[tile[s]].blocks).map(s => slabBox(tx, ty, s));    // an open door has no box
-  if (boxes.length) map.slabs[key] = boxes; else delete map.slabs[key];
+  if (boxes.length) { map.slabs[key] = boxes; map.hasSlabs = true; } else delete map.slabs[key];      // (hasSlabs: collision skips the lookup in a world with nothing built, which is most of them most of the time)
 }
 
 /** Is there something solid on this side of the tile? (Open doors do not count.) */

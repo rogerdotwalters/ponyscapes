@@ -1252,7 +1252,7 @@ body.padActive .menuList button:hover,body.padActive .menuFoot button:hover{outl
 .pfs{display:flex;gap:6px;margin-top:5px}
 .pfs button{font-size:11.5px;padding:3px 8px}
 
-/* ---------- Wii Remote: the big tool wheel, the guide and the Controller tab block ---------- */
+/* ---------- the big tool wheel and the Controller tab ---------- */
 #toolWheel{position:fixed;left:50%;bottom:calc(24% + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:7;pointer-events:none;
   display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 16px 10px;border:3px solid var(--deep);border-radius:6px;color:var(--parch);
   background:linear-gradient(180deg,rgba(70,49,31,.94),rgba(47,32,20,.94));box-shadow:inset 0 0 0 2px var(--gold),0 5px 0 rgba(0,0,0,.45);animation:padPop .12s ease-out}
@@ -1267,20 +1267,10 @@ body.padActive .menuList button:hover,body.padActive .menuFoot button:hover{outl
 #toolWheel .twEmpty{font:600 12px var(--font-title);opacity:.8}
 #toolWheel .twName{font:700 clamp(14px,2.4vmin,20px) var(--font-title);color:var(--brass);margin-top:4px}
 #toolWheel .twHint{font:600 12px var(--font-title);opacity:.75}
-#toolWheel:not(.held) .twHint{visibility:hidden}
-.wiiGuide{display:flex;flex-direction:column;gap:4px;padding:4px 2px;max-height:58vh;overflow-y:auto}
-.wiiGuide .wiiGrip{font:700 14px var(--font-title);color:var(--brass);margin-bottom:4px}
-.wiiRow{display:flex;gap:10px;align-items:center;font-size:13px}
-.wiiRow kbd{flex:none;min-width:64px}
-.wiiBox{padding:4px 0 6px}
 .ctlSel{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;font-size:13px}
 .ctlSel select{background:#16283a;color:#f4e6c1;border:1px solid rgba(227,194,122,.6);border-radius:6px;padding:6px 8px;font:13px Georgia,serif;max-width:60%}
-.wiiLearn{margin:8px 0;padding:10px;border:2px dashed var(--brass);border-radius:6px;font-size:14px;animation:wiiPulse 1.2s ease-in-out infinite alternate}
-.wiiLearn b{color:var(--brass)}
-@keyframes wiiPulse{from{background:rgba(242,207,122,.06)}to{background:rgba(242,207,122,.18)}}
-/* a Wii Remote's pointer (or anyone who asks): bigger things to aim at in the windows too */
+/* a controller in use (or anyone who asks): bigger things to aim at in the windows too */
 body.bigTools .craftBtn,body.bigTools .admRow button,body.bigTools #menuBody button{min-height:44px}
-body.bigTools .padBtn{height:28px;min-width:28px;font-size:14px}
 
 /* ---------- crafting: tabs + search + a grid of big recipe tiles on the left, the picked recipe on the right ---------- */
 #craftList.cfRoot{display:flex;flex-direction:column;gap:8px;overflow:hidden}
@@ -1350,4 +1340,25 @@ body.bigTools .cfTile img{width:56px;height:56px}
   .cfCraft{min-height:38px;font-size:15px !important}
   .cfWhy{display:none}
 }
-.wiiBox .admRow button{padding:8px 12px;font-size:13px}
+
+/* ---------- generic controller: button icons and the set-up banner ---------- */
+.padIc{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:30px;height:30px;line-height:0}
+.padIc svg{display:block;height:30px;width:auto;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+.padIc.wide svg{height:28px}
+.padIc.text{font:700 13px var(--font-title);line-height:1;padding:0 6px;border-radius:12px;background:linear-gradient(180deg,#f6e7bb,#d9b970);color:var(--ink);border:2px solid var(--deep)}
+.padHint{gap:6px}
+body.bigTools .padIc svg{height:36px}
+#padSetup{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:200;width:min(560px,92vw);padding:10px 12px;border:3px solid var(--deep);border-radius:6px;color:var(--parch);
+  background:linear-gradient(180deg,rgba(70,49,31,.97),rgba(47,32,20,.97));box-shadow:inset 0 0 0 2px var(--gold),0 5px 0 rgba(0,0,0,.45)}
+#padSetup[hidden]{display:none}
+#padSetup .psRow{display:flex;align-items:center;gap:12px}
+#padSetup .psIcon .padIc{min-width:56px;height:56px}
+#padSetup .psIcon svg{height:56px}
+#padSetup .psTxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#padSetup .psTxt b{font:700 16px var(--font-title);color:var(--brass)}
+#padSetup .psTxt small{font-size:12px;opacity:.8}
+#padSetup .psBtns{display:flex;gap:6px;flex:none}
+#padSetup .psBtns button{padding:8px 12px;border:2px solid var(--deep);border-radius:6px;background:var(--gold);color:var(--ink);font:700 13px var(--font-title);box-shadow:inset 0 2px 0 #f6d98c,inset 0 -3px 0 #98691f}
+#padSetup .psLive{margin-top:6px;font:12px monospace;opacity:.85;min-height:15px}
+.padGuess{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-bottom:8px;padding:8px;border:2px dashed var(--brass);border-radius:6px;font-size:13px}
+.ctlHelpRow .padIc{margin-right:8px;vertical-align:middle}

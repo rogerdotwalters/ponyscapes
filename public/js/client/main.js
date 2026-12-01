@@ -89,8 +89,8 @@ function launch(choice, query) {
     const appleButton = new AppleButton({ root: $('btnApple'), game, bus });
     const layout = new UiLayout({ dom: collectLayoutDom(game), touchControls: touch });
     bus.on('touchUiShown', () => layout.update());
-    layout.bigTools = () => WiiRemote.wantsBigTools(pad.isWii);                                     // a Wii Remote in use: the big tool bar (Menu > Options > Controller)
-    bus.on('padFamily', () => layout.update()); WiiRemote.onSettings = () => layout.update();
+    layout.bigTools = () => PadMapping.wantsBigTools(pad.connected && pad.active);                                     // a Wii Remote in use: the big tool bar (Menu > Options > Controller)
+    bus.on('padActive', () => layout.update()); PadMapping.onSettings = () => layout.update();
     const toolWheel = new ToolWheelUI({ game, pad, bus });
 
     /* view */
@@ -118,7 +118,8 @@ function launch(choice, query) {
     const gardenUI = new GardenUI({ panel: $('gardenPanel'), canvas: $('gardenCanvas'), seedList: $('gardenSeedList'), toolBar: $('gardenTools'), pouchHost: $('gardenPouches'), title: $('gardenTitle'), hint: $('gardenHint'), closeButton: $('gardenClose'), game, requestOpen: () => panels.open('garden') });
     const craftingUI = new CraftingUI({ panel: $('craftPanel'), list: $('craftList'), closeButton: $('craftClose'), game });
     const settingsUI = new SettingsUI({ panel: $('settingsPanel'), list: $('settingsList'), closeButton: $('settingsClose'), game });
-    const controlsUI = new ControlsUI({ panel: $('controlsPanel'), tabs: $('controlsTabs'), body: $('controlsBody'), closeButton: $('controlsClose'), pad, hooks: { isHost: () => game.isHost, openDev: () => panels.open('settings'), debug: () => debug, game } });
+    const padSetup = new PadSetupUI({ pad, bus });
+    const controlsUI = new ControlsUI({ panel: $('controlsPanel'), tabs: $('controlsTabs'), body: $('controlsBody'), closeButton: $('controlsClose'), pad, hooks: { isHost: () => game.isHost, openDev: () => panels.open('settings'), debug: () => debug, game, padSetup: () => padSetup.start() } });
     const panels = new PanelGroup();
     const gearUI = new WardrobeUI({ panel: $('gearPanel'), body: $('gearBody'), closeButton: $('gearClose'), game });
     const journalUI = new JournalUI({ panel: $('journalPanel'), tabs: $('journalTabs'), body: $('journalBody'), closeButton: $('journalClose'), game });
@@ -283,7 +284,7 @@ function launch(choice, query) {
         healthBar.config.max = game.local.maxHp; journalUI.tick(frameMs); mapUI.tick(frameMs); gearUI.tick(frameMs); if (sessionUI) sessionUI.tick(frameMs);
         const anyPanel = panels.anyOpen(); if (anyPanel === backdrop.hidden) backdrop.hidden = !anyPanel;                      // Constitution raises maximum health
         healthBar.update(game.local.down > 0 ? game.local.downHp : game.local.hp); hungerBar.update(game.local.hunger, game.local.hungerMode); thirstBar.update(game.local.thirst, game.local.thirstMode); energyBar.update(game.local.energy === undefined ? CONFIG.sim.energy.max : game.local.energy, game.local.asleep ? 'resting' : 'normal'); clockUI.update(game.hour()); seasonUI.update(Seasons.at(game.clockTick), game.weather); sleepUI.update(); downedUI.update(); roundupUI.update(); appleButton.update();
-        toolWheel.update(); craftingUI.tick(frameMs); townUI.tick(frameMs); dialogueUI.tick(frameMs); puzzleUI.tick(frameMs); shopUI.tick(frameMs); posterUI.tick(); showAbilities();
+        toolWheel.update(); padSetup.update(); craftingUI.tick(frameMs); townUI.tick(frameMs); dialogueUI.tick(frameMs); puzzleUI.tick(frameMs); shopUI.tick(frameMs); posterUI.tick(); showAbilities();
         const heldNow = game.heldItemId(), heldTool = ItemDB.getTool(heldNow), armed = !!heldTool && WEAPON_KINDS.includes(heldTool.kind);       // the action button is the tool button: the picture of what is in hand, and what it does (Chop, Cast, Attack, Till, Lasso...)
         if (heldNow !== attackShown) { attackShown = heldNow; $('btnAct').innerHTML = (heldNow ? `<span class="toolIcon" style="background-image:url(${ItemIcons.url(heldNow)})"></span>` : '') + `<span>${toolVerb(heldNow)}</span>`; $('btnAct').classList.toggle('attack', armed); $('btnAct').title = heldNow && ItemDefs[heldNow] ? ItemDefs[heldNow].name : 'Nothing in hand'; }
         const showRotate = !!game.buildTarget;                       // context buttons only show when they do something

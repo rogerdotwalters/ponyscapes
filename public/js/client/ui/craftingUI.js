@@ -4,7 +4,7 @@
  *          can make it now, marked when only the station is missing, dimmed when ingredients or tools are. Ready ones come first.
  *   RIGHT  the recipe picked: a big picture of what it makes, every ingredient with a have / need bar (your pack plus the stockpiles linked to the
  *          table), the tools you must carry, the station to stand by, how many to make (1, +, -, Max) and one big Craft button.
- * Everything is a big button, so it works as well with a controller's D-pad (or a Wii Remote's pointer) as with a mouse or a finger.
+ * Everything is a big button, so it works as well with a controller's D-pad  as with a mouse or a finger.
  * The server re-checks everything: crafting n at once is n ordinary craft commands. */
 const CRAFT_TABS = [['all', 'All'], ['ready', 'Ready'], ['tools', 'Tools'], ['build', 'Building'], ['cook', 'Cooking'], ['wear', 'Wear'], ['materials', 'Materials']];
 const CRAFT_MAX_BATCH = 20;

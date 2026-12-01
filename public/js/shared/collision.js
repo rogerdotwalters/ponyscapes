@@ -5,7 +5,7 @@
  * Dead (felled) trees do not collide. */
 const isSolid = (map, tx, ty) => map.isSolid(tx, ty);
 const navBlocked = (map, tx, ty) => map.navBlocked(tx, ty);
-const slabsAt = (map, tx, ty) => map.slabs[tileKey(tx, ty)];     // [[x0, y0, x1, y1], ...] | undefined
+const slabsAt = (map, tx, ty) => (map.hasSlabs ? map.slabs[tileKey(tx, ty)] : undefined);     // [[x0, y0, x1, y1], ...] | undefined
 
 /** If the circle (p, r) overlaps the box, pushes p out, adds the push to `push`, returns true. */
 function pushOutOfBox(p, r, x0, y0, x1, y1, push) {

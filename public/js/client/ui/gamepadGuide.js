@@ -58,7 +58,10 @@ class GamepadIntro {
   }
   get isOpen() { return !this.panel.hidden; }
   open() {
-    this.panel.querySelector('.padIntroBody').innerHTML = this.pad.isWii ? wiiGuideHtml() : padGuideSvg(this.pad);
+    const guess = PadMapping.isGuess(this.pad.raw);                                     // a pad the browser does not know: offer the set-up first
+    this.panel.querySelector('.padIntroBody').innerHTML = (guess ? '<div class="padGuess">This controller is not one the browser knows, so some buttons may not do what the picture says. <button class="craftBtn" data-setup="1" tabindex="-1">Set up this controller</button></div>' : '') + padGuideSvg(this.pad);
+    const go = this.panel.querySelector('[data-setup]');
+    if (go) go.addEventListener('click', () => { this.close(); PadMapping.startLearning(this.pad.raw, () => {}); });
     this.panel.querySelector('.padIntroGo button').textContent = `Got it (${this.pad.label('A')})`;
     this.panel.hidden = false;
   }
@@ -68,9 +71,3 @@ class GamepadIntro {
   static markSeen() { try { localStorage.setItem(PAD_INTRO_KEY, '1'); } catch (e) { /* shown again next visit */ } }
 }
 
-/** A Wii Remote has no picture of its own here: a table of what every button (and the shift combos) does, for the grip in use. */
-function wiiGuideHtml() {
-  const g = WiiRemote.grip();
-  return `<div class="wiiGuide"><div class="wiiGrip">Wii Remote · ${padGuideEscape(g.name)}</div>` +
-    WiiRemote.layoutRows().map(([b, t]) => `<div class="wiiRow"><kbd class="padBtn stick">${padGuideEscape(b)}</kbd><span>${padGuideEscape(t)}</span></div>`).join('') + '</div>';
-}
