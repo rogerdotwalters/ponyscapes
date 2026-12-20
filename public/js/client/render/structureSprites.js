@@ -278,6 +278,8 @@ const StructureSprites = (() => {
    *  Their tiles are drawn as slices, one per front tile, exactly like a house. ---- */
   const FARM_LOOKS = {
     stable: { wall: '#d9c18c', roof: '#8a3f2f', trim: '#4a3322', stone: '#8d8a83', glass: '#aab7e4', infill: 'planks', chimney: false, dormer: false, props: ['hay', 'barrels', 'lantern'] },
+    pony_cottage: { wall: '#f3e6c4', roof: '#4f7fb8', trim: '#6a4a2e', stone: '#9a958c', glass: '#bfe3f2', infill: 'plaster', chimney: true, dormer: false, props: ['flowers', 'barrels', 'lantern'] },
+    family_house: { wall: '#f2c6d6', roof: '#7a4fa0', trim: '#5a3a2a', stone: '#9a958c', glass: '#bfe3f2', infill: 'plaster', chimney: true, dormer: true, props: ['flowers', 'crates', 'flowers', 'lantern'] },
     barn:   { wall: '#b4382c', roof: '#5d4c47', trim: '#efe3cc', stone: '#8d8a83', glass: '#aab7e4', infill: 'planks', chimney: false, dormer: true, props: ['hay', 'crates', 'hay', 'lantern'] }
   };
   const farmSites = new Map();                                                                     // 'type@tx,ty' -> the house-like description PixelBuildings paints from
@@ -300,10 +302,21 @@ const StructureSprites = (() => {
     if (tx === site.doorX && ty === site.y1) {                                                      // the picture on the hanging sign by the door
       const sg = PixelBuildings.signAt(site), ctx = g.ctx;
       ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#2a1c10';
-      ctx.fillText(a.type === 'barn' ? '\u{1F33E}' : '\u{1F40E}', sg.x + 5 * PixelBuildings.ART, sg.y + 8 * PixelBuildings.ART);
+      ctx.fillText(a.type === 'barn' ? '\u{1F33E}' : StructureDefs[a.type].beds ? '\u{1F3E0}' : '\u{1F40E}', sg.x + 5 * PixelBuildings.ART, sg.y + 8 * PixelBuildings.ART);
     }
   }
 
+  /** A Friendship Banner: a tall pole with a pennant in the town's colours, waving. */
+  function drawBanner(g, tx, ty) {
+    const ctx = g.ctx, [cx, cy] = tileCentre(tx, ty), t = Date.now() / 400, top = cy - 58;
+    g.ellipse(cx, cy + 2, 10, 4, 'rgba(0,0,0,.25)');
+    ctx.fillStyle = '#6a4a2e'; ctx.fillRect(cx - 1.5, top, 3, 60); ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.arc(cx, top, 3, 0, Math.PI * 2); ctx.fill();
+    const wave = k => Math.sin(t + k) * 2.5;
+    for (const [i, c] of [[0, '#e8388f'], [1, '#f2c230'], [2, '#3a8af2'], [3, '#9a4ae0']]) {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(cx + 1.5, top + 4 + i * 5); ctx.lineTo(cx + 26, top + 4 + i * 5 + wave(i)); ctx.lineTo(cx + 26, top + 9 + i * 5 + wave(i + 0.5)); ctx.lineTo(cx + 1.5, top + 9 + i * 5); ctx.fill();
+    }
+    ctx.fillStyle = '#fff'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('\u2665', cx + 15, top + 15 + wave(1.5));
+  }
   /** A ring of stones, crossed logs and a flickering flame. */
   function drawCampfire(g, tx, ty) {
     const ctx = g.ctx, [cx, cy] = tileCentre(tx, ty), t = Date.now() / 120, flick = Math.sin(t) * 2 + Math.sin(t * 1.7) * 1.5;
@@ -331,6 +344,7 @@ const StructureSprites = (() => {
   function drawStation(g, type, tx, ty, info = null) {
     const img = SpriteRegistry.itemImage(StructureDefs[type] && StructureDefs[type].refundItemId, 'placed');
     if (img) { const [cx, cy] = tileCentre(tx, ty), w = TILE_HALF_W * 2, h = w * img.naturalHeight / img.naturalWidth; g.ctx.drawImage(img, cx - w / 2, cy + TILE_HALF_H - h, w, h); return; }
+    if (type === 'friendship_banner') { drawBanner(g, tx, ty); return; }
     if (StructureDefs[type] && StructureDefs[type].stockpile) drawStockpile(g, type, tx, ty, info ? info.fill : 0, info ? info.level : 1);
     else if (type === 'crafting_table') drawCraftingTable(g, tx, ty);
     else if (type === 'campfire') drawCampfire(g, tx, ty);

@@ -1,0 +1,159 @@
+'use strict';
+/* SHARED - towns and homes (see docs/PONY_TOWNS_DESIGN.md, section 3).
+ *
+ *   TOWNS     map.towns[id] = { id, name, x, y, r, founder }. The starting village is 'meadows'; a Friendship Banner founds another one round it
+ *             (not within FOUND_GAP tiles of a town already there). A town's homes are the Pony Cottages and Family Houses inside its radius.
+ *   RESIDENTS one of your ponies can live in a town: a.town = { id, house } (house: the tile key of its home, or '' when it camps without a bed).
+ *             It sleeps in its home at night (it goes inside and is not drawn), and by day it potters about its home or does its job.
+ *             A pony that camps works more slowly (CAMP_SLOW).
+ *   TIERS     by how many ponies live there: Camp, Hamlet (4), Village (10), Town (20), Kingdom (40). Some buildings need a tier (StructureDefs .tier).
+ *   MOOD      happiness 0-100: beds for everyone, food in the town's Granary, a few homes. Shown in the Town window.
+ * The server keeps map.townInfo, a summary the clients are sent with the stockpiles (stockRev), and saves map.towns with them. */
+const TOWN_RADIUS = 30, FOUND_GAP = 40, CAMP_SLOW = 1.4;
+const TownTiers = Object.freeze([
+  Object.freeze({ name: 'Camp', residents: 0 }), Object.freeze({ name: 'Hamlet', residents: 4 }), Object.freeze({ name: 'Village', residents: 10 }),
+  Object.freeze({ name: 'Town', residents: 20 }), Object.freeze({ name: 'Kingdom', residents: 40 })
+]);
+const TOWN_NAMES = ['Clover Hollow', 'Bramble Brook', 'Sugarleaf', 'Daisy Dell', 'Willowmere', 'Thistledown', 'Honeyfield', 'Starfall Glen', 'Maple Rise', 'Bluebell Crossing', 'Cinnamon Vale', 'Hazelwick'];
+
+const Towns = {
+  isHome: type => !!(type && StructureDefs[type] && StructureDefs[type].beds),
+  tierOf(residents) { let t = 0; TownTiers.forEach((d, i) => { if (residents >= d.residents) t = i; }); return t; },
+  /** The town whose land (x, y) is on, or null: the nearest centre within its radius. */
+  at(map, x, y) {
+    let best = null, bestD = Infinity;
+    for (const t of Object.values(map.towns || {})) { const d = Math.hypot(t.x - x, t.y - y); if (d <= t.r && d < bestD) { best = t; bestD = d; } }
+    return best;
+  },
+  /** Every home of a town: [{ key, type, tx, ty, w, h, beds, doorX, doorY }]. */
+  homesOf(map, town) {
+    const out = [];
+    for (const key of Object.keys(map.built)) {
+      const c = map.built[key].c, def = c && StructureDefs[c];
+      if (!def || !def.beds) continue;
+      const tx = keyTileX(key), ty = keyTileY(key), [w, h] = def.size;
+      if (Math.hypot(tx + w / 2 - town.x, ty + h / 2 - town.y) > town.r) continue;
+      out.push({ key: String(key), type: c, tx, ty, w, h, beds: def.beds, doorX: tx + (def.door || 1) + 0.5, doorY: ty + h + 0.6 });
+    }
+    return out;
+  },
+  /** A home by its key: { key, type, tx, ty, ..., doorX, doorY } or null. */
+  home(map, key) {
+    const t = key && map.built[key], c = t && t.c, def = c && StructureDefs[c];
+    if (!def || !def.beds) return null;
+    const tx = keyTileX(+key), ty = keyTileY(+key), [w, h] = def.size;
+    return { key: String(key), type: c, tx, ty, w, h, beds: def.beds, doorX: tx + (def.door || 1) + 0.5, doorY: ty + h + 0.6 };
+  },
+  /** A saved town, cleaned (or null). */
+  sanitize(id, q) {
+    if (!q || typeof q !== 'object' || !/^[a-z0-9_]{1,24}$/.test(id) || !Number.isFinite(q.x) || !Number.isFinite(q.y)) return null;
+    const name = typeof q.name === 'string' ? q.name.replace(/[^\w '\-]/g, '').slice(0, 32) : '';
+    return { id, name: name || 'Town', x: q.x, y: q.y, r: Number.isFinite(q.r) ? Math.max(10, Math.min(60, q.r)) : TOWN_RADIUS, founder: typeof q.founder === 'string' ? q.founder.slice(0, 32) : null };
+  }
+};
+
+Object.assign(GameServer.prototype, {
+  /** The starting village is always a town. */
+  _ensureTowns() {
+    const map = this.map;
+    if (!map.towns) map.towns = {};
+    if (!map.towns.meadows) { const A = Village.area; map.towns.meadows = { id: 'meadows', name: 'Meadowbrook', x: (A.x0 + A.x1) / 2, y: (A.y0 + A.y1) / 2, r: 40, founder: null }; }
+    return map.towns;
+  },
+  /** Something was built (from the bag or a project): a banner founds a town. */
+  _townOnBuilt(type, tx, ty, by) {
+    if (!StructureDefs[type] || !StructureDefs[type].founds) { if (Towns.isHome(type)) this._townsChanged(); return; }
+    const towns = this._ensureTowns(), x = tx + 0.5, y = ty + 0.5;
+    const near = Object.values(towns).find(t => Math.hypot(t.x - x, t.y - y) < FOUND_GAP);
+    if (near) { if (by) this._notice(by, `Too close to ${near.name}: a new town needs ${FOUND_GAP} tiles of its own`); this._townsChanged(); return; }
+    const used = new Set(Object.values(towns).map(t => t.name)), name = TOWN_NAMES.find(n => !used.has(n)) || 'New Town ' + Object.keys(towns).length;
+    const id = 't' + tx + '_' + ty;
+    towns[id.replace(/-/g, 'm')] = { id: id.replace(/-/g, 'm'), name, x, y, r: TOWN_RADIUS, founder: by ? (this.players[by] && this.players[by].name) || null : null };
+    for (const h of this.humanIds()) this._notice(h, `${name} was founded! Build Pony Cottages there and move ponies in (Town window)`);
+    this._townsChanged();
+  },
+  /** Recompute the summary the clients see (and save the change with the stockpiles). */
+  _townsChanged() { this.townsDirty = true; this.stockRev++; },
+  _townSummary() {
+    const map = this.map, towns = this._ensureTowns(), out = {};
+    const residents = {};
+    for (const a of Object.values(this.animals.animals)) if (a.town && a.owner) (residents[a.town.id] = residents[a.town.id] || []).push(a);
+    for (const t of Object.values(towns)) {
+      const homes = Towns.homesOf(map, t), list = residents[t.id] || [];
+      const inHome = {}; for (const a of list) if (a.town.house) (inHome[a.town.house] = inHome[a.town.house] || []).push(a.id);
+      const beds = homes.reduce((n, h) => n + h.beds, 0), bedded = list.filter(a => a.town.house).length;
+      const granary = Stockpiles.keysNear(map, t.x, t.y, t.r).filter(k => Stockpiles.resourceAt(map, k) === 'produce');
+      const food = granary.reduce((n, k) => n + Object.entries(map.stockpiles[k].items).filter(([i]) => !ItemDefs[i].seed).reduce((m, [, c]) => m + c, 0), 0);
+      const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + (food > 0 ? 15 : granary.length ? 0 : -10) + Math.min(10, homes.length * 2))));
+      const tier = Towns.tierOf(list.length), next = TownTiers[tier + 1];
+      out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
+        homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [] })) };
+    }
+    return out;
+  },
+  /** Called every tick: the summary is rebuilt when something changed (and every few seconds, for the Granary's food). */
+  _townTick() {
+    if (this.tick % secondsToTicks(5) === 0) { this.townsDirty = true; this._townCheckHomes(); this._townSleepers(); }
+    if (!this.map.townInfo) this.townsDirty = true;
+    if (!this.townsDirty) return;
+    this.townsDirty = false;
+    const info = this._townSummary(), json = JSON.stringify(info);
+    if (json !== this._townJson) { this._townJson = json; this.map.townInfo = info; this.stockRev++; }
+  },
+
+  /** Move one of your ponies into a town (and a home there), or out of it: { animal, town ('' leaves), house ('' = any free bed, '-' = camp) }. */
+  _townJoin(id, cmd) {
+    const a = cmd && typeof cmd.animal === 'string' ? this.animals.animals[cmd.animal] : null;
+    if (!a || a.owner !== id || !AnimalDefs[a.type].pony || a.captor || a.trial) return;
+    const name = Stable.nameOf(a), towns = this._ensureTowns();
+    if (!cmd.town) { if (a.town) { delete a.town; delete a.inside; this._notice(id, `${name} left town`); } this._townsChanged(); this._petsMemo = null; return; }
+    const town = towns[cmd.town];
+    if (!town) return;
+    if (a.main) { this._notice(id, `${name} is your main pony and goes where you go`); return; }
+    if (a.stall) { this._notice(id, `${name} is in the stable: take it out first`); return; }
+    const homes = Towns.homesOf(this.map, town), used = {};
+    for (const b of Object.values(this.animals.animals)) if (b !== a && b.town && b.town.house) used[b.town.house] = (used[b.town.house] || 0) + 1;
+    let house = '';
+    if (cmd.house && cmd.house !== '-') { const h = homes.find(q => q.key === String(cmd.house)); if (!h) return; if ((used[h.key] || 0) >= h.beds) { this._notice(id, 'That home is full'); return; } house = h.key; }
+    else if (cmd.house !== '-') { const h = homes.find(q => (used[q.key] || 0) < q.beds); if (h) house = h.key; }
+    a.town = { id: town.id, house };
+    a.follow = false; a.stay = false; a.leashed = false; a.roam = false; delete a.inside;
+    const h = house && Towns.home(this.map, house);
+    if (h) a.home = { x: h.doorX, y: h.doorY };
+    else if (!a.work) a.home = { x: town.x, y: town.y };
+    if (!a.work && Math.hypot(a.x - a.home.x, a.y - a.home.y) > 60) { a.x = a.home.x; a.y = a.home.y; a.vx = a.vy = 0; }      // (moved to a far town: it travels there)
+    this._notice(id, `${name} lives in ${town.name} now` + (h ? ` (${StructureDefs[h.type].name})` : ': it has no bed yet and camps (build a Pony Cottage)'));
+    this._townsChanged(); this._petsMemo = null;
+  },
+  /** Town ponies nobody can see and with no job: in bed at night, out of the door in the morning. */
+  _townSleepers() {
+    const night = this._workNight();
+    for (const a of Object.values(this.animals.animals)) {
+      if (!a.town || a.work || !a.owner || this.tick - (a.town.seen || 0) < secondsToTicks(3)) continue;
+      const h = a.town.house && Towns.home(this.map, a.town.house);
+      if (night && h && !a.inside) { a.inside = h.key; a.x = h.doorX; a.y = h.doorY; }
+      else if (!night && a.inside) { delete a.inside; if (h) { a.x = h.doorX; a.y = h.doorY; } }
+    }
+  },
+  /** A resident's home is gone (taken down): it camps until it gets another. */
+  _townCheckHomes() {
+    for (const a of Object.values(this.animals.animals)) if (a.town && a.town.house && !Towns.home(this.map, a.town.house)) { a.town.house = ''; delete a.inside; this.townsDirty = true; }
+  },
+
+  /** A town pony that a player can see (AnimalSystem._thinkPet): bed at night, its job (or a potter round home) by day. Returns true when it did something. */
+  _townThink(a, def, dt) {
+    a.town.seen = this.tick;
+    const night = this._workNight(), h = a.town.house && Towns.home(this.map, a.town.house);
+    if (a.inside) {
+      if (night && h) { a.state = 'idle'; a.vx = a.vy = 0; return true; }
+      delete a.inside; if (h) { a.x = h.doorX; a.y = h.doorY; } a.vx = a.vy = 0; a.state = 'idle';
+    }
+    if (night && h) {                                                                    // bedtime: home, and in through the door
+      if (a.work) { this._workRelease(a); this._workSay(a, 'Going home to bed'); }
+      const got = this._workWalk(a, def, h.doorX, h.doorY, 0.4, dt);
+      if (got !== false) { a.inside = h.key; a.state = 'idle'; this.animals._steerAlong(a, 0, 0, 0); if (a.work) this._workSay(a, 'Asleep at home'); }
+      return true;
+    }
+    return false;
+  }
+});

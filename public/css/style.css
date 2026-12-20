@@ -446,7 +446,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text;touch-action:man
 .ttabs small{display:inline-block;min-width:14px;padding:0 4px;border-radius:7px;background:#c8553d;color:#fff;font-size:10px}
 .tstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .tstat{display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:9px;background:rgba(10,18,28,.55);border:1px solid rgba(227,194,122,.2)}
-.tstat b{font:700 17px Georgia,serif;color:#ffe08a}.tstat small{font-size:10px;color:#c9bb98}.tbig{font-size:18px}
+.tstat b{font:700 17px Georgia,serif;color:#ffe08a}.tstat small{font-size:10px;color:#c9bb98}.tface{font-size:17px;line-height:20px}
 .tprow{display:grid;grid-template-columns:24px 1fr 1.2fr;gap:6px;align-items:center;font-size:12px}.tprow img{width:22px;height:22px}
 .ttips{margin:2px 0 0 16px;padding:0;font-size:12px}.ttips li{margin-bottom:3px}
 .thelp{margin:6px 0}
@@ -1394,3 +1394,5 @@ body.bigTools .padIc svg{height:36px}
 .lobbyCard .swatches button.on{border-color:#fff;box-shadow:inset -3px -3px 0 rgba(0,0,0,.28),inset 3px 3px 0 rgba(255,255,255,.22),0 0 0 2px #e3c27a}
 .lobbyCard .swatches button.none{background:repeating-linear-gradient(45deg,#2a3342 0 4px,#45506a 4px 8px)}
 .lobbyCard .markChips button canvas{background:#f4e6c1;border-radius:3px}
+.thome{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;margin:2px 0 5px}.thome select{max-width:55%;font:12px Georgia,serif;background:#1a2636;color:#f4e6c1;border:1px solid rgba(227,194,122,.5);border-radius:6px;padding:2px}
+.thomerow{display:flex;gap:6px;align-items:center;font-size:12px;margin-top:5px}.thomerow img{width:28px;height:28px}.tcamp{color:#ffb38a;margin:4px 0}

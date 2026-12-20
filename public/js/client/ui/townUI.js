@@ -1,11 +1,12 @@
 'use strict';
 /* CLIENT - the Town window (T), in four tabs:
  *   Overview  what the town has at a glance: workers by job, projects under way, what is stored, and what to do next
+ *   Towns     every town: its tier, residents and beds, happiness, and each home with who lives there (townSystem.js)
  *   Ponies    every pony of yours with its job (Woodcutter / Gatherer / Farmer / Builder / none) and what it is doing right now
  *   Build     building projects: plan one near you, see what it still needs, hand over what you carry, call it off
  *   Storage   what you can carry, every stockpile (take things out when you stand at it), upgradable buildings
  * The server decides everything (workSystem.js, stockpiles.js); this only shows it and sends what you click. */
-const TOWN_TABS = [['overview', 'Overview'], ['ponies', 'Ponies'], ['build', 'Build'], ['storage', 'Storage']];
+const TOWN_TABS = [['overview', 'Overview'], ['towns', 'Towns'], ['ponies', 'Ponies'], ['build', 'Build'], ['storage', 'Storage']];
 class TownUI {
   constructor({ panel, body, closeButton, game }) {
     this.panel = panel; this.body = body; this.game = game; this.since = 0; this.signature = ''; this.tab = 'overview';
@@ -21,6 +22,11 @@ class TownUI {
       else if (d.act === 'plan') this._plan(d.type);
       else if (d.act === 'deliver') g.townCmd('townDeliver', { key: d.key });
       else if (d.act === 'cancel') g.townCmd('townCancel', { key: d.key });
+    });
+    body.addEventListener('change', e => {                                                     // a pony's home picker
+      const sel = e.target.closest('select[data-home]'); if (!sel) return;
+      const [town, house] = sel.value === 'none' ? ['', ''] : sel.value.split('|');
+      this.game.townCmd('townJoin', { animal: sel.dataset.home, town, house: house || '' });
     });
     for (const ev of ['stockpilesChanged', 'inventoryChanged', 'builtChanged', 'petsChanged']) game.events.on(ev, () => this.isOpen && this._refreshSoon());
   }
@@ -47,10 +53,11 @@ class TownUI {
     const buildings = Buildings.list(map, me).map(b => Object.assign(b, { afford: b.next ? Buildings.afford(map, b.key, g.inventory, b.next.cost) : [] }));
     const usage = Carry.usage(g.inventory, me.carryStacks);
     const ponies = g.pets.filter(p => !p.gentling && AnimalDefs[p.type] && AnimalDefs[p.type].pony)
-      .map(p => ({ id: p.id, name: p.look ? PonyLook.describe(p.look).name : AnimalDefs[p.type].name, job: p.job || '', st: p.jobSt || '', main: !!p.main, stalled: !!p.stalled, follow: !!p.follow, stay: !!p.stay, dist: Math.round(Math.hypot(p.x - me.x, p.y - me.y)) }));
+      .map(p => ({ id: p.id, name: p.look ? PonyLook.describe(p.look).name : AnimalDefs[p.type].name, job: p.job || '', st: p.jobSt || '', main: !!p.main, stalled: !!p.stalled, follow: !!p.follow, stay: !!p.stay, town: p.town || '', house: p.house || '', inside: !!p.inside, dist: Math.round(Math.hypot(p.x - me.x, p.y - me.y)) }));
     const projects = Projects.list(map, me).map(p => Object.assign(p, { progress: Math.round(p.progress * 100) / 100, carry: Object.keys(p.missing).some(i => g.inventory.count(i) > 0) }));
     const types = Projects.types().map(t => ({ type: t, name: StructureDefs[t].name, need: Projects.needOf(t) }));
-    return { tab: this.tab, piles, buildings, usage, ponies, projects, types, con: Skills._a(me.lv, 'constitution'), companions: me.companions | 0, carryBuff: (me.buffs && me.buffs.carry) | 0 };
+    const here = Towns.at(map, me.x, me.y), towns = Object.values(map.townInfo || {}).map(t => Object.assign({}, t, { dist: Math.round(Math.hypot(t.x - me.x, t.y - me.y)), here: !!here && here.id === t.id })).sort((a, b) => a.dist - b.dist);
+    return { tab: this.tab, towns, piles, buildings, usage, ponies, projects, types, con: Skills._a(me.lv, 'constitution'), companions: me.companions | 0, carryBuff: (me.buffs && me.buffs.carry) | 0 };
   }
   _sig(model) { return JSON.stringify(model, (k, v) => (k === 'dist' ? Math.round(v) : v)); }
   _refreshSoon() { const model = this._model(), sig = this._sig(model); if (sig !== this.signature) this.refresh(model, sig); }
@@ -58,7 +65,7 @@ class TownUI {
   refresh(model = this._model(), sig = null) {
     this.signature = sig || this._sig(model);
     const tabs = '<div class="ttabs">' + TOWN_TABS.map(([id, label]) => `<button data-act="tab" data-tab="${id}" class="${id === this.tab ? 'on' : ''}">${label}${id === 'ponies' && model.ponies.some(p => p.job) ? ` <small>${model.ponies.filter(p => p.job).length}</small>` : ''}${id === 'build' && model.projects.length ? ` <small>${model.projects.length}</small>` : ''}</button>`).join('') + '</div>';
-    const pane = { overview: () => this._overview(model), ponies: () => this._ponies(model), build: () => this._build(model), storage: () => this._storage(model) }[this.tab]();
+    const pane = { towns: () => this._towns(model), overview: () => this._overview(model), ponies: () => this._ponies(model), build: () => this._build(model), storage: () => this._storage(model) }[this.tab]();
     const keep = this.body.scrollTop;
     this.body.innerHTML = tabs + '<div class="tpane">' + pane + '</div>';
     this.body.scrollTop = keep;
@@ -71,7 +78,7 @@ class TownUI {
 
   _overview(m) {
     const byJob = {}; for (const p of m.ponies) if (p.job) byJob[p.job] = (byJob[p.job] || 0) + 1;
-    const jobs = Object.values(WorkJobs).map(j => `<div class="tstat"><span class="tbig">${j.icon}</span><b>${byJob[j.id] || 0}</b><small>${j.name}s</small></div>`).join('');
+    const jobs = Object.values(WorkJobs).map(j => `<div class="tstat"><span class="tface">${j.icon}</span><b>${byJob[j.id] || 0}</b><small>${j.name}s</small></div>`).join('');
     const stored = {}; for (const p of m.piles) stored[p.resource] = (stored[p.resource] || 0) + p.total;
     const store = Object.entries(ResourceTypes).map(([r, def]) => `<div class="tstat"><b>${stored[r] || 0}</b><small>${def.name}</small></div>`).join('');
     const idle = m.ponies.filter(p => !p.job && !p.main && !p.stalled).length;
@@ -87,6 +94,30 @@ class TownUI {
       (tips.length ? `<div class="ttitle">Next steps</div><ul class="ttips">${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : '') +
       '<div class="tsub thelp">A worker works round the spot where it got its job, takes what it makes to the stockpiles nearby, and sleeps at night. It keeps working while you are away.</div>';
   }
+  _towns(m) {
+    if (!m.towns.length) return '<div class="tempty">No towns yet.</div>';
+    const names = {}; for (const p of m.ponies) names[p.id] = p.name;
+    const face = h => h >= 75 ? '\u{1F60A}' : h >= 50 ? '\u{1F642}' : h >= 30 ? '\u{1F610}' : '\u{1F61F}';
+    return m.towns.map(t => {
+      const homes = t.homes.map(h => `<div class="thomerow">${this._icon(h.type)}<span><b>${StructureDefs[h.type].name}</b> <span class="tsub">${h.who.length}/${h.beds} beds</span><br><span class="tsub">${h.who.map(id => names[id] || 'a pony').join(', ') || 'Nobody lives here yet'}</span></span></div>`).join('');
+      const camping = t.residents - t.bedded;
+      return `<div class="tcard"><div class="thead"><b>${t.name}</b> <span class="tlv">${t.tierName}</span><span class="tsub">${t.here ? 'You are here' : t.dist + ' tiles away'}</span></div>` +
+        `<div class="tstats"><div class="tstat"><b>${t.residents}</b><small>Ponies</small></div><div class="tstat"><b>${t.beds}</b><small>Beds</small></div><div class="tstat"><b>${t.food}</b><small>Food</small></div><div class="tstat"><span class="tface">${face(t.happy)}</span><small>${t.happy}% happy</small></div></div>` +
+        (t.next ? `<div class="tsub thelp">${t.next.name} at ${t.next.residents} ponies living here${t.next.name === 'Hamlet' ? ': unlocks the Family House' : ''}.</div>` : '') +
+        (camping > 0 ? `<div class="tsub tcamp">${camping} ${camping === 1 ? 'pony has' : 'ponies have'} no bed and ${camping === 1 ? 'camps' : 'camp'} (slower work, less happy): plan a Pony Cottage.</div>` : '') +
+        (homes || '<div class="tsub">No homes yet: plan a Pony Cottage in the Build tab while you stand in town.</div>') + '</div>';
+    }).join('') + '<div class="tsub thelp">Move a pony into a town in the <b>Ponies</b> tab. Ponies sleep in their homes at night. Found a new town with a <b>Friendship Banner</b> (Build tab), at least ' + FOUND_GAP + ' tiles from any other.</div>';
+  }
+  _homePicker(p, m) {
+    const opt = (v, label, on) => `<option value="${v}" ${on ? 'selected' : ''}>${label}</option>`;
+    let html = opt('none', 'No town', !p.town);
+    for (const t of m.towns) {
+      html += `<optgroup label="${t.name}">` + opt(t.id + '|-', 'Camp (no bed)', p.town === t.id && !p.house);
+      for (const h of t.homes) { const mine = p.house === h.key, full = h.who.length >= h.beds && !mine; if (!full) html += opt(t.id + '|' + h.key, `${StructureDefs[h.type].name} (${h.who.length}/${h.beds})`, mine); }
+      html += '</optgroup>';
+    }
+    return `<select data-home="${p.id}" ${p.main || p.stalled ? 'disabled' : ''}>${html}</select>`;
+  }
   _bar(f) { return `<div class="tbar"><i style="width:${Math.round(100 * f)}%"></i><span>${Math.round(100 * f)}%</span></div>`; }
 
   _ponies(m) {
@@ -94,7 +125,10 @@ class TownUI {
     return '<div class="tsub thelp">A job is done round the spot where the pony stands now: walk your pony (or find it) where the work is first.</div>' + m.ponies.map(p => {
       const btn = (job, label, title) => `<button data-act="job" data-animal="${p.id}" data-job="${job}" class="${p.job === job ? 'on' : ''}" title="${title}" ${p.main || p.stalled ? 'disabled' : ''}>${label}</button>`;
       const st = p.main ? 'Your main pony: it goes where you go' : p.stalled ? 'In the stable' : p.job ? WorkJobs[p.job].name + ' · ' + (p.st || '…') : p.follow ? 'Following you' : p.stay ? 'Staying put' : 'Free';
+      const town = p.town && m.towns.find(t => t.id === p.town), home = town && p.house && town.homes.find(h => h.key === p.house);
+      const where = town ? `${town.name} · ${home ? StructureDefs[home.type].name + (p.inside ? ' (asleep inside)' : '') : 'camping'}` : 'No town';
       return `<div class="tcard tpony"><div class="thead"><b>${p.name}</b><span class="tsub">${p.dist} tiles away</span></div><div class="tsub tst">${st}</div>` +
+        `<div class="thome"><span>\u{1F3E0} ${where}</span>${this._homePicker(p, m)}</div>` +
         `<div class="tjobs">${Object.values(WorkJobs).map(j => btn(j.id, j.icon + ' ' + j.name, j.verb)).join('')}${p.job ? btn('', '✕ Stop', 'No job') : ''}</div></div>`;
     }).join('');
   }

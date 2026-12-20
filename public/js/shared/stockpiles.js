@@ -179,8 +179,10 @@ const Stockpiles = {
     map.buildingLevels = Object.assign({}, data.levels || {});
     map.roomStores = Object.assign({}, data.rooms || {});                         // the bins in rooms (homeCrafts.js)
     map.projects = JSON.parse(JSON.stringify(data.projects || {}));               // building projects (workSystem.js)
+    map.towns = JSON.parse(JSON.stringify(data.towns || {}));                     // towns (townSystem.js), and the server's summary of them
+    map.townInfo = data.townInfo || map.townInfo || null;
   },
-  exportState: map => ({ piles: JSON.parse(JSON.stringify(map.stockpiles)), levels: Object.assign({}, map.buildingLevels), rooms: Object.assign({}, map.roomStores || {}), projects: JSON.parse(JSON.stringify(map.projects || {})) })
+  exportState: map => ({ piles: JSON.parse(JSON.stringify(map.stockpiles)), levels: Object.assign({}, map.buildingLevels), rooms: Object.assign({}, map.roomStores || {}), projects: JSON.parse(JSON.stringify(map.projects || {})), towns: JSON.parse(JSON.stringify(map.towns || {})), townInfo: map.townInfo || null })
 };
 
 const Buildings = {

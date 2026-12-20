@@ -51,7 +51,8 @@ class GameServer {
       damagePlayer: (id, amount) => this._damagePlayer(id, amount), getLights: () => this.lightCache, onKilled: (a, def) => this.dungeons.onKilled(a, def) });
     this.animals.onRopeSnapped = (ownerId, animal) => { this._notice(ownerId, 'The rope snapped! The pony bolted'); this.pendingEvents.push({ type: 'letGo', to: ownerId, x: animal.x, y: animal.y }); };
     this.animals.onSettled = (ownerId, animal) => this._settled(ownerId, animal);
-    this.animals.workThink = (a, def, dt) => this._workThink(a, def, dt);                         // ponies with jobs (workSystem.js)                  // (a caught pony's taming bar is full: it becomes a pet)
+    this.animals.workThink = (a, def, dt) => this._workThink(a, def, dt);
+    this.animals.townThink = (a, def, dt) => this._townThink(a, def, dt);                         // town ponies (townSystem.js)                         // ponies with jobs (workSystem.js)                  // (a caught pony's taming bar is full: it becomes a pet)
     this.npcs = new NpcSystem({ map: this.map, rng: this.rng, server: this });                                    // the villagers (placed once the server is fully built, below)
     this.friendship = new FriendshipSystem(this);                                                   // the heart meter, for people and animals alike
     Object.assign(InteractionHandlers, {
@@ -309,7 +310,8 @@ class GameServer {
       case 'ponyJob': this._ponyJob(id, cmd); break;                                                       // a job for one of your ponies (workSystem.js)
       case 'townBuild': this._townBuild(id, cmd); break;                                                   // a building project: lay a blueprint,
       case 'townDeliver': this._townDeliver(id, cmd); break;                                               // hand it what you carry,
-      case 'townCancel': this._townCancel(id, cmd); break;                                                 // call it off                                                       // follow / stay, for one of your ponies (the Pony Book, a tap on the pony)
+      case 'townCancel': this._townCancel(id, cmd); break;                                                 // call it off
+      case 'townJoin': this._townJoin(id, cmd); break;                                                     // a pony moves into a town / a home (townSystem.js)                                                       // follow / stay, for one of your ponies (the Pony Book, a tap on the pony)
       case 'mainPony': this._makeMainPony(id); break;                                                       // riding one of your ponies: it becomes the one that follows you                // the dedicated way off a pony (Z)
       case 'c4Drop': this.connect4.drop(id, cmd.col); break;                                                 // Connect Four (connectFour.js): a coin into a column,
       case 'c4Leave': this.connect4.leave(id); break;                                                         // stand up,
@@ -396,6 +398,7 @@ class GameServer {
     if (slot === 'f') this.floorsRev++; else this.builtRev++;
     this.progress.award(id, 'building', 12);
     this.pendingEvents.push({ type: 'built', tx: cmd.tx, ty: cmd.ty, side: slot, by: id });
+    if (slot === 'c') this._townOnBuilt(placeable.structure, cmd.tx, cmd.ty, id);                // a banner founds a town; a home adds beds (townSystem.js)
   }
 
   /** Host only: set how hunger / thirst behave for a player slot (p1..p4). */
@@ -653,6 +656,7 @@ class GameServer {
     this.tick++;
     this._farmDays();                                                                 // a new day: crops grow (farming.js)
     this._workTick();                                                                 // ponies working where nobody can see them (workSystem.js)
+    this._townTick();                                                                 // the towns' summary for the Town window (townSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)
     if (this.later.length) { const due = this.later.filter(l => l.at <= this.tick); if (due.length) { this.later = this.later.filter(l => l.at > this.tick); due.forEach(l => l.fn()); } }
     this.bots.update();                                                               // (the test bot writes its input first)

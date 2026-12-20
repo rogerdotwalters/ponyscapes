@@ -24,7 +24,12 @@ const StructureDefs = Object.freeze({
   barn:           defineStructure('station', { name: 'Barn', refundItemId: 'barn', size: [5, 4], door: 2 }),                       // a barn the size of the General Store: shelters ponies like a stable, with a larger reach and a better apple discount
   barn_part:      defineStructure('station', { name: 'Barn', refundItemId: 'barn', partOf: 'barn' }),                              // (the other tiles of its footprint: the anchor is the north-west corner)                                              // a big barn: shelters ponies like a stable, with a larger reach and a better apple discount
   stable:         defineStructure('station', { name: 'Pony Shelter', refundItemId: 'stable', size: [3, 2], door: 1 }),                  // a timber stable with stalls, the size of a small home: a wild pony you lead here will take apples and settle
-  stable_part:    defineStructure('station', { name: 'Pony Shelter', refundItemId: 'stable', partOf: 'stable' }),                                          // a roofed stall: a wild pony you lead here will take apples and settle
+  stable_part:    defineStructure('station', { name: 'Pony Shelter', refundItemId: 'stable', partOf: 'stable' }),
+  pony_cottage:      defineStructure('station', { name: 'Pony Cottage', refundItemId: 'pony_cottage', size: [3, 3], door: 1, beds: 2 }),          // a home for two town ponies (townSystem.js)
+  pony_cottage_part: defineStructure('station', { name: 'Pony Cottage', refundItemId: 'pony_cottage', partOf: 'pony_cottage' }),
+  family_house:      defineStructure('station', { name: 'Family House', refundItemId: 'family_house', size: [4, 3], door: 1, beds: 4, tier: 1 }),  // four beds: a town must be a Hamlet first
+  family_house_part: defineStructure('station', { name: 'Family House', refundItemId: 'family_house', partOf: 'family_house' }),
+  friendship_banner: defineStructure('station', { name: 'Friendship Banner', refundItemId: 'friendship_banner', founds: true }),               // founds a town round it                                          // a roofed stall: a wild pony you lead here will take apples and settle
   campfire:       defineStructure('station', { name: 'Campfire', refundItemId: 'campfire', light: true }),
   stockpile_wood:  defineStructure('station', { name: 'Wood Stockpile', refundItemId: 'stockpile_wood', stockpile: 'wood' }),      // town storage: see stockpiles.js
   stockpile_stone: defineStructure('station', { name: 'Stone Stockpile', refundItemId: 'stockpile_stone', stockpile: 'stone' }),
@@ -157,10 +162,12 @@ const BuildSystem = {
     if (slot === 'f') { if (map.floors[key]) return no('Already has a floor'); }
     else if (slot === 'c') {
       if (Object.keys(tile).length) return no('Something is in the way');
+      const site = typeof BuildingSites !== 'undefined' ? (x, y) => BuildingSites.at(x, y) : () => null;    // (never inside one of the village's buildings)
+      if (site(tx, ty)) return no('A building is in the way');
       for (const [fx, fy] of footprintOf(structureId, tx, ty).slice(1)) {                           // the rest of a big building's footprint must be free ground too
         const k2 = tileKey(fx, fy);
         if (isWaterTile(map.tile(fx, fy)) || map.objAt(fx, fy) !== OBJ.NONE || map.propAt(fx, fy) || (map.built[k2] && Object.keys(map.built[k2]).length) || map.floors[k2]
-            || (typeof Groves !== 'undefined' && Groves.at(map, fx, fy))) return no('A ' + def.name.toLowerCase() + ' needs a clear ' + def.size[0] + ' x ' + def.size[1] + ' space');
+            || (typeof Groves !== 'undefined' && Groves.at(map, fx, fy)) || site(fx, fy)) return no('A ' + def.name.toLowerCase() + ' needs a clear ' + def.size[0] + ' x ' + def.size[1] + ' space');
       }
     }
     else if (insert) {

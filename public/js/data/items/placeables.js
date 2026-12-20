@@ -12,6 +12,9 @@ Placeables.registerAll([
   { id: 'crafting_table', name: 'Crafting Table', maxStack: 5 },
   { id: 'stable', name: 'Pony Shelter', maxStack: 3 },
   { id: 'barn', name: 'Barn', maxStack: 2 },
+  { id: 'pony_cottage', name: 'Pony Cottage', maxStack: 2 },              // homes for town ponies (townSystem.js)
+  { id: 'family_house', name: 'Family House', maxStack: 2 },
+  { id: 'friendship_banner', name: 'Friendship Banner', maxStack: 3 },     // founds a town
   { id: 'clay_furnace', name: 'Clay Furnace', maxStack: 5 },
   { id: 'stockpile_wood', name: 'Wood Stockpile', maxStack: 3 },          // town storage (stockpiles.js)
   { id: 'stockpile_stone', name: 'Stone Stockpile', maxStack: 3 },

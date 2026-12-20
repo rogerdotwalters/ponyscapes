@@ -173,6 +173,13 @@ const ItemIcons = (() => {
       ctx.fillStyle = '#d9b64a'; ctx.beginPath(); ctx.ellipse(24, 38, 7, 3.5, 0, 0, Math.PI * 2); ctx.fill();               // hay
       ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(14, 20); ctx.lineTo(14, 40); ctx.moveTo(34, 20); ctx.lineTo(34, 40); ctx.stroke();
     },
+    pony_cottage(ctx) { houseIcon(ctx, '#f3e6c4', '#4f7fb8', 1); },
+    family_house(ctx) { houseIcon(ctx, '#f2c6d6', '#7a4fa0', 2); },
+    friendship_banner(ctx) {
+      ctx.fillStyle = '#6a4a2e'; ctx.fillRect(12, 6, 3, 36); ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.arc(13.5, 6, 3, 0, Math.PI * 2); ctx.fill();
+      ['#e8388f', '#f2c230', '#3a8af2', '#9a4ae0'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(15, 9 + i * 5); ctx.lineTo(40, 11 + i * 5); ctx.lineTo(40, 16 + i * 5); ctx.lineTo(15, 14 + i * 5); ctx.fill(); });
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('\u2665', 28, 22);
+    },
     barn(ctx) {
       ctx.lineJoin = 'round'; ctx.lineWidth = 1.8; ctx.strokeStyle = '#2a170c';
       ctx.fillStyle = '#b4382c'; ctx.fillRect(7, 20, 34, 21); ctx.strokeRect(7, 20, 34, 21);
@@ -491,6 +498,15 @@ const ItemIcons = (() => {
     ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(10, 30); ctx.lineTo(24, 40); ctx.stroke();       // crossguard
     ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(17, 35); ctx.lineTo(9, 43); ctx.stroke();            // grip
     ctx.fillStyle = '#d9b45a'; ctx.beginPath(); ctx.arc(8, 44, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  /** A little house: walls, roof, door and windows (homes for town ponies). */
+  function houseIcon(ctx, wall, roof, windows) {
+    ctx.lineJoin = 'round'; ctx.lineWidth = 1.8; ctx.strokeStyle = '#2a170c';
+    ctx.fillStyle = wall; ctx.fillRect(8, 21, 32, 20); ctx.strokeRect(8, 21, 32, 20);
+    ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(4, 23); ctx.lineTo(24, 6); ctx.lineTo(44, 23); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#6a4a2e'; ctx.fillRect(20, 29, 8, 12); ctx.strokeRect(20, 29, 8, 12);
+    ctx.fillStyle = '#bfe3f2'; for (let i = 0; i < windows; i++) { ctx.fillRect(11, 26 + i * 0, 6, 5); ctx.fillRect(31, 26, 6, 5); }
+    ctx.fillStyle = '#e8388f'; ctx.beginPath(); ctx.arc(24, 16, 2.5, 0, Math.PI * 2); ctx.fill();
   }
   function jugBody(ctx, water) {
     ctx.fillStyle = '#b07a46'; ctx.strokeStyle = '#6b4727'; ctx.lineWidth = 1.8;

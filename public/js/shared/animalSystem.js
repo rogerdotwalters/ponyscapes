@@ -149,6 +149,7 @@ class AnimalSystem {
     if (a.roam) { a.hurt = false; this._wander(a, def, dt); return; }                  // let out to roam the village (stableSystem.js)
     const leaderId = a.owner || a.captor, owner = humans.find(h => h.id === leaderId);
     if (!a.leashed) {
+      if (a.town && this.townThink && !gridOf(a) && this.townThink(a, def, dt)) return;                                          // a town pony: home to bed at night (townSystem.js)
       if (a.work && this.workThink && !gridOf(a)) { this.workThink(a, def, dt); return; }                                       // a pony with a job (workSystem.js)
       if (ponyFollows(a) && owner && !owner.boat) { this._follow(a, def, owner, dt, MAIN_PONY_FOLLOW_DISTANCE); a.home = { x: a.x, y: a.y }; return; }   // your main pony (and any pony told to follow) goes where you go
       if (a.stay) { a.hurt = false; a.state = 'idle'; this._steerAlong(a, 0, 0, 0); return; }                                                 // told to stay: it stands where it is
@@ -483,7 +484,7 @@ class AnimalSystem {
       if (a.owner && tick - a.penTick > 30 && checked < PEN_BUDGET) { a.pen = PenSystem.analyze(this.mapOf(a), a.x, a.y); a.penTick = tick; checked++; }
       const fruit = a.captor ? AnimalLevels.tameFruit(AnimalDefs[a.type], a.level) : null;
       const gentling = a.captor ? { have: a.trust, need: a.applesNeed || fruit.count, item: fruit.item, progress: this.tameProgress(a) } : null;
-      out.push({ id, type: a.type, level: a.level, look: a.look, x: a.x, y: a.y, leashed: a.leashed, stalled: !!a.stall, roam: !!a.roam, follow: ponyFollows(a), stay: !!a.stay, job: a.work ? a.work.job : undefined, jobSt: a.work ? a.work.st : undefined, inPen: !!a.owner && a.pen.enclosed, penArea: a.owner && a.pen.enclosed ? a.pen.area : 0, gentling, riding: !!a.rider, foalMin: a.foal > 0 ? Math.ceil(a.foal / 60) : 0, ageMin: a.foal > 0 ? Stable.ageMin(a) : undefined, rest: a.breedRest > 0 ? Math.ceil(a.breedRest) : undefined, main: !!a.main, xp: a.owner && AnimalDefs[a.type].pony ? PonyXp.progress(a) : null, gen: a.owner && a.look && AnimalDefs[a.type].pony ? PonyQuality.summaryOf(a) : undefined });
+      out.push({ id, type: a.type, level: a.level, look: a.look, x: a.x, y: a.y, leashed: a.leashed, stalled: !!a.stall, roam: !!a.roam, follow: ponyFollows(a), stay: !!a.stay, job: a.work ? a.work.job : undefined, jobSt: a.work ? a.work.st : undefined, town: a.town ? a.town.id : undefined, house: a.town ? a.town.house : undefined, inside: a.inside ? true : undefined, inPen: !!a.owner && a.pen.enclosed, penArea: a.owner && a.pen.enclosed ? a.pen.area : 0, gentling, riding: !!a.rider, foalMin: a.foal > 0 ? Math.ceil(a.foal / 60) : 0, ageMin: a.foal > 0 ? Stable.ageMin(a) : undefined, rest: a.breedRest > 0 ? Math.ceil(a.breedRest) : undefined, main: !!a.main, xp: a.owner && AnimalDefs[a.type].pony ? PonyXp.progress(a) : null, gen: a.owner && a.look && AnimalDefs[a.type].pony ? PonyQuality.summaryOf(a) : undefined });
     }
     this._petsMemo = { tick, owner: ownerId, out };
     return out;
@@ -560,6 +561,7 @@ class AnimalSystem {
     const out = {};
     for (const id in this.animals) {
       const a = this.animals[id];
+      if (a.inside) continue;                                                            // asleep in its home (townSystem.js): not seen
       if (humans.some(h => sameGrid(h, a) && Math.hypot(h.x - a.x, h.y - a.y) < ANIMAL_SYNC_RADIUS)) {
         out[id] = { id, type: a.type, level: a.level, x: a.x, y: a.y, vx: a.vx, vy: a.vy, facing: a.facing, hp: a.hp, state: a.state, look: a.look, owner: a.owner, captor: a.captor, leashed: a.leashed, rider: a.rider };
         if (a.grid) out[id].grid = a.grid;

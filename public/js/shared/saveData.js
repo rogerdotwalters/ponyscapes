@@ -147,6 +147,8 @@ const SaveData = {
       if (keyOk(k) && Buildings.upgradeable(type)) out.stockpiles.levels[k] = SaveData._int(level, 1, BuildingUpgrades[type].length, 1);
     }
     for (const [k, tile] of Object.entries(out.built)) if (Stockpiles.isStockpile(tile.c) && !out.stockpiles.piles[k]) out.stockpiles.piles[k] = { items: {} };
+    out.stockpiles.towns = {};                                                                        // towns (townSystem.js)
+    for (const [k, q] of Object.entries(SaveData._plain(stock.towns) ? stock.towns : {}).slice(0, 64)) { const t = typeof Towns !== 'undefined' ? Towns.sanitize(k, q) : null; if (t) out.stockpiles.towns[k] = t; }
     out.stockpiles.projects = {};                                                                     // building projects (workSystem.js)
     for (const [k, q] of Object.entries(SaveData._plain(stock.projects) ? stock.projects : {}).slice(0, 12)) { const p = keyOk(k) && typeof Projects !== 'undefined' ? Projects.sanitize(q) : null; if (p && String(tileKey(p.tx, p.ty)) === k) out.stockpiles.projects[k] = p; }
     for (const [k, f] of Object.entries(SaveData._plain(data.farm) ? data.farm : {})) {                // the fields: plots on half-tile cells
@@ -190,7 +192,7 @@ const SaveData = {
     const look = Array.isArray(q.look) && q.look.length >= 4 && q.look.every(Number.isInteger) ? q.look.slice(0, PonyGenes.LEN).map(v => Math.max(0, v)) : null;   // [coat, mane, mark, name, variant, rarity, traitSeed, ...genome]
     const x = N(q.x, -1e7, 1e7, NaN), y = N(q.y, -1e7, 1e7, NaN);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-    return Object.assign({ type: q.type, level: I(q.level, 1, CONFIG.sim.levels.max, 1), main: q.main === true || undefined, follow: q.follow === true || undefined, stay: q.stay === true || undefined, work: SaveData._plain(q.work) && typeof WorkJobs !== 'undefined' && WorkJobs[q.work.job] && Number.isFinite(q.work.x) && Number.isFinite(q.work.y) ? { job: q.work.job, x: q.work.x, y: q.work.y } : undefined, xp: Number.isFinite(q.xp) ? N(q.xp, 0, 1e9, 0) : undefined, look, hpFraction: N(q.hpFraction, 0.05, 1, 1), x, y,
+    return Object.assign({ type: q.type, level: I(q.level, 1, CONFIG.sim.levels.max, 1), main: q.main === true || undefined, follow: q.follow === true || undefined, stay: q.stay === true || undefined, town: SaveData._plain(q.town) && typeof q.town.id === 'string' && /^[a-z0-9_]{1,24}$/.test(q.town.id) ? { id: q.town.id, house: typeof q.town.house === 'string' && /^\d{1,16}$/.test(q.town.house) ? q.town.house : '' } : undefined, work: SaveData._plain(q.work) && typeof WorkJobs !== 'undefined' && WorkJobs[q.work.job] && Number.isFinite(q.work.x) && Number.isFinite(q.work.y) ? { job: q.work.job, x: q.work.x, y: q.work.y } : undefined, xp: Number.isFinite(q.xp) ? N(q.xp, 0, 1e9, 0) : undefined, look, hpFraction: N(q.hpFraction, 0.05, 1, 1), x, y,
       ped: Pedigree.fromSave(q.ped) || undefined, foal: Number.isFinite(q.foal) && q.foal > 0 ? N(q.foal, 0, Stable.FOAL_SECONDS, 0) : undefined, breedRest: Number.isFinite(q.breedRest) && q.breedRest > 0 ? N(q.breedRest, 0, Stable.BREED_REST, 0) : undefined,
       care: Array.isArray(q.care) && q.care.length === 5 && q.care.every(Number.isFinite) ? [N(q.care[0], 0, 100, 100), N(q.care[1], 0, 100, 100), N(q.care[2], 0, 100, 70), N(q.care[3], 0, 1e5, 0), N(q.care[4], 0, 99, 0)] : undefined,
       friend: Array.isArray(q.friend) && q.friend.length === 2 && q.friend.every(Number.isFinite) ? q.friend : null }, SaveData._pack(q, look));

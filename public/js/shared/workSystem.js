@@ -234,8 +234,9 @@ Object.assign(GameServer.prototype, {
     if (d <= r + (def.radius || 0.4) + 0.25) { this.animals._steerAlong(a, 0, 0, 0); a.facing = Math.atan2(dy, dx); a.stuckT = 0; return true; }
     const moving = Math.hypot(a.vx, a.vy) > 0.3;
     a.stuckT = moving ? 0 : (a.stuckT || 0) + dt;
-    if (a.stuckT > 0.8 && !a.nav) { this.animals.crowd.requestPath(a, x, y); a.stuckT = 0; a.work.stuck = (a.work.stuck || 0) + 1; }
-    if (a.work.stuck > 6) { a.work.stuck = 0; return null; }                  // (cannot get there: give it up)
+    const W = a.work || (a._walk || (a._walk = {}));                          // (a town pony going home has no job)
+    if (a.stuckT > 0.8 && !a.nav) { this.animals.crowd.requestPath(a, x, y); a.stuckT = 0; W.stuck = (W.stuck || 0) + 1; }
+    if (W.stuck > 6) { W.stuck = 0; return null; }                  // (cannot get there: give it up)
     a.state = 'wander'; this.animals._steerAlong(a, dx, dy, def.wanderSpeed * WORK_SPEED);
     return false;
   },
@@ -277,7 +278,7 @@ Object.assign(GameServer.prototype, {
       const got = this._workWalk(a, def, t.x, t.y, t.r, dt);
       this._workSay(a, t.kind === 'fetch' ? 'Fetching ' + (ItemDefs[t.item] || {}).name : t.kind === 'plot' ? 'Off to the field' : job.verb);
       if (got === null) { this._workRelease(a); w.phase = 'seek'; w.t = 2; return; }
-      if (got) { w.phase = 'act'; w.t = WORK_ACT; }
+      if (got) { w.phase = 'act'; w.t = WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1); }
       return;
     }
     if (w.phase === 'act') {
@@ -285,7 +286,7 @@ Object.assign(GameServer.prototype, {
       this._workSay(a, t.kind === 'plot' ? { harvest: 'Harvesting', water: 'Watering', clear: 'Clearing a plot', cover: 'Covering seeds', till: 'Loosening soil', dig: 'Digging', plant: 'Planting' }[t.op] : t.kind === 'build' ? 'Building ' + StructureDefs[(this.map.projects[t.project] || { type: 'barn' }).type].name : job.verb);
       w.t -= dt;
       if (w.t > 0) return;
-      w.t = WORK_ACT;
+      w.t = WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1);                // (a pony with no bed is tired: townSystem.js)
       const finished = this._workDo(a, t, false);
       if (!finished) return;
       this._workRelease(a); w.phase = 'seek'; w.t = 0.3;
@@ -304,7 +305,8 @@ Object.assign(GameServer.prototype, {
       if (this.tick - (w.seen || 0) < secondsToTicks(2)) continue;            // (it is being walked about: _workThink)
       if (this.tick - (w.cycle || 0) < every) continue;
       w.cycle = this.tick;
-      if (this._workNight()) { this._workSay(a, 'Sleeping'); continue; }
+      if (this._workNight()) { this._workSay(a, 'Sleeping'); if (a.town && a.town.house && Towns.home(this.map, a.town.house)) a.inside = a.town.house; continue; }
+      if (a.inside) { const h = Towns.home(this.map, a.inside); delete a.inside; if (h) { a.x = h.doorX; a.y = h.doorY; } }
       this._workRelease(a);
       const t = this._workFind(a);
       if (typeof t === 'string') { this._workSay(a, t); continue; }
@@ -326,7 +328,9 @@ Object.assign(GameServer.prototype, {
     const check = BuildSystem.canPlace(this.map, cmd.tx, cmd.ty, 'c', [], null, cmd.structure);
     if (!check.ok) { this._notice(id, check.reason); return; }
     if (Projects.overlaps(this.map, cmd.structure, cmd.tx, cmd.ty)) { this._notice(id, 'Another project is in the way'); return; }
-    (this.map.projects || (this.map.projects = {}))[tileKey(cmd.tx, cmd.ty)] = Projects.create(cmd.structure, cmd.tx, cmd.ty);
+    const need = StructureDefs[cmd.structure].tier || 0, town = Towns.at(this.map, cmd.tx + 0.5, cmd.ty + 0.5), info = town && (this.map.townInfo || {})[town.id];
+    if (need && (!info || info.tier < need)) { this._notice(id, `A ${StructureDefs[cmd.structure].name} needs a town that is a ${TownTiers[need].name} (${TownTiers[need].residents} ponies living there)`); return; }
+    (this.map.projects || (this.map.projects = {}))[tileKey(cmd.tx, cmd.ty)] = Object.assign(Projects.create(cmd.structure, cmd.tx, cmd.ty), { by: id });
     this.stockRev++;
     this._notice(id, `${StructureDefs[cmd.structure].name} planned: builder ponies will fetch what it needs from the stockpiles`);
     this.pendingEvents.push({ type: 'built', tx: cmd.tx, ty: cmd.ty, side: 'c', by: id });
@@ -365,5 +369,6 @@ Object.assign(GameServer.prototype, {
     this.builtRev++; this.stockRev++;
     this.pendingEvents.push({ type: 'built', tx: proj.tx, ty: proj.ty, side: 'c' });
     for (const id of this.humanIds()) this._notice(id, `${StructureDefs[proj.type].name} built!`);
+    this._townOnBuilt(proj.type, proj.tx, proj.ty, proj.by || null);
   }
 });
