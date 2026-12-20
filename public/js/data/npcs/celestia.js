@@ -2,7 +2,7 @@
 /* DATA - NPC: Princess Celestia. A pony villager: `pony` names her legendary kind (data/ponies/legends.js), so she is drawn as the white alicorn with the sun mark and
  * not as a person; she talks, can be given gifts and befriended like everyone else. No house: she keeps to the town square in the day and stays out all night, too. */
 Npcs.register({
-  id: 'celestia', name: 'Princess Celestia', role: 'Ruler of the Day', look: [1, 0, 0, 0, 0, 0], gear: {}, pony: 'celestia',
+  id: 'celestia', name: 'Princess Celestia', role: 'Ruler of the Day', pony: 'celestia',
   home: { x: 19.5, y: 25.5 }, radius: 2.2,
   tastes: { loves: ['golden_apple', 'crystal_apple'], likes: ['apple', 'blueberry', 'raspberry'], dislikes: ['claw'] },
   talk: [

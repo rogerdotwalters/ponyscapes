@@ -236,7 +236,7 @@ class SettingsUI {
   /* ---- ponies: spawn any kind (or a random one) beside you, each with a fully random look ---- */
   _createPonySpawner() {
     const el = document.createElement('div'); el.className = 'admBox';
-    const kinds = Object.values(AnimalDefs).filter(d => d.pony), varieties = PonyVariants.filter(v => !v.legacy);
+    const kinds = Object.values(AnimalDefs).filter(d => d.pony), varieties = PonyVariants.filter(v => !v.legacy && !v.villager);
     const opts = (list, first) => `<option value="">${first}</option>` + list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
     el.innerHTML = '<div class="gtitle">Spawn ponies <small>(they are yours, with every gene random: shapes, colours, skills)</small></div><div class="admRow" style="flex-wrap:wrap;gap:6px;align-items:center">' +
       `<select data-spawn-kind tabindex="-1">${opts(kinds.map(d => [d.id, d.name + (d.rarity && d.rarity !== 'common' ? ' (' + rarityOf(d.rarity).name + ')' : '')]), 'Random kind')}</select>` +

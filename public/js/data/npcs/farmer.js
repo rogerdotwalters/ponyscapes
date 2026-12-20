@@ -1,7 +1,7 @@
 'use strict';
 /* DATA - NPC: farmer */
 Npcs.register({
-  id: 'farmer', name: 'Tobias', role: 'Farmer', look: [0, 1, 6, 2, 4, 3], gear: {},
+  id: 'farmer', name: 'Tobias', role: 'Farmer', pony: 'v_farmer',
   home: { x: 33.5, y: 22.5 }, radius: 3,
   tastes: { loves: ['cooked_mutton'], likes: ['wool', 'apple', 'blueberry'], dislikes: ['fang'] },
   talk: [

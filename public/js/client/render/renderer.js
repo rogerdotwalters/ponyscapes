@@ -3,6 +3,7 @@
 const WALL_CHUNKS = 4;
 
 const FLY_HEIGHT = 46;                                    // pixels a flying pegasus and its rider are drawn above the ground at full height
+const RIVAL_PONY = Object.freeze({ pony: 'v_rival', role: 'Rancher' });   // how the Round-Up's rival is drawn (data/ponies/villagers.js): not a villager, so not in Npcs
 
 class Renderer {
   get backend() { return 'canvas'; }
@@ -243,10 +244,11 @@ class Renderer {
     return out;
   }
 
-  /** A villager who is a pony (her data's `pony`: a legendary kind, data/ponies/legends.js): the pony's own sprite with a name tag, her hearts, a quest mark and what she says. */
+  /** A villager who is a pony (their data's `pony`: a village pony from data/ponies/villagers.js, or a legend from data/ponies/legends.js): the pony's own sprite with a name tag,
+   *  their hearts, a quest mark and what they say. The look and kind come from PonyVillagers (a legend keeps its legendary look). */
   _drawPonyVillager(item, n, def, sx, sy, friend, close, now) {
-    const g = this.g, kind = 'pony_' + def.pony, cache = this._ponyLooks || (this._ponyLooks = {});
-    const look = cache[def.pony] || (cache[def.pony] = PonyLook.fromGene(9100, PonyVariants.findIndex(v => v.id === def.pony), 'legendary'));
+    const g = this.g, kind = PonyVillagers.kind(def.pony), cache = this._ponyLooks || (this._ponyLooks = {});
+    const look = cache[def.pony] || (cache[def.pony] = PonyVillagers.look(def.pony) || PonyLook.fromGene(9100, 0));
     this.animalSprite.draw({ type: kind, look, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', level: 1 }, item.id, sx, sy, now, null);
     const tag = sy - 63, top = tag - 40, font = 'bold 11px Georgia, serif', label = `${n.name} \u00b7 ${def.role}`, width = SpriteCache.textWidth(font, label) + 10;
     SpriteCache.stamp(this.ctx, `v|${label}`, width, 14, width / 2, 24, g2 => {                                         // (the tag is painted once, then stamped)
@@ -289,7 +291,8 @@ class Renderer {
     if (item.kind === 'npc') {                                                           // a villager: drawn with the same sprite as a player
       const n = item.npc, sx = isoX(n.x, n.y), sy = isoY(n.x, n.y), def = Npcs.get(n.type), friend = this.game.friendOf(item.id), close = Math.hypot(n.x - this.game.local.x, n.y - this.game.local.y);
       if (n.type === 'roundup_rival') RoundupSprites.ring(this.ctx, sx, sy, 14, 6, 1);
-      if (def && def.pony) return this._drawPonyVillager(item, n, def, sx, sy, friend, close, now);                  // a pony villager (Princess Celestia, Princess Luna): drawn as the pony she is
+      if (def && def.pony) return this._drawPonyVillager(item, n, def, sx, sy, friend, close, now);                  // a pony villager (everyone in the village): drawn as the pony they are
+      if (n.type === 'roundup_rival') return this._drawPonyVillager(item, n, RIVAL_PONY, sx, sy, friend, close, now);  // the Round-Up's rival rancher is a pony too
       const pose = this.playerSprite.draw({ id: item.id, slot: [...item.id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 8, name: def ? `${n.name} \u00b7 ${def.role}` : n.name, appearance: n.look, gear: n.gear, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', held: '', swingT: 0, hurtT: 0, mount: '', boat: '', emote: '', emoteT: 0 }, item.id, sx, sy, false, now, 0, false);
       const top = pose.headY - 40;
       if (friend || close < 2.8) HeartMeter.draw(g.ctx, sx, top, friend, now);

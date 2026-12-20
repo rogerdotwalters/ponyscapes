@@ -1,7 +1,7 @@
 'use strict';
 /* DATA - NPC: veterinarian (runs the veterinary, 8-5) */
 Npcs.register({
-  id: 'veterinarian', name: 'Dr. Fern', role: 'Veterinarian', look: [0, 2, 7, 3, 6, 4], gear: {},
+  id: 'veterinarian', name: 'Dr. Fern', role: 'Veterinarian', pony: 'v_veterinarian',
   home: { x: 31.5, y: 28.5 }, radius: 2.5, works: 'veterinary',
   tastes: { loves: ['apple'], likes: ['hay', 'brush'], dislikes: ['raw_fish'] },
   talk: [

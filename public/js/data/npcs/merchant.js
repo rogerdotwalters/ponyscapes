@@ -1,7 +1,7 @@
 'use strict';
 /* DATA - NPC: merchant */
 Npcs.register({
-  id: 'merchant', name: 'Ozzy', role: 'Merchant', look: [0, 3, 9, 1, 6, 5], gear: { outfit: 'garb_doublet', cape: 'cape_traveler' },
+  id: 'merchant', name: 'Ozzy', role: 'Merchant', pony: 'v_merchant',
   home: { x: 22.5, y: 22.0 }, radius: 1.5, works: 'general_store',
   tastes: { loves: ['gold_coin'], likes: ['dragon_scale', 'antler', 'string'], dislikes: ['stone'] },
   talk: [

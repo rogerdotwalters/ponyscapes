@@ -2,7 +2,7 @@
 /* DATA - NPC: Marnie the shepherd. She stands by the old fence east of the village (js/shared/village.js) and needs wool: the Round-Up minigame starts at the fence (shared/roundupSystem.js),
  * and her quest (data/quests/shepherd_wool.js) asks for it. */
 Npcs.register({
-  id: 'shepherd', name: 'Marnie', role: 'Shepherd', look: [1, 3, 1, 2, 5, 3], gear: { outfit: 'dress_sun' },
+  id: 'shepherd', name: 'Marnie', role: 'Shepherd', pony: 'v_shepherd',
   home: { x: 45.5, y: 39.6 }, radius: 0.8,
   tastes: { loves: ['wool'], likes: ['apple', 'raspberry', 'cooked_mutton'], dislikes: ['fang'] },
   talk: [

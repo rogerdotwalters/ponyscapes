@@ -1,7 +1,7 @@
 'use strict';
 /* DATA - NPC: Princess Luna. A pony villager (see celestia.js): the deep blue alicorn with the moon mark and a mane of stars. No house: she is out in the square after dark as much as by day. */
 Npcs.register({
-  id: 'luna', name: 'Princess Luna', role: 'Keeper of the Night', look: [1, 0, 0, 0, 0, 0], gear: {}, pony: 'luna',
+  id: 'luna', name: 'Princess Luna', role: 'Keeper of the Night', pony: 'luna',
   home: { x: 24.5, y: 28.5 }, radius: 2.5,
   tastes: { loves: ['crystal_apple', 'golden_apple'], likes: ['blueberry', 'apple', 'lingonberry'], dislikes: ['rope'] },
   talk: [

@@ -843,7 +843,7 @@ class GameServer {
     for (const pet of this.animals.petsOf(id, this.tick)) if (!pet.gentling && pet.look) { const v = pet.look[4] | 0; now[v] = (now[v] || 0) + 1; }
     const placed = this.posterCoins[id] || {};
     return PonyVariants.map((v, i) => ({ coin: !!placed[v.id], coins: placed[v.id] | 0, index: i, id: v.id, name: v.name, biome: v.biome, when: (SkyPonyTable.get(v.id) || {}).when || (v.legend ? 'Legendary: the host can call them from Dev settings' : '') || (Hybrids.isHybrid(v.id) ? (kept[i] ? 'Bred: ' + (HybridTable.get(v.id).parents.map(q => (PonyVariantTable.get(q) || {}).name).join(' x ') || 'two hybrids') : 'Bred from two ponies') : ''), theme: v.theme || '', legacy: !!v.legacy, seen: !!kept[i], owned: now[i] || 0 }))
-      .filter(v => !v.legacy || v.seen || v.owned);                                    // retired varieties only show if you already have one
+      .filter(v => !PonyVariants[v.index].villager && (!v.legacy || v.seen || v.owned));  // retired varieties only show if you already have one; villagers' looks never (data/ponies/villagers.js)
   }
   bookFor(id) {
     const kept = this.everTamed[id] || {}, now = {};
@@ -943,10 +943,10 @@ class GameServer {
     const room = this._ponyCapOf(this.hostId) - this._ponyCount(this.hostId);
     if (room <= 0) { this._notice(this.hostId, `You already keep ${this._ponyCapOf(this.hostId)} ponies: let some go first`); return; }
     const kinds = Object.keys(AnimalDefs).filter(k => AnimalDefs[k].pony), n = Math.min(clamp(Math.round(+count) || 1, 1, 12), room), map = this.mapOf(host);
-    const varieties = PonyVariants.map((v, i) => i).filter(i => !PonyVariants[i].legacy && !SkyPonies.kindOfVariant(i)), names = [];
+    const varieties = PonyVariants.map((v, i) => i).filter(i => !PonyVariants[i].legacy && !PonyVariants[i].villager && !SkyPonies.kindOfVariant(i)), names = [];
     for (let i = 0; i < n; i++) {
       const type = kinds.includes(kind) ? kind : kinds[Math.floor(this.rng() * kinds.length)];
-      const bound = PonyVariants.findIndex((v, j) => SkyPonies.kindOfVariant(j) === type), chosen = PonyVariants.findIndex(v => v.id === variety), variant = bound >= 0 ? bound : chosen >= 0 && !PonyVariants[chosen].legacy ? chosen : varieties[Math.floor(this.rng() * varieties.length)];
+      const bound = PonyVariants.findIndex((v, j) => SkyPonies.kindOfVariant(j) === type), chosen = PonyVariants.findIndex(v => v.id === variety), variant = bound >= 0 ? bound : chosen >= 0 && !PonyVariants[chosen].legacy && !PonyVariants[chosen].villager ? chosen : varieties[Math.floor(this.rng() * varieties.length)];
       const angle = (i / n) * Math.PI * 2 + this.rng(), spot = findLanding(map, host.x + Math.cos(angle) * 2.2, host.y + Math.sin(angle) * 2.2, CONFIG.sim.ride.radius);
       const pet = this.animals.release(type, spot.x, spot.y, this.hostId, undefined, { level: AnimalDefs[type].levelBase, variant, grid: gridOf(host) });
       pet.look = PonyGenes.randomize(this.rng, pet.look); pet.leashed = false;

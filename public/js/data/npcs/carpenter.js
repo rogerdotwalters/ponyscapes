@@ -1,7 +1,7 @@
 'use strict';
 /* DATA - NPC: carpenter (runs the workshop, 8-5) */
 Npcs.register({
-  id: 'carpenter', name: 'Hazel', role: 'Carpenter', look: [1, 1, 4, 2, 2, 3], gear: {},
+  id: 'carpenter', name: 'Hazel', role: 'Carpenter', pony: 'v_carpenter',
   home: { x: 14.5, y: 28.5 }, radius: 2, works: 'carpenter',
   tastes: { loves: ['plank'], likes: ['log', 'rope', 'stone_hammer'], dislikes: ['egg'] },
   talk: [

@@ -1,7 +1,7 @@
 'use strict';
 /* DATA - NPC: village child */
 Npcs.register({
-  id: 'child', name: 'Pip', role: 'Village Child', look: [0, 0, 2, 0, 2, 0], gear: {},
+  id: 'child', name: 'Pip', role: 'Village Child', pony: 'v_child',
   home: { x: 17.5, y: 21.5 }, radius: 2.5,
   tastes: { loves: ['cooked_rabbit'], likes: ['raspberry', 'apple', 'egg'], dislikes: ['rope'] },
   talk: [

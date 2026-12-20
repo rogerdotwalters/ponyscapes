@@ -1,10 +1,11 @@
 'use strict';
-/* SHARED - Npc: a villager. A Being (so it has the same friendship hearts as an animal) plus a name, a look and a few lines to say. */
+/* SHARED - Npc: a villager. A Being (so it has the same friendship hearts as an animal) plus a name, a look and a few lines to say.
+ * Every villager is a pony now (their data's `pony`, js/data/ponies/villagers.js): `look` and `gear` stay only for an older person-shaped villager. */
 class Npc extends Being {
   constructor(id, def, x, y) {
     super(id, def.id, x, y);
     Object.assign(this, {
-      name: def.name, look: def.look.slice(), gear: Object.assign({ crown: '', outfit: '', cape: '' }, def.gear || {}),
+      name: def.name, look: (def.look || [0, 0, 0, 0, 0, 0]).slice(), gear: Object.assign({ crown: '', outfit: '', cape: '' }, def.gear || {}),
       timer: 1 + Math.random() * 3, tx: x, ty: y, say: '', sayT: 0, lineAt: {}
     });
   }

@@ -402,7 +402,7 @@
         { item: 'hide', min: 1, max: 1 }, o, 'Drops nothing.')));
     parts.push(spawnFieldset(cur, o));
 
-    const variants = pony ? [['', 'Every pony of this kind'], ...PonyVariants.map(v => [v.id, v.name + ' variety'])] : [];
+    const variants = pony ? [['', 'Every pony of this kind'], ...PonyVariants.filter(v => !v.villager).map(v => [v.id, v.name + ' variety'])] : [];
     const variant = variantChoice[id] || '', setPath2 = variant ? `sprites.variants.${variant}` : 'sprites';
     const variantPick = pony ? h('label', { class: 'field' }, 'Picture set', (() => { const s = h('select', { onchange: e => { variantChoice[id] = e.target.value; renderDetail(); } }, variants.map(([v, l]) => h('option', { value: v }, l))); s.value = variant; return s; })(),
       h('small', {}, 'A biome variety\'s own pictures win over the kind\'s.')) : null;

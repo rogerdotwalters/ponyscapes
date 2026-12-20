@@ -372,7 +372,7 @@ Each milestone can be played and tested on its own. Merge them in this order:
 
 | # | Milestone | Main files | Size |
 |---|---|---|---|
-| 1 | **Pony villagers**: the 12 NPCs become ponies, dialogue portraits work | `data/ponies/villagers.js`, `data/npcs/*`, `renderer.js`, `dialogueUI.js`, `pixelPony.js` | S |
+| 1 | ✅ **Pony villagers** (done): the 12 NPCs and the Round-Up rival are ponies (`data/ponies/villagers.js`, `npm run test:villagers`). There is no dialogue portrait to change; the dialogue window has none. | `data/ponies/villagers.js`, `data/npcs/*`, `renderer.js`, `dialogueUI.js`, `pixelPony.js` | S |
 | 2 | **New characters, part 1**: Starlight, Zecora (+ zebra stripes), Trixie, Big Mac, Granny Smith, Crusaders, Derpy, Cheerilee | `legends.js`, `data/npcs/*`, `pixelPony.js` | M |
 | 3 | **Towns core**: the `map.towns` model, the Meadows made from the village, `a.town`, saves, snapshot, the Ledger "Ponies" tab with home assignment, ponies sleeping indoors | new `shared/townSystem.js`, `saveData.js`, `snapshotBuilder.js`, `townUI.js` | M |
 | 4 | **Jobs v1**: woodcutter + forager + hauler, the worker state machine, target reservation, carrying, bulk settling when nobody is near | new `shared/workSystem.js`, `animalSystem.js`, `treeSystem.js`, `forageSystem.js` | L |

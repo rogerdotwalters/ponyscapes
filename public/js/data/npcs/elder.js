@@ -1,7 +1,7 @@
 'use strict';
 /* DATA - NPC: village elder */
 Npcs.register({
-  id: 'elder', name: 'Elder Wren', role: 'Village Elder', look: [1, 5, 9, 4, 9, 7], gear: { cape: 'cape_fur' },
+  id: 'elder', name: 'Elder Wren', role: 'Village Elder', pony: 'v_elder',
   home: { x: 20.5, y: 14.5 }, radius: 2,
   tastes: { loves: ['blueberry'], likes: ['antler', 'string', 'lingonberry'], dislikes: ['claw'] },
   talk: [

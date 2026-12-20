@@ -1,7 +1,7 @@
 'use strict';
 /* DATA - NPC: baker */
 Npcs.register({
-  id: 'baker', name: 'Bramble', role: 'Baker', look: [0, 0, 3, 1, 3, 1], gear: { outfit: 'garb_tunic' },
+  id: 'baker', name: 'Bramble', role: 'Baker', pony: 'v_baker',
   home: { x: 26.5, y: 19.5 }, radius: 3,
   tastes: { loves: ['egg'], likes: ['apple', 'raspberry', 'blueberry', 'cooked_rabbit'], dislikes: ['raw_fish'] },
   talk: [

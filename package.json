@@ -45,6 +45,7 @@
     "test:padmap": "node tools/test-padmap.js",
     "test:trees": "node tools/test-trees.js",
     "test:princesses": "node tools/test-princesses.js",
+    "test:villagers": "node tools/test-villagers.js",
     "bench:server": "node tools/bench-ponies.js",
     "bench:render": "node tools/bench-render.js"
   },
