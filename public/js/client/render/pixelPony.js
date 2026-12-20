@@ -749,7 +749,34 @@ const PixelPony = (() => {
     return { top: top + TOP * PX, h: (GROUND + 1) * PX };
   }
 
+  /** A PLAYER drawn as a pony (CharacterLook.ponyOf): the same show-style sprite, from colours chosen on the character screen rather than genes.
+   *  P: { coat, mane: [colour, streak?], eye, mark, markColor, style, sex, wings, horn, key }. anim: { moving, phase, now, seed, flying, scale }. Returns { top, h }. */
+  function drawPlayer(ctx, P, dir, sx, sy, anim) {
+    const now = anim.now, wings = !!P.wings, horn = !!P.horn, flying = !!(wings && anim.flying), wf = flying ? Math.floor(now / 85) % 4 : 0;
+    const two = Math.PI * 2, phase = (((anim.phase || 0) % two) + two) % two;
+    const frame = anim.moving ? Math.floor(phase / (Math.PI / 2)) % 4 : Math.floor((now / 420 + (anim.seed || 0)) % 4);
+    const F = POSES[flying ? 'S0' : (anim.moving ? 'T' : 'S') + frame], blink = !anim.moving && ((now + (anim.seed || 0) * 1311) % 4200) < 150, view = dir === 'left' ? 'right' : dir;
+    const key = `pp|${P.key}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${anim.moving ? 't' : 's'}${frame}|${blink ? 1 : 0}`;
+    const k = anim.scale || 1, s = MLP_S * k, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
+    let canvas = cache.get(key);
+    if (!canvas) {
+      const rows = MARKS[P.mark] || MARKS.star;
+      canvas = MlpPony.render({
+        coat: P.coat, mane: P.mane, tail: P.mane, wings, horn, sex: P.sex, eye: P.eye, blink,
+        mark: { rows, colors: { '#': P.markColor, o: mix(P.markColor, '#ffffff', 0.6) } }, maneStyle: P.style || 'straight', view, flying, wing: flying ? WING_BEAT[wf] : 0,
+        frame: flying ? { a: 3, b: -3, lift: [9, 8, 9, 8], bob: [0, -1, -2, -1][wf], sway: 1 }
+          : { a: F.A[0] * 2.5, b: F.B[0] * 2.5, lift: [F.B[1] * 2.5, F.A[1] * 2.5, F.A[1] * 2.5, F.B[1] * 2.5], bob: F.bob * 2, sway: F.sway || 0 },
+      });
+      cache.set(key, canvas);
+    }
+    if (!anim.noShadow) SpriteCache.shadow(ctx, sx, sy + 1, (view === 'right' ? 20 : 12) * k, 6 * k, 0.24);
+    const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(dir === 'left' ? SpriteCache.mirror(key, canvas) : canvas, dx, dy, size, size);
+    ctx.imageSmoothingEnabled = smooth;
+    return { top, h };
+  }
+
   /** Whether a kind of animal is drawn as a pixel pony. */
   const covers = type => !!(AnimalDefs[type] && AnimalDefs[type].pony && !PIXEL_PONIES_OFF[type]);
-  return { draw, covers, W, H, PX, pack, beginFrame() { spent = 0; frameAt = performance.now(); }, setBudget(ms) { budgetMs = ms; } };
+  return { draw, drawPlayer, marks: MARKS, covers, W, H, PX, pack, beginFrame() { spent = 0; frameAt = performance.now(); }, setBudget(ms) { budgetMs = ms; } };
 })();

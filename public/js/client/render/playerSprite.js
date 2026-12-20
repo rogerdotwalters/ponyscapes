@@ -31,6 +31,7 @@ const LASSO_LOOKS = {
   lasso_star: { rope: '#8a3fd0', braid: '#3fd8f2', dark: '#2a0f4a', honda: '#f2c230', tails: ['#9a4ae0', '#36c8ee'], tip: '#f2c230' },
 };
 const lassoLook = id => LASSO_LOOKS[id] || { rope: (ItemDefs[id] && ItemDefs[id].color) || '#8a6a3c', braid: '#f0e0b0', dark: '#3a2a18', honda: '#b0b6bf', tails: null, tip: '#f0e0b0' };
+const PLAYER_PONY = { on: true };                                                                   // players are ponies (CharacterLook.ponyOf); false brings back the prince / princess
 const SADDLE_HEIGHT = 15, SEAT_LIFT = { down: 9, up: 2, left: 0, right: 0 };                        // how far above the pony's footprint a rider sits
 
 class PlayerSprite {
@@ -45,6 +46,7 @@ class PlayerSprite {
   }
 
   draw(p, id, sx, sy, isMe, now, rowPhase = 0, wading = false, opts = {}) {
+    if (PLAYER_PONY.on && !opts.procedural && typeof PixelPony !== 'undefined') return this._drawPony(p, id, sx, sy, isMe, now, wading);
     const mounted = !!p.mount, riding = !!p.boat || mounted;
     if (mounted) { sy -= SADDLE_HEIGHT + (SEAT_LIFT[SpriteRegistry.dirOf(p.facing)] || 0); rowPhase = now / 140; }   // (the seat is tuned per view: facing the camera the pony is drawn over its rider, who sits up behind its head)                       // up in the saddle, arms swinging with the gait
     if (wading) this._drawRipples(sx, sy, now);
@@ -60,6 +62,33 @@ class PlayerSprite {
     this._drawBody(p, sx, sy, pose, riding, now, opts);
     if (holds && !behind) this._drawHeldItem(p, sx, pose, now);                                  // the rider swings the lasso / spear from the saddle too (nobody holds anything while down)
     if (wading) { this.g.ellipse(sx, sy - 2, 12, 5.5, 'rgba(110,185,215,.55)'); }     // the water line over the lower legs
+    this._drawNameTag(p, isMe, sx, pose);
+    this._drawEmote(p, sx, pose);
+    return pose;
+  }
+
+  /** The player as a pony: the show-style sprite in the colours of their look. A tool floats at its muzzle (a unicorn holds it in a glow of magic);
+   *  riding, a smaller pony sits on the mount's back; in a boat it sits in the boat. */
+  _drawPony(p, id, sx, sy, isMe, now, wading) {
+    const L = this._look(p.appearance), P = L.pony, mounted = !!p.mount, dir = SpriteRegistry.dirOf(p.facing);
+    const pose = this._computePose(p, id, sx, sy, now, !!p.boat || mounted, 0), ctx = this.g.ctx;
+    if (wading) this._drawRipples(sx, sy, now);
+    let y = sy, scale = 1;
+    if (mounted) { y = sy - SADDLE_HEIGHT - (SEAT_LIFT[dir] || 0) + 4; scale = 0.72; }
+    else if (p.boat) { y = sy - 4; scale = 0.9; }
+    else this._drawGroundMarkers(p, sx, sy, pose);
+    const moving = p.state !== 'idle' && !mounted && !p.boat;
+    const at = PixelPony.drawPlayer(ctx, P, dir, sx, y, { moving, phase: pose.phase * 1.2, now, seed: (p.slot | 0) * 0.37, flying: !!p.flying, scale, noShadow: mounted || !!p.boat });
+    if (p.hurtT > 0) { ctx.fillStyle = `rgba(255,60,60,${Math.min(0.35, p.hurtT).toFixed(2)})`; ctx.beginPath(); ctx.ellipse(sx, y - at.h * 0.45, 16 * scale, at.h * 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
+    const side = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
+    pose.headY = at.top + 2; pose.torsoTop = at.top + at.h * 0.42; pose.pixelBody = false;
+    if (side) sx += side * 9 * scale;                                                                  // (a tool is held at the muzzle, ahead of the body)
+    if (!p.boat && !(p.down > 0) && this._holding(p)) {
+      if (P.horn) { const hx = sx + pose.ux * 8, hy = pose.torsoTop; ctx.fillStyle = 'rgba(190,150,255,.28)'; ctx.beginPath(); ctx.ellipse(hx, hy, 9, 7, 0, 0, Math.PI * 2); ctx.fill(); }   // a unicorn's magic
+      this._drawHeldItem(p, sx, pose, now);
+    }
+    if (side) sx -= side * 9 * scale;
+    if (wading) this.g.ellipse(sx, sy - 2, 14, 6, 'rgba(110,185,215,.55)');
     this._drawNameTag(p, isMe, sx, pose);
     this._drawEmote(p, sx, pose);
     return pose;
@@ -516,6 +545,13 @@ class PlayerSprite {
 function renderCharacterPortrait(canvas, appearance, facing = Math.PI / 4, now = 0, gear = { crown: 'crown_simple' }, opts = {}) {
   const ctx = canvas.getContext('2d'), L = CharacterLook.describe(appearance), body = L.princess ? 'princess' : 'prince';
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (PLAYER_PONY.on && !opts.procedural && typeof PixelPony !== 'undefined') {                       // a pony: fitted to the canvas (crop: just the head and chest)
+    const dir = opts.dir || SpriteRegistry.dirOf(facing), crop = !!opts.crop, size = PixelPony.W * PixelPony.PX;     // (the sprite's square, in world px)
+    const k = crop ? canvas.height / (size * 0.5) : Math.min(canvas.height / (size * 0.95), canvas.width / (size * 0.95));
+    ctx.setTransform(k, 0, 0, k, canvas.width / 2, crop ? size * 0.86 * k : canvas.height - size * 0.04 * k);
+    PixelPony.drawPlayer(ctx, L.pony, dir, crop ? (dir === 'left' ? size * 0.16 : dir === 'right' ? -size * 0.16 : 0) : 0, 0, { moving: !!opts.moving, phase: opts.phase || now / 90, now, seed: 0.5, noShadow: crop });
+    ctx.setTransform(1, 0, 0, 1, 0, 0); return;
+  }
   const images = !opts.procedural && ContentPack.character(body);
   if (!PIXEL_BODIES[body] || (images && SpriteRegistry.pick(images, 'down'))) {                       // a body drawn in the editor (or the smooth one)
     const sprite = new PlayerSprite(new Gfx(ctx)), scale = canvas.height / 66;

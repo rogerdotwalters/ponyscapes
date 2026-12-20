@@ -2,7 +2,8 @@
 /* SHARED - how a player looks. A character is a prince or a princess with a hair style and five colours, stored as six small integers
  * (indices into the palettes below), so it costs almost nothing to save, send to friends, or keep in the host's database.
  *   appearance = [ body, hairStyle, hairColor, skin, shirt, trim, pants, eyes, shoes, shirtStyle, pantsStyle ]
- * (an older look with only the first six numbers is still valid: the rest take their defaults.) */
+ * (an older look with only the first six numbers is still valid: the rest take their defaults.)
+ * Players are PONIES: slots 11-18 are the pony (kind, coat, mane, mane streak, eyes, cutie mark, its colour, mane style); body 0 is a stallion, 1 a mare. */
 const CharacterPalette = Object.freeze({
   bodies:     Object.freeze(['Prince', 'Princess']),
   // Each body has its OWN six hair styles. The look stores just the index (0-5); the body decides which style that is.
@@ -24,26 +25,51 @@ const CharacterPalette = Object.freeze({
   trimNames:      Object.freeze(['Gold', 'Silver', 'White', 'Crimson', 'Royal blue', 'Emerald', 'Violet', 'Black', 'Orange', 'Teal', 'Rose', 'Brown']),
   pantsNames:     Object.freeze(['Navy', 'Charcoal', 'Brown', 'Tan', 'Forest', 'Maroon', 'Slate', 'Black', 'Blue', 'Purple', 'Cream', 'Red', 'Pink', 'Teal']),
   eyeNames:       Object.freeze(['Dark brown', 'Brown', 'Hazel', 'Blue', 'Sky blue', 'Green', 'Grey', 'Violet', 'Red', 'Amber']),
-  shoeNames:      Object.freeze(['Brown', 'Dark brown', 'Black', 'Red', 'Blue', 'White', 'Gold', 'Green', 'Pink', 'Purple'])
+  shoeNames:      Object.freeze(['Brown', 'Dark brown', 'Black', 'Red', 'Blue', 'White', 'Gold', 'Green', 'Pink', 'Purple']),
+  // ---- the player as a pony (slots 11-18 of the look) ----
+  ponyKinds:      Object.freeze(['Earth pony', 'Pegasus', 'Unicorn']),
+  ponyCoats:      Object.freeze(['#f7f2ea', '#f6d7e6', '#fbe39a', '#cfe7f7', '#d7c7f2', '#c9efd2', '#f2b97c', '#e8a05a', '#c48a5a', '#8a5a3c', '#a9b1bd', '#5a6273', '#2e3448', '#b4dc78', '#86c8ea', '#e88aa8']),
+  ponyCoatNames:  Object.freeze(['Snow', 'Blossom', 'Butter', 'Sky', 'Lilac', 'Mint', 'Peach', 'Amber', 'Tan', 'Cocoa', 'Silver', 'Slate', 'Midnight', 'Lime', 'Blue', 'Rose']),
+  ponyEyes:       Object.freeze(['#3d6fd0', '#6a3fb0', '#3d8a3a', '#c2186b', '#3fa7e0', '#8a4b24', '#d9a82b', '#2fb8a0', '#c0392b', '#5a5f6a', '#e86aa6', '#1f3a8a']),
+  ponyEyeNames:   Object.freeze(['Blue', 'Violet', 'Green', 'Magenta', 'Sky', 'Brown', 'Amber', 'Teal', 'Red', 'Grey', 'Pink', 'Navy']),
+  markShapes:     Object.freeze(['star', 'heart', 'flower', 'moon', 'cloud', 'apple', 'drop', 'note', 'snow', 'flame', 'sun', 'gem', 'leaf', 'wheat', 'fish', 'coin', 'horseshoe', 'sparkle']),
+  markNames:      Object.freeze(['Star', 'Heart', 'Flower', 'Moon', 'Cloud', 'Apple', 'Raindrop', 'Music note', 'Snowflake', 'Flame', 'Sun', 'Gem', 'Leaf', 'Wheat', 'Fish', 'Coin', 'Horseshoe', 'Sparkle']),
+  markColors:     Object.freeze(['#e8388f', '#f2c230', '#3a8af2', '#9a4ae0', '#e8403a', '#3fb872', '#ff8a1c', '#2fb8c9', '#ffffff', '#1b1b2a', '#8a4b24', '#f08cc0']),
+  markColorNames: Object.freeze(['Magenta', 'Gold', 'Blue', 'Purple', 'Red', 'Green', 'Orange', 'Teal', 'White', 'Black', 'Brown', 'Pink']),
+  maneStyles:     Object.freeze(['straight', 'curly', 'swoop', 'spiky']),
+  maneStyleNames: Object.freeze(['Straight', 'Curly', 'Swoop', 'Spiky'])
 });
 
 const CharacterLook = {
   PRINCE: 0, PRINCESS: 1,
   /** How many choices each of the six slots has. */
-  SIZES: Object.freeze([2, 8, 16, 8, 18, 12, 14, 10, 10, 3, 3]),
+  SIZES: Object.freeze([2, 8, 16, 8, 18, 12, 14, 10, 10, 3, 3, 3, 16, 16, 17, 12, 18, 12, 4]),
+  PONY: 11,                                                                    // the first pony slot: kind, coat, mane, streak (0 none), eyes, mark, mark colour, mane style
   /** A different-looking default for each seat (?solo=1 uses these). */
   defaultFor(slot) { return [[0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0], [1, 1, 4, 0, 3, 1, 9, 3, 3, 0, 0], [0, 2, 2, 3, 2, 0, 4, 5, 1, 1, 1], [1, 5, 6, 2, 1, 2, 1, 1, 8, 2, 2]][((slot | 0) % 4 + 4) % 4].slice(); },
-  random(rng = Math.random) { return CharacterLook.SIZES.map(n => Math.floor(rng() * n)); },
   /** A clean copy of an untrusted appearance, or null if it is not one. */
   sanitize(a) {
     if (!Array.isArray(a) || a.length < 6) return null;
     const out = [], N = CharacterLook.SIZES.length;
     for (let i = 0; i < 6; i++) { const v = a[i]; if (!Number.isInteger(v) || v < 0 || v >= CharacterLook.SIZES[i]) return null; out.push(v); }
-    for (let i = 6; i < N; i++) { const v = a[i]; out.push(Number.isInteger(v) && v >= 0 && v < CharacterLook.SIZES[i] ? v : 0); }      // (an older look has no pants, eyes, shoes or styles: the first of each)
+    const pony = CharacterLook.ponyDefaults(out.concat(a.slice(6, 11)));
+    for (let i = 6; i < N; i++) { const v = a[i]; out.push(Number.isInteger(v) && v >= 0 && v < CharacterLook.SIZES[i] ? v : i >= CharacterLook.PONY ? pony[i - CharacterLook.PONY] : 0); }      // (an older look has no pants, eyes, shoes or styles: the first of each; no pony slots: some from its colours)
     return out;
   },
+  /** Pony slots for a look made before players were ponies: worked out from its hair, skin and eye colours, so old characters keep some variety. */
+  ponyDefaults(l) {
+    const h = ((l[2] | 0) * 7 + (l[3] | 0) * 13 + (l[4] | 0) * 5 + (l[1] | 0) * 3) >>> 0;
+    return [h % 3, ((l[3] | 0) * 2 + (l[4] | 0)) % 16, (l[2] | 0) % 16, 0, ((l[7] | 0) * 5 + 1) % 12, h % 18, (l[5] | 0) % 12, (l[1] | 0) % 4];
+  },
+  random(rng = Math.random) { return CharacterLook.SIZES.map(n => Math.floor(rng() * n)); },
   describe(a) {
     const P = CharacterPalette, l = CharacterLook.sanitize(a) || CharacterLook.defaultFor(0);
-    return { princess: l[0] === 1, body: P.bodies[l[0]], hairStyle: l[1], hairKind: P.hairKinds[l[0] === 1 ? 'princess' : 'prince'][l[1]], hairName: P.hairStyleNames[l[0] === 1 ? 'princess' : 'prince'][l[1]], hair: P.hairColors[l[2]], skin: P.skins[l[3]], outfit: P.outfits[l[4]], trim: P.trims[l[5]], pants: P.pants[l[6]], eye: P.eyes[l[7]], shoe: P.shoes[l[8]], shirtStyle: l[9], pantsStyle: l[10] };
+    return { princess: l[0] === 1, body: P.bodies[l[0]], hairStyle: l[1], hairKind: P.hairKinds[l[0] === 1 ? 'princess' : 'prince'][l[1]], hairName: P.hairStyleNames[l[0] === 1 ? 'princess' : 'prince'][l[1]], hair: P.hairColors[l[2]], skin: P.skins[l[3]], outfit: P.outfits[l[4]], trim: P.trims[l[5]], pants: P.pants[l[6]], eye: P.eyes[l[7]], shoe: P.shoes[l[8]], shirtStyle: l[9], pantsStyle: l[10], pony: CharacterLook.ponyOf(l) };
+  },
+  /** The look as a pony: what the pony sprite needs (pixelPony.js drawPlayer). */
+  ponyOf(l) {
+    const P = CharacterPalette, o = CharacterLook.PONY, mane = P.hairColors[l[o + 2]];
+    return { kind: l[o], wings: l[o] === 1, horn: l[o] === 2, coat: P.ponyCoats[l[o + 1]], mane: l[o + 3] ? [mane, P.hairColors[l[o + 3] - 1]] : [mane], eye: P.ponyEyes[l[o + 4]],
+      mark: P.markShapes[l[o + 5]], markColor: P.markColors[l[o + 6]], style: P.maneStyles[l[o + 7]], sex: l[0] === 1 ? 'f' : 'm', key: l.slice(0, 1).concat(l.slice(o)).join('.') };
   }
 };

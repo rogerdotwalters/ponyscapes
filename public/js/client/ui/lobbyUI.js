@@ -92,7 +92,11 @@ class LobbyUI {
     return CharacterLook.random();
   }
   _look() { return this.look.slice(); }
-  _describe() { const l = this.look; return `${CharacterPalette.bodies[l[0]]}, ${CharacterPalette.hairStyleNames[l[0] === 1 ? 'princess' : 'prince'][l[1]].toLowerCase()} ${CharacterPalette.hairColorNames[l[2]].toLowerCase()} hair, ${CharacterPalette.eyeNames[l[7]].toLowerCase()} eyes`; }
+  _describe() {
+    const l = this.look, P = CharacterPalette, o = CharacterLook.PONY;
+    if (PLAYER_PONY.on) return `${P.ponyCoatNames[l[o + 1]]} ${P.ponyKinds[l[o]].toLowerCase()} ${l[0] === 1 ? 'mare' : 'stallion'}, ${P.hairColorNames[l[o + 2]].toLowerCase()} mane, ${P.markNames[l[o + 5]].toLowerCase()} cutie mark`;
+    return `${CharacterPalette.bodies[l[0]]}, ${CharacterPalette.hairStyleNames[l[0] === 1 ? 'princess' : 'prince'][l[1]].toLowerCase()} ${CharacterPalette.hairColorNames[l[2]].toLowerCase()} hair, ${CharacterPalette.eyeNames[l[7]].toLowerCase()} eyes`;
+  }
   _renderCard() {
     renderCharacterPortrait(this.$('#charMini'), this.look, 0, 1000, { crown: 'crown_simple' }, { dir: 'down', crop: 30 });
     this.$('#charCardName').textContent = RelayProtocol.cleanName(this.$('#lobbyName').value) || 'Unnamed';
@@ -128,6 +132,17 @@ class LobbyUI {
     swatches('pantsColors', P.pants, 6, P.pantsNames); swatches('eyeColors', P.eyes, 7, P.eyeNames); swatches('shoeColors', P.shoes, 8, P.shoeNames);
     const textChips = (id, slot) => { const el = this.$('#' + id); el.innerHTML = ''; for (let i = 0; i < CharacterLook.SIZES[slot]; i++) { const b = document.createElement('button'); b.type = 'button'; b.onclick = () => { T.look[slot] = i; refresh(); }; el.appendChild(b); } };
     textChips('shirtStyles', 9); textChips('pantsStyles', 10);
+    // the pony (slots 11-18): kind and mane style with pictures, colours, and the cutie mark
+    const O = CharacterLook.PONY, pony = PLAYER_PONY.on;
+    this.$('#ponyOpts').hidden = !pony; this.$('#humanOpts').hidden = pony; this.$('#hairChips').closest('.optRow').hidden = pony;
+    const picChips = (id, slot, names, w = 60, h = 44) => { const el = this.$('#' + id); el.innerHTML = ''; names.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.appendChild(thumb(w, h)); const t = document.createElement('span'); t.textContent = n; b.appendChild(t); b.onclick = () => { T.look[slot] = i; refresh(); }; el.appendChild(b); }); };
+    picChips('ponyKinds', O, P.ponyKinds); picChips('maneStyles', O + 7, P.maneStyleNames);
+    swatches('coatColors', P.ponyCoats, O + 1, P.ponyCoatNames); swatches('maneColors', P.hairColors, O + 2, P.hairColorNames);
+    swatches('streakColors', ['none'].concat(P.hairColors), O + 3, ['No streak'].concat(P.hairColorNames)); this.$('#streakColors button').classList.add('none');
+    swatches('ponyEyeColors', P.ponyEyes, O + 4, P.ponyEyeNames); swatches('markColors', P.markColors, O + 6, P.markColorNames);
+    const marks = this.$('#markShapes'); marks.innerHTML = '';
+    P.markShapes.forEach((m, i) => { const b = document.createElement('button'); b.type = 'button'; b.title = P.markNames[i]; b.appendChild(thumb(14, 14)); b.onclick = () => { T.look[O + 5] = i; refresh(); }; marks.appendChild(b); });
+    const drawMark = (c, rows, color) => { const x = c.getContext('2d'); x.clearRect(0, 0, 14, 14); (rows || []).forEach((r, y) => [...r].forEach((ch, xx) => { if (ch === '.') return; x.fillStyle = ch === '#' ? color : '#ffffff'; x.fillRect(2 + xx * 2, 2 + y * 2, 2, 2); })); };
     const refresh = () => {
       const l = T.look, kind = l[0] === 1 ? 'princess' : 'prince';
       seg.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', i === l[0]); const look = l.slice(); look[0] = i; if (i !== l[0]) look[1] = Math.min(look[1], 7); renderCharacterPortrait(b.querySelector('canvas'), look, 0, 1000, {}, { dir: 'down', crop: 22 }); });
@@ -136,6 +151,13 @@ class LobbyUI {
       this.$('#pantsLabel').textContent = kind === 'princess' ? 'Skirt' : 'Pants'; this.$('#pantsStyleLabel').textContent = kind === 'princess' ? 'Skirt style' : 'Pants style';
       for (const [id, idx, names] of [['shirtStyles', 9, P.shirtStyles], ['pantsStyles', 10, P.pantsStyles[kind]]]) this.$('#' + id).querySelectorAll('button').forEach((b, i) => { b.textContent = names[i]; b.classList.toggle('on', i === l[idx]); });
       T.root.querySelectorAll('.charViews canvas').forEach(c => renderCharacterPortrait(c, l, 0, 1000, {}, { dir: c.dataset.view }));
+      if (pony) {
+        seg.querySelectorAll('button').forEach((b, i) => { b.lastChild.textContent = i === 1 ? 'Mare' : 'Stallion'; });
+        this.$('#ponyKinds').querySelectorAll('button').forEach((b, i) => { const look = l.slice(); look[O] = i; b.classList.toggle('on', i === l[O]); renderCharacterPortrait(b.querySelector('canvas'), look, 0, 1000, {}, { dir: 'right' }); });
+        this.$('#maneStyles').querySelectorAll('button').forEach((b, i) => { const look = l.slice(); look[O + 7] = i; b.classList.toggle('on', i === l[O + 7]); renderCharacterPortrait(b.querySelector('canvas'), look, 0, 1000, {}, { dir: 'down', crop: 22 }); });
+        for (const [id, idx] of [['coatColors', O + 1], ['maneColors', O + 2], ['streakColors', O + 3], ['ponyEyeColors', O + 4], ['markColors', O + 6]]) T.root.querySelectorAll('#' + id + ' button').forEach((b, i) => b.classList.toggle('on', i === l[idx]));
+        marks.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', i === l[O + 5]); drawMark(b.querySelector('canvas'), PixelPony.marks[P.markShapes[i]], P.markColors[l[O + 6]]); });
+      }
     };
     this.dirIdx = 0; this.walking = true;
     this.$('#charTurnL').onclick = () => { this.dirIdx = (this.dirIdx + 1) % 4; };

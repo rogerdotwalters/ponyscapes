@@ -41,7 +41,7 @@
       <div class="lobbyNote">Hosting keeps the world and every player's character in <b>your</b> browser's database.</div>
     </section>
     <section id="lobbyCreator" class="lobbyPane" hidden>
-      <h2>Create your character</h2>
+      <h2>Create your pony</h2>
       <div class="creatorTop">
         <div class="charStage">
           <canvas id="charPreview" width="168" height="200"></canvas>
@@ -50,6 +50,17 @@
         </div>
         <div class="creatorSide"><div class="seg" id="bodySeg"></div><button id="charRandom" type="button" class="alt small">Surprise me</button></div>
       </div>
+      <div id="ponyOpts">
+      <div class="optRow"><span>Kind</span><div class="chips" id="ponyKinds"></div></div>
+      <div class="optRow"><span>Mane style</span><div class="chips" id="maneStyles"></div></div>
+      <div class="optRow"><span>Coat</span><div class="swatches" id="coatColors"></div></div>
+      <div class="optRow"><span>Mane &amp; tail</span><div class="swatches" id="maneColors"></div></div>
+      <div class="optRow"><span>Mane streak</span><div class="swatches" id="streakColors"></div></div>
+      <div class="optRow"><span>Eyes</span><div class="swatches" id="ponyEyeColors"></div></div>
+      <div class="optRow"><span>Cutie mark</span><div class="chips markChips" id="markShapes"></div></div>
+      <div class="optRow"><span>Cutie mark colour</span><div class="swatches" id="markColors"></div></div>
+      </div>
+      <div id="humanOpts">
       <div class="optRow"><span>Hair style</span><div class="chips" id="hairChips"></div></div>
       <div class="optRow"><span>Hair colour</span><div class="swatches" id="hairColors"></div></div>
       <div class="optRow"><span>Skin</span><div class="swatches" id="skinColors"></div></div>
@@ -60,6 +71,7 @@
       <div class="optRow"><span id="pantsStyleLabel">Pants style</span><div class="chips textChips" id="pantsStyles"></div></div>
       <div class="optRow"><span>Shoes</span><div class="swatches" id="shoeColors"></div></div>
       <div class="optRow"><span>Trim</span><div class="swatches" id="trimColors"></div></div>
+      </div>
       <button id="charDone" class="big">Done</button>
     </section>
     <section id="lobbyHostPane" class="lobbyPane" hidden>
