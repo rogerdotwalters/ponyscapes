@@ -50,7 +50,8 @@ class GameServer {
     this.animals = new AnimalSystem({ map: this.map, mapOf: a => this.mapOf(a), rng: this.rng, getTick: () => this.tick, emit: e => this._emitFrom(this.animals.active, e),
       damagePlayer: (id, amount) => this._damagePlayer(id, amount), getLights: () => this.lightCache, onKilled: (a, def) => this.dungeons.onKilled(a, def) });
     this.animals.onRopeSnapped = (ownerId, animal) => { this._notice(ownerId, 'The rope snapped! The pony bolted'); this.pendingEvents.push({ type: 'letGo', to: ownerId, x: animal.x, y: animal.y }); };
-    this.animals.onSettled = (ownerId, animal) => this._settled(ownerId, animal);                  // (a caught pony's taming bar is full: it becomes a pet)
+    this.animals.onSettled = (ownerId, animal) => this._settled(ownerId, animal);
+    this.animals.workThink = (a, def, dt) => this._workThink(a, def, dt);                         // ponies with jobs (workSystem.js)                  // (a caught pony's taming bar is full: it becomes a pet)
     this.npcs = new NpcSystem({ map: this.map, rng: this.rng, server: this });                                    // the villagers (placed once the server is fully built, below)
     this.friendship = new FriendshipSystem(this);                                                   // the heart meter, for people and animals alike
     Object.assign(InteractionHandlers, {
@@ -116,7 +117,7 @@ class GameServer {
   _buildStarterStockpiles() {
     const spots = [[18, 29], [18, 30], [18, 31], [19, 29], [19, 30], [13, 29], [13, 30], [13, 31]];
     const free = ([tx, ty]) => !isWaterTile(this.map.tile(tx, ty)) && !this.map.objAt(tx, ty) && !this.map.propAt(tx, ty) && !this.map.built[tileKey(tx, ty)];
-    for (const [type, items] of [['stockpile_wood', { log: 30, plank: 40 }], ['stockpile_stone', { stone: 20 }], ['stockpile_clay', { clay: 10 }]]) {
+    for (const [type, items] of [['stockpile_wood', { log: 30, plank: 40 }], ['stockpile_stone', { stone: 20 }], ['stockpile_clay', { clay: 10 }], ['stockpile_food', this._starterSeeds({ apple: 12 })]]) {
       const spot = spots.find(free);
       if (!spot) return;
       BuildSystem.place(this.map, spot[0], spot[1], type, 'c');
@@ -124,6 +125,12 @@ class GameServer {
       Object.assign(this.map.stockpiles[tileKey(spot[0], spot[1])].items, items);
     }
     this.builtRev++; this.stockRev++;
+  }
+
+  /** A few seeds of one crop for every season, so a farmer pony always has something to plant. */
+  _starterSeeds(out) {
+    for (const season of Seasons.LIST) { const c = Crops.all().find(q => q.seasons.includes(season.id)); if (c) out['seed_' + c.id] = (out['seed_' + c.id] || 0) + 6; }
+    return out;
   }
 
   /** The testing version starts with an open-air crafting table in the yard of the player home (the home itself is a building you walk into). */
@@ -298,7 +305,11 @@ class GameServer {
       case 'herdGenetics': this._herdGenetics(id); break;                                                      // the herd's diversity (stableSystem.js)
       case 'stallPick': if (typeof cmd.animal === 'string') this._stallPick(id, cmd); break;                  // a choice in the stable's menu
       case 'dismount': if (this.players[id].mount) this._dismount(id, this.players[id]); break;
-      case 'ponyCmd': this._ponyCmd(id, cmd); break;                                                       // follow / stay, for one of your ponies (the Pony Book, a tap on the pony)
+      case 'ponyCmd': this._ponyCmd(id, cmd); break;
+      case 'ponyJob': this._ponyJob(id, cmd); break;                                                       // a job for one of your ponies (workSystem.js)
+      case 'townBuild': this._townBuild(id, cmd); break;                                                   // a building project: lay a blueprint,
+      case 'townDeliver': this._townDeliver(id, cmd); break;                                               // hand it what you carry,
+      case 'townCancel': this._townCancel(id, cmd); break;                                                 // call it off                                                       // follow / stay, for one of your ponies (the Pony Book, a tap on the pony)
       case 'mainPony': this._makeMainPony(id); break;                                                       // riding one of your ponies: it becomes the one that follows you                // the dedicated way off a pony (Z)
       case 'c4Drop': this.connect4.drop(id, cmd.col); break;                                                 // Connect Four (connectFour.js): a coin into a column,
       case 'c4Leave': this.connect4.leave(id); break;                                                         // stand up,
@@ -641,6 +652,7 @@ class GameServer {
   step() {
     this.tick++;
     this._farmDays();                                                                 // a new day: crops grow (farming.js)
+    this._workTick();                                                                 // ponies working where nobody can see them (workSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)
     if (this.later.length) { const due = this.later.filter(l => l.at <= this.tick); if (due.length) { this.later = this.later.filter(l => l.at > this.tick); due.forEach(l => l.fn()); } }
     this.bots.update();                                                               // (the test bot writes its input first)

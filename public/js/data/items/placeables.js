@@ -15,5 +15,6 @@ Placeables.registerAll([
   { id: 'clay_furnace', name: 'Clay Furnace', maxStack: 5 },
   { id: 'stockpile_wood', name: 'Wood Stockpile', maxStack: 3 },          // town storage (stockpiles.js)
   { id: 'stockpile_stone', name: 'Stone Stockpile', maxStack: 3 },
-  { id: 'stockpile_clay', name: 'Clay Stockpile', maxStack: 3 }
+  { id: 'stockpile_clay', name: 'Clay Stockpile', maxStack: 3 },
+  { id: 'stockpile_food', name: 'Granary', maxStack: 3 }                  // food and seeds
 ]);

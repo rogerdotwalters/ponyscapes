@@ -22,7 +22,8 @@ const ITEM_MAKERS = [
 const ResourceTypes = Object.freeze({
   wood:  Object.freeze({ id: 'wood',  name: 'Wood',  stockpile: 'stockpile_wood' }),
   stone: Object.freeze({ id: 'stone', name: 'Stone', stockpile: 'stockpile_stone' }),
-  clay:  Object.freeze({ id: 'clay',  name: 'Clay',  stockpile: 'stockpile_clay' })
+  clay:  Object.freeze({ id: 'clay',  name: 'Clay',  stockpile: 'stockpile_clay' }),
+  produce: Object.freeze({ id: 'produce', name: 'Food', stockpile: 'stockpile_food' })        // anything you eat, and seeds: kept in a Granary (worker ponies fill it, farmers plant from it)
 });
 const ToolKinds = Object.freeze(['axe', 'hammer', 'knife', 'spear', 'bow', 'rod', 'sword', 'shovel', 'leash', 'brush', 'shears', 'hoe', 'trowel', 'water', 'sickle', 'hedge']);
 const ItemEquipSlots = Object.freeze(['crown', 'outfit', 'cape']);                     // the wardrobe slots (equipment.js)
@@ -85,7 +86,7 @@ const ItemDB = {
   /** Any kind of apple (red, green, golden ...): ponies love them all and settle on any of them. */
   isApple: id => !!(ItemDefs[id] && ItemDefs[id].apple),
   rarity: id => rarityOf(ItemDefs[id] && ItemDefs[id].rarity),
-  resource: id => (ItemDefs[id] && ItemDefs[id].resource) || null,
+  resource: id => { const d = ItemDefs[id]; return !d ? null : d.resource || (d.food || d.seed ? 'produce' : null); },     // (food and seeds are 'produce' without saying so)
   maxStack: id => (ItemDefs[id] ? ItemDefs[id].maxStack : 1),
   getTool: id => (ItemDefs[id] && ItemDefs[id].tool) || null,
   getDrink: id => (ItemDefs[id] && ItemDefs[id].drink) || null,

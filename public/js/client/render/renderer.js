@@ -222,6 +222,7 @@ class Renderer {
     for (const item of this._staticSorted(tiles)) if (visible(item)) still.push(item);       // (filtering keeps the order)
     const moving = [];
     const target = this.game.buildTarget;
+    for (const p of Object.values(this.game.map.projects || {})) { const sz = StructureDefs[p.type].size || [1, 1]; moving.push({ kind: 'project', depth: p.tx + p.ty + sz[0] + sz[1] - 1, p, gx: (p.tx - p.ty) * TILE_HALF_W, gy: (p.tx + p.ty + 1) * TILE_HALF_H }); }   // building projects (workSystem.js)
     if (target) moving.push({ kind: 'ghost', depth: target.tx + target.ty + 1, target, gx: (target.tx - target.ty) * TILE_HALF_W, gy: (target.tx + target.ty + 1) * TILE_HALF_H });
     for (const id in state.animals) { const a = state.animals[id]; moving.push({ kind: 'animal', depth: a.x + a.y + (a.rider ? (SpriteRegistry.dirOf(a.facing) === 'down' ? 0.05 : -0.05) : 0) + (a.lift || 0) * 4, id, animal: a }); }   // a ridden pony is drawn just under its rider (but over it when it faces the camera: its head and chest come before the rider)
     for (const id in (state.npcs || {})) { const n = state.npcs[id]; moving.push({ kind: 'npc', depth: n.x + n.y, id, npc: n }); }
@@ -270,6 +271,7 @@ class Renderer {
     if (item.kind === 'station') return StructureSprites.drawStation(g, item.type, item.tx, item.ty, this._stationInfo(item));
     if (item.kind === 'doorLeaf') return StructureSprites.drawDoorLeaf(g, item);
     if (item.kind === 'ghost') return StructureSprites.drawGhost(g, item.target, item.gx, item.gy);
+    if (item.kind === 'project') return StructureSprites.drawProject(g, item.p, item.gx, item.gy);
     if (item.kind === 'animal') {
       const a = item.animal, sx = isoX(a.x, a.y), sy = isoY(a.x, a.y);
       const me = this.game.local, lvs = me.lv ? me.lv.s : {}, def = AnimalDefs[a.type];

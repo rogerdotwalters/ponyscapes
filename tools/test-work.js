@@ -1,0 +1,163 @@
+'use strict';
+/* TOOLS - pony jobs and building projects in Node (no browser):  node tools/test-work.js
+ * a woodcutter fells trees and fills a wood stockpile; a gatherer picks; a farmer plants seeds from the Granary and harvests into it; a builder
+ * carries a project's materials from the stockpiles and builds it; workers out of sight still work; jobs and projects survive a save. */
+const assert = require('assert');
+const { run } = require('./headless')();
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { console.error('  FAIL ' + name + '\n       ' + (e.stack || e).split('\n').slice(0, 5).join('\n       ')); process.exitCode = 1; } };
+
+run(`globalThis.S = new GameServer(777); globalThis.A = S.addPlayer(); globalThis.P = S.players[A];
+  GameSettings.setClock(S.tick, 10);                                                            // (mid-morning: nobody is asleep)
+  globalThis.near = (tx, ty, r) => { for (let d = 1; d < r; d++) for (let y = ty - d; y <= ty + d; y++) for (let x = tx - d; x <= tx + d; x++) { const pr = S.map.propAt(x, y); if (pr && pr.t === 'tree' && pr.alive && !pr.forage) return { x, y }; } return null; };
+  globalThis.pony = (x, y) => { const a = S.animals.release('pony_earth', x, y, A, undefined, { level: 1 }); a.leashed = false; a.main = false; return a; };
+  globalThis.steps = (n, keep) => { for (let i = 0; i < n; i++) { if (keep) { P.x = keep.x; P.y = keep.y; } S.step(); } };
+  globalThis.pile = res => Stockpiles.list(S.map).find(s => s.resource === res);
+`);
+
+test('the Granary holds food and seeds; the starter one has seeds for every season', () => {
+  assert.strictEqual(run(`ItemDB.resource('apple')`), 'produce');
+  assert.strictEqual(run(`ItemDB.resource('seed_carrot')`), 'produce');
+  assert.strictEqual(run(`ItemDB.resource('log')`), 'wood', 'materials keep their own resource');
+  const g = run('pile("produce")'); assert(g, 'a starter granary');
+  assert(g.items.apple > 0);
+  assert(run(`Seasons.LIST.filter(s => Crops.all().some(c => c.seasons.includes(s.id))).every(s => Object.keys(pile("produce").items).some(i => ItemDefs[i].seed && Crops.get(ItemDefs[i].seed).seasons.includes(s.id)))`));
+});
+
+test('a woodcutter pony fells trees near its site and hauls the logs to the wood stockpile', () => {
+  const out = run(`(() => {
+    const w = pile('wood'), t = near(w.tx, w.ty, 20); if (!t) return { none: true };
+    const a = pony(t.x + 0.5, t.y + 1.6), before = pile('wood').items.log || 0;
+    S._ponyJob(A, { animal: a.id, job: 'wood' });
+    const sts = new Set();
+    for (let i = 0; i < 30 * 90 && (pile('wood').items.log || 0) <= before; i++) { P.x = a.x + 2; P.y = a.y + 2; S.step(); sts.add(a.work.st); }
+    return { job: a.work.job, before, after: pile('wood').items.log || 0, sts: [...sts] };
+  })()`);
+  assert(!out.none, 'a tree near the stockpile');
+  assert.strictEqual(out.job, 'wood');
+  assert(out.after > out.before, 'logs delivered: ' + out.before + ' -> ' + out.after + ' (' + out.sts.join(', ') + ')');
+});
+
+test('a gatherer picks ripe things near its site into the right stockpiles', () => {
+  const out = run(`(() => {
+    const total = () => Stockpiles.list(S.map).reduce((n, s) => n + s.total, 0);
+    let spot = null; const g = pile('produce');
+    for (let r = 1; r < 30 && !spot; r++) for (let y = g.ty - r; y <= g.ty + r && !spot; y++) for (let x = g.tx - r; x <= g.tx + r && !spot; x++) { const pr = S.map.propAt(x, y); if (pr && GATHER_KINDS.includes(forageKind(pr)) && pr.ripe && pr.drop && ItemDB.resource(pr.drop)) spot = { x, y, kind: forageKind(pr) }; }
+    if (!spot) return { none: true };
+    const a = pony(spot.x + 0.5, spot.y + 1.5), before = total();
+    S._ponyJob(A, { animal: a.id, job: 'gather' });
+    for (let i = 0; i < 30 * 120 && total() <= before; i++) { P.x = a.x + 2; P.y = a.y + 2; S.step(); }
+    const st = a.work.st; S._ponyJob(A, { animal: a.id, job: '' });
+    return { before, after: total(), st, kind: spot.kind, stopped: !a.work };
+  })()`);
+  if (out.none) { console.log('       (nothing to gather near the town on this seed)'); return; }
+  assert(out.after > out.before, out.kind + ': ' + out.before + ' -> ' + out.after + ' (' + out.st + ')');
+  assert(out.stopped, 'the job can be taken away');
+});
+
+test('a farmer plants seeds from the Granary and harvests ripe crops into it', () => {
+  const out = run(`(() => {
+    const g = pile('produce');
+    let spot = null;
+    for (let r = 2; r < 18 && !spot; r++) for (let dx = -r; dx <= r && !spot; dx++) for (let dy = -r; dy <= r && !spot; dy++) if (Farming.tillable(S.map, (g.tx + dx) * 2, (g.ty + dy) * 2)) spot = [g.tx + dx, g.ty + dy];
+    S._farm()[Farming.key(spot[0], spot[1])] = Farming.newField();
+    const a = pony(spot[0] + 0.5, spot[1] + 1.8), seedsBefore = Object.entries(pile('produce').items).filter(([i]) => ItemDefs[i].seed).reduce((n, [, c]) => n + c, 0);
+    S._ponyJob(A, { animal: a.id, job: 'farm' });
+    const field = () => S._farm()[Farming.key(spot[0], spot[1])];
+    for (let i = 0; i < 30 * 120 && !field().cells.every(c => c.c && c.v); i++) { P.x = a.x + 2; P.y = a.y + 2; S.step(); }
+    const planted = field().cells.filter(c => c.c).length, covered = field().cells.filter(c => c.v).length, watered = field().cells.filter(c => c.w === S._today()).length;
+    const seedsAfter = Object.entries(pile('produce').items).filter(([i]) => ItemDefs[i].seed).reduce((n, [, c]) => n + c, 0);
+    for (const c of field().cells) c.d = Farming.growDays(c.c);                          // (skip ahead: everything is ripe)
+    const food = () => Object.entries(pile('produce').items).filter(([i]) => !ItemDefs[i].seed).reduce((n, [, c]) => n + c, 0), before = food();
+    for (let i = 0; i < 30 * 120 && food() <= before; i++) { P.x = a.x + 2; P.y = a.y + 2; S.step(); }
+    return { planted, covered, watered, seedsBefore, seedsAfter, before, after: food(), st: a.work.st };
+  })()`);
+  assert.strictEqual(out.planted, 9, 'all nine plots planted (' + out.st + ')');
+  assert.strictEqual(out.covered, 9);
+  assert(out.watered > 0, 'watered');
+  assert(out.seedsAfter < out.seedsBefore, 'seeds came from the granary');
+  assert(out.after > out.before, 'the harvest went into the granary: ' + out.before + ' -> ' + out.after);
+});
+
+test('a building project is built by a builder pony from the stockpiles', () => {
+  const out = run(`(() => {
+    const w = pile('wood');
+    for (const [k, v] of Object.entries({ plank: 40, rope: 10 })) w.items[k] = v;
+    Object.assign(S.map.stockpiles[w.key].items, { plank: 60, rope: 10 });
+    let spot = null;
+    for (let r = 2; r < 14 && !spot; r++) for (let dx = -r; dx <= r && !spot; dx++) for (let dy = -r; dy <= r && !spot; dy++) if (BuildSystem.canPlace(S.map, w.tx + dx, w.ty + dy, 'c', [], null, 'stockpile_food').ok) spot = [w.tx + dx, w.ty + dy];
+    P.x = spot[0] + 0.5; P.y = spot[1] + 3;
+    S._townBuild(A, { structure: 'stockpile_food', tx: spot[0], ty: spot[1] });
+    const key = tileKey(spot[0], spot[1]), planned = !!S.map.projects[key];
+    const a = pony(spot[0] + 2.5, spot[1] + 2.5);
+    S._ponyJob(A, { animal: a.id, job: 'build' });
+    for (let i = 0; i < 30 * 180 && S.map.projects[key]; i++) { P.x = a.x + 2; P.y = a.y + 2; S.step(); }
+    return { planned, left: !!S.map.projects[key], built: (S.map.built[key] || {}).c, st: a.work.st, pile: !!S.map.stockpiles[key] };
+  })()`);
+  assert(out.planned, 'the blueprint was laid');
+  assert(!out.left, 'the project finished (' + out.st + ')');
+  assert.strictEqual(out.built, 'stockpile_food');
+  assert(out.pile, 'a working granary');
+});
+
+test('delivering by hand and calling a project off returns the materials', () => {
+  const out = run(`(() => {
+    const w = pile('wood');
+    let spot = null;
+    for (let r = 2; r < 14 && !spot; r++) for (let dx = -r; dx <= r && !spot; dx++) for (let dy = -r; dy <= r && !spot; dy++) if (BuildSystem.canPlace(S.map, w.tx + dx, w.ty + dy, 'c', [], null, 'stockpile_stone').ok && !Projects.overlaps(S.map, 'stockpile_stone', w.tx + dx, w.ty + dy)) spot = [w.tx + dx, w.ty + dy];
+    P.x = spot[0] + 0.5; P.y = spot[1] + 2;
+    S._townBuild(A, { structure: 'stockpile_stone', tx: spot[0], ty: spot[1] });
+    const key = tileKey(spot[0], spot[1]), inv = S.inventories[A];
+    inv.add('plank', 3);
+    const carried = inv.count('plank');
+    S._townDeliver(A, { key });
+    const have = S.map.projects[key].have.plank || 0, planksAt = () => pile('wood').items.plank || 0, before = planksAt();
+    S._townCancel(A, { key });
+    return { have, carried, now: inv.count('plank'), gone: !S.map.projects[key], back: planksAt() - before };
+  })()`);
+  assert(out.have > 0, 'planks delivered'); assert(out.now < out.carried);
+  assert(out.gone); assert.strictEqual(out.back, out.have, 'they went to the wood stockpile');
+});
+
+test('a worker nobody can see still works, and sleeps at night', () => {
+  const out = run(`(() => {
+    const w = pile('wood'), t = near(w.tx, w.ty, 20), a = pony(t.x + 0.5, t.y + 1.6);
+    S._ponyJob(A, { animal: a.id, job: 'wood' });
+    P.x = a.x + 400; P.y = a.y; S.map.ensureAround(P.x, P.y, 2);
+    const before = pile('wood').items.log || 0;
+    steps(30 * 70, { x: P.x, y: P.y });
+    const day = pile('wood').items.log || 0;
+    GameSettings.setClock(S.tick, 23);
+    steps(30 * 20, { x: P.x, y: P.y });
+    const st = a.work.st;
+    GameSettings.setClock(S.tick, 10);
+    return { before, day, st };
+  })()`);
+  assert(out.day > out.before, 'logs while away: ' + out.before + ' -> ' + out.day);
+  assert.strictEqual(out.st, 'Sleeping');
+});
+
+test('jobs and projects survive a save', () => {
+  const out = run(`(() => {
+    S.playerKeys[A] = 'tester';
+    const w = pile('wood'); P.x = w.tx + 0.5; P.y = w.ty + 4;
+    let spot = null;
+    for (let r = 2; r < 14 && !spot; r++) for (let dx = -r; dx <= r && !spot; dx++) for (let dy = -r; dy <= r && !spot; dy++) if (BuildSystem.canPlace(S.map, w.tx + dx, w.ty + dy, 'c', [], null, 'stockpile_clay').ok && !Projects.overlaps(S.map, 'stockpile_clay', w.tx + dx, w.ty + dy)) spot = [w.tx + dx, w.ty + dy];
+    P.x = spot[0] + 0.5; P.y = spot[1] + 3;
+    S._townBuild(A, { structure: 'stockpile_clay', tx: spot[0], ty: spot[1] });
+    const data = JSON.parse(JSON.stringify(SaveData.exportWorld(S))), clean = SaveData.sanitizeWorld ? SaveData.sanitizeWorld(data) : null;
+    const pet = data.pets.find(q => q.work);
+    return { job: pet && pet.work.job, proj: Object.keys(data.stockpiles.projects || {}).length, clean: clean ? Object.keys(clean.stockpiles.projects).length : -1, cleanJob: clean ? (clean.pets.find(q => q.work) || {}).work : null };
+  })()`);
+  assert.strictEqual(out.job, 'wood');
+  assert(out.proj >= 1);
+  assert(out.clean !== 0, 'projects kept by the save cleaner');
+  if (out.clean > 0) assert.strictEqual(out.cleanJob.job, 'wood');
+});
+
+test('the owned-pony list shows every worker job and what it is doing', () => {
+  const pets = run(`S.animals.petsOf(A, S.tick + 1).filter(p => p.job).map(p => p.job + ':' + p.jobSt)`);
+  assert(pets.length >= 3, pets.join(' | '));
+});
+
+console.log(passed + ' passed');

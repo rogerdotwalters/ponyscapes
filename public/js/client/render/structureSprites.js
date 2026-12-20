@@ -353,7 +353,7 @@ const StructureSprites = (() => {
 
   /** Translucent preview: green = can build here, red = blocked. */
   function drawGhost(g, target, cx, cy) {
-    const ctx = g.ctx, rgb = target.valid ? '90,225,130' : '235,85,75';
+    const ctx = g.ctx, rgb = target.tint || (target.valid ? '90,225,130' : '235,85,75');
     ctx.beginPath();
     ctx.moveTo(cx, cy - TILE_HALF_H); ctx.lineTo(cx + TILE_HALF_W, cy); ctx.lineTo(cx, cy + TILE_HALF_H); ctx.lineTo(cx - TILE_HALF_W, cy); ctx.closePath();
     ctx.fillStyle = `rgba(${rgb},.3)`; ctx.fill();
@@ -382,5 +382,18 @@ const StructureSprites = (() => {
     ctx.globalAlpha = 1;
   }
 
-  return { draw, drawBuiltChunk, drawDoorLeaf, openDoorLeafBox, drawStation, drawFloor, drawGhost, sealed: null };      // sealed(o, tx, ty): is this cave mouth still shut? (set by main.js)
+  /** A building project (workSystem.js): its blueprint in blue, scaffold poles round it, and a progress bar over it. */
+  function drawProject(g, p, cx, cy) {
+    const ctx = g.ctx, size = StructureDefs[p.type].size || [1, 1];
+    drawGhost(g, { layer: 'station', structure: p.type, tx: p.tx, ty: p.ty, valid: true, tint: '120,180,255' }, cx, cy);
+    const corner = (x, y) => [(x - y) * TILE_HALF_W, (x + y) * TILE_HALF_H];
+    ctx.strokeStyle = '#8a5f32'; ctx.lineWidth = 2; ctx.beginPath();
+    for (const [x, y] of [[p.tx, p.ty], [p.tx + size[0], p.ty], [p.tx, p.ty + size[1]], [p.tx + size[0], p.ty + size[1]]]) { const [px, py] = corner(x, y); ctx.moveTo(px, py); ctx.lineTo(px, py - 26); }
+    ctx.stroke();
+    const [mx, my] = corner(p.tx + size[0] / 2, p.ty + size[1] / 2), f = Projects.progress(p), w = 34;
+    ctx.fillStyle = 'rgba(10,18,28,.8)'; ctx.fillRect(mx - w / 2 - 1, my - 46, w + 2, 6);
+    ctx.fillStyle = Projects.stocked(p) ? '#8fd06e' : '#e3c27a'; ctx.fillRect(mx - w / 2, my - 45, w * f, 4);
+  }
+
+  return { draw, drawBuiltChunk, drawDoorLeaf, openDoorLeafBox, drawStation, drawFloor, drawGhost, drawProject, sealed: null };      // sealed(o, tx, ty): is this cave mouth still shut? (set by main.js)
 })();

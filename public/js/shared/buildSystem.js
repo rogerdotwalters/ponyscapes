@@ -28,7 +28,8 @@ const StructureDefs = Object.freeze({
   campfire:       defineStructure('station', { name: 'Campfire', refundItemId: 'campfire', light: true }),
   stockpile_wood:  defineStructure('station', { name: 'Wood Stockpile', refundItemId: 'stockpile_wood', stockpile: 'wood' }),      // town storage: see stockpiles.js
   stockpile_stone: defineStructure('station', { name: 'Stone Stockpile', refundItemId: 'stockpile_stone', stockpile: 'stone' }),
-  stockpile_clay:  defineStructure('station', { name: 'Clay Stockpile', refundItemId: 'stockpile_clay', stockpile: 'clay' })
+  stockpile_clay:  defineStructure('station', { name: 'Clay Stockpile', refundItemId: 'stockpile_clay', stockpile: 'clay' }),
+  stockpile_food:  defineStructure('station', { name: 'Granary', refundItemId: 'stockpile_food', stockpile: 'produce' })        // food and seeds
 });
 
 const WALL_THICKNESS = 0.2;                                // fraction of a tile

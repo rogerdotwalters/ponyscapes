@@ -1,0 +1,369 @@
+'use strict';
+/* SHARED - pony jobs and the town's building projects.
+ *
+ *   JOBS      one of your ponies is given a job where it stands (the Town window, or a tap on the pony): that spot is its WORK SITE.
+ *               wood    fells trees round the site, hauls the logs to a wood stockpile
+ *               gather  picks berries, apples, stones and clay, hauls them to the stockpile for each (food goes to a Granary)
+ *               farm    looks after the fields round the site: harvests into the Granary, waters, clears, loosens, digs, plants seeds
+ *                       taken from the Granary (only what grows this season) and covers them
+ *               build   carries what a building project needs from the stockpiles to it, then builds it
+ *             A worker sleeps at night (21:00 - 6:30) at its site. Out of every player's sight it is not walked about: it does one piece of
+ *             work every WORK_OFFSCREEN seconds instead, so a town keeps going while you are away.
+ *   PROJECTS  a blueprint laid on the ground (the Town window's Build tab): map.projects[tileKey] = { type, tx, ty, need, have, work, workNeed }.
+ *             `need` is the building's recipe; it is filled by builder ponies (from the stockpiles near it) or by you (Deliver), then built.
+ *             When done it becomes a real building, as if placed from your bag. Projects travel with the stockpiles (stockRev, the save).
+ *
+ * State on a pony: a.work = { job, x, y, st (what it is doing, in words), bag: { item: n }, tgt, phase, t }. */
+const WORK_RADIUS = 14, WORK_BAG = 6, WORK_OFFSCREEN = 15, WORK_ACT = 1.4, WORK_SPEED = 1.7;
+const WorkJobs = Object.freeze({
+  wood:   Object.freeze({ id: 'wood',   name: 'Woodcutter', icon: '\u{1FA93}', verb: 'Chopping wood' }),
+  gather: Object.freeze({ id: 'gather', name: 'Gatherer',   icon: '\u{1F9FA}', verb: 'Gathering' }),
+  farm:   Object.freeze({ id: 'farm',   name: 'Farmer',     icon: '\u{1F955}', verb: 'Farming' }),
+  build:  Object.freeze({ id: 'build',  name: 'Builder',    icon: '\u{1F528}', verb: 'Building' })
+});
+const GATHER_KINDS = ['bush', 'stone', 'clay', 'apple_tree'];
+
+const Projects = {
+  /** Buildings a project can be: stations with a recipe (a barn, a stable, a stockpile, a crafting table...). */
+  types() {
+    return Object.keys(StructureDefs).filter(t => StructureDefs[t].layer === 'station' && RecipeDefs['make_' + t] && RecipeDefs['make_' + t].ingredients && RecipeDefs['make_' + t].ingredients.length);
+  },
+  needOf(type) { const out = {}; for (const i of RecipeDefs['make_' + type].ingredients) out[i.item] = (out[i.item] || 0) + i.count; return out; },
+  workNeedOf(need) { return Math.max(8, Math.round(Object.values(need).reduce((n, c) => n + c, 0) * 0.6)); },
+  create(type, tx, ty) { const need = Projects.needOf(type); return { type, tx, ty, need, have: {}, work: 0, workNeed: Projects.workNeedOf(need) }; },
+  /** What it still lacks: { item: n }. */
+  missing(p) { const out = {}; for (const [item, n] of Object.entries(p.need)) { const m = n - (p.have[item] || 0); if (m > 0) out[item] = m; } return out; },
+  stocked: p => !Object.keys(Projects.missing(p)).length,
+  done: p => Projects.stocked(p) && p.work >= p.workNeed,
+  /** 0..1 overall: half for the goods, half for the work. */
+  progress(p) {
+    const total = Object.values(p.need).reduce((n, c) => n + c, 0) || 1, got = Object.entries(p.need).reduce((n, [i, c]) => n + Math.min(c, p.have[i] || 0), 0);
+    return 0.5 * got / total + 0.5 * Math.min(1, p.work / p.workNeed);
+  },
+  /** Tiles it covers. */
+  tiles(p) { const s = StructureDefs[p.type].size || [1, 1], out = []; for (let y = 0; y < s[1]; y++) for (let x = 0; x < s[0]; x++) out.push([p.tx + x, p.ty + y]); return out; },
+  overlaps(map, type, tx, ty) {
+    const mine = new Set(Projects.tiles({ type, tx, ty }).map(([x, y]) => x + ',' + y));
+    return Object.values(map.projects || {}).some(p => Projects.tiles(p).some(([x, y]) => mine.has(x + ',' + y)));
+  },
+  list(map, from = null) {
+    return Object.entries(map.projects || {}).map(([key, p]) => Object.assign({ key, name: StructureDefs[p.type].name, missing: Projects.missing(p), progress: Projects.progress(p), dist: from ? Math.hypot(p.tx + 0.5 - from.x, p.ty + 0.5 - from.y) : 0 }, p))
+      .sort((a, b) => a.dist - b.dist);
+  },
+  /** A saved project, cleaned (or null). */
+  sanitize(q) {
+    if (!q || typeof q !== 'object' || !Number.isInteger(q.tx) || !Number.isInteger(q.ty) || !Projects.types().includes(q.type)) return null;
+    const p = Projects.create(q.type, q.tx, q.ty);
+    for (const item of Object.keys(p.need)) if (q.have && Number.isFinite(q.have[item])) p.have[item] = Math.max(0, Math.min(p.need[item], Math.round(q.have[item])));
+    p.work = Number.isFinite(q.work) ? Math.max(0, Math.min(p.workNeed, q.work)) : 0;
+    return p;
+  }
+};
+
+Object.assign(GameServer.prototype, {
+  /* ------------------------------------------------ jobs ------------------------------------------------ */
+  /** Give one of your ponies a job (or none: cmd.job ''): { animal, job }. Its work site is where it stands. */
+  _ponyJob(id, cmd) {
+    const a = cmd && typeof cmd.animal === 'string' ? this.animals.animals[cmd.animal] : null;
+    if (!a || a.owner !== id || !AnimalDefs[a.type].pony || a.captor || a.trial) return;
+    const name = Stable.nameOf(a);
+    if (!cmd.job) { if (a.work) { this._workRelease(a); delete a.work; a.home = { x: a.x, y: a.y }; a.state = 'idle'; this._notice(id, `${name} stopped working`); } this._petsMemo = null; return; }
+    const job = WorkJobs[cmd.job];
+    if (!job) return;
+    if (a.stall) { this._notice(id, `${name} is in the stable: take it out first`); return; }
+    if (gridOf(a)) { this._notice(id, `${name} can only work outdoors`); return; }
+    if (a.main) { this._notice(id, `${name} is your main pony and goes where you go: pick another pony to work`); return; }
+    this._workRelease(a);
+    a.work = { job: job.id, x: a.x, y: a.y, st: 'Looking for work', bag: {}, tgt: null, phase: 'seek', t: 0 };
+    a.follow = false; a.stay = false; a.leashed = false; a.roam = false;
+    this._notice(id, `${name} is a ${job.name.toLowerCase()} now: it works round this spot`);
+    this._petsMemo = null;
+  },
+  _workRes() { return this.workRes || (this.workRes = {}); },
+  _workRelease(a) { const w = a.work; if (w && w.tgt && this._workRes()[w.tgt.k] === a.id) delete this._workRes()[w.tgt.k]; if (w) w.tgt = null; },
+  _workSay(a, st) { if (a.work.st !== st) { a.work.st = st; this._petsMemo = null; } },
+  _workNight() { const h = DayCycle.hourAt(this.tick); return h >= 21 || h < 6.5; },
+  /** Stockpiles serving a work site that can take this item: keys, nearest first. */
+  _workPilesFor(w, item) {
+    const r = ItemDB.resource(item);
+    return Stockpiles.keysNear(this.map, w.x, w.y, TOWN_RANGE).filter(k => Stockpiles.resourceAt(this.map, k) === r && Stockpiles.capacity(this.map, k) > Stockpiles.total(this.map.stockpiles[k]))
+      .sort((p, q) => Math.hypot(keyTileX(p) - w.x, keyTileY(p) - w.y) - Math.hypot(keyTileX(q) - w.x, keyTileY(q) - w.y));
+  },
+  _bagCount: w => Object.values(w.bag).reduce((n, c) => n + c, 0),
+
+  /** Find the next thing to do at the site: { k, x, y, kind, ... } or a reason in words. */
+  _workFind(a) {
+    const w = a.work, res = this._workRes(), map = this.map, R = WORK_RADIUS, cx = Math.floor(w.x), cy = Math.floor(w.y);
+    const free = k => !res[k] || res[k] === a.id || !this.animals.animals[res[k]];
+    let best = null, bestD = Infinity;
+    const consider = (t, d) => { if (d < bestD && free(t.k)) { best = t; bestD = d; } };
+    if (w.job === 'wood' || w.job === 'gather') {
+      for (let ty = cy - R; ty <= cy + R; ty++) for (let tx = cx - R; tx <= cx + R; tx++) {
+        if ((tx - cx) ** 2 + (ty - cy) ** 2 > R * R) continue;
+        const prop = map.propAt(tx, ty);
+        if (!prop) continue;
+        const d = Math.hypot(prop.x - a.x, prop.y - a.y);
+        if (w.job === 'wood') { if (prop.t === 'tree' && prop.alive && !prop.forage) consider({ k: 't' + tx + ',' + ty, x: prop.x, y: prop.y, r: prop.r || 0.4, tx, ty, kind: 'tree' }, d); }
+        else {
+          const kind = ForageDefs[forageKind(prop)] ? forageKind(prop) : '';
+          if (!GATHER_KINDS.includes(kind) || !prop.ripe || !prop.drop || !this._workPilesFor(w, prop.drop).length) continue;
+          consider({ k: 'g' + tx + ',' + ty, x: prop.x, y: prop.y, r: 0.4, tx, ty, kind }, d);
+        }
+      }
+      return best || (w.job === 'wood' ? 'No trees nearby' : 'Nothing ripe nearby');
+    }
+    if (w.job === 'farm') {
+      const today = this._today(), season = Seasons.at(this.tick).index, gKeys = Stockpiles.keysNear(map, w.x, w.y, TOWN_RANGE).filter(k => Stockpiles.resourceAt(map, k) === 'produce');
+      const granary = gKeys.length ? new StockSupply(map, gKeys) : null, room = this._workPilesFor(w, 'apple').length > 0;
+      const seed = granary && Object.keys(ItemDefs).find(i => ItemDefs[i].seed && granary.count(i) > 0 && Farming.inSeason(ItemDefs[i].seed, season));
+      const RANK = { harvest: 0, water: 1, cover: 2, plant: 3, clear: 4, dig: 5, till: 6 };
+      for (const [key, field] of Object.entries(map.farm || {})) {
+        if (!Farming.isKey(key)) continue;
+        const [tx, ty] = key.slice(1).split(',').map(Number);
+        if (Math.hypot(tx + 0.5 - w.x, ty + 0.5 - w.y) > R) continue;
+        field.cells.forEach((plot, i) => {
+          let op = '';
+          if (plot.c && Farming.ripe(plot)) op = room ? 'harvest' : '';
+          else if (plot.c && plot.dead) op = 'clear';
+          else if (plot.c && plot.w !== today) op = 'water';
+          else if (plot.c && !plot.v) op = 'cover';
+          else if (!plot.c && plot.h) op = seed ? 'plant' : '';
+          else if (!plot.c && plot.u) op = seed ? 'till' : '';
+          else if (!plot.c) op = seed ? 'dig' : '';
+          if (!op) return;
+          const x = tx + (i % 3 + 0.5) / 3, y = ty + (Math.floor(i / 3) + 0.5) / 3;
+          consider({ k: 'f' + tx + ',' + ty + ':' + i, x, y, r: 0.2, tx, ty, i, op, seed, kind: 'plot' }, RANK[op] * 100 + Math.hypot(x - a.x, y - a.y));
+        });
+      }
+      return best || (Object.keys(map.farm || {}).some(k => Farming.isKey(k)) ? (granary ? 'The fields are tended' : 'No Granary nearby') : 'No fields nearby: till some soil');
+    }
+    if (w.job === 'build') {
+      for (const [key, p] of Object.entries(map.projects || {})) {
+        if (Math.hypot(p.tx + 0.5 - w.x, p.ty + 0.5 - w.y) > R + 4) continue;
+        const piles = Stockpiles.keysNear(map, p.tx + 0.5, p.ty + 0.5, TOWN_RANGE), supply = new StockSupply(map, piles), lack = Projects.missing(p);
+        const item = Object.keys(lack).find(i => supply.count(i) > 0);
+        const size = StructureDefs[p.type].size || [1, 1], px = p.tx + size[0] / 2, py = p.ty + size[1] / 2;
+        if (item) { const from = piles.find(k => (map.stockpiles[k].items[item] || 0) > 0); consider({ k: 'p' + key + ':' + item, x: keyTileX(from) + 0.5, y: keyTileY(from) + 0.5, r: 0.7, project: key, item, pile: from, px, py, pr: Math.max(size[0], size[1]) / 2 + 0.3, kind: 'fetch' }, Math.hypot(px - a.x, py - a.y)); }
+        else if (Projects.stocked(p)) consider({ k: 'b' + key, x: px, y: py, r: Math.max(size[0], size[1]) / 2 + 0.3, project: key, kind: 'build', shared: true }, Math.hypot(px - a.x, py - a.y));
+      }
+      if (best && best.shared) delete res[best.k];                           // (several builders may build the same thing)
+      return best || (Object.keys(map.projects || {}).length ? 'Waiting for materials' : 'No building projects nearby');
+    }
+    return 'Idle';
+  },
+
+  /** The work itself, done at the target: returns true when this target is finished. `offscreen` does it all at once. */
+  _workDo(a, t, offscreen) {
+    const w = a.work, map = this.map;
+    if (t.kind === 'tree') {
+      const tree = treeAt(map, t.tx, t.ty);
+      if (!tree || !tree.alive) return true;
+      const { felled } = this.trees.damage(t.tx, t.ty, offscreen ? tree.hp : 1);
+      if (!offscreen) this.pendingEvents.push({ type: 'chop', key: tileKey(t.tx, t.ty), x: tree.x, y: tree.y });
+      if (felled) { w.bag.log = (w.bag.log || 0) + this.trees.rollLogCount(); if (!offscreen) this.pendingEvents.push({ type: 'fell', key: tileKey(t.tx, t.ty), x: tree.x, y: tree.y, side: tree.x > a.x ? 1 : -1 }); }
+      return felled;
+    }
+    if (t.kind === 'apple_tree' || GATHER_KINDS.includes(t.kind)) {
+      const prop = forageAt(map, t.tx, t.ty);
+      if (!prop || !prop.ripe) return true;
+      w.bag[prop.drop] = (w.bag[prop.drop] || 0) + this.forage.rollYield(prop);
+      this.forage.pick(t.tx, t.ty, prop);
+      if (!offscreen) this.pendingEvents.push({ type: 'pick', prop: t.kind, key: tileKey(t.tx, t.ty), x: prop.x, y: prop.y });
+      return true;
+    }
+    if (t.kind === 'plot') {
+      const field = Farming.fieldAt(map, t.tx, t.ty), plot = field && field.cells[t.i], today = this._today();
+      if (!plot) return true;
+      const ev = type => { if (!offscreen) this.pendingEvents.push({ type, x: t.x, y: t.y }); };
+      if (t.op === 'harvest' && Farming.ripe(plot)) {
+        const crop = Crops.get(plot.c), item = crop.produce || crop.id, [lo, hi] = crop.yield || [1, 1];
+        w.bag[item] = (w.bag[item] || 0) + lo + Math.floor(this.rng() * (hi - lo + 1));
+        if (this.rng() < 0.35) w.bag['seed_' + crop.id] = (w.bag['seed_' + crop.id] || 0) + 1;
+        if (crop.regrow) plot.d = Math.max(0, Farming.growDays(plot.c) - crop.regrow); else { plot.c = ''; plot.d = 0; plot.v = 0; plot.h = 0; plot.u = 1; }
+        if (!offscreen) this.pendingEvents.push({ type: 'harvested', x: t.x, y: t.y, color: crop.colors.crop });
+      } else if (t.op === 'water' && plot.c && plot.w !== today) { plot.w = today; field.idle = 0; ev('watered'); }
+      else if (t.op === 'clear' && plot.dead) { plot.c = ''; plot.d = 0; plot.dead = false; plot.v = 0; plot.h = 0; plot.u = 1; ev('till'); }
+      else if (t.op === 'cover' && plot.c && !plot.v) { plot.v = 1; ev('planted'); }
+      else if (t.op === 'till' && !plot.c && plot.u) { plot.u = 0; ev('till'); }
+      else if (t.op === 'dig' && !plot.c && !plot.u && !plot.h) { plot.h = 1; ev('till'); }
+      else if (t.op === 'plant' && !plot.c && plot.h) {
+        const supply = new StockSupply(map, Stockpiles.keysNear(map, w.x, w.y, TOWN_RANGE));
+        if (supply.take(t.seed, 1)) { plot.c = ItemDefs[t.seed].seed; plot.d = 0; plot.dead = false; plot.v = 0; field.idle = 0; this.stockRev++; ev('planted'); }
+      }
+      this._farmChanged();
+      return true;
+    }
+    const p = (map.projects || {})[t.project];
+    if (!p) return true;
+    if (t.kind === 'fetch') {                                                  // (at the stockpile: load up, then carry it to the project)
+      const lack = Projects.missing(p)[t.item] || 0, pile = map.stockpiles[t.pile], n = Math.min(lack, (pile && pile.items[t.item]) || 0, 10);
+      if (n > 0) { pile.items[t.item] -= n; if (pile.items[t.item] <= 0) delete pile.items[t.item]; w.bag[t.item] = (w.bag[t.item] || 0) + n; w.carryTo = t.project; this.stockRev++; }
+      return true;
+    }
+    if (t.kind === 'build') { p.work = Math.min(p.workNeed, p.work + (offscreen ? 4 : 1)); this.stockRev++; if (!offscreen) this.pendingEvents.push({ type: 'chop', key: 'proj' + t.project, x: t.x, y: t.y }); this._projectCheck(t.project); return Projects.done(p) || !(t.project in map.projects); }
+    return true;
+  },
+  /** Empty the bag: into the stockpiles near the site (or a project being supplied). Returns what would not fit. */
+  _workUnload(a) {
+    const w = a.work, map = this.map;
+    if (w.carryTo && map.projects && map.projects[w.carryTo]) {
+      const p = map.projects[w.carryTo];
+      for (const [item, n] of Object.entries(w.bag)) { const lack = Projects.missing(p)[item] || 0, t = Math.min(lack, n); if (t) { p.have[item] = (p.have[item] || 0) + t; w.bag[item] -= t; } }
+      this.stockRev++;
+    }
+    w.carryTo = null;
+    for (const [item, n] of Object.entries(w.bag)) {
+      if (n <= 0) { delete w.bag[item]; continue; }
+      const left = new StockSupply(map, this._workPilesFor(w, item)).put(item, n);
+      if (left < n) this.stockRev++;
+      if (left) w.bag[item] = left; else delete w.bag[item];
+    }
+    return this._bagCount(w);
+  },
+  /** Where to carry the bag: the project being supplied, else the stockpile for the first item. */
+  _workDropPoint(a) {
+    const w = a.work;
+    if (w.carryTo && this.map.projects && this.map.projects[w.carryTo]) { const p = this.map.projects[w.carryTo], s = StructureDefs[p.type].size || [1, 1]; return { x: p.tx + s[0] / 2, y: p.ty + s[1] / 2, r: Math.max(s[0], s[1]) / 2 + 0.3 }; }
+    for (const item of Object.keys(w.bag)) { const k = this._workPilesFor(w, item)[0]; if (k) return { x: keyTileX(k) + 0.5, y: keyTileY(k) + 0.5, r: 0.8 }; }
+    return null;
+  },
+
+  /** Walk toward (x, y): true once within `r`. */
+  _workWalk(a, def, x, y, r, dt) {
+    const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
+    if (d <= r + (def.radius || 0.4) + 0.25) { this.animals._steerAlong(a, 0, 0, 0); a.facing = Math.atan2(dy, dx); a.stuckT = 0; return true; }
+    const moving = Math.hypot(a.vx, a.vy) > 0.3;
+    a.stuckT = moving ? 0 : (a.stuckT || 0) + dt;
+    if (a.stuckT > 0.8 && !a.nav) { this.animals.crowd.requestPath(a, x, y); a.stuckT = 0; a.work.stuck = (a.work.stuck || 0) + 1; }
+    if (a.work.stuck > 6) { a.work.stuck = 0; return null; }                  // (cannot get there: give it up)
+    a.state = 'wander'; this.animals._steerAlong(a, dx, dy, def.wanderSpeed * WORK_SPEED);
+    return false;
+  },
+
+  /** One tick of a working pony that a player can see (called by AnimalSystem._thinkPet). */
+  _workThink(a, def, dt) {
+    const w = a.work, job = WorkJobs[w.job];
+    w.seen = this.tick; a.hurt = false;
+    if (this._workNight()) {                                                   // bedtime: home to the site and sleep
+      this._workRelease(a);
+      if (this._workWalk(a, def, w.x, w.y, 1, dt) !== false) { a.state = 'idle'; this._workSay(a, 'Sleeping'); }
+      else this._workSay(a, 'Going to bed');
+      return;
+    }
+    if (w.phase === 'haul') {
+      const at = this._workDropPoint(a);
+      if (!at) { this._workSay(a, 'No stockpile with room nearby'); w.bag = {}; w.carryTo = null; w.phase = 'seek'; return; }
+      const got = this._workWalk(a, def, at.x, at.y, at.r, dt);
+      this._workSay(a, w.carryTo ? 'Carrying materials' : 'Hauling to the stockpile');
+      if (got === null) { w.phase = 'seek'; return; }
+      if (got) { if (this._workUnload(a) && !this._workDropPoint(a)) w.bag = {}; if (!this._bagCount(w)) w.phase = 'seek'; }
+      return;
+    }
+    if (w.phase === 'seek' || !w.tgt) {
+      w.t -= dt;
+      if (w.t > 0) { this.animals._steerAlong(a, 0, 0, 0); a.state = 'idle'; return; }
+      if (this._bagCount(w)) { w.phase = 'haul'; return; }
+      const t = this._workFind(a);
+      if (typeof t === 'string') {                                              // nothing to do: wait a bit near the site
+        this._workSay(a, t); w.t = 3;
+        if (Math.hypot(w.x - a.x, w.y - a.y) > 3) this._workWalk(a, def, w.x, w.y, 2, dt);
+        else { a.state = 'idle'; this.animals._steerAlong(a, 0, 0, 0); }
+        return;
+      }
+      this._workRelease(a); w.tgt = t; this._workRes()[t.k] = a.id; w.phase = 'go'; w.stuck = 0;
+    }
+    const t = w.tgt;
+    if (w.phase === 'go') {
+      const got = this._workWalk(a, def, t.x, t.y, t.r, dt);
+      this._workSay(a, t.kind === 'fetch' ? 'Fetching ' + (ItemDefs[t.item] || {}).name : t.kind === 'plot' ? 'Off to the field' : job.verb);
+      if (got === null) { this._workRelease(a); w.phase = 'seek'; w.t = 2; return; }
+      if (got) { w.phase = 'act'; w.t = WORK_ACT; }
+      return;
+    }
+    if (w.phase === 'act') {
+      a.state = 'idle'; this.animals._steerAlong(a, 0, 0, 0); a.facing = Math.atan2(t.y - a.y, t.x - a.x);
+      this._workSay(a, t.kind === 'plot' ? { harvest: 'Harvesting', water: 'Watering', clear: 'Clearing a plot', cover: 'Covering seeds', till: 'Loosening soil', dig: 'Digging', plant: 'Planting' }[t.op] : t.kind === 'build' ? 'Building ' + StructureDefs[(this.map.projects[t.project] || { type: 'barn' }).type].name : job.verb);
+      w.t -= dt;
+      if (w.t > 0) return;
+      w.t = WORK_ACT;
+      const finished = this._workDo(a, t, false);
+      if (!finished) return;
+      this._workRelease(a); w.phase = 'seek'; w.t = 0.3;
+      if (this._bagCount(w) >= WORK_BAG || w.carryTo || (this._bagCount(w) && w.job === 'farm')) w.phase = 'haul';
+      a.xp = (a.xp || 0) + 1;
+    }
+  },
+
+  /** Workers nobody can see: one piece of work every WORK_OFFSCREEN seconds, delivered at once. */
+  _workTick() {
+    if (this.tick % secondsToTicks(1)) return;
+    const every = secondsToTicks(WORK_OFFSCREEN);
+    for (const a of Object.values(this.animals.animals)) {
+      const w = a.work;
+      if (!w || !a.owner || a.stall || a.rider || a.leashed) continue;
+      if (this.tick - (w.seen || 0) < secondsToTicks(2)) continue;            // (it is being walked about: _workThink)
+      if (this.tick - (w.cycle || 0) < every) continue;
+      w.cycle = this.tick;
+      if (this._workNight()) { this._workSay(a, 'Sleeping'); continue; }
+      this._workRelease(a);
+      const t = this._workFind(a);
+      if (typeof t === 'string') { this._workSay(a, t); continue; }
+      if (t.kind === 'fetch') { this._workDo(a, t, true); this._workUnload(a); }
+      else { this._workDo(a, t, true); this._workUnload(a); }
+      if (this._bagCount(w) && !this._workDropPoint(a)) w.bag = {};
+      a.x = clamp(t.x, w.x - WORK_RADIUS, w.x + WORK_RADIUS); a.y = clamp(t.y + 0.8, w.y - WORK_RADIUS, w.y + WORK_RADIUS);   // (it is found where it last worked)
+      this._workSay(a, WorkJobs[w.job].verb);
+    }
+  },
+
+  /* ------------------------------------------------ projects ------------------------------------------------ */
+  /** Lay a blueprint: { structure, tx, ty }. Any player may, on the overworld, where the building could stand. */
+  _townBuild(id, cmd) {
+    const p = this.players[id];
+    if (!p || !cmd || gridOf(p) || !Projects.types().includes(cmd.structure) || !Number.isInteger(cmd.tx) || !Number.isInteger(cmd.ty)) return;
+    if (Math.hypot(cmd.tx + 0.5 - p.x, cmd.ty + 0.5 - p.y) > 12) { this._notice(id, 'Walk closer to where it should go'); return; }
+    if (Object.keys(this.map.projects || {}).length >= 12) { this._notice(id, 'Finish some building projects first'); return; }
+    const check = BuildSystem.canPlace(this.map, cmd.tx, cmd.ty, 'c', [], null, cmd.structure);
+    if (!check.ok) { this._notice(id, check.reason); return; }
+    if (Projects.overlaps(this.map, cmd.structure, cmd.tx, cmd.ty)) { this._notice(id, 'Another project is in the way'); return; }
+    (this.map.projects || (this.map.projects = {}))[tileKey(cmd.tx, cmd.ty)] = Projects.create(cmd.structure, cmd.tx, cmd.ty);
+    this.stockRev++;
+    this._notice(id, `${StructureDefs[cmd.structure].name} planned: builder ponies will fetch what it needs from the stockpiles`);
+    this.pendingEvents.push({ type: 'built', tx: cmd.tx, ty: cmd.ty, side: 'c', by: id });
+  },
+  /** Hand over what you carry that a project still needs: { key }. */
+  _townDeliver(id, cmd) {
+    const p = this.players[id], inventory = this.inventories[id], proj = cmd && (this.map.projects || {})[cmd.key];
+    if (!p || !inventory || !proj) return;
+    if (Math.hypot(proj.tx + 0.5 - p.x, proj.ty + 0.5 - p.y) > 6) { this._notice(id, 'Walk up to the building site'); return; }
+    let gave = 0;
+    for (const [item, n] of Object.entries(Projects.missing(proj))) { const t = Math.min(n, inventory.count(item)); if (t > 0) { inventory.remove(item, t); proj.have[item] = (proj.have[item] || 0) + t; gave += t; } }
+    if (!gave) { this._notice(id, 'You carry nothing this building needs'); return; }
+    this.inventoryRev[id]++; this.stockRev++;
+    this._notice(id, `Delivered ${gave} item${gave === 1 ? '' : 's'}`);
+    this._projectCheck(cmd.key);
+  },
+  /** Call off a project: what was delivered goes back to the stockpiles round it (the rest is dropped there). */
+  _townCancel(id, cmd) {
+    const proj = cmd && (this.map.projects || {})[cmd.key];
+    if (!proj || !this.players[id]) return;
+    const supply = new StockSupply(this.map, Stockpiles.keysNear(this.map, proj.tx + 0.5, proj.ty + 0.5, TOWN_RANGE));
+    for (const [item, n] of Object.entries(proj.have)) { const left = supply.put(item, n); if (left) this._dropOnGround(item, left, proj.tx + 0.5, proj.ty + 0.5, ''); }
+    delete this.map.projects[cmd.key];
+    this.stockRev++;
+    this._notice(id, `${StructureDefs[proj.type].name} called off: its materials went back to the stockpiles`);
+  },
+  /** A project with everything and all its work done becomes a real building (when nothing stands in the way). */
+  _projectCheck(key) {
+    const proj = (this.map.projects || {})[key];
+    if (!proj || !Projects.done(proj)) return;
+    const check = BuildSystem.canPlace(this.map, proj.tx, proj.ty, 'c', Object.values(this.players), null, proj.type);
+    if (!check.ok) return;
+    delete this.map.projects[key];
+    BuildSystem.place(this.map, proj.tx, proj.ty, proj.type, 'c');
+    if (StructureDefs[proj.type].stockpile) Stockpiles.ensure(this.map, proj.tx, proj.ty);
+    this.builtRev++; this.stockRev++;
+    this.pendingEvents.push({ type: 'built', tx: proj.tx, ty: proj.ty, side: 'c' });
+    for (const id of this.humanIds()) this._notice(id, `${StructureDefs[proj.type].name} built!`);
+  }
+});

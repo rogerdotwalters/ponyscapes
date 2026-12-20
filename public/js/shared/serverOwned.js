@@ -51,7 +51,7 @@ Object.assign(GameServer.prototype, {
       const key = this._ownerKeyOf(a);
       if (!key || a.trial) continue;
       const friend = a.friends[a.owner] || a.parkedFriend;
-      out.push(Object.assign({ key, grid: gridOf(a) || undefined, main: a.main || undefined, follow: a.follow || undefined, stay: a.stay || undefined, roam: a.roam || undefined, type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, foal: a.foal > 0 ? Math.round(a.foal) : undefined, breedRest: a.breedRest > 0 ? Math.round(a.breedRest) : undefined, care: a.hunger !== undefined ? [a.hunger, a.thirst, a.happy, a.lowT || 0, a.drops || 0].map(v => Math.round(v * 10) / 10) : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1,
+      out.push(Object.assign({ key, grid: gridOf(a) || undefined, main: a.main || undefined, follow: a.follow || undefined, stay: a.stay || undefined, roam: a.roam || undefined, work: a.work ? { job: a.work.job, x: a.work.x, y: a.work.y } : undefined, type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, foal: a.foal > 0 ? Math.round(a.foal) : undefined, breedRest: a.breedRest > 0 ? Math.round(a.breedRest) : undefined, care: a.hunger !== undefined ? [a.hunger, a.thirst, a.happy, a.lowT || 0, a.drops || 0].map(v => Math.round(v * 10) / 10) : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1,
         x: a.x, y: a.y, stall: a.stall ? { k: a.stall, x: a.stallAt ? a.stallAt.x : a.x, y: a.stallAt ? a.stallAt.y : a.y } : undefined, hx: a.home ? a.home.x : a.x, hy: a.home ? a.home.y : a.y, friend: Friendship.hasBond(friend) ? Friendship.encode(friend) : null }, this._exportPack(a)));
     }
     return out;
@@ -66,6 +66,7 @@ Object.assign(GameServer.prototype, {
       if (q.main) pet.main = true;
       if (q.follow) pet.follow = true;
       if (q.stay) pet.stay = true;
+      if (q.work) pet.work = { job: q.work.job, x: q.work.x, y: q.work.y, st: 'Looking for work', bag: {}, tgt: null, phase: 'seek', t: 0 };   // (a pony with a job: workSystem.js)
       if (q.foal > 0) pet.foal = q.foal;                                                                  // (still growing up)
       if (q.breedRest > 0) pet.breedRest = q.breedRest;
       if (q.care) [pet.hunger, pet.thirst, pet.happy, pet.lowT, pet.drops] = q.care;                    // (pony care: ponyCare.js)
@@ -239,6 +240,7 @@ Object.assign(GameServer.prototype, {
     if (!a || a.owner !== id || !AnimalDefs[a.type].pony || a.captor || a.trial) return;
     if (a.stall || a.roam) { this._notice(id, `${Stable.nameOf(a)} is in the stable: take it out first`); return; }
     const name = Stable.nameOf(a);
+    if (a.work && (cmd.mode === 'follow' || cmd.mode === 'stay')) { this._workRelease(a); delete a.work; }
     if (cmd.mode === 'follow') { a.follow = true; a.stay = false; this._notice(id, `${name} follows you`); }
     else if (cmd.mode === 'stay') { a.stay = true; a.follow = false; a.leashed = false; a.home = { x: a.x, y: a.y }; a.state = 'idle'; this._notice(id, `${name} stays here`); }
     else return;

@@ -28,6 +28,10 @@ const BuildingUpgrades = Object.freeze({
     { capacity: 100 }, { capacity: 250, cost: [upgradeCost('plank', 20), upgradeCost('clay', 20)] },
     { capacity: 500, cost: [upgradeCost('plank', 40), upgradeCost('brick', 20)] }, { capacity: 1000, cost: [upgradeCost('plank', 80), upgradeCost('brick', 50), upgradeCost('rope', 4)] }
   ]),
+  stockpile_food: Object.freeze([
+    { capacity: 100 }, { capacity: 250, cost: [upgradeCost('plank', 30), upgradeCost('rope', 2)] },
+    { capacity: 500, cost: [upgradeCost('plank', 60), upgradeCost('stone', 10), upgradeCost('rope', 4)] }, { capacity: 1000, cost: [upgradeCost('plank', 120), upgradeCost('brick', 20), upgradeCost('rope', 6)] }
+  ]),
   crafting_table: Object.freeze([
     { linkRange: 10 }, { linkRange: 20, cost: [upgradeCost('plank', 30), upgradeCost('rope', 4), upgradeCost('stone', 10)] },
     { linkRange: 40, cost: [upgradeCost('plank', 60), upgradeCost('brick', 20), upgradeCost('rope', 6)] }
@@ -174,8 +178,9 @@ const Stockpiles = {
     for (const [k, pile] of Object.entries(data.piles || {})) map.stockpiles[k] = { items: Object.assign({}, pile.items) };
     map.buildingLevels = Object.assign({}, data.levels || {});
     map.roomStores = Object.assign({}, data.rooms || {});                         // the bins in rooms (homeCrafts.js)
+    map.projects = JSON.parse(JSON.stringify(data.projects || {}));               // building projects (workSystem.js)
   },
-  exportState: map => ({ piles: JSON.parse(JSON.stringify(map.stockpiles)), levels: Object.assign({}, map.buildingLevels), rooms: Object.assign({}, map.roomStores || {}) })
+  exportState: map => ({ piles: JSON.parse(JSON.stringify(map.stockpiles)), levels: Object.assign({}, map.buildingLevels), rooms: Object.assign({}, map.roomStores || {}), projects: JSON.parse(JSON.stringify(map.projects || {})) })
 };
 
 const Buildings = {

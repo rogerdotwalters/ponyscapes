@@ -294,6 +294,8 @@ class ClientGame {
   devLasso(item) { this.net.sendCommand({ type: 'devLasso', item }); }                                  // dev: put any lasso in the lasso slot
   spawnPonies(kind, count, variety = '') { this.net.sendCommand({ type: 'spawnPony', kind, count, variety }); }
   ponyCmd(animal, mode) { this.net.sendCommand({ type: 'ponyCmd', animal, mode }); }
+  ponyJob(animal, job) { this.net.sendCommand({ type: 'ponyJob', animal, job: job || '' }); }                  // a job for one of your ponies (workSystem.js)
+  townCmd(type, args) { this.net.sendCommand(Object.assign({}, args, { type })); }                                   // townBuild / townDeliver / townCancel
   spawnLegend(id) { this.net.sendCommand({ type: 'spawnLegend', id }); }
   setWeather(id) { this.net.sendCommand({ type: 'weather', id }); }
   setTimeOfDay(hour) { this.net.sendCommand({ type: 'admin', values: {}, hour }); }

@@ -760,6 +760,8 @@ const PixelDecor = (() => {
       for (let i = 0; i < n; i++) { const [c, r] = spots[i], x = -0.36 + c * 0.2; s.box(x, -0.34, x + 0.2, 0.3, 5 + r * 5, 10 + r * 5, logs); }
     } else if (resource === 'stone') {
       for (let i = 0; i < n; i++) { const [c, r] = spots[i], x = -0.38 + c * 0.2 + hash(i, 1) * 0.04, y = -0.32 + hash(i, 2) * 0.2; s.box(x, y, x + 0.22, y + 0.46, 5 + r * 5, 10 + r * 5 - hash(i, 3), M.stone(i % 2 ? '#8d8d93' : '#a2a2a8', { course: 4, seed: i })); }
+    } else if (resource === 'produce') {                                                                    // crates of apples, sacks of grain
+      for (let i = 0; i < n; i++) { const [c, r] = spots[i], x = -0.38 + c * 0.2, y = -0.32 + hash(i, 7) * 0.1; s.box(x, y, x + 0.19, y + 0.46, 5 + r * 5, 10 + r * 5, i % 3 === 1 ? M.wood('#e2c27a', { pw: 2 }) : M.wood(i % 3 ? '#c0392b' : '#8fbf3a', { pw: 2 })); }
     } else {
       for (let i = 0; i < n; i++) { const [c, r] = spots[i], x = -0.38 + c * 0.2, y = -0.3 + hash(i, 5) * 0.12; s.box(x, y, x + 0.19, y + 0.5, 5 + r * 5, 10 + r * 5, M.brick(i % 2 ? '#b8643c' : '#a85a36', { seed: i })); }
     }

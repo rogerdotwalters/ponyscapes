@@ -438,6 +438,23 @@ input,textarea,select{-webkit-user-select:text;user-select:text;touch-action:man
 .tchip img,.ttake img{width:20px;height:20px}
 .ttake button,.tup{font:600 11px Georgia,serif;padding:2px 6px;border-radius:6px;border:1px solid rgba(227,194,122,.6);background:rgba(227,194,122,.15);color:#f4e6c1;cursor:pointer}
 .tup{margin-top:5px}
+.ttabs{display:flex;gap:4px;margin-bottom:6px;position:sticky;top:0;z-index:1;background:rgba(15,28,43,.97);padding-bottom:4px}
+.ttabs button{flex:1;font:600 12px Georgia,serif;padding:6px 4px;border-radius:8px;border:1px solid rgba(227,194,122,.35);background:rgba(255,255,255,.04);color:#c9bb98;cursor:pointer}
+.ttabs button.on{background:rgba(227,194,122,.25);color:#ffe08a;border-color:rgba(227,194,122,.8)}
+.ttabs small{display:inline-block;min-width:14px;padding:0 4px;border-radius:7px;background:#c8553d;color:#fff;font-size:10px}
+.tstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tstat{display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:9px;background:rgba(10,18,28,.55);border:1px solid rgba(227,194,122,.2)}
+.tstat b{font:700 17px Georgia,serif;color:#ffe08a}.tstat small{font-size:10px;color:#c9bb98}.tbig{font-size:18px}
+.tprow{display:grid;grid-template-columns:24px 1fr 1.2fr;gap:6px;align-items:center;font-size:12px}.tprow img{width:22px;height:22px}
+.ttips{margin:2px 0 0 16px;padding:0;font-size:12px}.ttips li{margin-bottom:3px}
+.thelp{margin:6px 0}
+.tpony .thead{justify-content:space-between}.tst{margin:2px 0 5px}
+.tjobs,.tbtns{display:flex;flex-wrap:wrap;gap:4px}.tbtns{margin-top:4px}
+.tjobs button{font:600 11px Georgia,serif;padding:4px 7px;border-radius:7px;border:1px solid rgba(227,194,122,.4);background:rgba(255,255,255,.05);color:#f4e6c1;cursor:pointer}
+.tjobs button.on{background:rgba(120,190,90,.3);border-color:#8fd06e;color:#dff5c8}
+.tjobs button:disabled,.tup:disabled{opacity:.4;cursor:default}
+.tup.tno{border-color:rgba(255,140,120,.6);background:rgba(200,85,61,.15)}
+.tplans{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tplan{margin:0}.tplan .thead{justify-content:space-between}.tplan .thead b{flex:1}.tplan .tup{margin:0}
 .ttake button:disabled,.tup:disabled{opacity:.4;cursor:default}
 .tempty{font-size:12px;color:#c9bb98;padding:4px 0}
 
@@ -1248,6 +1265,7 @@ body.padActive .menuList button:hover,body.padActive .menuFoot button:hover{outl
 #ponyCmd[hidden]{display:none}
 #ponyCmd .pcName{margin:0 4px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ponyCmd button,.pfs button{font:700 13px Georgia,serif;padding:6px 10px;border-radius:8px;border:2px solid #1d120a;background:#8a5f32;color:#f4e6c1;cursor:pointer}
+#ponyCmd .pcJobs{display:flex;gap:3px;padding-left:4px;border-left:1px solid rgba(227,194,122,.4)}#ponyCmd .pcJobs button{padding:5px 6px}#ponyCmd .pcJobs button.on{background:#5f9a3c}#ponyCmd .pcJobs button:disabled{opacity:.4}
 #ponyCmd button.on,.pfs button.on{background:#d9a441;color:#2a1a08;box-shadow:0 0 8px rgba(217,164,65,.7)}
 .pfs{display:flex;gap:6px;margin-top:5px}
 .pfs button{font-size:11.5px;padding:3px 8px}
