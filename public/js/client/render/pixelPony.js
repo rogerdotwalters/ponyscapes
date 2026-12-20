@@ -5,8 +5,11 @@
  * Animations: a 4-frame trot tied to the distance walked; standing, the tail swishes, the ears flick and the eyes blink.
  * Every pony kind uses it: pegasi and alicorns get feathered wings (folded on the ground, beating in the air), unicorns and alicorns a spiral horn,
  * mystical ponies circling sparkles, and each biome variety its own effect (fire, frost, leaves, gem shards, stars, sprinkles, a flower crown,
- * bubbles, dust, a rainbow). A kind listed in PIXEL_PONIES_OFF keeps the older smooth drawing (AnimalSprite._pony). */
+ * bubbles, dust, a rainbow). The SIDE view standing or trotting is the show-style sprite of mlpPony.js (MLP_SIDE); the front and back views and a flying pony
+ * are still painted here. A kind listed in PIXEL_PONIES_OFF keeps the older smooth drawing (AnimalSprite._pony). */
 const PIXEL_PONIES_OFF = {};
+/** The side view is the show-style sprite (mlpPony.js); set `on` false to draw the older painted profile. */
+const MLP_SIDE = { on: true };
 const PixelPony = (() => {
   const W = 52, H = 50, TOP = 8, CX = 26, GROUND = 40, PX = 1.25;   // (TOP: rows above the ears for raised wings and horns)
   const { css, shade, light, mix, tones, outline } = PixelCharacter.util;
@@ -651,6 +654,54 @@ const PixelPony = (() => {
     };
   }
 
+  /* ---- the show-style SIDE view (mlpPony.js): a 64 x 64 sprite drawn at the scale that keeps a pony the size it always was ---- */
+  const MLP_S = PX * W / 64;
+  /** Hair styles: the named characters and villagers have their own; any other pony's comes from its mane gene (wavy, cropped, flowing, spiky). */
+  const MLP_HAIR = {
+    twilight_sparkle: 'straight', rainbow_dash: 'spiky', rarity: 'swoop', pinkie_pie: 'curly', fluttershy: 'straight', applejack: 'straight', celestia: 'swoop', luna: 'straight',
+    v_baker: 'spiky', v_blacksmith: 'straight', v_carpenter: 'swoop', v_farmer: 'spiky', v_fisher: 'curly', v_guard: 'spiky', v_merchant: 'straight',
+    v_veterinarian: 'curly', v_elder: 'swoop', v_child: 'curly', v_innkeeper: 'straight', v_shepherd: 'curly', v_rival: 'spiky',
+  };
+  const GENE_HAIR = ['straight', 'curly', 'swoop', 'spiky'];
+  /** Eye colours of the named characters; another pony's is its eye gene, or a bright shade of its mane. */
+  const MLP_EYES = { twilight_sparkle: '#6a3fb0', rainbow_dash: '#c2186b', rarity: '#3d6fd0', pinkie_pie: '#3fa7e0', fluttershy: '#3fa7c0', applejack: '#3d8a3a', celestia: '#c060b0', luna: '#3a5fd0' };
+  /** What the sprite needs, from a look and its palette, for one frame (F: a TROT or STAND frame; its offsets are in this file's pixels, the sprite's are 2.5 x finer). */
+  function mlpSpec(look, C, F, blink, wings, horn) {
+    let mane = C.manes.map(t => t.b), tail = C.tailManes.map(t => t.b);
+    if (C.fx === 'flames') mane = tail = [FIRE[1], FIRE[2], FIRE[3]];
+    else if (C.fx === 'frost') mane = tail = [ICE.blue, ICE.pale, ICE.white];
+    const M7 = MlpPony.MARK7[C.mark], m5 = MARKS[C.mark] || MARKS.note;
+    return {
+      coat: look.coat, mane, tail, wings, horn, sex: look.sex, eye: MLP_EYES[look.variantId] || (look.gene && look.gene.eyeColor) || mix(mane[0], '#3a3fa0', 0.3), blink,
+      mark: M7 ? { rows: M7.r, colors: M7.c } : { rows: m5, colors: { '#': C.markColor, o: accent(C) } },
+      maneStyle: MLP_HAIR[look.variantId] || GENE_HAIR[C.sh.mane] || 'straight',
+      frame: { a: F.A[0] * 2.5, b: F.B[0] * 2.5, lift: [F.B[1] * 2.5, F.A[1] * 2.5, F.A[1] * 2.5, F.B[1] * 2.5], bob: F.bob * 2 },
+    };
+  }
+  /** Draws the side view with the show-style sprite (the same caching and per-frame building budget as below). */
+  function drawMlp(ctx, look, dir, sx, sy, anim, o) {
+    const key = 'mlp|' + o.key, seen = lookKey(look) + '|mlp', s = MLP_S, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
+    let canvas = cache.get(key), drawKey = key;
+    if (!canvas) {
+      if (spent > budgetMs && performance.now() - frameAt < 100) {
+        const last = lastShown.get(seen);
+        if (!last) return { top, h };
+        canvas = last.canvas; drawKey = last.key;
+      } else {
+        const t0 = performance.now();
+        canvas = MlpPony.render(mlpSpec(look, palette(look), o.F, o.blink, o.wings, o.horn));
+        cache.set(key, canvas); spent += performance.now() - t0;
+      }
+    }
+    if (drawKey === key) lastShown.set(seen, { key, canvas });
+    if (!anim.lift) SpriteCache.shadow(ctx, sx, sy + 1, 20, 6, 0.24);
+    const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(dir === 'left' ? SpriteCache.mirror(drawKey, canvas) : canvas, dx, dy, size, size);
+    ctx.imageSmoothingEnabled = smooth;
+    drawFx(ctx, look, dir, 'right', sx, top, anim.now, anim.seed, o.kind, anim.moving);
+    return { top, h };
+  }
+
   function draw(ctx, look, dir, sx, sy, anim) {
     const kind = anim.kind || {}, fx = look.accessory || null, now = anim.now;
     const wings = !!kind.wings, horn = !!kind.horn, flying = !!(wings && anim.flying), wf = flying ? Math.floor(now / 85) % 4 : 0;     // (the wingbeat)
@@ -662,6 +713,7 @@ const PixelPony = (() => {
     const ff = Math.floor(now / 120) % 4, tw = Math.floor(now / 350) % 8;                           // flame flicker, frost twinkle
     const fxFrame = fx === 'flames' ? ff : fx === 'frost' || fx === 'stars' ? tw : 0;
     const key = `${lookKey(look)}|${fx}${fxFrame}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${anim.moving ? 't' : 's'}${frame}|${blink ? 1 : 0}`;
+    if (view === 'right' && !flying && MLP_SIDE.on && typeof MlpPony !== 'undefined') return drawMlp(ctx, look, dir, sx, sy, anim, { key, F, blink, wings, horn, kind });
     if (typeof ctx.figureOk === 'function' && ctx.figureOk()) {                                    // (the Pixi backend: the frame is drawn by a shader, see above)
       const fig = markerFigure(look, view, F, blink, pose, { wings, horn, flying, wf, ff, tw, moving: anim.moving, frame });
       if (fig) {

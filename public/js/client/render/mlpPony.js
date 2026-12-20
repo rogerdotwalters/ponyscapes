@@ -1,0 +1,191 @@
+'use strict';
+/* CLIENT - the show-style pony of the SIDE view (pixelPony.js draws it for 'right' and 'left'; the front and back views are still its own painting).
+ * A 64 x 64 sprite, designed in a 104 x 100 space and rasterised down: big round head and eye, short snout, slim legs, hair as ribbons with the colours
+ * running along each lock as stripes. Everything is painted into a colour / part buffer, then outlined in a darker shade of each part's own colour
+ * (a part touching empty space, or a part drawn before it). Hair styles: 'straight', 'swoop' (straight with big curls), 'curly', 'spiky'.
+ *   MlpPony.render(spec) -> a 64 x 64 canvas. spec: { coat, mane: [hex], tail: [hex] (defaults to mane), wings, horn, sex: 'f'|'m', maneStyle, eye,
+ *     mark: { rows, colors } (one letter a colour; '.' is coat), blink, frame: { a, b, lift: [farFront, farHind, nearFront, nearHind], bob } }
+ *   MlpPony.GROUND_ROW: the sprite row the hooves stand on; MlpPony.MARK7: the 7 x 7 cutie marks that have show-style art. */
+const MlpPony = (() => {
+  const W = 64, H = 64, DW = 104, DH = 100, S = W / DW, OY = H - DH * S, GROUND = 94;   // design space 104 x 100, drawn onto a 64 x 64 grid
+  const hex = c => { if (c[0] !== '#') return c.match(/\d+/g).slice(0, 3).map(Number); const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };   // '#rrggbb' or 'rgb(r,g,b)'
+  const css = ([r, g, b]) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const shade = (c, k) => css(hex(c).map(v => v * k));
+  const light = (c, k) => css(hex(c).map(v => v + (255 - v) * k));
+  const mix = (a, b, k) => { const A = hex(a), B = hex(b); return css(A.map((v, i) => v + (B[i] - v) * k)); };
+  const tones = c => ({ b: c, l: light(c, 0.32), d: shade(c, 0.8), o: shade(c, 0.5) });
+
+  function canvasBuf() {
+    const col = new Array(W * H).fill(null), part = new Int16Array(W * H).fill(-1), edge = new Array(W * H).fill(null);
+    let z = 0;
+    const B = {
+      col, part, edge,
+      next() { return ++z; },
+      set(x, y, c, p, o) { B.setT(x * S, y * S + OY, c, p, o); },
+      setT(x, y, c, p, o) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H || !c) return; const i = y * W + x; col[i] = c; part[i] = p; edge[i] = o; },
+      get(x, y) { if (x < 0 || y < 0 || x >= W || y >= H) return null; return col[y * W + x]; },
+    };
+    return B;
+  }
+  /** Fill every pixel for which inside(x+.5,y+.5) is true; colour(x,y,ny) picks the shade; o is the outline colour of this part. */
+  function fill(B, bbox, inside, colour, o, p = B.next()) {
+    const x0 = Math.floor(bbox[0] * S), y0 = Math.floor(bbox[1] * S + OY), x1 = Math.ceil(bbox[2] * S), y1 = Math.ceil(bbox[3] * S + OY);
+    const ys = {};
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inside((x + 0.5) / S, (y + 0.5 - OY) / S)) (ys[x] || (ys[x] = [])).push(y);
+    for (const x in ys) { const list = ys[x], top = list[0], bot = list[list.length - 1]; for (const y of list) B.setT(+x, y, colour(+x, y, (y - top) / Math.max(1, bot - top)), p, o); }
+    return p;
+  }
+  const ellipse = (cx, cy, rx, ry) => [[cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1], (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1];
+  const union = (...shapes) => [[Math.min(...shapes.map(s => s[0][0])), Math.min(...shapes.map(s => s[0][1])), Math.max(...shapes.map(s => s[0][2])), Math.max(...shapes.map(s => s[0][3]))], (x, y) => shapes.some(s => s[1](x, y))];
+  const poly = pts => [[Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))], (x, y) => {
+    let inn = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inn = !inn; } return inn; }];
+  const shaded = (t, lit = 0.18, dark = 0.8) => (x, y, ny) => ny < lit ? t.l : ny > dark ? t.d : t.b;
+  /** A cutie mark: one pixel per letter, in its own colours, no outline. */
+  function mark(B, rows, x0, y0, colors) {
+    const p = B.next();
+    rows.forEach((r, j) => [...r].forEach((ch, i) => { const c = colors[ch]; if (!c) return; B.setT(Math.round(x0 * S) + i, Math.round(y0 * S + OY) + j, c, p, c); }));
+  }
+
+  /** A lock of hair as a RIBBON: a cubic bezier swept with a width w0 -> w1. Every pixel knows how far along (t) and how far across (u, -1..1) it is, so
+   *  the mane's colours run as STRIPES along the lock (`bands`: colour indices from one edge to the other), a shine streak follows its curve, and its
+   *  edges darken so two locks side by side read as two. */
+  function ribbon(B, p0, p1, p2, p3, w0, w1, manes, bands, p, bulge = 0, full = 0, soft = false) {
+    const steps = 120, best = new Map();
+    const at = t => { const u = 1 - t; return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]; };
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps, [x, y] = at(t), [xa, ya] = at(Math.max(0, t - 0.01)), [xb, yb] = at(Math.min(1, t + 0.01));
+      let nx = -(yb - ya), ny = xb - xa; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+      const r = Math.max(0.5, (full ? (t < 0.35 ? w0 + (full - w0) * Math.sin(t / 0.35 * Math.PI / 2) : t < 0.62 ? full : w1 + (full - w1) * Math.sqrt((1 - t) / 0.38))
+        : (w0 + (w1 - w0) * Math.pow(t, 0.8)) * (1 + bulge * Math.sin(Math.PI * Math.min(1, t * 1.15)))) / 2), X = x * S, Y = y * S + OY, R = r * S;
+      for (let dy = -Math.ceil(R) - 1; dy <= Math.ceil(R) + 1; dy++) for (let dx = -Math.ceil(R) - 1; dx <= Math.ceil(R) + 1; dx++) {
+        const px = Math.round(X + dx), py = Math.round(Y + dy), ex = px + 0.5 - X, ey = py + 0.5 - Y, d = Math.hypot(ex, ey);
+        if (d > R + 0.35 || px < 0 || py < 0 || px >= W || py >= H) continue;
+        const k = py * W + px, prev = best.get(k);
+        if (!prev || d / R < prev.d) best.set(k, { d: d / R, u: Math.max(-1, Math.min(1, (ex * nx + ey * ny) / R)), t });
+      }
+    }
+    for (const [k, v] of best) {
+      const band = bands[Math.min(bands.length - 1, Math.floor((v.u + 1) / 2 * bands.length))], T = manes[band % manes.length];
+      const shine = v.u > -0.55 && v.u < -0.2 && v.t > 0.12 && v.t < 0.8;
+      B.setT(k % W, (k / W) | 0, Math.abs(v.u) > 0.8 ? T.d : shine ? T.l : T.b, p, soft ? T.d : T.o);
+    }
+  }
+  /** The stripe pattern of a mane across one lock: one colour fills it; two make a stripe; three or more a stripe of each. */
+  const bandsOf = n => (n <= 1 ? [0] : n === 2 ? [0, 0, 1, 0, 0] : n === 3 ? [0, 0, 1, 1, 2, 0, 0] : [0, 1, 2, 3, 4, 5].slice(0, n));
+
+  /** A curl: a round puff of hair (lit upper left, shadowed lower right) with a little swirl. */
+  function puff(B, cx, cy, r, t, p) {
+    const X = cx * S, Y = cy * S + OY, R = r * S;
+    for (let dy = -Math.ceil(R); dy <= Math.ceil(R); dy++) for (let dx = -Math.ceil(R); dx <= Math.ceil(R); dx++) {
+      const d = dx * dx + dy * dy; if (d > R * R + 0.4) continue;
+      const lit = (-dx - dy) / Math.max(1, R);
+      B.setT(X + dx, Y + dy, lit > 0.7 ? t.l : lit < -0.75 ? t.d : t.b, p, t.o);
+    }
+    if (R > 2.5) { B.setT(X + R * 0.35, Y + R * 0.15, t.d, p, t.o); B.setT(X + R * 0.1, Y + R * 0.45, t.d, p, t.o); }
+  }
+
+  function render(spec) {
+    const B = canvasBuf(), coat = tones(spec.coat), far = { b: shade(spec.coat, 0.9), l: shade(spec.coat, 0.95), d: shade(spec.coat, 0.8), o: shade(spec.coat, 0.6) };
+    const manes = spec.mane.map(tones), n = manes.length, tails = (spec.tail || spec.mane).map(tones), style = spec.maneStyle || 'curly', F = spec.frame || { a: 0, b: 0, lift: [0, 0, 0, 0], bob: 0 }, y0 = F.bob || 0, yb = y0 - 2, hy = y0 + 1;
+    let hair = manes, hn = n;                                                                   // the colours the hair being drawn uses (the tail can have its own)
+    const R = (p0, p1, p2, p3, w0, w1, part, o = {}) => { if (Array.isArray(o)) o = { bands: o }; ribbon(B, p0, p1, p2, p3, w0, w1, hair, o.bands || bandsOf(hn), part, o.bulge || 0, o.full || 0, !!o.soft); };
+    /** A short leg, the same colour down to the hoof (a darker band for the hoof), slightly tapered. */
+    /** A simple cartoon leg: one smooth shape, slim under the body and flaring a little toward the ground, with a flat sole (no separate hoof). */
+    const leg = (x, top, t, part, dx = 0, lift = 0, hind = false) => {
+      const bot = GROUND - lift;
+      const cxAt = py => { const k = Math.max(0, Math.min(1, (py - top) / (bot - top))); return x + dx * k - (hind ? 0.6 * Math.sin(Math.min(1, k * 1.5) * Math.PI) : 0); };
+      const half = k => 2.5 + 0.9 * Math.max(0, (k - 0.5) / 0.5) ** 2 + (hind ? 1.6 * Math.max(0, 1 - k * 2.2) ** 2 : 1.0 * Math.max(0, 1 - k * 3) ** 2);
+      fill(B, [x - 10 + dx, top, x + 10 + dx, bot], (px, py) => Math.abs(px - cxAt(py)) <= half((py - top) / (bot - top)),
+        (px, py) => ((px + 0.5) / S < cxAt((py + 0.5 - OY) / S) - 1.6 ? t.l : t.b), t.o, part);
+    };
+    // far legs, behind the body
+    leg(70.5, 72 + yb, far, B.next(), F.b, F.lift[0]); leg(40, 72 + yb, far, B.next(), F.a, F.lift[1], true);
+    // the tail, in the mane's style: curls, spiky locks, or long smooth locks curling up at the tip
+    { const tp = B.next(), manes = tails, n = tails.length; hair = tails; hn = n;
+      if (style === 'curly') [[24, 60, 7], [16, 63, 7.5], [10, 70, 7.5], [9, 79, 7], [13, 87, 6.5], [21, 90, 5]].forEach(([x, y, r], i) => puff(B, x, y + yb, r, manes[i % n], tp));
+      // one long full lock, every colour a stripe along it: down from the rump, wide almost to the end, flicking forward near the ground
+      else if (style === 'spiky') R([27, 58 + yb], [10, 54 + yb], [3, 88], [19, 90], 10, 1, tp, { bands: n > 1 ? manes.map((_, i) => i) : [0], full: 19 });
+      else { R([28, 58 + yb], [11, 56 + yb], [4, 90], [20, 90], 10, 1, tp, { full: 19 }); R([27, 61 + yb], [16, 62 + yb], [10, 84], [17, 88], 6, 1, B.next(), { full: 8, bands: [n > 1 ? 1 : 0], soft: true });
+        if (style === 'swoop') R([14, 91], [24, 97], [33, 88], [25, 80], 9, 2, B.next(), { bulge: 0.3 }); } }
+    hair = manes; hn = n;
+    // near legs (their tops go under the body)
+    leg(61, 72 + yb, coat, B.next(), F.a, F.lift[2]); leg(33, 72 + yb, coat, B.next(), F.b, F.lift[3], true);
+    // the body: one compact bean (rump, barrel, chest, the round haunch and shoulder), shaded as one shape
+    const body = fill(B, ...union(ellipse(41, 67 + yb, 16, 10.5), ellipse(56, 67.5 + yb, 15, 10), ellipse(34, 67 + yb, 12.5, 12.5), ellipse(62, 68.5 + yb, 7, 8), ellipse(67, 64 + yb, 7.5, 9), ellipse(37, 73 + yb, 8.5, 7.5), ellipse(62, 73 + yb, 5.5, 5)), shaded(coat, 0.14, 0.86), coat.o);
+    // near legs
+    if (spec.mark) mark(B, spec.mark.rows, 27, 59 + yb, spec.mark.colors);
+    if (spec.wings) { const wp = B.next(), wt = tones(light(spec.coat, 0.18));
+      const tips = [[45, 63.5 + yb, 7, 3.2], [42.5, 66.5 + yb, 6.5, 2.9], [46.5, 69.3 + yb, 6, 2.6]];
+      const inTip = (x, y, [cx, cy, rx, ry]) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+      fill(B, ...union(ellipse(54, 64 + yb, 9.5, 5), ...tips.map(t => ellipse(...t))), (px, py, ny) => {
+        const x = (px + 0.5) / S, y = (py + 0.5 - OY) / S;                                           // a feather's edge, inside the wing, is a soft line
+        for (const t of tips.slice(1)) { const v = inTip(x, y, t); if (v > 0.55 && v < 1 && y < t[1]) return wt.d; }
+        return ny < 0.3 ? wt.l : wt.b; }, wt.o, wp); }
+    // a short, slim neck (the same part as the body, so no line where they join)
+    fill(B, ...poly([[54, 61 + yb], [57, 55 + yb], [61, 48 + hy], [66, 41 + hy], [80, 42 + hy], [79, 50 + hy], [77, 57 + yb], [77, 64 + yb]]), shaded(coat, 0.0, 0.95), coat.o, body);
+    // the mane behind the head, in its style
+    { const mp = B.next();
+      if (style === 'curly') [[64, 16, 8], [55, 18, 8.5], [49, 27, 8.5], [48, 38, 8], [52, 48, 7.5], [59, 55, 6.5], [62, 24, 7]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[i % n], mp));
+      else if (style === 'spiky') [[[68, 14], [42, 10], 18], [[66, 20], [38, 24], 18], [[66, 26], [40, 38], 17], [[66, 32], [44, 50], 16], [[66, 40], [54, 58], 13]].forEach(([a, b, w], i) =>
+        R([a[0], a[1] + hy], [(a[0] + b[0]) / 2, a[1] + hy - 3], [(a[0] + b[0]) / 2 - 2, (a[1] + b[1]) / 2 + hy], [b[0], b[1] + hy], w, 1, mp, { bands: [i % n], bulge: 0.5 }));
+      else { R([66, 22 + hy], [56, 26 + hy], [54, 42 + hy], [62, 54 + hy], 12, 3, mp, { bulge: 0.6, bands: [n > 1 ? 1 : 0] }); R([70, 12 + hy], [44, 5 + hy], [38, 34 + hy], [52, 53 + hy], 17, 6, mp, { bulge: 0.7 }); R([69, 15 + hy], [54, 12 + hy], [49, 32 + hy], [57, 47 + hy], 9, 2, B.next(), { bulge: 0.5, soft: true }); if (style === 'swoop') R([50, 48 + hy], [48, 62 + hy], [64, 63 + hy], [62, 52 + hy], 10, 2, B.next(), { bulge: 0.3 }); else R([52, 51 + hy], [53, 58 + hy], [61, 59 + hy], [63, 52 + hy], 7, 1.5, mp); }
+    }
+    // the far ear, the big round head with a short, soft, slightly upturned snout, the near ear
+    const hp = fill(B, ...union(ellipse(74, 31 + hy, 20, 18), ellipse(91, 39 + hy, 10.5, 7.4), ellipse(97, 37.5 + hy, 5, 5)), shaded(coat, 0.1, 0.88), coat.o);
+    fill(B, ...union(poly([[56, 23 + hy], [58, 10 + hy], [61.5, 1.5 + hy], [66.5, 5 + hy], [70.5, 15 + hy], [72, 22 + hy]]), ellipse(62.5, 4.5 + hy, 3.2, 3.4)), (x, y, ny) => (ny < 0.15 ? coat.l : coat.b), coat.o, hp);
+    fill(B, ...poly([[62, 4.5 + hy], [60, 16 + hy], [67, 16 + hy], [66, 10 + hy]]), () => mix(shade(spec.coat, 0.82), '#d77a9a', 0.35), coat.o, hp);
+    // the eye: big and tall, a coloured iris, a pupil, two shines, lashes for a mare
+    { const ep = B.next(), cx = 85, cy = 32 + hy, iris = tones(spec.eye || '#6a3fb0'), ink = '#24141c';
+      if (spec.blink) {                                                                           // shut: a lid line curving down, lashes for a mare
+        for (let dx = -6; dx <= 6; dx += 0.5) B.set(cx + dx, cy + 3 + Math.sqrt(Math.max(0, 36 - dx * dx)) * 0.35, ink, ep, ink);
+        if (spec.sex === 'f') for (const [dx, dy] of [[6, 2], [8, 1]]) B.set(cx + dx, cy + dy, ink, ep, ink);
+      } else {
+      fill(B, ...ellipse(cx, cy, 7, 10), () => '#ffffff', ink, ep);
+      fill(B, ...ellipse(cx + 1.6, cy + 1.4, 5.4, 7.8), (x, y, ny) => (ny < 0.3 ? iris.d : ny > 0.7 ? iris.l : iris.b), ink, ep);
+      fill(B, ...ellipse(cx + 2.2, cy + 1.2, 3, 4.6), () => '#180c16', '#180c16', ep);
+      fill(B, ...ellipse(cx - 0.2, cy - 3.6, 2.2, 2.6), () => '#ffffff', '#ffffff', ep);
+      fill(B, ...ellipse(cx + 3.6, cy + 6, 1.2, 1.2), () => '#ffffff', '#ffffff', ep);
+      if (spec.sex === 'f') for (const [dx, dy] of [[6, -8], [8, -9], [7, -5], [9, -6]]) B.set(cx + dx, cy + dy, ink, ep, ink);
+      }
+    }
+    for (const [x, y] of [[93, 43.5], [95, 45], [97.5, 44]]) B.set(x, y + hy, coat.o, hp, coat.o);          // a small smile near the front of the snout
+    B.set(100, 37 + hy, coat.o, hp, coat.o);                                                               // the nostril
+    // the forelock over the brow, above the eye, in the mane's style
+    { const fp = B.next();
+      if (style === 'curly') [[64, 16, 5.5], [72, 13, 5.5], [80, 12, 5.5], [87, 15, 5], [91, 21, 4]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[(i + 1) % n], fp));
+      else if (style === 'spiky') [[[62, 15], [90, 8], 11], [[66, 18], [95, 13], 10], [[70, 20], [96, 22], 8]].forEach(([a, b, w], i) => R([a[0], a[1] + hy], [(a[0] + b[0]) / 2, a[1] + hy - 5], [(a[0] + b[0]) / 2 + 3, (a[1] + b[1]) / 2 + hy - 2], [b[0], b[1] + hy], w, 1, fp, { bands: [i % n], bulge: 0.4 }));
+      else { R([62, 15 + hy], [76, 5 + hy], [97, 8 + hy], [93, 24 + hy], 13, 3, fp, { bulge: 0.5 }); R([68, 18 + hy], [79, 11 + hy], [89, 14 + hy], [87, 24 + hy], 7, 1.5, B.next(), { bands: [n > 1 ? 1 : 0], soft: true });
+        if (style === 'swoop') R([91, 20 + hy], [94, 30 + hy], [86, 33 + hy], [86, 26 + hy], 7, 1.5, B.next()); }
+    }
+    // the ears and the horn stand up out of the mane (the horn is the coat's colour, with a spiral)
+    if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1));
+      fill(B, ...poly([[81, 22 + hy], [98, -2 + hy], [94, 23 + hy]]), (x, y) => ((y * 2 - x) % 4 === 0 ? g.d : g.b), g.o, B.next()); }
+    // outline: a filled pixel touching empty space, or a part drawn earlier, takes its part's outline colour (a darker shade of itself)
+    const out = new Array(W * H).fill(null);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, c = B.col[i]; if (!c) continue;
+      let o = false;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) { o = true; break; } const j = ny * W + nx; if (!B.col[j] || B.part[j] < B.part[i]) { o = true; break; } }
+      out[i] = o && B.edge[i] ? B.edge[i] : c;
+    }
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
+    for (let i = 0; i < W * H; i++) if (out[i]) { ctx.fillStyle = out[i]; ctx.fillRect(i % W, (i / W) | 0, 1, 1); }
+    return cv;
+  }
+  /** 7 x 7 cutie marks with their own colours (a letter per colour; '.' is coat). Marks not listed here use the 5 x 5 ones of pixelPony.js. */
+  const MARK7 = {
+  starlight:   { c: { '#': '#7a3fa0', 't': '#5fe0c8' }, r: ['...t..t', '..t..t.', '...#.t.', '..###..', '#######', '..###..', '.#...#.'] },
+  sparkle:     { c: { '#': '#e8388f', 'o': '#ffffff' }, r: ['...#...', '..o#o..', '#######', '.##o##.', '..###..', '.##.##.', '.#...#.'] },
+  bolt:        { c: { 'o': '#ffffff', 'r': '#e8403a', 'y': '#f9e24a', 'b': '#3f8ff0' }, r: ['.oooo..', 'ooooo..', '.ooor..', '...ry..', '..yb...', '..b....', '.b.....'] },
+  apples:      { c: { '#': '#e0393e', 'h': '#ff9a9a', 'g': '#4f9a3a' }, r: ['.g...g.', '.##.##.', '#h##h##', '#######', '.#.g.#.', '..##h#.', '..####.'] },
+  balloons:    { c: { 'b': '#5fb6f0', 'y': '#ffe14a', 'h': '#ffffff', 's': '#8a6a52' }, r: ['bb...bb', 'hbb.hbb', 'bbbybbb', '.bhyyb.', '..yyy..', '..s.s..', '...s...'] },
+  butterflies: { c: { '#': '#ff8fc8', 'g': '#5fcfb0', 'd': '#8a4f6a' }, r: ['##...##', '#g#.#g#', '.##d##.', '..ddd..', '.##d##.', '#g#.#g#', '##...##'] },
+  gems:        { c: { '#': '#5f8fe8', 'h': '#d8ecff' }, r: ['.#...#.', '#h#.#h#', '.#.#.#.', '...#...', '..#h#..', '.#####.', '..###..'] },
+  bread:       { c: { '#': '#c9884a', 'h': '#f0c27a', 'd': '#8a5a2a' }, r: ['.......', '.#####.', '#h#h#h#', '#######', '#######', '.ddddd.', '.......'] },
+  anvil:       { c: { '#': '#1e2128', 'h': '#e6ebf2', 'f': '#ff8a1a' }, r: ['f.f....', '.f.....', 'hhhhhhh', '.#####.', '..###..', '..###..', '.#####.'] },
+  fish:        { c: { '#': '#2fa6b8', 'h': '#9fe6f0', 'e': '#ffffff' }, r: ['.......', '..###..', '.#h##.#', '#e#####', '.#h##.#', '..###..', '.......'] },
+  sun:         { c: { '#': '#ffb300', 'h': '#fff3a0' }, r: ['#..#..#', '.#####.', '.#hhh#.', '###h###', '.#hhh#.', '.#####.', '#..#..#'] },
+  moon:        { c: { '#': '#2b3a9a', 'm': '#e8ecff' }, r: ['#######', '#.mmm.#', '#mm...#', '#m....#', '#mm...#', '#.mmm.#', '#######'] },
+  };
+  return { render, W, H, GROUND, GROUND_ROW: Math.round(GROUND * S + OY), MARK7 };
+})();
