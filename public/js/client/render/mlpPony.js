@@ -1,10 +1,12 @@
 'use strict';
-/* CLIENT - the show-style pony of the SIDE view (pixelPony.js draws it for 'right' and 'left'; the front and back views are still its own painting).
+/* CLIENT - the show-style pony (pixelPony.js draws every view with it): the side view (mirrored for 'left'), the front ('down') and the back ('up'),
+ * standing, trotting or flying (wings spread and beating).
  * A 64 x 64 sprite, designed in a 104 x 100 space and rasterised down: big round head and eye, short snout, slim legs, hair as ribbons with the colours
  * running along each lock as stripes. Everything is painted into a colour / part buffer, then outlined in a darker shade of each part's own colour
  * (a part touching empty space, or a part drawn before it). Hair styles: 'straight', 'swoop' (straight with big curls), 'curly', 'spiky'.
  *   MlpPony.render(spec) -> a 64 x 64 canvas. spec: { coat, mane: [hex], tail: [hex] (defaults to mane), wings, horn, sex: 'f'|'m', maneStyle, eye,
- *     mark: { rows, colors } (one letter a colour; '.' is coat), blink, frame: { a, b, lift: [farFront, farHind, nearFront, nearHind], bob } }
+ *     mark: { rows, colors } (one letter a colour; '.' is coat), blink, frame: { a, b, lift: [farFront, farHind, nearFront, nearHind], bob, sway },
+ *     view: 'right' | 'down' (facing the camera) | 'up' (facing away), flying, wing (the wingbeat: radians above level) }
  *   MlpPony.GROUND_ROW: the sprite row the hooves stand on; MlpPony.MARK7: the 7 x 7 cutie marks that have show-style art. */
 const MlpPony = (() => {
   const W = 64, H = 64, DW = 104, DH = 100, S = W / DW, OY = H - DH * S, GROUND = 94;   // design space 104 x 100, drawn onto a 64 x 64 grid
@@ -89,7 +91,6 @@ const MlpPony = (() => {
     const manes = spec.mane.map(tones), n = manes.length, tails = (spec.tail || spec.mane).map(tones), style = spec.maneStyle || 'curly', F = spec.frame || { a: 0, b: 0, lift: [0, 0, 0, 0], bob: 0 }, y0 = F.bob || 0, yb = y0 - 2, hy = y0 + 1;
     let hair = manes, hn = n;                                                                   // the colours the hair being drawn uses (the tail can have its own)
     const R = (p0, p1, p2, p3, w0, w1, part, o = {}) => { if (Array.isArray(o)) o = { bands: o }; ribbon(B, p0, p1, p2, p3, w0, w1, hair, o.bands || bandsOf(hn), part, o.bulge || 0, o.full || 0, !!o.soft); };
-    /** A short leg, the same colour down to the hoof (a darker band for the hoof), slightly tapered. */
     /** A simple cartoon leg: one smooth shape, slim under the body and flaring a little toward the ground, with a flat sole (no separate hoof). */
     const leg = (x, top, t, part, dx = 0, lift = 0, hind = false) => {
       const bot = GROUND - lift;
@@ -98,7 +99,19 @@ const MlpPony = (() => {
       fill(B, [x - 10 + dx, top, x + 10 + dx, bot], (px, py) => Math.abs(px - cxAt(py)) <= half((py - top) / (bot - top)),
         (px, py) => ((px + 0.5) / S < cxAt((py + 0.5 - OY) / S) - 1.6 ? t.l : t.b), t.o, part);
     };
+    const view = spec.view || 'right', wt = tones(light(spec.coat, 0.18)), wfar = { b: shade(wt.b, 0.86), l: wt.b, d: shade(wt.b, 0.72), o: shade(spec.coat, 0.5) };
+    /** A wing spread for flight: feathers fanning from the shoulder (sx, sy) out to the tip (tx, ty), the shorter ones back toward (kx, ky). */
+    const spread = (sx, sy, tx, ty, kx, ky, t) => {
+      const p = B.next();
+      for (let i = 3; i >= 0; i--) {
+        const f = i / 4, ex = tx + (kx - tx) * f, ey = ty + (ky - ty) * f;
+        ribbon(B, [sx, sy], [sx + (ex - sx) * 0.35, sy + (ey - sy) * 0.35 - 3], [sx + (ex - sx) * 0.7, sy + (ey - sy) * 0.7 - 2], [ex, ey], 9 - i, 3, [t], [0], p);
+      }
+    };
+    const beat = spec.flying ? spec.wing || 0 : null;                                           // radians above level, or null for folded wings
+    if (view === 'down' || view === 'up') { drawFacing(); } else {
     // far legs, behind the body
+    if (spec.wings && beat !== null) spread(58, 58 + yb, 58 - 12 - 14 * Math.cos(beat), 54 + yb - 38 * Math.sin(beat), 44, 58 + yb, wfar);
     leg(70.5, 72 + yb, far, B.next(), F.b, F.lift[0]); leg(40, 72 + yb, far, B.next(), F.a, F.lift[1], true);
     // the tail, in the mane's style: curls, spiky locks, or long smooth locks curling up at the tip
     { const tp = B.next(), manes = tails, n = tails.length; hair = tails; hn = n;
@@ -114,7 +127,7 @@ const MlpPony = (() => {
     const body = fill(B, ...union(ellipse(41, 67 + yb, 16, 10.5), ellipse(56, 67.5 + yb, 15, 10), ellipse(34, 67 + yb, 12.5, 12.5), ellipse(62, 68.5 + yb, 7, 8), ellipse(67, 64 + yb, 7.5, 9), ellipse(37, 73 + yb, 8.5, 7.5), ellipse(62, 73 + yb, 5.5, 5)), shaded(coat, 0.14, 0.86), coat.o);
     // near legs
     if (spec.mark) mark(B, spec.mark.rows, 27, 59 + yb, spec.mark.colors);
-    if (spec.wings) { const wp = B.next(), wt = tones(light(spec.coat, 0.18));
+    if (spec.wings && beat === null) { const wp = B.next();
       const tips = [[45, 63.5 + yb, 7, 3.2], [42.5, 66.5 + yb, 6.5, 2.9], [46.5, 69.3 + yb, 6, 2.6]];
       const inTip = (x, y, [cx, cy, rx, ry]) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
       fill(B, ...union(ellipse(54, 64 + yb, 9.5, 5), ...tips.map(t => ellipse(...t))), (px, py, ny) => {
@@ -160,6 +173,76 @@ const MlpPony = (() => {
     // the ears and the horn stand up out of the mane (the horn is the coat's colour, with a spiral)
     if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1));
       fill(B, ...poly([[81, 22 + hy], [98, -2 + hy], [94, 23 + hy]]), (x, y) => ((y * 2 - x) % 4 === 0 ? g.d : g.b), g.o, B.next()); }
+    if (spec.wings && beat !== null) spread(54, 61 + yb, 54 - 14 - 14 * Math.cos(beat), 58 + yb - 38 * Math.sin(beat), 38, 64 + yb, wt);   // the near wing, over the mane
+    }
+
+    /** The FRONT ('down': walking toward the camera) and BACK ('up') views, centred on x = 52. */
+    function drawFacing() {
+      const front = view === 'down', sw = (F.sway || 0) * 2;
+      const fold = (x) => fill(B, ...union(ellipse(x, 62 + yb, 5.5, 7.5), ellipse(x + (x < 52 ? -1 : 1), 68 + yb, 4, 4)), (px, py, ny) => (ny < 0.3 ? wt.l : wt.b), wt.o);
+      const wingsOut = t => { spread(42, 60 + yb, 52 - 16 - 30 * Math.cos(beat), 58 + yb - 32 * Math.sin(beat), 34, 68 + yb, t); spread(62, 60 + yb, 52 + 16 + 30 * Math.cos(beat), 58 + yb - 32 * Math.sin(beat), 70, 68 + yb, t); };
+      const tailDown = () => { const tp = B.next(); hair = tails; hn = tails.length;
+        if (style === 'curly') [[52, 60, 6.5], [50, 68, 7], [53, 76, 7], [51, 84, 6.5], [53 + sw, 90, 5]].forEach(([x, y, r], i) => puff(B, x, y + (y < 80 ? yb : 0), r, tails[i % tails.length], tp));
+        else R([52, 57 + yb], [49, 68 + yb], [55, 80], [52 + sw, 92], 8, 2, tp, { full: 15, bands: style === 'spiky' && tails.length > 1 ? tails.map((_, i) => i) : undefined });
+        if (style === 'swoop') R([52 + sw, 88], [46, 96], [40, 88], [45, 82], 7, 1.5, B.next());
+        hair = manes; hn = n; };
+      const ears = (hp) => { for (const m of [-1, 1]) {
+        const X = x => 52 + m * (x - 52);
+        fill(B, ...union(poly([[X(36), 22 + hy], [X(33), 9 + hy], [X(34), 1 + hy], [X(41), 6 + hy], [X(46), 16 + hy]]), ellipse(X(35), 3 + hy, 2.8, 3.2)), (x, y, ny) => (ny < 0.15 ? coat.l : coat.b), coat.o, hp);
+        if (front) fill(B, ...poly([[X(36), 17 + hy], [X(35), 5 + hy], [X(41), 9 + hy], [X(43), 16 + hy]]), () => mix(shade(spec.coat, 0.82), '#d77a9a', 0.35), coat.o, hp); } };
+      if (front) {
+        if (spec.wings && beat !== null) wingsOut(wfar);
+        leg(43, 72 + yb, far, B.next(), 0, F.lift[1]); leg(61, 72 + yb, far, B.next(), 0, F.lift[0]);       // the hind legs, behind
+        if (spec.wings && beat === null) { fold(36); fold(68); }
+        tailDown();                                                                                          // (peeks out under the body)
+        // the mane behind the head, falling to the shoulders
+        { const mp = B.next();
+          if (style === 'curly') [[34, 18, 8], [30, 30, 8], [32, 42, 7.5], [70, 18, 8], [74, 30, 8], [72, 42, 7.5], [52, 10, 8]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[i % n], mp));
+          else if (style === 'spiky') [[[40, 12], [22, 18], 15], [[64, 12], [82, 18], 15], [[42, 18], [26, 40], 14], [[62, 18], [78, 40], 14]].forEach(([a, b, w], i) => R([a[0], a[1] + hy], [(a[0] + b[0]) / 2, a[1] + hy - 3], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + hy], [b[0], b[1] + hy], w, 1, mp, { bands: [i % n], bulge: 0.5 }));
+          else { R([48, 10 + hy], [28, 6 + hy], [22, 36 + hy], [30, 56 + hy], 17, 5, mp, { bulge: 0.6 }); R([58, 10 + hy], [74, 8 + hy], [80, 32 + hy], [74, 50 + hy], 14, 4, mp, { bulge: 0.5 });
+            if (style === 'swoop') R([30, 54 + hy], [26, 64 + hy], [38, 66 + hy], [38, 56 + hy], 8, 2, B.next()); } }
+        const body = fill(B, ...union(ellipse(52, 66 + yb, 15, 11.5), ellipse(52, 56 + yb, 9, 7)), shaded(coat, 0.12, 0.86), coat.o);
+        leg(45, 72 + yb, coat, B.next(), 0, F.lift[2]); leg(59, 72 + yb, coat, B.next(), 0, F.lift[3]);     // the front legs
+        if (spec.wings && beat !== null) wingsOut(wt);
+        const hp = fill(B, ...union(ellipse(52, 31 + hy, 21, 18), ellipse(52, 44 + hy, 11.5, 7.5)), shaded(coat, 0.1, 0.9), coat.o);
+        ears(hp);
+        // two big eyes looking at you
+        const iris = tones(spec.eye || '#6a3fb0'), ink = '#24141c', ep = B.next();
+        for (const m of [-1, 1]) {
+          const cx = 52 + m * 9.5, cy = 32 + hy;
+          if (spec.blink) { for (let dx = -5.5; dx <= 5.5; dx += 0.5) B.set(cx + dx, cy + 3 + Math.sqrt(Math.max(0, 30 - dx * dx)) * 0.35, ink, ep, ink); continue; }
+          fill(B, ...ellipse(cx, cy, 6.3, 9.5), () => '#ffffff', ink, ep);
+          fill(B, ...ellipse(cx - m * 0.8, cy + 1.5, 4.8, 7.4), (x, y, ny) => (ny < 0.3 ? iris.d : ny > 0.7 ? iris.l : iris.b), ink, ep);
+          fill(B, ...ellipse(cx - m * 0.8, cy + 1.4, 2.7, 4.3), () => '#180c16', '#180c16', ep);
+          fill(B, ...ellipse(cx - 1.6, cy - 3.4, 2, 2.4), () => '#ffffff', '#ffffff', ep);
+          if (spec.sex === 'f') for (const [dx, dy] of [[6, -7], [7.5, -5]]) B.set(cx + m * dx, cy + dy, ink, ep, ink);
+        }
+        for (const x of [48.5, 55.5]) B.set(x, 44 + hy, coat.o, hp, coat.o);                                 // nostrils
+        for (const [x, y] of [[49, 48.5], [52, 49.5], [55, 48.5]]) B.set(x, y + hy, coat.o, hp, coat.o);     // a smile
+        // the bangs, in the mane's style
+        { const fp = B.next();
+          if (style === 'curly') [[38, 14, 5.5], [45, 9, 6], [53, 8, 6], [61, 10, 6], [67, 16, 5]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[(i + 1) % n], fp));
+          else if (style === 'spiky') [[[50, 16], [36, 4], 10], [[52, 14], [54, 0], 10], [[54, 16], [68, 5], 9]].forEach(([a, b, w], i) => R([a[0], a[1] + hy], [(a[0] + b[0]) / 2, a[1] + hy - 3], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + hy], [b[0], b[1] + hy], w, 1, fp, { bands: [i % n], bulge: 0.4 }));
+          else { R([66, 12 + hy], [56, 3 + hy], [38, 7 + hy], [35, 24 + hy], 13, 3, fp, { bulge: 0.5 }); R([60, 14 + hy], [52, 9 + hy], [45, 13 + hy], [43, 22 + hy], 7, 1.5, B.next(), { bands: [n > 1 ? 1 : 0], soft: true });
+            if (style === 'swoop') R([36, 22 + hy], [32, 30 + hy], [40, 33 + hy], [40, 26 + hy], 6, 1.5, B.next()); } }
+        if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1)); fill(B, ...poly([[48, 17 + hy], [52, -1 + hy], [56, 17 + hy]]), (x, y) => (y % 3 === 0 ? g.d : g.b), g.o, B.next()); }
+      } else {
+        leg(45, 72 + yb, far, B.next(), 0, F.lift[2]); leg(59, 72 + yb, far, B.next(), 0, F.lift[0]);       // the front legs, beyond
+        if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1)); fill(B, ...poly([[49.5, 10 + hy], [52, -1 + hy], [54.5, 10 + hy]]), () => g.b, g.o, B.next()); }
+        const hp = fill(B, ...union(ellipse(52, 30 + hy, 19, 17), ellipse(52, 50 + yb, 9, 8)), shaded(far, 0.1, 0.9), far.o);
+        ears(hp);
+        // the mane down the back of the head and neck
+        { const mp = B.next();
+          if (style === 'curly') [[46, 16, 8], [58, 16, 8], [44, 28, 8], [60, 28, 8], [48, 40, 7.5], [56, 40, 7.5], [52, 50, 6.5]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[i % n], mp));
+          else if (style === 'spiky') [[[52, 12], [40, 34], 14], [[52, 14], [62, 38], 14], [[52, 22], [50, 52], 12]].forEach(([a, b, w], i) => R([a[0], a[1] + hy], [a[0], (a[1] + b[1]) / 2 + hy], [(a[0] + b[0]) / 2, b[1] + hy - 6], [b[0], b[1] + hy], w, 1, mp, { bands: [i % n], bulge: 0.5 }));
+          else { R([52, 10 + hy], [42, 18 + hy], [44, 40 + hy], [50, 56 + hy], 22, 7, mp, { bulge: 0.3 }); R([54, 14 + hy], [58, 26 + hy], [56, 40 + hy], [53, 50 + hy], 9, 2, B.next(), { bands: [n > 1 ? 1 : 0], soft: true });
+            if (style === 'swoop') R([50, 54 + hy], [44, 62 + hy], [56, 64 + hy], [56, 56 + hy], 8, 2, B.next()); } }
+        if (spec.wings && beat !== null) wingsOut(wt); else if (spec.wings) { fold(35); fold(69); }
+        fill(B, ...union(ellipse(52, 66 + yb, 16.5, 11.5), ellipse(44, 71 + yb, 9.5, 9), ellipse(60, 71 + yb, 9.5, 9)), shaded(coat, 0.12, 0.86), coat.o);
+        leg(44, 74 + yb, coat, B.next(), 0, F.lift[3], true); leg(60, 74 + yb, coat, B.next(), 0, F.lift[1], true);   // the hind legs, nearest
+        tailDown();
+      }
+    }
     // outline: a filled pixel touching empty space, or a part drawn earlier, takes its part's outline colour (a darker shade of itself)
     const out = new Array(W * H).fill(null);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
