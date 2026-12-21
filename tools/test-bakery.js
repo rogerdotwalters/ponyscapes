@@ -34,14 +34,16 @@ test('Meadowbrook\'s Bakery stands beside Bramble\'s cottage, on clear ground, a
   assert.strictEqual(out.works, 'village_bakery'); assert.strictEqual(out.want, 'work');
 });
 
-test('its counter sells the baked goods for coins', () => {
+test('its counter sells the baked goods for coins (all of them once it reaches level 3)', () => {
   const out = JSON.parse(run(`(() => {
     S.interiors.enter(A, P, SITE.index); const f = S.mapOf(P).plan.layout.furniture.find(g => g.id === 'counter'); Object.assign(P, { x: f.x + f.w / 2, y: f.y + 1.2 });
     const inv = S.inventories[A], gold = Coins.value('gold_coin'); inv.purse = 50 * gold;
-    const stock = Shops.stock(SITE).map(i => i.id || i.item || i), before = inv.purse;
+    const first = Shops.stock(SITE, S.map).slice(); S.map.craftXp = { 's:village_bakery': LEVELS.hall[2] };
+    const stock = Shops.stock(SITE, S.map).map(i => i.id || i.item || i), before = inv.purse;
     S._buy(A, [['blueberry_muffin', 2], ['carrot_cake', 1]], inv.coins.slice());
-    return JSON.stringify({ stock, muffins: inv.count('blueberry_muffin'), cake: inv.count('carrot_cake'), paid: before - inv.purse });
+    return JSON.stringify({ first, stock, muffins: inv.count('blueberry_muffin'), cake: inv.count('carrot_cake'), paid: before - inv.purse });
   })()`));
+  assert(!out.first.includes('carrot_cake') && out.first.includes('blueberry_muffin'), 'a new bakery sells the simple things: ' + out.first);
   for (const f of FOODS) assert(out.stock.includes(f), f + ' on sale');
   assert.strictEqual(out.muffins, 2); assert.strictEqual(out.cake, 1); assert(out.paid > 0, 'paid ' + out.paid);
 });

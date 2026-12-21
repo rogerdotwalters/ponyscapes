@@ -47,6 +47,7 @@ Object.assign(GameServer.prototype, {
     (a.presents || (a.presents = [])).push(inner || '');
     if (a.presents.length > 12) a.presents.shift();
     this.friendship.reward(id, a, birthday ? GIFTS.birthday : GIFTS.other);
+    if (a.work && this._proGain) this._proGain(a, birthday ? LEVELS.birthday : LEVELS.gift);     // (a present cheers a working pony on: craftLevels.js)
     this._ponySay(a, birthday ? `A birthday present?! A ${what}! Thank you!` : `A present? A ${what}! You're the best!`, true);
     this._notice(id, birthday ? `${name} loves the birthday present: a ${what}!` : `${name} opens the present: a ${what}`);
     this.inventoryRev[id]++; this._petsMemo = null;

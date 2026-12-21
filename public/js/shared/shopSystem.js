@@ -6,14 +6,30 @@
 const SHOP_REACH = 1.4;
 const Shops = {
   /** What a building site sells: [item ids] that exist and have a price. */
-  stock(site) { const list = site && site.def && Array.isArray(site.def.shop) ? site.def.shop : []; return list.filter(id => ItemDefs[id] && Array.isArray(ItemDefs[id].price) && ItemDefs[id].price.length); },
+  stock(site, map) {
+    const list = site && site.def && Array.isArray(site.def.shop) ? site.def.shop.slice() : [], lv = Shops.level(site, map);
+    if (site && site.def && site.def.more) for (const [need, more] of Object.entries(site.def.more)) if (lv >= +need && Array.isArray(more)) for (const id of more) if (!list.includes(id)) list.push(id);   // (a better shop sells more: craftLevels.js)
+    return list.filter(id => ItemDefs[id] && Array.isArray(ItemDefs[id].price) && ItemDefs[id].price.length); },
+  /** A village shop's level (1 for the wagon, the stand, or without the world map). */
+  level: (site, map) => typeof Levels !== 'undefined' && map ? Levels.hall(map, Levels.shopKey(site)) : 1,
+  /** What a shop locks away until it grows: { level: [item ids] }. */
+  locked(site, map) {
+    const lv = Shops.level(site, map), out = {};
+    if (site && site.def && site.def.more) for (const [need, more] of Object.entries(site.def.more)) if (lv < +need) out[need] = more.filter(id => ItemDefs[id] && Array.isArray(ItemDefs[id].price) && ItemDefs[id].price.length);
+    return out;
+  },
+  /** The name a shop shows: its level too, once it has one. */
+  title(site, map) {
+    const name = site && site.def ? site.def.name : 'Shop', key = typeof Levels !== 'undefined' ? Levels.shopKey(site) : null;
+    return key && map ? `${name} · Level ${Shops.level(site, map)} (${Levels.name(Shops.level(site, map))})` : name;
+  },
   /** An item's price: [[item, count]...]. */
   price: id => (ItemDefs[id] && ItemDefs[id].price) || [],
   /** What a price asks for in coins, in COPPER (the coin entries of the price, any kind of coin, added up). */
   coinPrice: price => price.reduce((sum, [item, n]) => sum + (Coins.isCoin(item) ? n * Coins.value(item) : 0), 0),
   /** A cart from the client, cleaned: [[item id, count]...] of things this shop sells (whole counts of 1 to 99, at most 24 kinds, repeats merged). */
-  cleanCart(lines, site) {
-    const stock = Shops.stock(site), merged = new Map();
+  cleanCart(lines, site, map) {
+    const stock = Shops.stock(site, map), merged = new Map();
     for (const l of Array.isArray(lines) ? lines.slice(0, 48) : []) {
       const item = Array.isArray(l) ? l[0] : null, n = Math.floor(+(Array.isArray(l) ? l[1] : 0));
       if (typeof item !== 'string' || !stock.includes(item) || !(n >= 1)) continue;
@@ -76,7 +92,7 @@ function findShopInteraction(map, p) {
 Interactions.extra.push(findShopInteraction);
 InteractionHandlers.shop = (server, id, p, action) => {
   const site = typeof action.site === 'string' ? (Shops.counterNear(server.mapOf(p), p) || {}).site : BuildingSites.list[action.site];
-  server.pendingEvents.push({ type: 'shop', to: id, site: action.site, name: site && site.def ? site.def.name : 'Shop', items: Shops.stock(site) });
+  server.pendingEvents.push({ type: 'shop', to: id, site: action.site, name: Shops.title(site, server.map), items: Shops.stock(site, server.map), locked: Shops.locked(site, server.map) });
 };
 
 /** Server side: buying and selling. Added to GameServer. */
@@ -86,7 +102,7 @@ Object.assign(GameServer.prototype, {
     const p = this.players[id], inventory = this.inventories[id], near = p && Shops.counterNear(this.mapOf(p), p);
     if (!near) { this._notice(id, 'Walk up to the shop counter to sell'); return; }
     if (!near.site.def.buys) { this._notice(id, 'This shop does not buy things: the General Store does'); return; }
-    const each = Shops.sellPrice(itemId);
+    const each = Math.round(Shops.sellPrice(itemId) * (1 + (typeof LEVELS !== 'undefined' ? LEVELS.sell * (Shops.level(near.site, this.map) - 1) : 0)));   // (a better General Store pays more)
     if (!each) { this._notice(id, 'The shop does not buy that'); return; }
     const n = Math.min(inventory.count(itemId), Math.max(1, Math.floor(+count) || 1));
     if (n < 1) return;
@@ -106,7 +122,7 @@ Object.assign(GameServer.prototype, {
     if (typeof lines === 'string') lines = [[lines, 1]];
     const p = this.players[id], inventory = this.inventories[id], near = p && Shops.counterNear(this.mapOf(p), p);
     if (!near) { this._notice(id, 'Walk up to the shop counter to buy'); return; }
-    const cart = Shops.cleanCart(lines, near.site);
+    const cart = Shops.cleanCart(lines, near.site, this.map);
     if (!cart.length) return;
     const pony = this._packPonyOf(id), pack = pony ? pony.pack : null, coinPrice = Shops.cartCoinPrice(cart), others = Shops.cartOthers(cart);
     const have = item => inventory.count(item) + (pack ? pack.count(item) : 0);
@@ -132,6 +148,7 @@ Object.assign(GameServer.prototype, {
     }
     inventory.adopt(trialInv); if (pack) pack.slots = trialPack.slots;
     this.inventoryRev[id]++;
+    if (this._shopGain) this._shopGain(id, near.site, coinPrice);                              // (the shop grows with what you buy: craftLevels.js)
     for (const [itemId] of cart) this.pendingEvents.push({ type: 'bought', to: id, item: itemId, x: p.x, y: p.y });
     const [first] = cart[0], what = cart.length === 1 && cart[0][1] === 1 ? `the ${ItemDefs[first].name}` : cart.map(([item, n]) => `${n} ${ItemDefs[item].name}`).join(', ');
     this._notice(id, `You bought ${what}` + (coinPrice > paidTotal ? '' : paidTotal > coinPrice ? ` (change: ${Coins.format(paidTotal - coinPrice)})` : '') + (cart.length === 1 && Bags.isPlayerBag(first) ? ': wear it from your bag (Wear bag) or Gear' : cart.length === 1 && Bags.isPonyBag(first) ? ': put it on your pony from your bag (Put on pony)' : ''));

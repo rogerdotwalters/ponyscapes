@@ -60,7 +60,8 @@
     "test:workshops": "node tools/test-workshops.js",
     "test:flavour": "node tools/test-flavour.js",
     "test:harvest": "node tools/test-apple-harvest.js",
-    "test:bakery": "node tools/test-bakery.js"
+    "test:bakery": "node tools/test-bakery.js",
+    "test:levels": "node tools/test-levels.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

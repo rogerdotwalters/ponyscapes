@@ -51,7 +51,7 @@ class DialogueUI {
     if (opt === 'shop') {
       const near = Shops.counterNear(game.map, game.local);
       this.close();
-      if (near) game.events.emit('shop', { site: near.site.index, items: Shops.stock(near.site) });
+      if (near) game.events.emit('shop', { site: near.site.index, name: Shops.title(near.site, game.worldMap), items: Shops.stock(near.site, game.worldMap), locked: Shops.locked(near.site, game.worldMap) });
       else game.events.emit('notice', { to: game.myId, text: `${npc.name} sells things at the shop counter inside ${def && def.works ? 'their shop' : 'the shop'}` });
       return;
     }

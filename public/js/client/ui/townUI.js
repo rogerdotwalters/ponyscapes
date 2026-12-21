@@ -80,7 +80,7 @@ class TownUI {
     const buildings = Buildings.list(map, me).map(b => Object.assign(b, { afford: b.next ? Buildings.afford(map, b.key, g.inventory, b.next.cost) : [] }));
     const usage = Carry.usage(g.inventory, me.carryStacks);
     const ponies = g.pets.filter(p => !p.gentling && AnimalDefs[p.type] && AnimalDefs[p.type].pony)
-      .map(p => ({ id: p.id, name: p.look ? PonyLook.describe(p.look).name : AnimalDefs[p.type].name, job: p.job || '', st: p.jobSt || '', main: !!p.main, birthday: p.birthday ? p.birthday.name : '', bdToday: !!(p.birthday && p.birthday.today), stalled: !!p.stalled, away: !!p.away, follow: !!p.follow, stay: !!p.stay, town: p.town || '', house: p.house || '', inside: !!p.inside, type: p.type, mk: p.mk || '', mkH: p.mkH || 0, pals: p.pals || [], dist: TownUI.roughDist(Math.hypot(p.x - me.x, p.y - me.y)) }));
+      .map(p => ({ id: p.id, name: p.look ? PonyLook.describe(p.look).name : AnimalDefs[p.type].name, job: p.job || '', st: p.jobSt || '', main: !!p.main, birthday: p.birthday ? p.birthday.name : '', bdToday: !!(p.birthday && p.birthday.today), stalled: !!p.stalled, away: !!p.away, follow: !!p.follow, stay: !!p.stay, town: p.town || '', house: p.house || '', inside: !!p.inside, type: p.type, mk: p.mk || '', mkH: p.mkH || 0, pro: p.pro || null, pals: p.pals || [], dist: TownUI.roughDist(Math.hypot(p.x - me.x, p.y - me.y)) }));
     const projects = Projects.list(map, me).map(p => Object.assign(p, { progress: Math.round(p.progress * 100) / 100, carry: Object.keys(p.missing).some(i => g.inventory.count(i) > 0) }));
     const types = Projects.types().map(t => ({ type: t, name: StructureDefs[t].name, need: Projects.needOf(t) }));
     const here = Towns.at(map, me.x, me.y), towns = Object.values(map.townInfo || {}).map(t => Object.assign({}, t, { dist: Math.round(Math.hypot(t.x - me.x, t.y - me.y)), here: !!here && here.id === t.id })).sort((a, b) => a.dist - b.dist);
@@ -183,8 +183,9 @@ class TownUI {
       const rows = (t.crafts || []).filter(q => q.at === s.key).map(q => `<div class="torder${q.on ? '' : ' off'}"><span>${q.keep ? 'Keep' : 'Make'} <b>${q.n}</b> ${q.name}</span>${this._bar(Math.min(1, q.have / q.n))}<small>${q.have}/${q.n}</small>` +
         `<button data-act="craftToggle" data-town="${t.id}" data-id="${q.id}" title="${q.on ? 'Pause' : 'Resume'}">${q.on ? '\u23F8' : '\u25B6'}</button><button data-act="craftRemove" data-town="${t.id}" data-id="${q.id}" title="Remove">\u2715</button></div>`).join('');
       const add = (t.crafts || []).length < CRAFTS.max && s.recipes.length ? `<div class="torderadd tcraftadd"><select name="mode"><option value="make">Make</option><option value="keep">Keep in store</option></select><input name="n" type="number" min="1" max="${CRAFTS.maxCount}" value="10">` +
-        `<select name="recipe">${s.recipes.map(r => `<option value="${r.id}" title="${list(r.use)} \u2192 ${list(r.make)}">${r.name} (${list(r.use)})</option>`).join('')}</select><button class="tup" data-act="craftAdd" data-town="${t.id}" data-at="${s.key}">Queue</button></div>` : '';
-      return `<div class="tshop"><div class="tshophead">${s.icon} <b>${s.name}</b> <span class="tsub">${s.now}</span></div>${rows}${add}</div>`;
+        `<select name="recipe">${s.recipes.map(r => (r.open === false ? `<option value="${r.id}" disabled title="Opens when the workshop reaches level ${r.lv}">\u{1F512} ${r.name} (level ${r.lv})</option>` : `<option value="${r.id}" title="${list(r.use)} \u2192 ${list(r.make)}">${r.name} (${list(r.use)})</option>`)).join('')}</select><button class="tup" data-act="craftAdd" data-town="${t.id}" data-at="${s.key}">Queue</button></div>` : '';
+      const lv = s.lv ? `<div class="tsub tlvrow">\u{1F3C5} Level ${s.lv.lv} · ${s.lv.name}${s.lv.next ? ` · ${s.lv.xp}/${s.lv.next} to the next` : ' · the best there is'} · ${s.goes} go${s.goes === 1 ? '' : 'es'} a batch${s.lv.lv >= 4 ? ' · sometimes makes extra' : ''}</div>` : '';
+      return `<div class="tshop"><div class="tshophead">${s.icon} <b>${s.name}</b> <span class="tsub">${s.now}</span></div>${lv}${rows}${add}</div>`;
     }).join('');
     const shelf = t.shelf ? `<div class="tshelf"><span class="tsub">On the shelf:</span>${Object.entries(t.shelf).map(([i, n]) => `<span class="ttake">${this._icon(i)}<b>${n}</b><button data-act="shelfTake" data-town="${t.id}" data-item="${i}" data-count="${n}" ${t.here ? '' : 'disabled title="Walk to the town"'}>Take</button></span>`).join('')}</div>` : '';
     const hint = (t.shops || []).length && !t.artisans ? '<div class="tsub tcamp">Give a pony living here the \u{1F6E0}\uFE0F <b>Artisan</b> job to work the workshops.</div>' : '';
@@ -207,6 +208,14 @@ class TownUI {
   }
   _bar(f) { return `<div class="tbar"><i style="width:${Math.round(100 * f)}%"></i><span>${Math.round(100 * f)}%</span></div>`; }
 
+  /** A pony's profession level in its job (and its other trades), craftLevels.js. */
+  _proLine(p) {
+    if (typeof Levels === 'undefined' || (!p.job && !p.pro)) return '';
+    const pro = p.pro || {}, cur = p.job ? Levels.progress(pro[p.job] || 0, LEVELS.pro) : null;
+    const now = cur ? `\u{1F3C5} ${WorkJobs[p.job].name}: ${cur.name} (level ${cur.lv})${cur.next ? ` · ${cur.xp}/${cur.next}` : ''}${cur.lv > 1 ? ` · ${Math.round(LEVELS.speed * (cur.lv - 1) * 100)}% faster` : ''}` : '';
+    const other = Object.entries(pro).filter(([j, xp]) => j !== p.job && WorkJobs[j] && Levels.of(xp, LEVELS.pro) > 1).map(([j, xp]) => `${WorkJobs[j].name} ${Levels.name(Levels.of(xp, LEVELS.pro))}`);
+    return now || other.length ? `<div class="tsub tmark">${now}${other.length ? (now ? ' · ' : '\u{1F3C5} ') + 'Also: ' + other.join(', ') : ''}</div>` : '';
+  }
   _ponies(m) {
     if (!m.ponies.length) return '<div class="tempty">You have no ponies yet.</div>';
     const here = m.ponies.filter(p => !p.away), away = m.ponies.filter(p => p.away);
@@ -216,7 +225,7 @@ class TownUI {
       const wingless = !AnimalDefs[p.type].wings;
       const btn = (job, label, title) => `<button data-act="job" data-animal="${p.id}" data-job="${job}" class="${p.job === job ? 'on' : ''}" title="${job && WorkJobs[job].wings && wingless ? 'Only a pegasus can bring rain' : title}" ${p.main || p.stalled || (job && WorkJobs[job].wings && wingless) ? 'disabled' : ''}>${label}</button>`;
       const story = (p.mk === 'blank' ? `<div class="tsub tmark">\u2728 Blank flank: ${p.job ? `${p.mkH}/${MARKS.hours} hours as a ${WorkJobs[p.job].name}, then it may find its cutie mark` : 'give it a job to find its cutie mark'}</div>` : p.mk && typeof CutieMarks !== 'undefined' ? `<div class="tsub tmark">\u{1F31F} Earned its cutie mark: ${CutieMarks.word[p.mk] || p.mk}</div>` : '') +
-        (p.pals.length ? `<div class="tsub tmark">\u{1F91D} Best friends: ${p.pals.join(', ')}</div>` : '');
+        (p.pals.length ? `<div class="tsub tmark">\u{1F91D} Best friends: ${p.pals.join(', ')}</div>` : '') + this._proLine(p);
       const st = p.main ? 'Your main pony: it goes where you go' : p.stalled ? 'In the stable' : p.job ? WorkJobs[p.job].name + ' · ' + (p.st || '…') : p.follow ? 'Following you' : p.stay ? 'Staying put' : 'Free';
       const town = p.town && m.towns.find(t => t.id === p.town), home = town && p.house && town.homes.find(h => h.key === p.house);
       const where = town ? `${town.name} · ${home ? StructureDefs[home.type].name + (p.inside ? ' (asleep inside)' : '') : 'camping'}` : 'No town';

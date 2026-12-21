@@ -21,21 +21,21 @@ const WORKSHOPS = {
   sawmill: { name: 'Sawmill', icon: '\u{1FA9A}', auto: ['planks', 60], recipes: {
     planks: { name: 'Planks', use: { log: 1 }, make: { plank: 3 } },
     fence:  { name: 'Wood Fence', use: { plank: 2 }, make: { wood_fence: 3 } },
-    gate:   { name: 'Wood Gate', use: { plank: 2, rope: 1 }, make: { wood_gate: 1 } },
+    gate:   { name: 'Wood Gate', use: { plank: 2, rope: 1 }, make: { wood_gate: 1 }, lv: 2 },
     wall:   { name: 'Wood Wall', use: { plank: 2 }, make: { wood_wall: 1 } },
     floor:  { name: 'Wood Floor', use: { plank: 2 }, make: { wood_floor: 3 } },
-    torch:  { name: 'Torches', use: { plank: 1, string: 1 }, make: { torch: 3 } }
+    torch:  { name: 'Torches', use: { plank: 1, string: 1 }, make: { torch: 3 }, lv: 2 }
   } },
   bakery: { name: 'Bakery', icon: '\u{1F35E}', auto: ['bread', 20], recipes: {
     flour: { name: 'Flour', use: { wheat: 2 }, make: { flour: 2 } },
     bread: { name: 'Bread', use: { flour: 2 }, make: { bread: 2 }, from: 'flour' },
     pie:   { name: 'Apple Pie', use: { flour: 1, apple: 3 }, make: { apple_pie: 1 }, from: 'flour' },
     muffin:  { name: 'Blueberry Muffins', use: { flour: 1, blueberry: 2 }, make: { blueberry_muffin: 2 }, from: 'flour' },
-    cupcake: { name: 'Cupcakes', use: { flour: 1, raspberry: 2, egg: 1 }, make: { cupcake: 3 }, from: 'flour' },
+    cupcake: { name: 'Cupcakes', use: { flour: 1, raspberry: 2, egg: 1 }, make: { cupcake: 3 }, from: 'flour', lv: 2 },
     cookie:  { name: 'Sugar Cookies', use: { flour: 1 }, make: { sugar_cookie: 3 }, from: 'flour' },
     haybread: { name: 'Haybread', use: { flour: 1, hay: 2 }, make: { hay_bread: 2 }, from: 'flour' },
-    tart:    { name: 'Berry Tart', use: { flour: 1, blackberry: 3 }, make: { berry_tart: 1 }, from: 'flour' },
-    cake:    { name: 'Carrot Cake', use: { flour: 2, carrot: 3, egg: 1 }, make: { carrot_cake: 1 }, from: 'flour' }
+    tart:    { name: 'Berry Tart', use: { flour: 1, blackberry: 3 }, make: { berry_tart: 1 }, from: 'flour', lv: 2 },
+    cake:    { name: 'Carrot Cake', use: { flour: 2, carrot: 3, egg: 1 }, make: { carrot_cake: 1 }, from: 'flour', lv: 3 }
   } },
   cider_mill: { name: 'Cider Mill', icon: '\u{1F34E}', auto: ['cider', 12], recipes: {
     cider: { name: 'Apple Cider', use: { apple: 4 }, make: { apple_cider: 1 } }
@@ -68,6 +68,12 @@ const Workshops = {
   /** A baked treat (anything a Bakery makes but flour): a town's ponies eat these first at lunch and are happier for it (townOrders.js _townMeals). */
   treat: item => item !== 'flour' && Object.values(WORKSHOPS.bakery.recipes).some(r => r.make[item]),
   recipe: (type, id) => (WORKSHOPS[type] && WORKSHOPS[type].recipes[id]) || null,
+  /** A workshop's key in map.craftXp, its level, and whether a recipe is open at that level (finer recipes have `lv`: craftLevels.js). */
+  hallKey: shop => 'w' + shop.key,
+  level: (map, shop) => typeof Levels !== 'undefined' ? Levels.hall(map, 'w' + shop.key) : 1,
+  open: (map, shop, r) => !r.lv || Workshops.level(map, shop) >= r.lv,
+  /** Goes per batch: one fewer at levels 3 and 5. */
+  goes: (map, shop) => Math.max(1, CRAFTS.goes - Math.floor((Workshops.level(map, shop) - 1) / 2)),
   /** What a recipe mostly makes (for "keep N"). */
   main: r => Object.keys(r.make)[0],
   /** A saved queue entry, cleaned (or null). */
@@ -103,6 +109,7 @@ Object.assign(GameServer.prototype, {
     for (const q of list) {
       const r = Workshops.recipe(shop.type, q.recipe);
       if (!r || !want(q)) continue;
+      if (!Workshops.open(this.map, shop, r)) { lacking = lacking || `Needs a level ${r.lv} ${WORKSHOPS[shop.type].name} for ${r.name.toLowerCase()}`; continue; }
       if (this._craftCan(town, r)) return { q, r };
       if (r.from) { const pre = Workshops.recipe(shop.type, r.from); if (pre && this._craftCan(town, pre)) return { q: null, r: pre, for: q }; }   // (no flour: mill some first)
       lacking = lacking || r;
@@ -116,6 +123,7 @@ Object.assign(GameServer.prototype, {
       }
     }
     const names = r => Object.keys(r.use).map(i => (ItemDefs[i] || { name: i }).name.toLowerCase()).join(' and ');
+    if (typeof lacking === 'string') return lacking;
     if (lacking) { const pre = lacking.from && Workshops.recipe(shop.type, lacking.from); return 'Needs ' + names(lacking) + (pre ? ' (or ' + names(pre) + ' to make it)' : '') + ' in the stockpiles'; }
     return list.length ? 'The queue is done' : WORKSHOPS[shop.type].auto ? 'Plenty in store' : 'Nothing queued';
   },
@@ -140,7 +148,7 @@ Object.assign(GameServer.prototype, {
   _craftDo(a, t, offscreen) {
     const w = a.work, town = this._ensureTowns()[t.town], shop = town && Workshops.of(this.map, town).find(s => s.key === t.shop);
     if (!shop) return true;
-    const goes = Makers.talented(a, t.type) ? Math.ceil(CRAFTS.goes / 2) : CRAFTS.goes;
+    const base = Workshops.goes(this.map, shop), goes = Makers.talented(a, t.type) ? Math.ceil(base / 2) : base;     // (a better workshop needs fewer goes: craftLevels.js)
     w.craft = (w.craft || 0) + (offscreen ? goes : 1);
     if (w.craft < goes) { if (!offscreen) this.pendingEvents.push({ type: 'chop', key: 'shop' + t.shop, x: t.x, y: t.y - 0.6 }); return false; }
     w.craft = 0;
@@ -148,18 +156,21 @@ Object.assign(GameServer.prototype, {
     if (typeof next === 'string') return true;
     const keys = Stockpiles.keysNear(this.map, town.x, town.y, town.r), supply = new StockSupply(this.map, keys);
     for (const [item, n] of Object.entries(next.r.use)) supply.take(item, n);
-    const made = [];
-    for (const [item, n] of Object.entries(next.r.make)) {
+    const made = [], lv = Workshops.level(this.map, shop), extra = lv >= 4 && Math.random() < LEVELS.extra;   // (an Expert workshop sometimes makes one more batch)
+    let count = 0;
+    for (const [item, n0] of Object.entries(next.r.make)) {
+      const n = extra && item === Workshops.main(next.r) ? n0 * 2 : n0;
       const fit = keys.filter(k => Stockpiles.takes(Stockpiles.resourceAt(this.map, k), item));
       let left = fit.length ? new StockSupply(this.map, fit).put(item, n) : n;
       if (left > 0) { const shelf = town.shelf || (town.shelf = {}); const room = Math.max(0, CRAFTS.shelf - (shelf[item] || 0)); shelf[item] = (shelf[item] || 0) + Math.min(room, left); left -= Math.min(room, left); }
-      if (n - left > 0) { this._townDelivered(a, item, n - left); made.push(`${n - left} ${(ItemDefs[item] || { name: item }).name}`); }
+      if (n - left > 0) { count += n - left; this._townDelivered(a, item, n - left); made.push(`${n - left} ${(ItemDefs[item] || { name: item }).name}`); }
     }
     if (next.q && !next.q.keep) {
       next.q.done = Math.min(next.q.n, next.q.done + next.r.make[Workshops.main(next.r)]);
       if (next.q.done >= next.q.n) { for (const h of this._tradeTold ? this._tradeTold(town) : this.humanIds()) this._notice(h, `\u2714 ${town.name}'s ${WORKSHOPS[shop.type].name} made ${next.q.n} ${next.r.name.toLowerCase()}`); this._townNote(town.id, `${WORKSHOPS[shop.type].name} finished ${next.q.n} ${next.r.name.toLowerCase()}`); }
     }
     this.stockRev++; this._townsChanged(); a.xp = (a.xp || 0) + 1;
+    if (this._proGain) { this._proGain(a, 2); this._hallGain(Workshops.hallKey(shop), count * (1 + LEVELS.artisan * (Levels.pro(a, 'craft') - 1)), `${town.name}'s ${WORKSHOPS[shop.type].name}`); }   // (levels: craftLevels.js)
     if (!offscreen) { this.pendingEvents.push({ type: 'pick', prop: 'craft', key: 'shop' + t.shop, x: t.x, y: t.y }); if (made.length && Math.random() < 0.3) this._ponySay(a, `Fresh from the ${WORKSHOPS[shop.type].name.toLowerCase()}: ${made.join(', ')}!`); }
     return true;
   },
@@ -172,6 +183,7 @@ Object.assign(GameServer.prototype, {
     if (cmd.op === 'add') {
       const shop = Workshops.of(this.map, town).find(s => s.key === String(cmd.at)), r = shop && Workshops.recipe(shop.type, cmd.recipe);
       if (!r) return;
+      if (!Workshops.open(this.map, shop, r)) { this._notice(id, `${r.name} needs a level ${r.lv} ${WORKSHOPS[shop.type].name}: it grows with everything made in it`); return; }
       if (list.length >= CRAFTS.max) { this._notice(id, `${town.name}'s workshops already have ${CRAFTS.max} things queued`); return; }
       this.craftSeq = (this.craftSeq || 0) + 1;
       const q = Workshops.sanitize({ id: 'q' + (Date.now() % 1e8 + this.craftSeq), at: shop.key, recipe: cmd.recipe, n: cmd.n, keep: cmd.keep });
@@ -209,7 +221,8 @@ Object.assign(GameServer.prototype, {
   _craftSummary(t) {
     const shops = Workshops.of(this.map, t).map(s => {
       const next = this._craftNext(t, s), W = WORKSHOPS[s.type];
-      return { key: s.key, type: s.type, name: W.name, icon: W.icon, now: typeof next === 'string' ? next : 'Making ' + next.r.name.toLowerCase(), recipes: Object.entries(W.recipes).map(([id, r]) => ({ id, name: r.name, use: r.use, make: r.make })) };
+      const xp = typeof Levels !== 'undefined' ? Levels.progress(Levels.hallXp(this.map, Workshops.hallKey(s)), LEVELS.hall) : null;
+      return { key: s.key, type: s.type, name: W.name, icon: W.icon, now: typeof next === 'string' ? next : 'Making ' + next.r.name.toLowerCase(), lv: xp, goes: Workshops.goes(this.map, s), recipes: Object.entries(W.recipes).map(([id, r]) => ({ id, name: r.name, use: r.use, make: r.make, lv: r.lv || 1, open: Workshops.open(this.map, s, r) })) };
     });
     const crafts = (t.crafts || []).map(q => { const s = shops.find(x => x.key === q.at), r = s && Workshops.recipe(s.type, q.recipe); return { id: q.id, at: q.at, shop: s ? s.name : '?', name: r ? r.name : q.recipe, n: q.n, keep: q.keep, on: q.on, have: q.keep && r ? this._craftHave(t, Workshops.main(r)) : q.done }; });
     return { shops, crafts, shelf: t.shelf ? Object.assign({}, t.shelf) : null, artisans: this._craftArtisans(t) };

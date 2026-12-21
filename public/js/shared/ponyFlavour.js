@@ -127,6 +127,7 @@ Object.assign(GameServer.prototype, {
     let n = 0;
     for (const p of field.cells) if (p.c && p.w !== today && !p.dead) { p.w = today; n++; }
     field.idle = 0;
+    if (n && this._proGain) this._proGain(a, 2);
     if (n && !offscreen) this.pendingEvents.push({ type: 'watered', x: t.x, y: t.y });
     return true;
   }

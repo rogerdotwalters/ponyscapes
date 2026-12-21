@@ -7,9 +7,9 @@
 const WardrobeItems = new Registry('wardrobe', { required: ['name', 'slot', 'look'], check: w => (['crown', 'outfit', 'cape'].includes(w.slot) ? null : 'has an unknown slot') });
 WardrobeItems.registerAll([
   /* ---- crowns ---- */
-  { id: 'crown_simple',   name: 'Simple Crown',      slot: 'crown', body: 'any', look: { style: 'royal',   color: '#f2c14e', gem: null } },
+  { id: 'crown_simple',   name: 'Simple Crown',      slot: 'crown', body: 'any', look: { style: 'royal',   color: '#f2c14e', gem: null }, price: [['gold_coin', 15]] },
   { id: 'circlet_antler', name: 'Antler Circlet',    slot: 'crown', body: 'any', look: { style: 'circlet', color: '#d9c9a0', gem: null },      craft: [['antler', 2], ['rope', 1]] },
-  { id: 'tiara_pearl',    name: 'Pearl Tiara',       slot: 'crown', body: 'any', look: { style: 'tiara',   color: '#e8edf5', gem: '#fdfdff' },  craft: [['gold_coin', 6], ['string', 1]] },
+  { id: 'tiara_pearl',    name: 'Pearl Tiara',       slot: 'crown', body: 'any', look: { style: 'tiara',   color: '#e8edf5', gem: '#fdfdff' },  craft: [['gold_coin', 6], ['string', 1]], price: [['gold_coin', 18]] },
   { id: 'crown_gold',     name: 'Golden Crown',      slot: 'crown', body: 'any', look: { style: 'royal',   color: '#f7d24e', gem: '#e53935' },  craft: [['gold_coin', 10]] },
   { id: 'crown_dragon',   name: 'Dragonbone Crown',  slot: 'crown', body: 'any', look: { style: 'spiked',  color: '#c85a32', gem: '#ffb300' },  craft: [['dragon_scale', 4], ['gold_coin', 5]] },
   { id: 'crown_frost',    name: 'Frost Crown',       slot: 'crown', body: 'any', look: { style: 'spiked',  color: '#cfeeff', gem: '#5ec8ff' } },
@@ -31,8 +31,8 @@ WardrobeItems.registerAll([
   { id: 'garb_guard',     name: 'Guard Armor',       slot: 'outfit', body: 'any', look: { style: 'armor',    color: '#9aa4b0', trim: '#d4a23a' }, craft: [['stone', 6], ['rope', 2], ['gold_coin', 2]],  price: [['gold_coin', 10]] },   // plate barding and a plumed helmet: every town Guard pony wears it on duty
   { id: 'garb_midnight',  name: 'Midnight Garb',     slot: 'outfit', body: 'any', look: { style: 'doublet',  color: '#1c2240', trim: '#b9a6ff' } },
   /* ---- capes ---- */
-  { id: 'cape_traveler',  name: "Traveller's Cape",  slot: 'cape', body: 'any', look: { style: 'plain',  color: '#7a5a3a', trim: '#5a3f26' }, power: 0.05, def: 1, craft: [['wool', 3], ['string', 1]] },
-  { id: 'cape_royal',     name: 'Royal Cape',        slot: 'cape', body: 'any', look: { style: 'royal',  color: '#b0262e', trim: '#f5f1e6' }, power: 0.15, def: 3, craft: [['wool', 5], ['gold_coin', 3]] },
+  { id: 'cape_traveler',  name: "Traveller's Cape",  slot: 'cape', body: 'any', look: { style: 'plain',  color: '#7a5a3a', trim: '#5a3f26' }, power: 0.05, def: 1, craft: [['wool', 3], ['string', 1]], price: [['gold_coin', 6]] },
+  { id: 'cape_royal',     name: 'Royal Cape',        slot: 'cape', body: 'any', look: { style: 'royal',  color: '#b0262e', trim: '#f5f1e6' }, power: 0.15, def: 3, craft: [['wool', 5], ['gold_coin', 3]], price: [['gold_coin', 30]] },
   { id: 'cape_fur',       name: 'Fur Cloak',         slot: 'cape', body: 'any', look: { style: 'fur',    color: '#ece6d6', trim: '#bdb5a2' }, power: 0.1, def: 5, craft: [['hide', 3], ['wool', 3]] },
   { id: 'cape_dragon',    name: 'Dragonscale Cape',  slot: 'cape', body: 'any', look: { style: 'scaled', color: '#2e7d4a', trim: '#ffd54f' }, power: 0.3, def: 6, craft: [['dragon_scale', 3], ['wool', 4]] },
   { id: 'cape_star',      name: 'Starlight Cape',    slot: 'cape', body: 'any', look: { style: 'star',   color: '#232a66', trim: '#ffe66d' }, power: 0.4, def: 4 }

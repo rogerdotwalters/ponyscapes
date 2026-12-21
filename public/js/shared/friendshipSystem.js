@@ -47,6 +47,8 @@ class FriendshipSystem {
     const info = Friendship.info(result.bond.level);
     S.pendingEvents.push({ type: 'friend', to: pid, id: being.id, x: being.x, y: being.y, level: result.bond.level, hearts: Friendship.hearts(result.bond), gain: points, up: result.ups > 0, capped: result.capped, name });
     if (line && act === 'gift') S._notice(pid, line);
+    if (S._keeperGain && person && (act === 'gift' || result.ups > 0)) S._keeperGain(being, act, itemId, result.ups);   // (a shop's keeper: its building levels up, craftLevels.js)
+    if (S._proGain && act === 'feed' && being.owner === pid && being.work && points > 0) S._proGain(being, LEVELS.snack);   // (a snack while it works)
     if (result.ups > 0) S._notice(pid, `${name} is now ${info.name} friends with you!`);
     else if (result.capped && points > 0 && !wasCapped) S._notice(pid, `You cannot grow closer to ${name} until your ${SkillDefs[being.skill].name} improves`);
     return { points, ups: result.ups, capped: result.capped };

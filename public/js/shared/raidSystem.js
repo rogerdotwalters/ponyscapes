@@ -197,6 +197,7 @@ Object.assign(GameServer.prototype, {
     this.pendingEvents.push({ type: 'hit', x: foe.x, y: foe.y });
     if (raid) raid.helpers[a.id] = (raid.helpers[a.id] || 0) + 1;
     const res = this.animals.damage(foe.id, dmg);
+    if (this._proGain && a.work && a.work.job === 'guard') this._proGain(a, res.killed ? 5 : 1);
     if (res.killed) { a.fighting = null; for (const drop of res.drops) this._dropOnGround(drop.item, drop.count, foe.x, foe.y, ''); }
     return true;
   },

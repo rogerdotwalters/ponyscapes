@@ -128,7 +128,7 @@ Object.assign(GameServer.prototype, {
   /** Seconds for one piece of work: slower camping without a bed, faster or slower with the town's happiness (townOrders.js Mood.speed). */
   _workPace(a) {
     const info = a.town && this.map.townInfo && this.map.townInfo[a.town.id], speed = info && typeof Mood !== 'undefined' ? Mood.speed(info.happy) : 1;
-    return WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1) / speed / (this._flavourSpeed ? this._flavourSpeed(a) : 1);   // (a cutie mark that suits the job, a best friend at work: ponyFlavour.js)
+    return WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1) / speed / (this._flavourSpeed ? this._flavourSpeed(a) : 1) / (typeof Levels !== 'undefined' && a.work ? Levels.speed(a, a.work.job) : 1);   // (a cutie mark that suits the job, a best friend at work: ponyFlavour.js)
   },
   _workRelease(a) { const w = a.work; if (w && w.tgt && this._workRes()[w.tgt.k] === a.id) delete this._workRes()[w.tgt.k]; if (w) w.tgt = null; },
   _workSay(a, st) { if (a.work.st !== st) { a.work.st = st; this._petsMemo = null; } },
@@ -292,7 +292,7 @@ Object.assign(GameServer.prototype, {
       if (typeof plan === 'string') return true;
       for (const [item, n] of plan.use) supply.take(item, n);
       supply.put(plan.make, plan.n);
-      this.stockRev++; a.xp = (a.xp || 0) + 1;
+      this.stockRev++; a.xp = (a.xp || 0) + 1; if (this._proGain) this._proGain(a, 2);          // (a profession level: craftLevels.js)
       if (!offscreen) this.pendingEvents.push({ type: 'pick', prop: 'craft', key: 'craft' + t.pile, x: t.x, y: t.y });
       return true;
     }
@@ -312,7 +312,7 @@ Object.assign(GameServer.prototype, {
       if (lots > 0) { supply.take(raw, lots * per); const left = supply.put(t.item, lots * out); if (left) w.bag[t.item] = (w.bag[t.item] || 0) + left; this.stockRev++; }
       return true;
     }
-    if (t.kind === 'build') { p.work = Math.min(p.workNeed, p.work + (offscreen ? 4 : 1)); this.stockRev++; if (!offscreen) this.pendingEvents.push({ type: 'chop', key: 'proj' + t.project, x: t.x, y: t.y }); this._projectCheck(t.project); return Projects.done(p) || !(t.project in map.projects); }
+    if (t.kind === 'build') { p.work = Math.min(p.workNeed, p.work + (offscreen ? 4 : 1)); this.stockRev++; if (this._proGain) this._proGain(a, offscreen ? 4 : 1); if (!offscreen) this.pendingEvents.push({ type: 'chop', key: 'proj' + t.project, x: t.x, y: t.y }); this._projectCheck(t.project); return Projects.done(p) || !(t.project in map.projects); }
     return true;
   },
   /** Empty the bag: into the stockpiles near the site (or a project being supplied). Returns what would not fit. */
@@ -327,7 +327,7 @@ Object.assign(GameServer.prototype, {
     for (const [item, n] of Object.entries(w.bag)) {
       if (n <= 0) { delete w.bag[item]; continue; }
       const left = new StockSupply(map, this._workPilesFor(this._workSite(a), item)).put(item, n);
-      if (left < n) { this.stockRev++; if (this._townDelivered) this._townDelivered(a, item, n - left); }     // (the day's report and the town's tasks: townOrders.js)
+      if (left < n) { this.stockRev++; if (this._townDelivered) this._townDelivered(a, item, n - left); if (this._proGain) this._proGain(a, n - left); }     // (the day's report and the town's tasks: townOrders.js)
       if (left) w.bag[item] = left; else delete w.bag[item];
     }
     return this._bagCount(w);
