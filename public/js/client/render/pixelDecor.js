@@ -307,6 +307,21 @@ const PixelDecor = (() => {
       const c = def.colors, z = A(def.height || 50), front = frontOf(rot), rows = Math.max(2, Math.round(z / 9.5));
       s.box(0.04, 0.04, w - 0.04, h - 0.04, 0, z, M.faced(front, { front: shelfMat(c.wood, c.goods || ['#9e3b3b'], front, rows), side: M.wood(c.wood, { dir: 'v', pw: 4 }), top: M.wood(light(c.wood, 0.1), { pw: 4 }) }));
     },
+    /** An open baker's rack: two posts, three wooden shelves and loaves, muffins and pies on each (the Bakery, data/buildings/village_bakery.js). */
+    rack(s, def, w, h, rot) {
+      const c = def.colors, z = A(def.height || 50), wood = M.wood(c.wood, { dir: 'v', pw: 3 }), goods = c.goods || ['#c98a3e'], long = w >= h;
+      for (const [x, y] of [[0.04, 0.06], [w - 0.12, 0.06], [0.04, h - 0.14], [w - 0.12, h - 0.14]]) s.box(x, y, x + 0.08, y + 0.08, 0, z, wood);
+      let k = 0;
+      for (const sz of [2, z * 0.38, z * 0.72]) {
+        s.box(0.04, 0.06, w - 0.04, h - 0.06, sz, sz + 2, M.wood(light(c.wood, 0.08), { pw: 4 }));
+        const n = Math.max(2, Math.round((long ? w : h) / 0.42));
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.5) / n, col = goods[k++ % goods.length], x = long ? t * w : w / 2, y = long ? h / 2 : t * h, r = 0.15;
+          s.box(x - r, y - r * 0.8, x + r, y + r * 0.8, sz + 2, sz + 5.5, M.solid(col));
+          s.box(x - r * 0.6, y - r * 0.5, x + r * 0.6, y + r * 0.5, sz + 5.5, sz + 6.5, M.solid(light(col, 0.22)));
+        }
+      }
+    },
     cabinet(s, def, w, h, rot) {
       const c = def.colors, z = A(def.height || 34), front = frontOf(rot);
       s.box(0.06, 0.06, w - 0.06, h - 0.06, 0, z, M.faced(front, { front: doorsMat(c.wood, c.front, c.knob || '#d9b45a', { cross: c.cross }), side: M.wood(c.wood, { dir: 'v', pw: 4 }), top: M.wood(light(c.front, 0.08), { pw: 4 }) }));

@@ -72,6 +72,7 @@ Object.assign(GameServer.prototype, {
     let from = { x: town.x + Math.cos(a0) * RAID.spawnDist, y: town.y + Math.sin(a0) * RAID.spawnDist };
     if (Math.hypot(from.x - seer.x, from.y - seer.y) > ANIMAL_ACTIVE_RADIUS - 8) from = { x: seer.x + Math.cos(a0) * RAID.near, y: seer.y + Math.sin(a0) * RAID.near };
     this.map.ensureAround(from.x, from.y, 2);
+    from = findLanding(this.map, from.x, from.y, 0.4);                                         // (open ground: a home point inside a building can never be reached, and the raid would never end)
     for (let i = 0; i < n; i++) {
       const b = this.animals.animals[this.animals.spawn('fruit_bat', from.x + (this.rng() - 0.5) * 4, from.y + (this.rng() - 0.5) * 4, undefined, { level: 3 + tier * 2 })];
       b.raid = { id: raid.id, town: town.id, home: { x: from.x, y: from.y }, phase: 'in', loot: {}, tgt: null };

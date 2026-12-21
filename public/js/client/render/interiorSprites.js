@@ -288,7 +288,7 @@ const InteriorSprites = (() => {
     }
     if (def.height && def.style !== 'rug' && def.style !== 'torn_rug') { ctx.fillStyle = 'rgba(0,0,0,.14)'; const [cx, cy] = P(f.x, f.y); ctx.beginPath(); ctx.ellipse(cx, cy + 2, (f.w + f.h) * W * 0.32, (f.w + f.h) * H * 0.32, 0, 0, Math.PI * 2); ctx.fill(); }
     if (typeof PixelDecor !== 'undefined' && PixelDecor.drawFurniture(ctx, def, b, f.rot | 0, f)) { if (STYLES[def.style] && PIXEL_LIVE[def.style]) PIXEL_LIVE[def.style](ctx, b, def, f.rot | 0, now); return; }   // (pixel art: pixelDecor.js)
-    (STYLES[def.style] || STYLES.crate)(ctx, b, def, f.rot | 0, now, f);
+    (STYLES[def.style] || (def.style === 'rack' ? STYLES.shelf : STYLES.crate))(ctx, b, def, f.rot | 0, now, f);
   }
 
   return { tile, wall, furniture, box, styles: Object.keys(STYLES), TALL, LOW };

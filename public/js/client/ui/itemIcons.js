@@ -606,6 +606,39 @@ const ItemIcons = (() => {
   painters.stockpile_clay = ctx => stockpileIcon(ctx, 'clay');
   painters.stockpile_food = ctx => stockpileIcon(ctx, 'produce');
   painters.bread = loafIcon; painters.apple_pie = pieIcon; painters.flour = sackIcon;
+  /* the Bakery's treats (data/items/foods.js) */
+  const dot = (ctx, x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+  const cupBase = (ctx, paper) => { ctx.lineWidth = 1.8; ctx.strokeStyle = '#5a3416'; ctx.fillStyle = paper; ctx.beginPath(); ctx.moveTo(12, 26); ctx.lineTo(36, 26); ctx.lineTo(32, 42); ctx.lineTo(16, 42); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.strokeStyle = 'rgba(0,0,0,.2)'; for (const x of [18, 22, 26, 30]) { ctx.beginPath(); ctx.moveTo(x, 27); ctx.lineTo(x - 0.5, 41); ctx.stroke(); } };
+  painters.blueberry_muffin = ctx => {
+    cupBase(ctx, '#e9e4d6');
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#5a3416'; ctx.fillStyle = '#d9a45a'; ctx.beginPath(); ctx.ellipse(24, 24, 15, 11, 0, Math.PI, 0); ctx.lineTo(39, 27); ctx.lineTo(9, 27); ctx.closePath(); ctx.fill(); ctx.stroke();
+    for (const [x, y] of [[17, 20], [24, 16], [30, 21], [21, 23], [28, 25]]) dot(ctx, x, y, 2.2, '#4a4fb8');
+  };
+  painters.cupcake = ctx => {
+    cupBase(ctx, '#7fc8f0');
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#b04a7a'; ctx.fillStyle = '#ff9ccc';
+    ctx.beginPath(); ctx.ellipse(24, 25, 14, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(24, 19, 10, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(24, 13, 5, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    dot(ctx, 24, 8, 3, '#d9382b'); for (const [x, y, c] of [[18, 22, '#ffe14a'], [28, 18, '#5fb6f0'], [22, 16, '#8fd17a'], [30, 24, '#ffffff']]) { ctx.fillStyle = c; ctx.fillRect(x, y, 3, 1.6); }
+  };
+  painters.sugar_cookie = ctx => {
+    for (const [x, y] of [[17, 30], [31, 30], [24, 19]]) { ctx.lineWidth = 1.6; ctx.strokeStyle = '#8a5f33'; ctx.fillStyle = '#e8c27a'; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); for (const [dx, dy] of [[-3, -2], [3, 1], [-1, 4]]) dot(ctx, x + dx, y + dy, 1.2, '#fff6dc'); }
+  };
+  painters.hay_bread = ctx => {
+    loafIcon(ctx); ctx.strokeStyle = '#e8d070'; ctx.lineWidth = 1.4;
+    for (const [x, y, a] of [[14, 16, -0.6], [20, 13, -0.2], [27, 13, 0.3], [33, 16, 0.7]]) { ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x + Math.sin(a) * 7, y - Math.cos(a) * 3); ctx.stroke(); }
+  };
+  painters.berry_tart = ctx => {
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#5a3416'; ctx.fillStyle = '#d9a45a'; ctx.beginPath(); ctx.ellipse(24, 30, 18, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#7a1f3a'; ctx.beginPath(); ctx.ellipse(24, 28, 14, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    for (const [x, y] of [[16, 28], [21, 25], [27, 25], [32, 28], [24, 30], [19, 31], [29, 31]]) dot(ctx, x, y, 2.4, '#3d2b5e');
+    dot(ctx, 22, 26, 0.9, 'rgba(255,255,255,.7)'); dot(ctx, 30, 27, 0.9, 'rgba(255,255,255,.7)');
+  };
+  painters.carrot_cake = ctx => {
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#5a3416';
+    ctx.fillStyle = '#c87a3a'; ctx.beginPath(); ctx.moveTo(8, 22); ctx.lineTo(40, 22); ctx.lineTo(40, 40); ctx.lineTo(8, 40); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff6e6'; ctx.fillRect(8, 30, 32, 3); ctx.beginPath(); ctx.ellipse(24, 22, 16, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f2873a'; ctx.beginPath(); ctx.moveTo(20, 20); ctx.lineTo(30, 18); ctx.lineTo(21, 23); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#5ab04a'; ctx.fillRect(29, 15, 2, 4); ctx.fillRect(31, 16, 2, 3);
+  };
   painters.apple_cider = ctx => jugBody(ctx, '#e0a23a');
   painters.sawmill = ctx => shopIcon(ctx, '#b98a52', '#5f6b4a', '\u{1FA9A}');
   painters.bakery = ctx => shopIcon(ctx, '#f4dcb0', '#b0562e', '\u{1F35E}');

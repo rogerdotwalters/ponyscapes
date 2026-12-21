@@ -71,6 +71,27 @@ window.PONYSCAPES_INTERIORS = {
     ],
     "exit": [5, 8]
   },
+  "village_bakery": {
+    "name": "Bakery",
+    "tiles": [
+      "WWVWWWWWWVWW",
+      "WwwwwwwwwwwW",
+      "WwwwwwwwwwwW",
+      "WwwwwwwwwwwW",
+      "WwwwwrrwwwwW",
+      "WwwwwrrwwwwW",
+      "WwwwwrrwwwwW",
+      "WwwwwrrwwwwW",
+      "WWWWWmWWWWWW"
+    ],
+    "furniture": [
+      { "id": "bread_oven", "x": 1, "y": 1, "rot": 0 }, { "id": "bread_rack", "x": 3, "y": 1, "rot": 0 }, { "id": "lamp", "x": 5, "y": 1, "rot": 0 },
+      { "id": "bread_rack", "x": 7, "y": 1, "rot": 0 }, { "id": "bread_oven", "x": 9, "y": 1, "rot": 0 }, { "id": "counter", "x": 8, "y": 4, "rot": 0 },
+      { "id": "table", "x": 1, "y": 5, "rot": 0 }, { "id": "chair", "x": 1, "y": 6, "rot": 0 }, { "id": "chair", "x": 2, "y": 6, "rot": 0 },
+      { "id": "potted_plant", "x": 1, "y": 7, "rot": 0 }, { "id": "crate", "x": 10, "y": 7, "rot": 0 }, { "id": "cask", "x": 10, "y": 6, "rot": 0 }
+    ],
+    "exit": [5, 8]
+  },
   "blacksmith": {
     "name": "Smithy",
     "tiles": [

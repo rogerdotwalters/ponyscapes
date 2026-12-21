@@ -131,14 +131,17 @@ Object.assign(GameServer.prototype, {
       const residents = Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === t.id);
       if (!residents.length) continue;
       const keys = Stockpiles.keysNear(this.map, t.x, t.y, t.r).filter(k => Stockpiles.resourceAt(this.map, k) === 'produce');
-      let ate = 0, missed = 0;
+      let ate = 0, missed = 0, treats = 0;
+      const isTreat = i => typeof Workshops !== 'undefined' && Workshops.treat(i);
       for (const a of residents) {
         let fed = false;
-        for (const k of keys) { const items = this.map.stockpiles[k].items; const food = Object.keys(items).find(i => items[i] > 0 && ItemDefs[i] && ItemDefs[i].food); if (food) { if (!--items[food]) delete items[food]; fed = true; break; } }
+        let food = null, pile = null;                                                     // (a baked treat first, from any pile, then any food)
+        for (const pass of [true, false]) { for (const k of keys) { const items = this.map.stockpiles[k].items; const f = Object.keys(items).find(i => items[i] > 0 && ItemDefs[i] && ItemDefs[i].food && (!pass || isTreat(i))); if (f) { food = f; pile = items; break; } } if (food) break; }
+        if (food) { if (!--pile[food]) delete pile[food]; fed = true; if (isTreat(food)) treats++; }
         a.town.fed = fed; if (fed) ate++; else missed++;
       }
       this.stockRev++;
-      const meals = this.townMeals || (this.townMeals = {}); meals[t.id] = { ate, missed };
+      const meals = this.townMeals || (this.townMeals = {}); meals[t.id] = { ate, missed, treats };
       const log = this._townLog(t.id); log.ate += ate; log.missed += missed;
       if (missed) this._raidTell(t, `${missed} ${missed === 1 ? 'pony' : 'ponies'} in ${t.name} went without lunch: the Granary is empty. Hungry ponies are unhappy and work slowly`);
     }

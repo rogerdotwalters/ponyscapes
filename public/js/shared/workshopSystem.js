@@ -29,7 +29,13 @@ const WORKSHOPS = {
   bakery: { name: 'Bakery', icon: '\u{1F35E}', auto: ['bread', 20], recipes: {
     flour: { name: 'Flour', use: { wheat: 2 }, make: { flour: 2 } },
     bread: { name: 'Bread', use: { flour: 2 }, make: { bread: 2 }, from: 'flour' },
-    pie:   { name: 'Apple Pie', use: { flour: 1, apple: 3 }, make: { apple_pie: 1 }, from: 'flour' }
+    pie:   { name: 'Apple Pie', use: { flour: 1, apple: 3 }, make: { apple_pie: 1 }, from: 'flour' },
+    muffin:  { name: 'Blueberry Muffins', use: { flour: 1, blueberry: 2 }, make: { blueberry_muffin: 2 }, from: 'flour' },
+    cupcake: { name: 'Cupcakes', use: { flour: 1, raspberry: 2, egg: 1 }, make: { cupcake: 3 }, from: 'flour' },
+    cookie:  { name: 'Sugar Cookies', use: { flour: 1 }, make: { sugar_cookie: 3 }, from: 'flour' },
+    haybread: { name: 'Haybread', use: { flour: 1, hay: 2 }, make: { hay_bread: 2 }, from: 'flour' },
+    tart:    { name: 'Berry Tart', use: { flour: 1, blackberry: 3 }, make: { berry_tart: 1 }, from: 'flour' },
+    cake:    { name: 'Carrot Cake', use: { flour: 2, carrot: 3, egg: 1 }, make: { carrot_cake: 1 }, from: 'flour' }
   } },
   cider_mill: { name: 'Cider Mill', icon: '\u{1F34E}', auto: ['cider', 12], recipes: {
     cider: { name: 'Apple Cider', use: { apple: 4 }, make: { apple_cider: 1 } }
@@ -59,6 +65,8 @@ const Workshops = {
     }
     return out;
   },
+  /** A baked treat (anything a Bakery makes but flour): a town's ponies eat these first at lunch and are happier for it (townOrders.js _townMeals). */
+  treat: item => item !== 'flour' && Object.values(WORKSHOPS.bakery.recipes).some(r => r.make[item]),
   recipe: (type, id) => (WORKSHOPS[type] && WORKSHOPS[type].recipes[id]) || null,
   /** What a recipe mostly makes (for "keep N"). */
   main: r => Object.keys(r.make)[0],

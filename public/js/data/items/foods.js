@@ -25,6 +25,12 @@ Foods.registerAll([
   { id: 'fried_egg', name: 'Fried Egg', category: 'meat', maxStack: 12, hunger: 11, thirst: 0 },
   { id: 'bread', name: 'Loaf of Bread', category: 'fruit', maxStack: 20, hunger: 22, thirst: 0, color: '#c98a3e', price: [['silver_coin', 4]] },            // baked at a Bakery (workshopSystem.js)
   { id: 'apple_pie', name: 'Apple Pie', category: 'fruit', maxStack: 10, hunger: 34, thirst: 4, color: '#d9a45a', price: [['silver_coin', 9]] },             // baked at a Bakery
+  { id: 'blueberry_muffin', name: 'Blueberry Muffin', category: 'fruit', maxStack: 20, hunger: 14, thirst: 0, color: '#8a6ad8', price: [['silver_coin', 3]] },      // baked at a Bakery (workshopSystem.js) or bought at Meadowbrook's
+  { id: 'cupcake', name: 'Cupcake', category: 'fruit', maxStack: 20, hunger: 12, thirst: 0, color: '#ff9ccc', price: [['silver_coin', 4]] },                     // a Bakery's: flour, raspberries and an egg
+  { id: 'sugar_cookie', name: 'Sugar Cookie', category: 'fruit', maxStack: 30, hunger: 7, thirst: 0, color: '#e8c27a', price: [['silver_coin', 1]] },             // a Bakery's: three from a scoop of flour
+  { id: 'hay_bread', name: 'Haybread', category: 'fruit', maxStack: 20, hunger: 20, thirst: 0, color: '#d9b45a', price: [['silver_coin', 3]] },                  // a Bakery's: flour and hay, a pony favourite
+  { id: 'berry_tart', name: 'Berry Tart', category: 'fruit', maxStack: 10, hunger: 24, thirst: 4, color: '#c0392b', price: [['silver_coin', 7]] },               // a Bakery's: flour and blackberries
+  { id: 'carrot_cake', name: 'Carrot Cake', category: 'fruit', maxStack: 10, hunger: 38, thirst: 0, color: '#e8873a', price: [['silver_coin', 12]] },            // a Bakery's best: flour, carrots and an egg
   { id: 'apple_cider', name: 'Apple Cider', category: 'drink', maxStack: 10, hunger: 6, thirst: 38, color: '#e0a23a', price: [['silver_coin', 6]] },        // pressed at a Cider Mill
   { id: 'cake_slice', name: 'Slice of Birthday Cake', category: 'fruit', maxStack: 10, hunger: 18, thirst: 0, color: '#ffb3d9' },                 // a gift at a pony's birthday party (partySystem.js)
   { id: 'apple', name: 'Apple', category: 'fruit', maxStack: 30, hunger: 10, thirst: 3, color: '#d9382b', apple: true, pony: { heal: 0.3 }, price: [['silver_coin', 2]] },

@@ -185,8 +185,9 @@ Object.assign(GameServer.prototype, {
       const food = granary.reduce((n, k) => n + Object.entries(map.stockpiles[k].items).filter(([i]) => !ItemDefs[i].seed).reduce((m, [, c]) => m + c, 0), 0);
       const meal = this.townMeals && this.townMeals[t.id], jobs = list.filter(a => a.work).length;     // (after the first midday meal, what the ponies ate counts, not what is in store: townOrders.js)
       const fed = meal && meal.ate + meal.missed ? 15 * meal.ate / (meal.ate + meal.missed) - (meal.missed ? 10 : 0) : (food > 0 ? 15 : granary.length ? 0 : -10);
+      const treat = meal && meal.treats && meal.ate + meal.missed ? Math.round(8 * meal.treats / (meal.ate + meal.missed)) : 0;   // (baked treats at lunch: up to +8, workshopSystem.js Workshops.treat)
       const busy = list.length >= 3 ? (jobs >= list.length * 0.5 ? 5 : -5) : 0;                         // (ponies like having something to do)
-      const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + fed + busy + Math.min(10, homes.length * 2))));
+      const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + fed + treat + busy + Math.min(10, homes.length * 2))));
       const tier = Towns.tierOf(list.length), next = TownTiers[tier + 1];
       out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [] })) };
