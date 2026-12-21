@@ -6,7 +6,7 @@
  * (a part touching empty space, or a part drawn before it). Hair styles: 'straight', 'swoop' (straight with big curls), 'curly', 'spiky'.
  *   MlpPony.render(spec) -> a 64 x 64 canvas. spec: { coat, mane: [hex], tail: [hex] (defaults to mane), wings, horn, sex: 'f'|'m', maneStyle, eye,
  *     mark: { rows, colors } (one letter a colour; '.' is coat), blink, frame: { a, b, lift: [farFront, farHind, nearFront, nearHind], bob, sway },
- *     view: 'right' | 'down' (facing the camera) | 'up' (facing away), flying, wing (the wingbeat: radians above level) }
+ *     view: 'right' | 'down' (facing the camera) | 'up' (facing away), flying, wing (the wingbeat: radians above level), dress: { style, color, trim } }
  *   MlpPony.GROUND_ROW: the sprite row the hooves stand on; MlpPony.MARK7: the 7 x 7 cutie marks that have show-style art. */
 const MlpPony = (() => {
   const W = 64, H = 64, DW = 104, DH = 100, S = W / DW, OY = H - DH * S, GROUND = 94;   // design space 104 x 100, drawn onto a 64 x 64 grid
@@ -16,6 +16,8 @@ const MlpPony = (() => {
   const light = (c, k) => css(hex(c).map(v => v + (255 - v) * k));
   const mix = (a, b, k) => { const A = hex(a), B = hex(b); return css(A.map((v, i) => v + (B[i] - v) * k)); };
   const tones = c => ({ b: c, l: light(c, 0.32), d: shade(c, 0.8), o: shade(c, 0.5) });
+  /** Each dress style's cut: [the hem's height in the design space (the ground is 94), how far the skirt flares]. */
+  const DRESS_CUT = { ball: [88, 9], gala: [88, 9], star: [88, 9], scaled: [84, 6], sundress: [80, 5], party: [80, 6], flower: [81, 5], tutu: [76, 11], tunic: [77, 1], doublet: [75, 1], hunter: [76, 1], suit: [75, 0] };
 
   function canvasBuf() {
     const col = new Array(W * H).fill(null), part = new Int16Array(W * H).fill(-1), edge = new Array(W * H).fill(null);
@@ -109,6 +111,35 @@ const MlpPony = (() => {
       }
     };
     const beat = spec.flying ? spec.wing || 0 : null;                                           // radians above level, or null for folded wings
+    /** What the pony wears (spec.dress = { style, color, trim }): a dress or a suit over the barrel. Gowns reach the knees and flare, sundresses and
+     *  party dresses are shorter, a tutu sticks out, tunics, doublets and suits stop at the belly. Trim at the collar, the waist and the hem, and each
+     *  style its own touch (polka dots, flowers, scales, buttons, a bow tie). */
+    const dress = () => {
+      const D = spec.dress; if (!D) return;
+      const [hem0, flare] = DRESS_CUT[D.style] || DRESS_CUT.sundress, c = D.color || '#e070a0', t = tones(c), tr = tones(D.trim || light(c, 0.65));
+      const side = view === 'right', front = view === 'down', top = (front ? 52 : 58) + yb, skirt = flare > 1;
+      const xl = side ? 22 - flare : (front ? 38 : 36) - flare, xr = side ? 75 + flare * 0.7 : (front ? 66 : 68) + flare;
+      const hemAt = x => hem0 + yb + (skirt ? 2.2 : 0.8) * Math.sin(Math.PI * Math.max(0, Math.min(1, (x - xl) / (xr - xl)))) - (skirt ? 1.2 : 0), hem = hem0 + yb + 2.2;   // (the hem hangs lower in the middle)
+      const shape = side ? union(ellipse(44, 66 + yb, 19.5, 10.2), ellipse(61, 66 + yb, 12, 9.8), ellipse(69, 62 + yb, 7.5, 7.8), poly([[23, 68 + yb], [74, 68 + yb], [75 + flare * 0.7, hem], [22 - flare, hem]]))
+        : front ? union(ellipse(52, 62 + yb, 14.5, 10), ellipse(52, 56 + yb, 9.5, 6.5), poly([[38, 64 + yb], [66, 64 + yb], [66 + flare, hem], [38 - flare, hem]]))
+        : union(ellipse(52, 66 + yb, 17.5, 11), poly([[36, 66 + yb], [68, 66 + yb], [68 + flare, hem], [36 - flare, hem]]));
+      const waist = side ? [69.5, 72] : front ? [63.5, 65.8] : [68, 70.5], dp = B.next();
+      fill(B, shape[0], (x, y) => y >= top && y <= hemAt(x) && shape[1](x, y), (px, py, ny) => {
+        const X = (px + 0.5) / S, Y = (py + 0.5 - OY) / S;
+        if (Y > hemAt(X) - 2.6 && (skirt || D.style === 'tunic')) return D.style === 'tutu' || D.style === 'party' ? (px % 2 ? tr.b : tr.l) : tr.b;      // the hem (a ruffle on a tutu or party dress)
+        if (Y < top + 2.2 && D.style !== 'suit') return tr.l;                                                                                 // the collar
+        if (skirt && Y >= waist[0] + yb && Y <= waist[1] + yb) return tr.b;                                                                    // the sash
+        if (D.style === 'hunter' && Y >= waist[0] + yb && Y <= waist[1] + yb) return shade(tr.b, 0.7);                                         // a belt
+        if (D.style === 'party' && (px * 3 + py * 5) % 9 === 0) return tr.l;                                                                  // polka dots
+        if (D.style === 'flower' && (px * 7 + py * 5) % 13 === 0) return tr.l;                                                                // little flowers
+        if (D.style === 'scaled' && (px + py) % 3 === 0) return t.d;                                                                          // scales
+        if (D.style === 'star' && (px * 5 + py * 11) % 17 === 0) return '#fff6b0';                                                             // stars
+        if ((D.style === 'doublet' || D.style === 'suit') && Math.abs(X - (side ? 71 : 52)) < 1.4 && py % 2 === 0 && Y < hem - 1) return tr.b;   // buttons
+        return ny < 0.15 ? t.l : ny > 0.85 ? t.d : t.b;
+      }, t.o, dp);
+      if (D.style === 'suit' || D.style === 'gala') { const bx = side ? 74 : 52, by = (side ? 57 : 51) + yb, bt = D.style === 'suit' ? tones(D.trim || '#202028') : tr;   // a bow tie, or a bow at the throat
+        fill(B, ...union(ellipse(bx - 2.6, by, 2.4, 1.8), ellipse(bx + 2.6, by, 2.4, 1.8), ellipse(bx, by, 1.2, 1.2)), (x, y, ny) => (ny < 0.3 ? bt.l : bt.b), bt.o); }
+    };
     if (view === 'down' || view === 'up') { drawFacing(); } else {
     // far legs, behind the body
     if (spec.wings && beat !== null) spread(58, 58 + yb, 58 - 12 - 14 * Math.cos(beat), 54 + yb - 38 * Math.sin(beat), 44, 58 + yb, wfar);
@@ -127,15 +158,17 @@ const MlpPony = (() => {
     const body = fill(B, ...union(ellipse(41, 67 + yb, 16, 10.5), ellipse(56, 67.5 + yb, 15, 10), ellipse(34, 67 + yb, 12.5, 12.5), ellipse(62, 68.5 + yb, 7, 8), ellipse(67, 64 + yb, 7.5, 9), ellipse(37, 73 + yb, 8.5, 7.5), ellipse(62, 73 + yb, 5.5, 5)), shaded(coat, 0.14, 0.86), coat.o);
     // near legs
     if (spec.mark) mark(B, spec.mark.rows, 27, 59 + yb, spec.mark.colors);
-    if (spec.wings && beat === null) { const wp = B.next();
+    const foldWing = () => { const wp = B.next();
       const tips = [[45, 63.5 + yb, 7, 3.2], [42.5, 66.5 + yb, 6.5, 2.9], [46.5, 69.3 + yb, 6, 2.6]];
       const inTip = (x, y, [cx, cy, rx, ry]) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
       fill(B, ...union(ellipse(54, 64 + yb, 9.5, 5), ...tips.map(t => ellipse(...t))), (px, py, ny) => {
         const x = (px + 0.5) / S, y = (py + 0.5 - OY) / S;                                           // a feather's edge, inside the wing, is a soft line
         for (const t of tips.slice(1)) { const v = inTip(x, y, t); if (v > 0.55 && v < 1 && y < t[1]) return wt.d; }
-        return ny < 0.3 ? wt.l : wt.b; }, wt.o, wp); }
+        return ny < 0.3 ? wt.l : wt.b; }, wt.o, wp); };
+    if (spec.wings && beat === null && !spec.dress) foldWing();
     // a short, slim neck (the same part as the body, so no line where they join)
     fill(B, ...poly([[54, 61 + yb], [57, 55 + yb], [61, 48 + hy], [66, 41 + hy], [80, 42 + hy], [79, 50 + hy], [77, 57 + yb], [77, 64 + yb]]), shaded(coat, 0.0, 0.95), coat.o, body);
+    if (spec.dress) { dress(); if (spec.wings && beat === null) foldWing(); }                    // (a dress goes over the body and the neck's base; a folded wing over the dress)
     // the mane behind the head, in its style
     { const mp = B.next();
       if (style === 'curly') [[64, 16, 8], [55, 18, 8.5], [49, 27, 8.5], [48, 38, 8], [52, 48, 7.5], [59, 55, 6.5], [62, 24, 7]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[i % n], mp));
@@ -203,6 +236,7 @@ const MlpPony = (() => {
             if (style === 'swoop') R([30, 54 + hy], [26, 64 + hy], [38, 66 + hy], [38, 56 + hy], 8, 2, B.next()); } }
         const body = fill(B, ...union(ellipse(52, 64 + yb, 13.5, 10.5), ellipse(52, 55 + yb, 8.5, 7), ellipse(44.5, 70 + yb, 6.5, 6), ellipse(59.5, 70 + yb, 6.5, 6)), shaded(coat, 0.12, 0.86), coat.o);
         leg(45, 73 + yb, coat, B.next(), 0, F.lift[2], false, 0.9); leg(59, 73 + yb, coat, B.next(), 0, F.lift[3], false, 0.9);     // the front legs
+        dress();
         if (spec.wings && beat !== null) wingsOut(wt);
         const hp = fill(B, ...union(ellipse(52, 31 + hy, 21, 18), ellipse(52, 44 + hy, 11.5, 7.5)), shaded(coat, 0.1, 0.9), coat.o);
         ears(hp);
@@ -237,9 +271,10 @@ const MlpPony = (() => {
           else if (style === 'spiky') [[[52, 12], [40, 34], 14], [[52, 14], [62, 38], 14], [[52, 22], [50, 52], 12]].forEach(([a, b, w], i) => R([a[0], a[1] + hy], [a[0], (a[1] + b[1]) / 2 + hy], [(a[0] + b[0]) / 2, b[1] + hy - 6], [b[0], b[1] + hy], w, 1, mp, { bands: [i % n], bulge: 0.5 }));
           else { R([52, 10 + hy], [42, 18 + hy], [44, 40 + hy], [50, 56 + hy], 22, 7, mp, { bulge: 0.3 }); R([54, 14 + hy], [58, 26 + hy], [56, 40 + hy], [53, 50 + hy], 9, 2, B.next(), { bands: [n > 1 ? 1 : 0], soft: true });
             if (style === 'swoop') R([50, 54 + hy], [44, 62 + hy], [56, 64 + hy], [56, 56 + hy], 8, 2, B.next()); } }
-        if (spec.wings && beat !== null) wingsOut(wt); else if (spec.wings) { fold(35); fold(69); }
+        if (spec.wings && beat !== null) wingsOut(wt); else if (spec.wings && !spec.dress) { fold(35); fold(69); }
         fill(B, ...union(ellipse(52, 66 + yb, 16.5, 11.5), ellipse(44, 71 + yb, 9.5, 9), ellipse(60, 71 + yb, 9.5, 9)), shaded(coat, 0.12, 0.86), coat.o);
         leg(44, 74 + yb, coat, B.next(), 0, F.lift[3], true, 0.6); leg(60, 74 + yb, coat, B.next(), 0, F.lift[1], true, 0.6);   // the hind legs, nearest
+        if (spec.dress) { dress(); if (spec.wings && beat === null) { fold(35); fold(69); } }
         tailDown();
       }
     }
@@ -270,5 +305,5 @@ const MlpPony = (() => {
   sun:         { c: { '#': '#ffb300', 'h': '#fff3a0' }, r: ['#..#..#', '.#####.', '.#hhh#.', '###h###', '.#hhh#.', '.#####.', '#..#..#'] },
   moon:        { c: { '#': '#2b3a9a', 'm': '#e8ecff' }, r: ['#######', '#.mmm.#', '#mm...#', '#m....#', '#mm...#', '#.mmm.#', '#######'] },
   };
-  return { render, W, H, GROUND, GROUND_ROW: Math.round(GROUND * S + OY), MARK7 };
+  return { render, DRESS_CUT, W, H, GROUND, GROUND_ROW: Math.round(GROUND * S + OY), MARK7 };
 })();

@@ -32,6 +32,14 @@ const KEY_EVENTS = {
 };
 
 class KeyboardInput {
+  /** Is this element somewhere you type (a text box, a text area, an editable block)? */
+  static typing(el) {
+    if (!el || el === window || el === document.body) return false;
+    if (el.isContentEditable) return true;
+    const tag = el.tagName;
+    if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    return tag === 'INPUT' && !/^(checkbox|radio|range|button|submit|reset|color|file|image)$/i.test(el.type || 'text');
+  }
   constructor(bus) {
     this.bus = bus; this.down = new Set();
     window.addEventListener('keydown', e => this._onKeyDown(e));
@@ -52,6 +60,7 @@ class KeyboardInput {
 
   _onKeyDown(e) {
     if (Controls.capturing) return;                               // the Controls window is listening for a key to bind
+    if (KeyboardInput.typing(e.target)) { this.down.clear(); return; }      // typing a name (a stable, a pony, a search...): letters are letters, not hotkeys
     if (PREVENT_DEFAULT_KEYS.has(e.code)) e.preventDefault();
     if (!e.repeat) this._emitOneShotEvents(e.code, e.shiftKey);
     this.down.add(e.code);

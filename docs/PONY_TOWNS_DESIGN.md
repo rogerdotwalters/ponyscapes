@@ -338,6 +338,13 @@ Tabs (reuse `panelGroup.js`):
 - Feeding: a tap with food in hand, or food dragged from the Bag or the item bar onto a pony (`feedPony { animal, slot }`). An apple heals and fills; other food fills and adds friendship.
 - The **item bar** (`shared/itemBar.js`) has ten slots, and any item can go in any of them. It only points at your tools and Bag stacks, so the server protocol did not change.
 
+### 8.2b Town jobs and moving in (done)
+* A town resident's work site is its whole town (`_workSite`: the town centre, radius up to 26). Other ponies, and guards, work round the spot where they got the job.
+* **Helper** job: `_helperOrder` tries build, then farm, then gather and wood, putting first whichever of food and wood the town has less of. `work.cur` is the job it is doing at the moment.
+* Unreachable targets go in `work.bad` for 45 s (`WORK_BAD_SECONDS`).
+* Moving in: the 🏠 button on the pony tap bar (the town you stand in), and Move in / ✕ chips on each card in the Towns tab. The Town window pauses its rebuild during a tap and while a picker is open.
+* Player pegasus flight (`PlayerFlight`), pony speech bubbles (`ponySay` events, `_ponyChatterTick`).
+
 ### 8.3 Commands (client → server)
 Add these to `clientGame.js` and the `gameServer.js` switch, and handle them in a new mixin `shared/townCommands.js`. The **host's server decides everything**: check ownership (`a.owner === id`), distance where it matters, tier unlocks and costs.
 

@@ -149,6 +149,7 @@ Object.assign(GameServer.prototype, {
     if (a.awayBack || (!a.work && Math.hypot(a.x - a.home.x, a.y - a.home.y) > 60)) { a.x = a.home.x; a.y = a.home.y; a.vx = a.vy = 0; delete a.grid; }
     delete a.awayBack;      // (moved to a far town: it travels there)
     this._notice(id, `${name} lives in ${town.name} now` + (h ? ` (${StructureDefs[h.type].name})` : ': it has no bed yet and camps (build a Pony Cottage)'));
+    this._ponySay(a, 'town', true);
     this._townsChanged(); this._petsMemo = null;
   },
   /** Town ponies nobody can see and with no job: in bed at night, out of the door in the morning. */

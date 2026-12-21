@@ -14,13 +14,14 @@
  *             When done it becomes a real building, as if placed from your bag. Projects travel with the stockpiles (stockRev, the save).
  *
  * State on a pony: a.work = { job, x, y, st (what it is doing, in words), bag: { item: n }, tgt, phase, t }. */
-const WORK_RADIUS = 14, WORK_BAG = 6, WORK_OFFSCREEN = 15, WORK_ACT = 1.4, WORK_SPEED = 1.7;
+const WORK_RADIUS = 14, TOWN_WORK_RADIUS = 26, WORK_BAD_SECONDS = 45, WORK_BAG = 6, WORK_OFFSCREEN = 15, WORK_ACT = 1.4, WORK_SPEED = 1.7;
 const WorkJobs = Object.freeze({
   wood:   Object.freeze({ id: 'wood',   name: 'Woodcutter', icon: '\u{1FA93}', verb: 'Chopping wood' }),
   gather: Object.freeze({ id: 'gather', name: 'Gatherer',   icon: '\u{1F9FA}', verb: 'Gathering' }),
   farm:   Object.freeze({ id: 'farm',   name: 'Farmer',     icon: '\u{1F955}', verb: 'Farming' }),
   build:  Object.freeze({ id: 'build',  name: 'Builder',    icon: '\u{1F528}', verb: 'Building' }),
-  guard:  Object.freeze({ id: 'guard',  name: 'Guard',      icon: '\u{1F6E1}\uFE0F', verb: 'On watch' })                // keeps watch at its post all night and charges raiding bats (raidSystem.js)
+  guard:  Object.freeze({ id: 'guard',  name: 'Guard',      icon: '\u{1F6E1}\uFE0F', verb: 'On watch' }),               // keeps watch at its post all night and charges raiding bats (raidSystem.js)
+  helper: Object.freeze({ id: 'helper', name: 'Helper',     icon: '\u{1F9ED}', verb: 'Helping out' })                    // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
 });
 const GATHER_KINDS = ['bush', 'stone', 'clay', 'apple_tree'];
 
@@ -79,52 +80,75 @@ Object.assign(GameServer.prototype, {
     this._workRelease(a);
     a.work = { job: job.id, x: a.x, y: a.y, st: 'Looking for work', bag: {}, tgt: null, phase: 'seek', t: 0 };
     a.follow = false; a.stay = false; a.leashed = false; a.roam = false;
-    this._notice(id, `${name} is a ${job.name.toLowerCase()} now: it works round this spot`);
+    const town = a.town && job.id !== 'guard' && this._ensureTowns()[a.town.id];
+    this._notice(id, `${name} is a ${job.name.toLowerCase()} now: ` + (town ? `it works all over ${town.name}` : job.id === 'guard' ? 'it keeps watch here' : 'it works round this spot (move it into a town to work all over the town)'));
+    this._ponySay(a, 'job', true);
     this._petsMemo = null;
   },
   _workRes() { return this.workRes || (this.workRes = {}); },
   _workRelease(a) { const w = a.work; if (w && w.tgt && this._workRes()[w.tgt.k] === a.id) delete this._workRes()[w.tgt.k]; if (w) w.tgt = null; },
   _workSay(a, st) { if (a.work.st !== st) { a.work.st = st; this._petsMemo = null; } },
   _workNight() { const h = DayCycle.hourAt(this.tick); return h >= 21 || h < 6.5; },
+  /** Where a pony works: { x, y, r, range }. A town pony works all over its town (the job goes where the town is); any other pony (and a guard, at its
+   *  post) round the spot where it got the job. `range`: how far its stockpiles may be. */
+  _workSite(a) {
+    const w = a.work, t = a.town && w.job !== 'guard' && this._ensureTowns()[a.town.id];
+    if (t) return { x: t.x, y: t.y, r: Math.min(TOWN_WORK_RADIUS, t.r), range: Math.max(TOWN_RANGE, t.r), town: t };
+    return { x: w.x, y: w.y, r: WORK_RADIUS, range: TOWN_RANGE, town: null };
+  },
+  /** The job a pony is doing this moment (a Helper picks one each time it looks for work). */
+  _jobNow: w => (w.job === 'helper' && w.cur) || w.job,
   /** Stockpiles serving a work site that can take this item: keys, nearest first. */
   _workPilesFor(w, item) {
     const r = ItemDB.resource(item);
-    return Stockpiles.keysNear(this.map, w.x, w.y, TOWN_RANGE).filter(k => Stockpiles.resourceAt(this.map, k) === r && Stockpiles.capacity(this.map, k) > Stockpiles.total(this.map.stockpiles[k]))
+    return Stockpiles.keysNear(this.map, w.x, w.y, w.range || TOWN_RANGE).filter(k => Stockpiles.resourceAt(this.map, k) === r && Stockpiles.capacity(this.map, k) > Stockpiles.total(this.map.stockpiles[k]))
       .sort((p, q) => Math.hypot(keyTileX(p) - w.x, keyTileY(p) - w.y) - Math.hypot(keyTileX(q) - w.x, keyTileY(q) - w.y));
   },
   _bagCount: w => Object.values(w.bag).reduce((n, c) => n + c, 0),
 
-  /** Find the next thing to do at the site: { k, x, y, kind, ... } or a reason in words. */
+  /** Find the next thing to do at the site: { k, x, y, kind, ... } or a reason in words. A Helper tries the jobs in the order the town needs them. */
   _workFind(a) {
-    const w = a.work, res = this._workRes(), map = this.map, R = WORK_RADIUS, cx = Math.floor(w.x), cy = Math.floor(w.y);
-    const free = k => !res[k] || res[k] === a.id || !this.animals.animals[res[k]];
+    const w = a.work, S = this._workSite(a);
+    if (w.bad) for (const k in w.bad) if (w.bad[k] <= this.tick) delete w.bad[k];
+    if (w.job !== 'helper') return this._workFindAs(a, w.job, S);
+    for (const job of this._helperOrder(S)) { const t = this._workFindAs(a, job, S); if (typeof t !== 'string') { w.cur = job; return t; } }
+    w.cur = ''; return 'Nothing needs doing right now';
+  },
+  /** What a Helper does first: building when a project can go on, then the fields, then whichever of food and wood the town has less of in store. */
+  _helperOrder(S) {
+    const stored = r => Stockpiles.keysNear(this.map, S.x, S.y, S.range).filter(k => Stockpiles.resourceAt(this.map, k) === r).reduce((n, k) => n + Stockpiles.total(this.map.stockpiles[k]), 0);
+    return ['build', 'farm'].concat(stored('produce') <= stored('wood') ? ['gather', 'wood'] : ['wood', 'gather']);
+  },
+  _workFindAs(a, job, S) {
+    const w = a.work, res = this._workRes(), map = this.map, R = S.r, cx = Math.floor(S.x), cy = Math.floor(S.y);
+    const free = k => (!res[k] || res[k] === a.id || !this.animals.animals[res[k]]) && !(w.bad && w.bad[k] > this.tick);     // (not taken by another pony, and not a place it could not reach just now)
     let best = null, bestD = Infinity;
     const consider = (t, d) => { if (d < bestD && free(t.k)) { best = t; bestD = d; } };
-    if (w.job === 'guard') return LightSources.isDark(this.tick) ? 'On watch for bats' : 'Standing guard';
-    if (w.job === 'wood' || w.job === 'gather') {
+    if (job === 'guard') return LightSources.isDark(this.tick) ? 'On watch for bats' : 'Standing guard';
+    if (job === 'wood' || job === 'gather') {
       for (let ty = cy - R; ty <= cy + R; ty++) for (let tx = cx - R; tx <= cx + R; tx++) {
         if ((tx - cx) ** 2 + (ty - cy) ** 2 > R * R) continue;
         const prop = map.propAt(tx, ty);
         if (!prop) continue;
         const d = Math.hypot(prop.x - a.x, prop.y - a.y);
-        if (w.job === 'wood') { if (prop.t === 'tree' && prop.alive && !prop.forage) consider({ k: 't' + tx + ',' + ty, x: prop.x, y: prop.y, r: prop.r || 0.4, tx, ty, kind: 'tree' }, d); }
+        if (job === 'wood') { if (prop.t === 'tree' && prop.alive && !prop.forage) consider({ k: 't' + tx + ',' + ty, x: prop.x, y: prop.y, r: prop.r || 0.4, tx, ty, kind: 'tree' }, d); }
         else {
           const kind = ForageDefs[forageKind(prop)] ? forageKind(prop) : '';
-          if (!GATHER_KINDS.includes(kind) || !prop.ripe || !prop.drop || !this._workPilesFor(w, prop.drop).length) continue;
+          if (!GATHER_KINDS.includes(kind) || !prop.ripe || !prop.drop || !this._workPilesFor(S, prop.drop).length) continue;
           consider({ k: 'g' + tx + ',' + ty, x: prop.x, y: prop.y, r: 0.4, tx, ty, kind }, d);
         }
       }
-      return best || (w.job === 'wood' ? 'No trees nearby' : 'Nothing ripe nearby');
+      return best || (job === 'wood' ? 'No trees nearby' : 'Nothing ripe nearby');
     }
-    if (w.job === 'farm') {
-      const today = this._today(), season = Seasons.at(this.tick).index, gKeys = Stockpiles.keysNear(map, w.x, w.y, TOWN_RANGE).filter(k => Stockpiles.resourceAt(map, k) === 'produce');
-      const granary = gKeys.length ? new StockSupply(map, gKeys) : null, room = this._workPilesFor(w, 'apple').length > 0;
+    if (job === 'farm') {
+      const today = this._today(), season = Seasons.at(this.tick).index, gKeys = Stockpiles.keysNear(map, S.x, S.y, S.range).filter(k => Stockpiles.resourceAt(map, k) === 'produce');
+      const granary = gKeys.length ? new StockSupply(map, gKeys) : null, room = this._workPilesFor(S, 'apple').length > 0;
       const seed = granary && Object.keys(ItemDefs).find(i => ItemDefs[i].seed && granary.count(i) > 0 && Farming.inSeason(ItemDefs[i].seed, season));
       const RANK = { harvest: 0, water: 1, cover: 2, plant: 3, clear: 4, dig: 5, till: 6 };
       for (const [key, field] of Object.entries(map.farm || {})) {
         if (!Farming.isKey(key)) continue;
         const [tx, ty] = key.slice(1).split(',').map(Number);
-        if (Math.hypot(tx + 0.5 - w.x, ty + 0.5 - w.y) > R) continue;
+        if (Math.hypot(tx + 0.5 - S.x, ty + 0.5 - S.y) > R) continue;
         field.cells.forEach((plot, i) => {
           let op = '';
           if (plot.c && Farming.ripe(plot)) op = room ? 'harvest' : '';
@@ -141,9 +165,9 @@ Object.assign(GameServer.prototype, {
       }
       return best || (Object.keys(map.farm || {}).some(k => Farming.isKey(k)) ? (granary ? 'The fields are tended' : 'No Granary nearby') : 'No fields nearby: till some soil');
     }
-    if (w.job === 'build') {
+    if (job === 'build') {
       for (const [key, p] of Object.entries(map.projects || {})) {
-        if (Math.hypot(p.tx + 0.5 - w.x, p.ty + 0.5 - w.y) > R + 4) continue;
+        if (Math.hypot(p.tx + 0.5 - S.x, p.ty + 0.5 - S.y) > R + 4) continue;
         const piles = Stockpiles.keysNear(map, p.tx + 0.5, p.ty + 0.5, TOWN_RANGE), supply = new StockSupply(map, piles), lack = Projects.missing(p);
         const item = Object.keys(lack).find(i => supply.count(i) > 0);
         const size = StructureDefs[p.type].size || [1, 1], px = p.tx + size[0] / 2, py = p.ty + size[1] / 2;
@@ -191,7 +215,7 @@ Object.assign(GameServer.prototype, {
       else if (t.op === 'till' && !plot.c && plot.u) { plot.u = 0; ev('till'); }
       else if (t.op === 'dig' && !plot.c && !plot.u && !plot.h) { plot.h = 1; ev('till'); }
       else if (t.op === 'plant' && !plot.c && plot.h) {
-        const supply = new StockSupply(map, Stockpiles.keysNear(map, w.x, w.y, TOWN_RANGE));
+        const S = this._workSite(a), supply = new StockSupply(map, Stockpiles.keysNear(map, S.x, S.y, S.range));
         if (supply.take(t.seed, 1)) { plot.c = ItemDefs[t.seed].seed; plot.d = 0; plot.dead = false; plot.v = 0; field.idle = 0; this.stockRev++; ev('planted'); }
       }
       this._farmChanged();
@@ -218,7 +242,7 @@ Object.assign(GameServer.prototype, {
     w.carryTo = null;
     for (const [item, n] of Object.entries(w.bag)) {
       if (n <= 0) { delete w.bag[item]; continue; }
-      const left = new StockSupply(map, this._workPilesFor(w, item)).put(item, n);
+      const left = new StockSupply(map, this._workPilesFor(this._workSite(a), item)).put(item, n);
       if (left < n) this.stockRev++;
       if (left) w.bag[item] = left; else delete w.bag[item];
     }
@@ -228,7 +252,8 @@ Object.assign(GameServer.prototype, {
   _workDropPoint(a) {
     const w = a.work;
     if (w.carryTo && this.map.projects && this.map.projects[w.carryTo]) { const p = this.map.projects[w.carryTo], s = StructureDefs[p.type].size || [1, 1]; return { x: p.tx + s[0] / 2, y: p.ty + s[1] / 2, r: Math.max(s[0], s[1]) / 2 + 0.3 }; }
-    for (const item of Object.keys(w.bag)) { const k = this._workPilesFor(w, item)[0]; if (k) return { x: keyTileX(k) + 0.5, y: keyTileY(k) + 0.5, r: 0.8 }; }
+    const S = this._workSite(a);
+    for (const item of Object.keys(w.bag)) { const k = this._workPilesFor(S, item)[0]; if (k) return { x: keyTileX(k) + 0.5, y: keyTileY(k) + 0.5, r: 0.8 }; }
     return null;
   },
 
@@ -247,8 +272,9 @@ Object.assign(GameServer.prototype, {
 
   /** One tick of a working pony that a player can see (called by AnimalSystem._thinkPet). */
   _workThink(a, def, dt) {
-    const w = a.work, job = WorkJobs[w.job];
+    const w = a.work;
     w.seen = this.tick; a.hurt = false;
+    const job = WorkJobs[this._jobNow(w)] || WorkJobs[w.job];
     if (this._workNight() && w.job !== 'guard') {                              // bedtime: home to the site and sleep (a guard keeps watch all night)
       this._workRelease(a);
       if (this._workWalk(a, def, w.x, w.y, 1, dt) !== false) { a.state = 'idle'; this._workSay(a, 'Sleeping'); }
@@ -271,7 +297,8 @@ Object.assign(GameServer.prototype, {
       const t = this._workFind(a);
       if (typeof t === 'string') {                                              // nothing to do: wait a bit near the site
         this._workSay(a, t); w.t = 3;
-        if (Math.hypot(w.x - a.x, w.y - a.y) > 3) this._workWalk(a, def, w.x, w.y, 2, dt);
+        const rest = a.town && a.home && w.job !== 'guard' ? a.home : w;            // (a town pony with nothing to do waits by its home)
+        if (Math.hypot(rest.x - a.x, rest.y - a.y) > 3) this._workWalk(a, def, rest.x, rest.y, 2, dt);
         else { a.state = 'idle'; this.animals._steerAlong(a, 0, 0, 0); }
         return;
       }
@@ -281,7 +308,7 @@ Object.assign(GameServer.prototype, {
     if (w.phase === 'go') {
       const got = this._workWalk(a, def, t.x, t.y, t.r, dt);
       this._workSay(a, t.kind === 'fetch' ? 'Fetching ' + (ItemDefs[t.item] || {}).name : t.kind === 'plot' ? 'Off to the field' : job.verb);
-      if (got === null) { this._workRelease(a); w.phase = 'seek'; w.t = 2; return; }
+      if (got === null) { (w.bad || (w.bad = {}))[t.k] = this.tick + secondsToTicks(WORK_BAD_SECONDS); this._workRelease(a); w.phase = 'seek'; w.t = 0.5; return; }   // (it cannot get there: try something else for a while)
       if (got) { w.phase = 'act'; w.t = WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1); }
       return;
     }
@@ -294,7 +321,7 @@ Object.assign(GameServer.prototype, {
       const finished = this._workDo(a, t, false);
       if (!finished) return;
       this._workRelease(a); w.phase = 'seek'; w.t = 0.3;
-      if (this._bagCount(w) >= WORK_BAG || w.carryTo || (this._bagCount(w) && w.job === 'farm')) w.phase = 'haul';
+      if (this._bagCount(w) >= WORK_BAG || w.carryTo || (this._bagCount(w) && this._jobNow(w) === 'farm')) w.phase = 'haul';
       a.xp = (a.xp || 0) + 1;
     }
   },
@@ -312,13 +339,13 @@ Object.assign(GameServer.prototype, {
       if (this._workNight() && w.job !== 'guard') { this._workSay(a, 'Sleeping'); if (a.town && a.town.house && Towns.home(this.map, a.town.house)) a.inside = a.town.house; continue; }
       if (a.inside) { const h = Towns.home(this.map, a.inside); delete a.inside; if (h) { a.x = h.doorX; a.y = h.doorY; } }
       this._workRelease(a);
-      const t = this._workFind(a);
+      const t = this._workFind(a), S = this._workSite(a);
       if (typeof t === 'string') { this._workSay(a, t); continue; }
       if (t.kind === 'fetch') { this._workDo(a, t, true); this._workUnload(a); }
       else { this._workDo(a, t, true); this._workUnload(a); }
       if (this._bagCount(w) && !this._workDropPoint(a)) w.bag = {};
-      a.x = clamp(t.x, w.x - WORK_RADIUS, w.x + WORK_RADIUS); a.y = clamp(t.y + 0.8, w.y - WORK_RADIUS, w.y + WORK_RADIUS);   // (it is found where it last worked)
-      this._workSay(a, WorkJobs[w.job].verb);
+      a.x = clamp(t.x, S.x - S.r, S.x + S.r); a.y = clamp(t.y + 0.8, S.y - S.r, S.y + S.r);   // (it is found where it last worked)
+      this._workSay(a, WorkJobs[this._jobNow(w)].verb);
     }
   },
 

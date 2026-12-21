@@ -66,6 +66,8 @@ const CharacterLook = {
     const P = CharacterPalette, l = CharacterLook.sanitize(a) || CharacterLook.defaultFor(0);
     return { princess: l[0] === 1, body: P.bodies[l[0]], hairStyle: l[1], hairKind: P.hairKinds[l[0] === 1 ? 'princess' : 'prince'][l[1]], hairName: P.hairStyleNames[l[0] === 1 ? 'princess' : 'prince'][l[1]], hair: P.hairColors[l[2]], skin: P.skins[l[3]], outfit: P.outfits[l[4]], trim: P.trims[l[5]], pants: P.pants[l[6]], eye: P.eyes[l[7]], shoe: P.shoes[l[8]], shirtStyle: l[9], pantsStyle: l[10], pony: CharacterLook.ponyOf(l) };
   },
+  /** Does this look have wings (a pegasus)? Then the player can fly (gameServer.js _useAbility). */
+  hasWings(a) { const l = CharacterLook.sanitize(a); return !!l && l[CharacterLook.PONY] === 1; },
   /** The look as a pony: what the pony sprite needs (pixelPony.js drawPlayer). */
   ponyOf(l) {
     const P = CharacterPalette, o = CharacterLook.PONY, mane = P.hairColors[l[o + 2]];

@@ -134,7 +134,8 @@ class TapActions {
       const a = thing.animal, def = AnimalDefs[a.type], near = CONFIG.sim.friendship.petReach + def.radius + 0.3;
       if (tool && tool.kind === 'brush') return Object.assign({ action: 'aim' }, within(tool.reach + def.radius));
       if (def.hostile) return { action: 'none' };                                                                          // (a tap never attacks a monster either: use Attack)
-      const food = held && game.inventory.has(held, 1) && ItemDefs[held] && ItemDefs[held].food;
+      const food = held && game.inventory.has(held, 1) && ItemDefs[held] && ItemDefs[held].food, dress = held && Wardrobe.slotFor(held) === 'outfit';
+      if (dress && def.pony && a.owner === game.myId) return Object.assign({ action: 'act', act: 'feed' }, within(near));                // a dress in hand: put it on your pony (tapActions.js)
       if (def.pony && a.owner === game.myId && !a.rider && !a.stalled && !food && !ItemDB.isApple(held)) return { action: 'ponyMenu', ready: true };       // your own pony: Follow / Stay (ponyCommandUI.js)
       return Object.assign({ action: 'act', act: food || ItemDB.isApple(held) || Wants.accepts(a, held) ? 'feed' : 'pet' }, within(near));
     }

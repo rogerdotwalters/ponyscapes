@@ -6,6 +6,13 @@ const FLY_HEIGHT = 46;                                    // pixels a flying peg
 const RIVAL_PONY = Object.freeze({ pony: 'v_rival', role: 'Rancher' });   // how the Round-Up's rival is drawn (data/ponies/villagers.js): not a villager, so not in Npcs
 
 class Renderer {
+  /** What a village pony wears every day: about half of them have a favourite dress or suit (picked from their name, so it never changes). Legends wear none. */
+  static villagerWear(def) {
+    const V = def && def.pony && PonyVariantTable.get(def.pony);
+    if (!V || V.legend) return '';
+    const h = [...String(def.pony)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), list = ['dress_sun', 'dress_flower', 'garb_tunic', 'dress_party', 'garb_suit', 'dress_tutu'];
+    return h % 2 ? list[(h >> 3) % list.length] : '';
+  }
   get backend() { return 'canvas'; }
 
   constructor({ canvas, game, effects, getTapMarker, ctxOptions = { alpha: false } }) {
@@ -250,7 +257,7 @@ class Renderer {
   _drawPonyVillager(item, n, def, sx, sy, friend, close, now) {
     const g = this.g, kind = PonyVillagers.kind(def.pony), cache = this._ponyLooks || (this._ponyLooks = {});
     const look = cache[def.pony] || (cache[def.pony] = PonyVillagers.look(def.pony) || PonyLook.fromGene(9100, 0));
-    this.animalSprite.draw({ type: kind, look, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', level: 1 }, item.id, sx, sy, now, null);
+    this.animalSprite.draw({ type: kind, look, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', level: 1, wear: Renderer.villagerWear(def), dance: n.dance }, item.id, sx, sy, now, null);
     const tag = sy - 63, top = tag - 40, font = 'bold 11px Georgia, serif', label = `${n.name} \u00b7 ${def.role}`, width = SpriteCache.textWidth(font, label) + 10;
     SpriteCache.stamp(this.ctx, `v|${label}`, width, 14, width / 2, 24, g2 => {                                         // (the tag is painted once, then stamped)
       const c = g2.ctx; c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -288,6 +295,8 @@ class Renderer {
       if (a.leashed && holder && this.players && this.players[holder]) this._drawLeash(sx, sy, a, this.players[holder]);
       if (a.captor && a.tame !== undefined) { this._drawTameBar(sx, sy - lift * FLY_HEIGHT, a.tame, now); this._drawRopeBar(sx, sy - lift * FLY_HEIGHT, a.rope === undefined ? 1 : a.rope, now); }
       else if (a.breed !== undefined) this._drawTameBar(sx, sy - lift * FLY_HEIGHT, a.breed, now);                      // breeding in a stall: the same rainbow bar
+      const say = def.pony ? this.game.ponySayOf(item.id) : '';
+      if (say) this._drawBubble(g, sx, sy - lift * FLY_HEIGHT - (a.foal > 0 ? 58 : 76), say);                       // a pony talking (ponyChatter.js)
       return;
     }
     if (item.kind === 'npc') {                                                           // a villager: drawn with the same sprite as a player

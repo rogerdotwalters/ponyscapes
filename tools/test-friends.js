@@ -127,4 +127,33 @@ test('feeding: food dragged from the Bag onto your pony is eaten and makes it fo
   assert(out.healed, 'the apple healed it'); assert(out.farSkipped, 'too far: nothing happens');
 });
 
+test('pegasus flight: an earth pony cannot fly; a pegasus player takes off, lifts, lands when the flight runs out, then rests', () => {
+  const out = run(`(() => {
+    const look = CharacterLook.sanitize(P.appearance) || CharacterLook.defaults();
+    look[CharacterLook.PONY] = 0; P.appearance = look.slice();
+    S._useAbility(A, 'fly'); const earth = !!P.flying;
+    look[CharacterLook.PONY] = 1; P.appearance = look.slice(); P.flyCd = 0;
+    S._useAbility(A, 'fly'); const up = !!P.flying;
+    for (let i = 0, n = Math.ceil((P.flyDur || 5) / TICK_DT) + 40; i < n; i++) { S.receiveInput(A, { moveX: 1, moveY: 0, action: false, interact: false, slot: 0, seq: 9000 + i }); S.step(); }
+    return { earth, up, landed: !P.flying, cd: P.flyCd > 0 };
+  })()`);
+  assert(!out.earth, 'earth ponies stay on the ground'); assert(out.up, 'a pegasus flies'); assert(out.landed, 'it lands'); assert(out.cd, 'then rests');
+});
+
+test('pony chatter: a pony says something when told to follow and when fed, and near ponies chat', () => {
+  const out = run(`(() => {
+    S.pendingEvents = [];
+    const a = pony(P.x + 1, P.y); a.follow = false; a.stay = true;
+    S._ponyCmd(A, { animal: a.id, mode: 'follow' });
+    const said = S.pendingEvents.filter(e => e.type === 'ponySay' && e.id === a.id).length;
+    S._ponySay(a, 'fed', true);
+    const fed = S.pendingEvents.filter(e => e.type === 'ponySay' && e.id === a.id).length;
+    const b = pony(P.x + 2, P.y);
+    S.pendingEvents = [];
+    for (let i = 0; i < 4000; i++) { S.tick++; S._ponyChatterTick(); }
+    return { said, fed, chat: S.pendingEvents.filter(e => e.type === 'ponySay').length };
+  })()`);
+  assert(out.said >= 1, 'it spoke'); assert(out.fed > out.said, 'fed line'); assert(out.chat >= 1, 'ponies chat on their own');
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

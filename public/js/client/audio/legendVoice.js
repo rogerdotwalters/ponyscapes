@@ -60,7 +60,7 @@ const LegendVoice = (() => {
     /** A reaction to an animal of yours (the 'animalReact' event: mood 'feed', 'pet', 'refuse'): if it is a legend, it answers in words. */
     react(game, e) {
       const a = game.latestAnimals && game.latestAnimals()[e.id], id = a && a.look ? (PonyVariants[a.look[4] | 0] || {}) : null;
-      if (id && id.legend && e.mood !== 'refuse') LegendVoice.say(id.id, e.mood === 'feed' ? 'feed' : 'pet', game);
+      if (id && id.legend && e.mood !== 'refuse') { const line = LegendVoice.say(id.id, e.mood === 'feed' ? 'feed' : 'pet', game); if (line && game.showPonySay) game.showPonySay(e.id, line); }   // (in a bubble over its head too)
     }
   };
 })();

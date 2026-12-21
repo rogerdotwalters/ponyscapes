@@ -10,6 +10,8 @@ class ClientGame {
   constructor(net) {
     this.net = net;
     this.events = new EventBus();                      // 'inventoryChanged', 'selectedSlotChanged', 'builtChanged', 'chop', 'fell', 'gain', 'built', 'notice', ...
+    this.ponySays = {};                                // what each pony is saying right now: id -> { text, until } (ponyChatter.js; drawn as a bubble by renderer.js)
+    this.events.on('ponySay', e => this.showPonySay(e.id, e.text));
     this.events.on('inventoryChanged', () => { if (this.hand >= 0 && !this.inventory.itemIdAt(this.hand)) { this.hand = -1; this.events.emit('selectedSlotChanged', this.selectedSlot); this._refreshBuildTarget(); } });      // (what you held is gone: used up, dropped, moved)
     this.map = null; this.myId = null;                   // map: the grid we stand on (the overworld, or a room / cave instance)
     this.worldMap = null; this.grids = null; this.grid = '';   // worldMap: the overworld, always kept (its buildings, trees and stockpiles keep updating)
@@ -298,7 +300,9 @@ class ClientGame {
   /** The ability button: null when there is nothing to press, else { label, ready, flying }. */
   abilityHint() {
     const L = this.local, pony = this.mountedPony();
-    if (!L || L.boat || !pony || !PonyAbilityRules.has(pony.type, 'fly')) return null;
+    if (!L || L.boat || Downed.isDown(L)) return null;
+    if (pony ? !PonyAbilityRules.has(pony.type, 'fly') : !PlayerFlight.canFly(L)) return null;       // (a pegasus player has wings of its own)
+    if (gridOf(L)) return null;                                                                 // (no room to fly indoors)
     if (L.flying) return { label: `Land ${Math.ceil(L.flyT)}s`, ready: true, flying: true };
     if (L.flyCd > 0) return { label: `Fly ${Math.ceil(L.flyCd)}s`, ready: false, flying: false };
     return { label: 'Fly', ready: true, flying: false };
@@ -340,6 +344,10 @@ class ClientGame {
   /** The Leash button shows when a loose pony of yours is within reach. */
   leashHint() { const L = this.local; return CONFIG.sim.ponyLeash && L && !L.mount && !L.boat && Stable.leashTarget(this.latestAnimals(), L, this.myId, null) ? 'Leash' : null; }
   leashPony(animalId) { if (this.local && !this.local.mount) this.net.sendCommand({ type: 'leashPony', animal: animalId }); }
+  /** A line over a pony's head for a few seconds. */
+  showPonySay(id, text) { if (typeof id === 'string' && text) this.ponySays[id] = { text: String(text).slice(0, 80), until: performance.now() + (CHATTER.bubble + Math.min(3, text.length / 20)) * 1000 }; }
+  /** What this pony is saying now, or ''. */
+  ponySayOf(id) { const s = this.ponySays[id]; if (!s) return ''; if (performance.now() > s.until) { delete this.ponySays[id]; return ''; } return s.text; }
   /** The pony of yours nearest to you within `range` tiles (its pet record), or null. */
   nearestOwnPony(range = 4) {
     const L = this.local; if (!L) return null;

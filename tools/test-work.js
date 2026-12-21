@@ -124,6 +124,7 @@ test('a worker nobody can see still works, and sleeps at night', () => {
     const w = pile('wood'), t = near(w.tx, w.ty, 20), a = pony(t.x + 0.5, t.y + 1.6);
     S._ponyJob(A, { animal: a.id, job: 'wood' });
     P.x = a.x + 400; P.y = a.y; S.map.ensureAround(P.x, P.y, 2);
+    S.map.stockpiles[w.key].items = {};                                                          // (room in the stockpile: the woodcutter before this one filled it)
     const before = pile('wood').items.log || 0;
     steps(30 * 70, { x: P.x, y: P.y });
     const day = pile('wood').items.log || 0;
@@ -158,6 +159,44 @@ test('jobs and projects survive a save', () => {
 test('the owned-pony list shows every worker job and what it is doing', () => {
   const pets = run(`S.animals.petsOf(A, S.tick + 1).filter(p => p.job).map(p => p.job + ':' + p.jobSt)`);
   assert(pets.length >= 3, pets.join(' | '));
+});
+
+test('a town pony works all over its town; a pony with no town works round its spot', () => {
+  const out = run(`(() => {
+    const T = S._ensureTowns().meadows, a = pony(T.x + 25, T.y + 25), b = pony(T.x + 25, T.y + 25);
+    S._ponyJob(A, { animal: a.id, job: 'wood' }); S._ponyJob(A, { animal: b.id, job: 'wood' });
+    S._townJoin(A, { animal: a.id, town: 'meadows', house: '-' });
+    const sa = S._workSite(a), sb = S._workSite(b);
+    return { town: [sa.x === T.x, sa.y === T.y, sa.r > WORK_RADIUS], spot: [sb.x === b.work.x, sb.r === WORK_RADIUS] };
+  })()`);
+  assert.strictEqual(JSON.stringify([out.town, out.spot]), JSON.stringify([[true, true, true], [true, true]]));
+});
+
+test('a Helper does what the town needs: building first, then the fields, then food or wood', () => {
+  const out = run(`(() => {
+    const T = S._ensureTowns().meadows, a = pony(T.x, T.y);
+    S._ponyJob(A, { animal: a.id, job: 'helper' }); S._townJoin(A, { animal: a.id, town: 'meadows', house: '-' });
+    const order = S._helperOrder(S._workSite(a)), t = S._workFind(a);
+    return { order, cur: a.work.cur, found: typeof t !== 'string' };
+  })()`);
+  assert.strictEqual(JSON.stringify(out.order.slice(0, 2)), JSON.stringify(["build", "farm"]));
+  assert(out.order.includes('gather') && out.order.includes('wood'));
+  assert(out.found, 'there is something to do in Meadowbrook'); assert(out.order.includes(out.cur), 'it picked one of the jobs: ' + out.cur);
+});
+
+test('a worker that cannot reach a target tries something else for a while', () => {
+  const out = run(`(() => {
+    const w = pile('wood'), t = near(w.tx, w.ty, 20), a = pony(t.x + 0.5, t.y + 1.6);
+    S._ponyJob(A, { animal: a.id, job: 'wood' });
+    const first = S._workFind(a);
+    a.work.bad = { [first.k]: S.tick + secondsToTicks(WORK_BAD_SECONDS) };
+    const second = S._workFind(a);
+    S.tick += secondsToTicks(WORK_BAD_SECONDS) + 1;
+    const later = S._workFind(a);
+    return { first: first.k, second: second && second.k, later: later.k };
+  })()`);
+  assert.notStrictEqual(out.second, out.first, 'skips the one it could not reach');
+  assert.strictEqual(out.later, out.first, 'and tries it again later');
 });
 
 console.log(passed + ' passed');

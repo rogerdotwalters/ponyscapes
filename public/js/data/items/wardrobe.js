@@ -14,16 +14,21 @@ WardrobeItems.registerAll([
   { id: 'crown_dragon',   name: 'Dragonbone Crown',  slot: 'crown', body: 'any', look: { style: 'spiked',  color: '#c85a32', gem: '#ffb300' },  craft: [['dragon_scale', 4], ['gold_coin', 5]] },
   { id: 'crown_frost',    name: 'Frost Crown',       slot: 'crown', body: 'any', look: { style: 'spiked',  color: '#cfeeff', gem: '#5ec8ff' } },
   { id: 'crown_star',     name: 'Starlight Diadem',  slot: 'crown', body: 'any', look: { style: 'tiara',   color: '#b9a6ff', gem: '#ffe66d' } },
-  /* ---- dresses (princess) ---- */
-  { id: 'dress_sun',      name: 'Sundress',          slot: 'outfit', body: 'princess', look: { style: 'sundress', color: null,      trim: null },      craft: [['wool', 4], ['string', 2]] },
-  { id: 'dress_ball',     name: 'Ball Gown',         slot: 'outfit', body: 'princess', look: { style: 'ball',     color: '#d94f8a', trim: '#ffffff' }, craft: [['wool', 8], ['string', 4], ['gold_coin', 3]] },
-  { id: 'dress_dragon',   name: 'Dragonscale Gown',  slot: 'outfit', body: 'princess', look: { style: 'scaled',   color: '#2e8b57', trim: '#ffd54f' }, craft: [['dragon_scale', 5], ['wool', 4]] },
-  { id: 'dress_star',     name: 'Starlight Gown',    slot: 'outfit', body: 'princess', look: { style: 'ball',     color: '#2a2f6b', trim: '#ffe66d' } },
-  /* ---- prince garb ---- */
-  { id: 'garb_tunic',     name: 'Royal Tunic',       slot: 'outfit', body: 'prince',   look: { style: 'tunic',    color: null,      trim: null },      craft: [['wool', 4], ['string', 2]] },
-  { id: 'garb_doublet',   name: 'Gilded Doublet',    slot: 'outfit', body: 'prince',   look: { style: 'doublet',  color: '#7b1fa2', trim: '#f2c14e' }, craft: [['wool', 6], ['string', 3], ['gold_coin', 3]] },
-  { id: 'garb_hunter',    name: "Hunter's Garb",     slot: 'outfit', body: 'prince',   look: { style: 'hunter',   color: '#3f6b3a', trim: '#8a5a33' }, craft: [['hide', 4], ['string', 2]] },
-  { id: 'garb_midnight',  name: 'Midnight Garb',     slot: 'outfit', body: 'prince',   look: { style: 'doublet',  color: '#1c2240', trim: '#b9a6ff' } },
+  /* ---- dresses: any pony can wear any of them (you, and your ponies: drag one onto a pony). Made at the crafting table or bought at the General Store. ---- */
+  { id: 'dress_sun',      name: 'Sundress',          slot: 'outfit', body: 'any', look: { style: 'sundress', color: null,      trim: null },      craft: [['wool', 4], ['string', 2]],                       price: [['gold_coin', 4]] },
+  { id: 'dress_party',    name: 'Party Dress',       slot: 'outfit', body: 'any', look: { style: 'party',    color: '#5fb6f0', trim: '#ffe14a' }, craft: [['wool', 4], ['string', 2], ['dye_blue', 1]],   price: [['gold_coin', 5]] },
+  { id: 'dress_flower',   name: 'Flower Dress',      slot: 'outfit', body: 'any', look: { style: 'flower',   color: '#8fd17a', trim: '#ff8fc8' }, craft: [['wool', 4], ['string', 2], ['dye_green', 1]],  price: [['gold_coin', 5]] },
+  { id: 'dress_tutu',     name: 'Tutu',              slot: 'outfit', body: 'any', look: { style: 'tutu',     color: '#ffb3e0', trim: '#ffffff' }, craft: [['wool', 3], ['string', 3], ['dye_pink', 1]],   price: [['gold_coin', 4]] },
+  { id: 'dress_ball',     name: 'Ball Gown',         slot: 'outfit', body: 'any', look: { style: 'ball',     color: '#d94f8a', trim: '#ffffff' }, craft: [['wool', 8], ['string', 4], ['gold_coin', 3]], price: [['gold_coin', 12]] },
+  { id: 'dress_gala',     name: 'Gala Gown',         slot: 'outfit', body: 'any', look: { style: 'gala',     color: '#6a4fd0', trim: '#ffd54f' }, craft: [['wool', 8], ['string', 4], ['dye_purple', 2], ['gold_coin', 2]], price: [['gold_coin', 15]] },
+  { id: 'dress_dragon',   name: 'Dragonscale Gown',  slot: 'outfit', body: 'any', look: { style: 'scaled',   color: '#2e8b57', trim: '#ffd54f' }, craft: [['dragon_scale', 5], ['wool', 4]] },
+  { id: 'dress_star',     name: 'Starlight Gown',    slot: 'outfit', body: 'any', look: { style: 'star',     color: '#2a2f6b', trim: '#ffe66d' } },
+  /* ---- tunics and suits ---- */
+  { id: 'garb_tunic',     name: 'Royal Tunic',       slot: 'outfit', body: 'any', look: { style: 'tunic',    color: null,      trim: null },      craft: [['wool', 4], ['string', 2]],                       price: [['gold_coin', 4]] },
+  { id: 'garb_doublet',   name: 'Gilded Doublet',    slot: 'outfit', body: 'any', look: { style: 'doublet',  color: '#7b1fa2', trim: '#f2c14e' }, craft: [['wool', 6], ['string', 3], ['gold_coin', 3]], price: [['gold_coin', 10]] },
+  { id: 'garb_suit',      name: 'Dapper Suit',       slot: 'outfit', body: 'any', look: { style: 'suit',     color: '#2b2b36', trim: '#c0303a' }, craft: [['wool', 6], ['string', 3], ['dye_black', 1]],  price: [['gold_coin', 8]] },
+  { id: 'garb_hunter',    name: "Hunter's Garb",     slot: 'outfit', body: 'any', look: { style: 'hunter',   color: '#3f6b3a', trim: '#8a5a33' }, craft: [['hide', 4], ['string', 2]] },
+  { id: 'garb_midnight',  name: 'Midnight Garb',     slot: 'outfit', body: 'any', look: { style: 'doublet',  color: '#1c2240', trim: '#b9a6ff' } },
   /* ---- capes ---- */
   { id: 'cape_traveler',  name: "Traveller's Cape",  slot: 'cape', body: 'any', look: { style: 'plain',  color: '#7a5a3a', trim: '#5a3f26' }, power: 0.05, def: 1, craft: [['wool', 3], ['string', 1]] },
   { id: 'cape_royal',     name: 'Royal Cape',        slot: 'cape', body: 'any', look: { style: 'royal',  color: '#b0262e', trim: '#f5f1e6' }, power: 0.15, def: 3, craft: [['wool', 5], ['gold_coin', 3]] },

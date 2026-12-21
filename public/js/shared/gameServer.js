@@ -344,6 +344,7 @@ class GameServer {
       case 'emote': this._handleEmote(id, cmd.id); break;
       case 'release': this._handleRelease(id, cmd); break;
       case 'talkTo': this._talkTo(id, cmd.npc, cmd.act === 'gift' ? 'gift' : 'talk'); break;                                                       // a click / tap on a villager (tapActions.js)
+      case 'undressPony': this._undressPony(id, cmd); break;                                                        // (tapActions.js)
       case 'feedPony': this._feedPonyItem(id, cmd.animal, Number.isInteger(cmd.slot) ? cmd.slot : -1); break;     // food dragged from the bag onto a pony (tapActions.js)
       case 'animalAct': this._animalAct(id, cmd.animal, cmd.act === 'feed' ? 'feed' : 'pet'); break;       // ...and on an animal
       case 'tradeRequest': this.trade.request(id, cmd.target); break;
@@ -661,7 +662,8 @@ class GameServer {
     this._farmDays();                                                                 // a new day: crops grow (farming.js)
     this._workTick();                                                                 // ponies working where nobody can see them (workSystem.js)
     this._townTick();
-    this._raidTick();                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
+    this._raidTick();
+    this._ponyChatterTick();                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)
     if (this.later.length) { const due = this.later.filter(l => l.at <= this.tick); if (due.length) { this.later = this.later.filter(l => l.at > this.tick); due.forEach(l => l.fn()); } }
     this.bots.update();                                                               // (the test bot writes its input first)
@@ -722,6 +724,7 @@ class GameServer {
     if (p.boat) this._row(id, p, inventory, input);
     else if (p.mount) this._ride(id, p, inventory, input);
     else {
+      if (p.flying) { p.flyT = Math.max(0, +(p.flyT - TICK_DT).toFixed(4)); if (p.flyT <= 0 || gridOf(p)) this._land(id, p, false); }   // a pegasus on its own wings
       stepPlayer(p, input, TICK_DT, this.mapOf(p));
       this.tools.update(id, p, inventory, this._lassoInput(id, p, input), TICK_DT); this._lassoDone(p);
       this.vitals.consumeHeld(id, p, inventory, input, TICK_DT);
@@ -812,6 +815,7 @@ class GameServer {
     animal.xp = PonyXp.xpFor(animal.level);                                                               // from now on it grows with you
     this.progress.award(id, 'horsemanship', 80);
     this.pendingEvents.push({ type: 'tamed', to: id, x: animal.x, y: animal.y, animal: animal.type, id: animal.id, grid: gridOf(animal) });
+    this._ponySay(animal, 'settled', true);
   }
 
   /** A small animal (a rabbit) is simply picked up. */
@@ -1050,13 +1054,16 @@ class GameServer {
   _useAbility(id, abilityId) {
     const p = this.players[id];
     if (!p || p.hp <= 0 || abilityId !== 'fly') return;
-    const a = !p.boat && this.animals.animals[p.mount];
-    if (!a) { this._notice(id, 'Ride a pegasus to fly'); return; }
-    if (!PonyAbilityRules.has(a.type, 'fly')) { this._notice(id, `${AnimalDefs[a.type].name}s cannot fly`); return; }
+    if (p.boat || p.down > 0 || p.asleep) return;
+    const a = this.animals.animals[p.mount], self = !a;                                     // no mount: YOU are the pony (a pegasus has wings of its own)
+    if (self && !CharacterLook.hasWings(p.appearance)) { this._notice(id, 'Only a pegasus can fly'); return; }
+    if (a && !PonyAbilityRules.has(a.type, 'fly')) { this._notice(id, `${AnimalDefs[a.type].name}s cannot fly`); return; }
     if (gridOf(p)) { this._notice(id, 'There is no room to fly in here'); return; }
     if (p.flying) { this._land(id, p, true); return; }
-    if (p.flyCd > 0) { this._notice(id, `Its wings are resting (${Math.ceil(p.flyCd)}s)`); return; }
-    p.flyDur = p.flyT = PonyAbilityRules.flightDuration(a.level, Wardrobe.power(p.gear)); p.flying = true;
+    if (p.flyCd > 0) { this._notice(id, `${self ? 'Your' : 'Its'} wings are resting (${Math.ceil(p.flyCd)}s)`); return; }
+    p.flyLevel = self ? PlayerFlight.level(p) : a.level;                                    // a pegasus player flies longer as Horsemanship grows
+    p.flyDur = p.flyT = PonyAbilityRules.flightDuration(p.flyLevel, Wardrobe.power(p.gear)); p.flying = true;
+    if (self) this.progress.award(id, 'horsemanship', 3);
     this.pendingEvents.push({ type: 'fly', x: p.x, y: p.y, by: id });
   }
 
@@ -1065,11 +1072,10 @@ class GameServer {
     if (!p.flying) return;
     const a = this.animals.animals[p.mount], used = Math.max(0, p.flyDur - p.flyT);
     p.flying = false; p.flyT = 0;
-    if (a) {
-      const spot = findLanding(this.mapOf(p), p.x, p.y, CONFIG.sim.ride.radius);
-      p.x = a.x = spot.x; p.y = a.y = spot.y; p.vx = p.vy = a.vx = a.vy = 0;
-      p.flyCd = +(PonyAbilityRules.flightCooldown(a.level, Wardrobe.power(p.gear)) * (early ? Math.max(0.25, Math.min(1, used / Math.max(0.01, p.flyDur))) : 1)).toFixed(2);
-    }
+    const spot = findLanding(this.mapOf(p), p.x, p.y, a ? CONFIG.sim.ride.radius : CONFIG.sim.playerRadius);     // (never down in the water, a tree or a house)
+    p.x = spot.x; p.y = spot.y; p.vx = p.vy = 0;
+    if (a) { a.x = spot.x; a.y = spot.y; a.vx = a.vy = 0; }
+    p.flyCd = +(PonyAbilityRules.flightCooldown(a ? a.level : (p.flyLevel || 1), Wardrobe.power(p.gear)) * (early ? Math.max(0.25, Math.min(1, used / Math.max(0.01, p.flyDur))) : 1)).toFixed(2);
     p.flyDur = 0;
     this.pendingEvents.push({ type: 'landed', x: p.x, y: p.y, by: id });
   }

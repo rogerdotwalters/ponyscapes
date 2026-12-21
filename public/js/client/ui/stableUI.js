@@ -60,6 +60,8 @@ class StableUI {
     this.body.innerHTML = html;
     this.body.querySelectorAll('.gtog').forEach(c => c.addEventListener('change', () => GeneticsView.set(c.checked)));
     this.body.querySelectorAll('button').forEach(b => b.addEventListener('click', () => this.pick(b.dataset.act, b.dataset.id, b.dataset.act === 'rename' ? this.body.querySelector('#stName').value : b.dataset.what)));
+    const nameBox = this.body.querySelector('#stName');
+    if (nameBox) nameBox.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') this.pick('rename', undefined, nameBox.value); if (e.key === 'Escape' || e.key === 'Enter') nameBox.blur(); });   // (typing a name is not playing: Enter renames)
   }
   /** The stable desk (shared/ponyCare.js, ponyTrade.js): the bank for pony coins, the stable's size, the tanks and a list to send ponies away. @param {object} d the 'deskMenu' event */
   showDesk(d) {

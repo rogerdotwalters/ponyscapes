@@ -78,7 +78,8 @@ class PlayerSprite {
     else if (p.boat) { y = sy - 4; scale = 0.9; }
     else this._drawGroundMarkers(p, sx, sy, pose);
     const moving = p.state !== 'idle' && !mounted && !p.boat;
-    const at = PixelPony.drawPlayer(ctx, P, dir, sx, y, { moving, phase: pose.phase * 1.2, now, seed: (p.slot | 0) * 0.37, flying: !!p.flying, scale, noShadow: mounted || !!p.boat });
+    const worn = p.gear && p.gear.outfit, dress = worn ? AnimalSprite.dressOf(worn, { markColor: P.markColor }) : null;     // (your dress, on your pony)
+    const at = PixelPony.drawPlayer(ctx, P, dir, sx, y, { moving, phase: pose.phase * 1.2, now, seed: (p.slot | 0) * 0.37, flying: !!p.flying, scale, noShadow: mounted || !!p.boat, dress });
     if (p.hurtT > 0) { ctx.fillStyle = `rgba(255,60,60,${Math.min(0.35, p.hurtT).toFixed(2)})`; ctx.beginPath(); ctx.ellipse(sx, y - at.h * 0.45, 16 * scale, at.h * 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
     const side = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
     pose.headY = at.top + 2; pose.torsoTop = at.top + at.h * 0.42; pose.pixelBody = false;

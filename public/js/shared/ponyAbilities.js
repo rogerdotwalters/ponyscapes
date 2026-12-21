@@ -22,3 +22,9 @@ const PonyAbilityRules = {
     return Math.max(0, Math.min(up, down));
   }
 };
+
+/** A PEGASUS PLAYER flies on its own wings (B, or the Fly button): as long as a pony of level `level` would, where the level is your Horsemanship. */
+const PlayerFlight = {
+  level: p => Math.max(1, Skills._s(p.lv, 'horsemanship')),
+  canFly: p => !!p && !p.mount && !p.boat && CharacterLook.hasWings(p.appearance)
+};

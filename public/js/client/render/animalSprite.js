@@ -5,6 +5,13 @@
  *     are boilerplate for now (_drawUp / _drawDown reuse the profile) until they are drawn, either as images or here.
  * (sx, sy) is the animal's footprint. Legs swing and rabbits hop with the animal's speed. */
 class AnimalSprite {
+  /** How a worn outfit is drawn on a pony (mlpPony.js): { style, color, trim }, or null. A dress with no colour of its own takes one from the pony. */
+  static dressOf(itemId, look) {
+    const l = itemId && ItemDefs[itemId] && ItemDefs[itemId].look;
+    if (!l || !l.style) return null;
+    const own = (look && (look.markColor || (look.manes && look.manes[0]) || look.mane)) || '#f6a6c8';
+    return { style: l.style, color: l.color || (typeof own === 'string' ? own : '#f6a6c8'), trim: l.trim || '#ffffff' };
+  }
   constructor(g) { this.g = g; this.state = {}; this.looks = new LruCache(400); this.specs = new WeakMap(); }
 
   /** A pony's drawn look (PonyLook.describe), worked out once per set of numbers rather than once per frame. */
@@ -63,7 +70,12 @@ class AnimalSprite {
       const tail = dir === 'right' ? -26 : dir === 'left' ? 26 : 0;
       RainbowTrail.note(st.id, sx + tail, sy - 26, now, speed > 0.2, look.trail, animal.x + animal.y);
     }
-    PixelPony.draw(ctx, look, dir, sx, sy, { moving: speed > 0.2, phase: st.phase, now, seed: seed * 0.13, lift: animal.lift, flying: !!animal.flying,
+    let moving = speed > 0.2, phase = st.phase;
+    if (animal.dance) {                                                         // dancing at a party (partySystem.js): a bouncy prance that turns this way and that
+      const t = now / 1000 + seed * 0.7;
+      sy -= Math.abs(Math.sin(t * 5.2)) * 5; dir = ['right', 'down', 'left', 'down'][Math.floor(t * 1.3) % 4]; moving = true; phase = t * 9;
+    }
+    PixelPony.draw(ctx, look, dir, sx, sy, { moving, phase, now, seed: seed * 0.13, lift: animal.lift, flying: !!animal.flying, dress: AnimalSprite.dressOf(animal.wear, look),
       kind: { wings: !!def.wings, horn: !!def.horn, mystical: !!def.mystical } });
   }
 

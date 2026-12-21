@@ -51,7 +51,7 @@ Object.assign(GameServer.prototype, {
       const key = this._ownerKeyOf(a);
       if (!key || a.trial) continue;
       const friend = a.friends[a.owner] || a.parkedFriend;
-      out.push(Object.assign({ key, away: this.animals.away[a.id] ? true : undefined, grid: gridOf(a) || undefined, main: a.main || undefined, follow: a.follow || undefined, stay: a.stay || undefined, roam: a.roam || undefined, work: a.work ? { job: a.work.job, x: a.work.x, y: a.work.y } : undefined, town: a.town ? { id: a.town.id, house: a.town.house } : undefined, type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, foal: a.foal > 0 ? Math.round(a.foal) : undefined, breedRest: a.breedRest > 0 ? Math.round(a.breedRest) : undefined, care: a.hunger !== undefined ? [a.hunger, a.thirst, a.happy, a.lowT || 0, a.drops || 0].map(v => Math.round(v * 10) / 10) : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1,
+      out.push(Object.assign({ key, away: this.animals.away[a.id] ? true : undefined, grid: gridOf(a) || undefined, main: a.main || undefined, follow: a.follow || undefined, stay: a.stay || undefined, roam: a.roam || undefined, work: a.work ? { job: a.work.job, x: a.work.x, y: a.work.y } : undefined, town: a.town ? { id: a.town.id, house: a.town.house } : undefined, type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, outfit: a.outfit || undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, foal: a.foal > 0 ? Math.round(a.foal) : undefined, breedRest: a.breedRest > 0 ? Math.round(a.breedRest) : undefined, care: a.hunger !== undefined ? [a.hunger, a.thirst, a.happy, a.lowT || 0, a.drops || 0].map(v => Math.round(v * 10) / 10) : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1,
         x: a.x, y: a.y, stall: a.stall ? { k: a.stall, x: a.stallAt ? a.stallAt.x : a.x, y: a.stallAt ? a.stallAt.y : a.y } : undefined, hx: a.home ? a.home.x : a.x, hy: a.home ? a.home.y : a.y, friend: Friendship.hasBond(friend) ? Friendship.encode(friend) : null }, this._exportPack(a)));
     }
     return out;
@@ -63,6 +63,7 @@ Object.assign(GameServer.prototype, {
       if (q.look && AnimalDefs[q.type].pony) pet.look = q.look;
       if (q.ped) pet.ped = q.ped;
       if (Number.isFinite(q.xp)) pet.xp = q.xp;
+      if (q.outfit) pet.outfit = q.outfit;                                                            // (the dress it wears)
       if (q.main) pet.main = true;
       if (q.follow) pet.follow = true;
       if (q.stay) pet.stay = true;
@@ -237,7 +238,7 @@ Object.assign(GameServer.prototype, {
     a.main = true; a.stay = false; this._petsMemo = null;
     const name = a.look ? PonyLook.describe(a.look).name : AnimalDefs[a.type].name;
     this._notice(id, `${name} is your main pony now: it will follow you everywhere` + (old ? `. ${old.look ? PonyLook.describe(old.look).name : 'Your old one'} stays where it is` : ''));
-    this.pendingEvents.push({ type: 'mainPony', to: id, x: a.x, y: a.y, name });
+    this.pendingEvents.push({ type: 'mainPony', to: id, x: a.x, y: a.y, name }); this._ponySay(a, 'main', true);
   },
   /** Follow or stay: `cmd.animal` is one of your ponies, `cmd.mode` 'follow' (it goes where you go) or 'stay' (it waits where it stands, a rope comes off). */
   _ponyCmd(id, cmd) {
@@ -247,8 +248,8 @@ Object.assign(GameServer.prototype, {
     const name = Stable.nameOf(a);
     if (a.work && (cmd.mode === 'follow' || cmd.mode === 'stay')) { this._workRelease(a); delete a.work; }
     if (a.town && (cmd.mode === 'follow' || cmd.mode === 'stay')) { delete a.town; delete a.inside; this._townsChanged(); }      // (a pony told to follow leaves its town)
-    if (cmd.mode === 'follow') { a.follow = true; a.stay = false; this._notice(id, `${name} follows you`); }
-    else if (cmd.mode === 'stay') { a.stay = true; a.follow = false; a.leashed = false; a.home = { x: a.x, y: a.y }; a.state = 'idle'; this._notice(id, `${name} stays here`); }
+    if (cmd.mode === 'follow') { a.follow = true; a.stay = false; this._notice(id, `${name} follows you`); this._ponySay(a, 'follow', true); }
+    else if (cmd.mode === 'stay') { a.stay = true; a.follow = false; a.leashed = false; a.home = { x: a.x, y: a.y }; a.state = 'idle'; this._notice(id, `${name} stays here`); this._ponySay(a, 'stay', true); }
     else return;
     this._petsMemo = null;
   },
@@ -290,7 +291,7 @@ Object.assign(GameServer.prototype, {
     const spot = findLanding(this.mapOf(p), p.x - Math.cos(p.facing) * 1.2, p.y - Math.sin(p.facing) * 1.2, AnimalDefs[a.type].radius);
     const back = this.animals.callBack(a.id, spot.x, spot.y, gridOf(p));
     back.follow = true; back.stay = false;
-    this._notice(id, `${Stable.nameOf(back)} trots back to you`);
+    this._notice(id, `${Stable.nameOf(back)} trots back to you`); this._ponySay(back, 'called', true);
     this.pendingEvents.push({ type: 'ponyBack', to: id, animal: back.id, x: back.x, y: back.y });
     this._petsMemo = null;
   },

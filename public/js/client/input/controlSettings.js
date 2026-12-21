@@ -17,6 +17,7 @@ const CONTROL_ACTIONS = [
   { id: 'apple',     group: 'Actions', label: 'Give your pony an apple (Shift: change kind)', keys: ['KeyC'] },
   { id: 'drop',      group: 'Actions', label: 'Drop held item (Shift: all)', keys: ['KeyX'] },
   { id: 'release',   group: 'Actions', label: 'Let go / untie', keys: ['KeyU'] },
+  { id: 'fly',       group: 'Actions', label: 'Fly / land (a pegasus)', keys: ['KeyB'] },
   { id: 'rotate',    group: 'Actions', label: 'Rotate what you build', keys: ['KeyR'] },
   { id: 'inventory', group: 'Windows', label: 'Bag', keys: ['KeyI', 'Tab'] },
   { id: 'crafting',  group: 'Windows', label: 'Crafting', keys: ['KeyQ'] },

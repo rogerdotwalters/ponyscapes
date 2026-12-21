@@ -680,6 +680,8 @@ const PixelPony = (() => {
     };
   }
   /** Draws the side view with the show-style sprite (the same caching and per-frame building budget as below). */
+  /** The part of a picture's cache key for what the pony wears (anim.dress: { style, color, trim } or nothing). */
+  const dressKey = d => (d ? `|d${d.style}.${d.color || ''}.${d.trim || ''}` : '');
   function drawMlp(ctx, look, dir, sx, sy, anim, o) {
     const key = 'mlp|' + o.key, seen = lookKey(look) + '|mlp', s = MLP_S, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
     let canvas = cache.get(key), drawKey = key;
@@ -690,7 +692,7 @@ const PixelPony = (() => {
         canvas = last.canvas; drawKey = last.key;
       } else {
         const t0 = performance.now();
-        canvas = MlpPony.render(mlpSpec(look, palette(look), o.F, o.blink, o.wings, o.horn, o.view, o.flying, o.wf));
+        canvas = MlpPony.render(Object.assign(mlpSpec(look, palette(look), o.F, o.blink, o.wings, o.horn, o.view, o.flying, o.wf), { dress: anim.dress || null }));
         cache.set(key, canvas); spent += performance.now() - t0;
       }
     }
@@ -714,7 +716,7 @@ const PixelPony = (() => {
     const ff = Math.floor(now / 120) % 4, tw = Math.floor(now / 350) % 8;                           // flame flicker, frost twinkle
     const fxFrame = fx === 'flames' ? ff : fx === 'frost' || fx === 'stars' ? tw : 0;
     const key = `${lookKey(look)}|${fx}${fxFrame}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${anim.moving ? 't' : 's'}${frame}|${blink ? 1 : 0}`;
-    if (MLP_SIDE.on && typeof MlpPony !== 'undefined') return drawMlp(ctx, look, dir, sx, sy, anim, { key, F, blink, wings, horn, kind, view, flying, wf });
+    if (MLP_SIDE.on && typeof MlpPony !== 'undefined') return drawMlp(ctx, look, dir, sx, sy, anim, { key: key + dressKey(anim.dress), F, blink, wings, horn, kind, view, flying, wf });
     if (typeof ctx.figureOk === 'function' && ctx.figureOk()) {                                    // (the Pixi backend: the frame is drawn by a shader, see above)
       const fig = markerFigure(look, view, F, blink, pose, { wings, horn, flying, wf, ff, tw, moving: anim.moving, frame });
       if (fig) {
@@ -756,14 +758,14 @@ const PixelPony = (() => {
     const two = Math.PI * 2, phase = (((anim.phase || 0) % two) + two) % two;
     const frame = anim.moving ? Math.floor(phase / (Math.PI / 2)) % 4 : Math.floor((now / 420 + (anim.seed || 0)) % 4);
     const F = POSES[flying ? 'S0' : (anim.moving ? 'T' : 'S') + frame], blink = !anim.moving && ((now + (anim.seed || 0) * 1311) % 4200) < 150, view = dir === 'left' ? 'right' : dir;
-    const key = `pp|${P.key}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${anim.moving ? 't' : 's'}${frame}|${blink ? 1 : 0}`;
+    const key = `pp|${P.key}${dressKey(anim.dress)}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${anim.moving ? 't' : 's'}${frame}|${blink ? 1 : 0}`;
     const k = anim.scale || 1, s = MLP_S * k, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
     let canvas = cache.get(key);
     if (!canvas) {
       const rows = MARKS[P.mark] || MARKS.star;
       canvas = MlpPony.render({
         coat: P.coat, mane: P.mane, tail: P.mane, wings, horn, sex: P.sex, eye: P.eye, blink,
-        mark: { rows, colors: { '#': P.markColor, o: mix(P.markColor, '#ffffff', 0.6) } }, maneStyle: P.style || 'straight', view, flying, wing: flying ? WING_BEAT[wf] : 0,
+        mark: { rows, colors: { '#': P.markColor, o: mix(P.markColor, '#ffffff', 0.6) } }, maneStyle: P.style || 'straight', view, flying, wing: flying ? WING_BEAT[wf] : 0, dress: anim.dress || null,
         frame: flying ? { a: 3, b: -3, lift: [9, 8, 9, 8], bob: [0, -1, -2, -1][wf], sway: 1 }
           : { a: F.A[0] * 2.5, b: F.B[0] * 2.5, lift: [F.B[1] * 2.5, F.A[1] * 2.5, F.A[1] * 2.5, F.B[1] * 2.5], bob: F.bob * 2, sway: F.sway || 0 },
       });

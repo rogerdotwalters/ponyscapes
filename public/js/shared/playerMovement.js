@@ -79,7 +79,7 @@ function stepPlayer(p, input, dt, map) {
   const exhausted = p.energy <= 0;
   const weak = starving || parched || exhausted;                           // no sprinting, slower walk
   const slowdown = (starving ? C.hunger.starvingSpeedFactor : 1) * (parched ? C.thirst.slowFactor : 1) * (exhausted ? C.energy.exhaustedSpeedFactor : 1);
-  const riding = !!p.mount, R = C.ride, flying = riding && !!p.flying;                    // in the air: no wading, a little faster, and only barriers and cave walls stop you
+  const riding = !!p.mount, R = C.ride, flying = !!p.flying && !p.boat;                    // in the air: no wading, a little faster, and only barriers and cave walls stop you
   const wading = !flying && map.tile(Math.floor(p.x), Math.floor(p.y)) === TILE.SHALLOW ? C.wadeSpeedFactor : 1;                                    // on a pony: faster, a little wider, scaled by Horsemanship
   const boost = (1 + ((p.buffs && p.buffs.movement) || 0) / 100) * (p.dashT > 0 ? 1 + (p.dashBoost || 0) / 100 : 1);   // pony buffs, and a Dash
   if (p.dashT > 0) p.dashT = Math.max(0, p.dashT - dt);
@@ -90,7 +90,7 @@ function stepPlayer(p, input, dt, map) {
 
   accelerateToward(p, mx * topSpeed, my * topSpeed, movementRate(p, mx * topSpeed, my * topSpeed, moving) * dt);
   p.x += p.vx * dt; p.y += p.vy * dt;
-  if (flying) resolveFlightCollisions(map, p, R.radius); else resolveCollisions(map, p, riding ? R.radius : C.playerRadius);
+  if (flying) resolveFlightCollisions(map, p, riding ? R.radius : C.playerRadius); else resolveCollisions(map, p, riding ? R.radius : C.playerRadius);
 
   if (mag > 0.1) turnToward(p, snapAngle8(Math.atan2(my, mx)), C.turnRate * dt);
   if (input.aim) {                                              // aimed with a mouse / finger: face it at once (tools and lassos read AimPoints[p.id])

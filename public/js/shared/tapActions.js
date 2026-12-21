@@ -22,16 +22,35 @@ Object.assign(GameServer.prototype, {
     const def = AnimalDefs[a.type], reach = CONFIG.sim.friendship.petReach + def.radius + 0.3, held = p.held, inventory = this.inventories[id];
     if (Math.hypot(a.x - p.x, a.y - p.y) > reach) { this._notice(id, `Get closer to the ${def.name.toLowerCase()}`); return; }
     if (a.captor === id) { if (ItemDB.isApple(held)) this._feedPony(id, a); else this._notice(id, 'Hold an apple to feed it'); return; }
+    if (act === 'feed' && a.owner === id && def.pony && held && Wardrobe.slotFor(held) === 'outfit') { this._feedPonyItem(id, a.id, -1); return; }   // a dress in hand: your pony wears it
     if (act === 'feed' && a.owner === id && def.pony && held && (ItemDB.isApple(held) || (ItemDefs[held] && ItemDefs[held].food))) { this._feedPonyItem(id, a.id, -1); return; }   // your own pony: the food in your hand (an apple heals it too)
     if (held && Wants.accepts(a, held) && InteractionHandlers.give) { InteractionHandlers.give(this, id, p, { animal: a }); return; }
     if (!canBefriendAnimal(a.type) || a.rider) return;
     const food = held && inventory.has(held, 1) && ItemDefs[held] && ItemDefs[held].food;
     let mood = 'pet';
     if (act === 'feed' && food) { const r = this._treat(id, p, { animal: a }); mood = r ? 'feed' : 'refuse'; }                 // (a disliked treat says so itself)
-    else this.friendship.act(id, a, 'pet');
+    else { this.friendship.act(id, a, 'pet'); if (a.owner === id && def.pony) this._ponySay(a, 'pet'); }
     this.pendingEvents.push({ type: 'animalReact', to: id, id: a.id, x: a.x, y: a.y, mood });       // the animal answers (client: a call that suits it)
   },
 
+  /** Put a dress from your bag on one of your ponies (what it wore before goes back in your bag). */
+  _dressPony(id, a, item) {
+    const inventory = this.inventories[id], old = a.outfit;
+    if (!inventory.remove(item, 1)) return;
+    if (old && inventory.add(old, 1) > 0) { inventory.add(item, 1); a.outfit = old; this._notice(id, 'Your bag is full'); return; }
+    a.outfit = item; this.inventoryRev[id]++; this._petsMemo = null;
+    this._notice(id, `${Stable.nameOf(a)} is wearing the ${ItemDefs[item].name}`);
+    this._ponySay(a, 'dressed', true);
+    this.pendingEvents.push({ type: 'animalReact', to: id, id: a.id, x: a.x, y: a.y, mood: 'feed' });
+  },
+  /** Take one of your ponies' dress off, back into your bag: { animal }. */
+  _undressPony(id, cmd) {
+    const a = cmd && typeof cmd.animal === 'string' ? this.animals.animals[cmd.animal] : null, inventory = this.inventories[id];
+    if (!a || a.owner !== id || !a.outfit || !inventory) return;
+    if (inventory.add(a.outfit, 1) > 0) { this._notice(id, 'Your bag is full'); return; }
+    this._notice(id, `${Stable.nameOf(a)} took off the ${ItemDefs[a.outfit].name}`);
+    delete a.outfit; this.inventoryRev[id]++; this._petsMemo = null;
+  },
   /** Food for a pony: a tap with food in hand (slot -1: what you hold), or a stack dragged from the bag onto it (its bag slot). Your own pony: an apple
    *  heals it and fills it up (appleSystem.js); any other food fills its belly and makes it fonder of you. A wild pony on your lasso: its apple gentles it. */
   _feedPonyItem(id, animalId, slot) {
@@ -40,6 +59,11 @@ Object.assign(GameServer.prototype, {
     const item = Number.isInteger(slot) && slot >= 0 && slot < inventory.size ? inventory.itemIdAt(slot) : p.held;
     if (!item || !ItemDefs[item] || !inventory.has(item, 1)) return;
     const def = AnimalDefs[a.type], name = a.look ? Stable.nameOf(a) : def.name, apple = ItemDB.isApple(item), food = !!ItemDefs[item].food;
+    if (Wardrobe.slotFor(item) === 'outfit') {                                          // a dress (or a suit): your own pony puts it on
+      if (Math.hypot(a.x - p.x, a.y - p.y) > FEED_REACH + def.radius) { this._notice(id, `Get closer to ${name}`); return; }
+      if (a.owner !== id || !def.pony) { this._notice(id, 'Only your own ponies try on your clothes'); return; }
+      this._dressPony(id, a, item); return;
+    }
     if (Math.hypot(a.x - p.x, a.y - p.y) > FEED_REACH + def.radius) { this._notice(id, `Get closer to feed ${name}`); return; }
     if (!apple && !food) { this._notice(id, `${name} cannot eat a ${ItemDefs[item].name.toLowerCase()}`); return; }
     const was = p.held; p.held = item;                                                  // (the feeding code works on what is in hand)
@@ -47,11 +71,12 @@ Object.assign(GameServer.prototype, {
       if (a.captor === id) { if (apple) this._feedPony(id, a); else this._notice(id, 'It only calms down for apples'); return; }
       if (a.owner !== id || !def.pony) { if (canBefriendAnimal(a.type)) { const r = this._treat(id, p, { animal: a }); this.pendingEvents.push({ type: 'animalReact', to: id, id: a.id, x: a.x, y: a.y, mood: r ? 'feed' : 'refuse' }); } return; }
       const care = PonyCare.isOn(this), C = care ? PonyCare.cfg() : null, hungry = care && PonyCare.ensure(a).hunger < C.hunger.max - 10;
-      if (apple && (a.hp < a.maxHp || hungry || AppleRules.special(item))) { this._giveApple(id, item, a); this.pendingEvents.push({ type: 'animalReact', to: id, id: a.id, x: a.x, y: a.y, mood: 'feed' }); return; }
+      if (apple && (a.hp < a.maxHp || hungry || AppleRules.special(item))) { const hurt = a.hp < a.maxHp; this._giveApple(id, item, a); this._ponySay(a, hurt ? 'healed' : 'fed', true); this.pendingEvents.push({ type: 'animalReact', to: id, id: a.id, x: a.x, y: a.y, mood: 'feed' }); return; }
       const r = this._treat(id, p, { animal: a });                                    // a treat: friendship and pony XP (it eats it, unless it has had enough)
       if (!r) { this.pendingEvents.push({ type: 'animalReact', to: id, id: a.id, x: a.x, y: a.y, mood: 'refuse' }); return; }
       if (r.cooling) { if (!hungry) return; inventory.remove(item, 1); this.inventoryRev[id]++; }   // (too soon for more friendship, but a hungry pony still eats)
       if (care) a.hunger = Math.min(C.hunger.max, a.hunger + C.appleFood);
+      this._ponySay(a, 'fed', true);
       this.pendingEvents.push({ type: 'animalReact', to: id, id: a.id, x: a.x, y: a.y, mood: 'feed' });
     } finally { p.held = was; }
   }
