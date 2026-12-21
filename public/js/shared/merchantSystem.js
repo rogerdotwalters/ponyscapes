@@ -64,17 +64,29 @@ Object.assign(GameServer.prototype, {
     this._wagonSweep();
     BuildSystem.place(this.map, spot[0], spot[1], 'merchant_wagon', 'c'); this.builtRev++;
     this.wagon = { town: town.id, tx: spot[0], ty: spot[1], x: spot[0] + 0.5, y: spot[1] + 0.5, items: P.items.slice(), until: P.end };
-    const days = WAGON.days === 2 ? 'today and tomorrow' : 'for a few days';
-    for (const h of this.humanIds()) this._notice(h, `\u{1F3AA} The Travelling Merchant's wagon is in ${town.name} ${days}, until ${WAGON.to}:00: rare lassos, saddlebags, gowns and seeds!`);
+    const days = WAGON.days === 2 ? 'today and tomorrow' : 'for a few days', trixie = this._trixieTo(this.wagon.x + 1.6, this.wagon.y + 0.9);
+    for (const h of this.humanIds()) this._notice(h, `\u{1F3AA} ${trixie ? 'The Great and Powerful Trixie brings the' : 'The'} Travelling Merchant's wagon to ${town.name} ${days}, until ${WAGON.to}:00: rare lassos, saddlebags, gowns and seeds!`);
     if (this._townNote) this._townNote(town.id, 'The Travelling Merchant set up a wagon');
     this._townsChanged();
   },
   _wagonLeave() {
     const w = this.wagon, town = this._ensureTowns()[w.town];
     BuildSystem.remove(this.map, w.tx, w.ty, 'c'); this.builtRev++;
-    this.wagon = null;
+    this.wagon = null; this._trixieTo(null);
     for (const h of this.humanIds()) this._notice(h, `\u{1F3AA} The Travelling Merchant packed up and left ${town ? town.name : 'town'}. Back next week, somewhere else!`);
     this._townsChanged();
+  },
+  /** Trixie (data/npcs/trixie.js) travels with the wagon: she stands beside it while it is in a town (x, y), and goes back to her own spot after (null). */
+  _trixieTo(x, y) {
+    const n = this.npcs && this.npcs.npcs.n_trixie;
+    if (!n) return false;
+    if (!n.homeAt) n.homeAt = { x: n.home.x, y: n.home.y };
+    const at = x === null ? n.homeAt : findLanding(this.map, x, y, 0.3);
+    n.home = { x: at.x, y: at.y };
+    if (this.npcs.routes.trixie) this.npcs.routes.trixie.R = { x: at.x, y: at.y };
+    if (x === null) delete n.homeAt;
+    if (!n.inside) { n.x = n.tx = at.x; n.y = n.ty = at.y; n.walk = null; n.state = 'idle'; n.timer = 1; n.grid = ''; }
+    return true;
   },
   /** Take down any wagon that is not the one here now. */
   _wagonSweep() {

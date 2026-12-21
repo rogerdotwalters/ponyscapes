@@ -8,7 +8,7 @@
  *     mark: { rows, colors } (one letter a colour; '.' is coat), blink, frame: { a, b, lift: [farFront, farHind, nearFront, nearHind], bob, sway },
  *     view: 'right' | 'down' (facing the camera) | 'up' (facing away), flying, wing (the wingbeat: radians above level), dress: { style, color, trim }
  *     (style 'armor': plate barding and a plumed helmet, the town guards' kit), shifter (a Shapeshifter's true shape: glowing slit eyes, a jagged horn and
- *     mouth, a mottled coat), hornColor }
+ *     mouth, a mottled coat), hornColor, stripes (a zebra: the stripes' colour, banded across the coat) }
  *   MlpPony.GROUND_ROW: the sprite row the hooves stand on; MlpPony.MARK7: the 7 x 7 cutie marks that have show-style art. */
 const MlpPony = (() => {
   const W = 64, H = 64, DW = 104, DH = 100, S = W / DW, OY = H - DH * S, GROUND = 94;   // design space 104 x 100, drawn onto a 64 x 64 grid
@@ -310,7 +310,7 @@ const MlpPony = (() => {
       const i = y * W + x, c = B.col[i]; if (!c) continue;
       let o = false;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) { o = true; break; } const j = ny * W + nx; if (!B.col[j] || B.part[j] < B.part[i]) { o = true; break; } }
-      out[i] = o && B.edge[i] ? B.edge[i] : spec.shifter && (c === coat.b || c === coat.l) && ((x * 7 + y * 3) % 11 === 0 || (x * 3 + y * 5) % 17 === 0) ? coat.d : c;   // (a shapeshifter's coat is mottled)
+      out[i] = o && B.edge[i] ? B.edge[i] : spec.stripes && (c === coat.b || c === coat.l || c === coat.d || c === far.b || c === far.l || c === far.d) && (Math.floor(x * 0.55 + y * 0.18) % 3 === 0) ? spec.stripes : spec.shifter && (c === coat.b || c === coat.l) && ((x * 7 + y * 3) % 11 === 0 || (x * 3 + y * 5) % 17 === 0) ? coat.d : c;   // (a shapeshifter's coat is mottled)
     }
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
     for (let i = 0; i < W * H; i++) if (out[i]) { ctx.fillStyle = out[i]; ctx.fillRect(i % W, (i / W) | 0, 1, 1); }

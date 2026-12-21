@@ -53,4 +53,27 @@ L('granny_smith', 'Granny Smith', 'Earth Pony', '', '#a9cf8a', ['#f2efe4', '#d9d
 L('apple_bloom', 'Apple Bloom', 'Earth Pony', '', '#f6e59a', ['#e0384c', '#f05a6a'], 'blank', 'leaves', '#ffd0d6', 9111, 0,
   { epithet: 'Cutie Mark Crusader', quote: 'Cutie Mark Crusaders, farmers, yay!', color: '#ff8a9a', color2: '#f6e59a', glyph: '\u{1F380}', font: "'Pacifico'" },
   ['Crusader Charge', 'A fearless dash: you race off and the wild animals scatter', 12, '\u{1F380}', '#ff8a9a', speed(90, 4), scare(4.6)]);
+/* more friends from the show (milestone 2): Meadowbrook's teachers, mail pony and showmare, Zecora at the edge of the wilds, and the other two Crusaders
+ * in the Apple Kingdom (data/npcs/*.js). Zecora is a zebra: her coat is drawn with stripes (mlpPony.js `stripes`, pixelPony.js MLP_STRIPES). */
+L('starlight_glimmer', 'Starlight Glimmer', 'Unicorn', 'h', '#e2b4ec', ['#7a3fa0', '#45b6c6', '#9a5ac0'], 'equal', 'stars', '#e4b8ff', 9112, 1,
+  { epithet: 'Headmare of Friendship', quote: 'Friendship takes practice. So does everything worth doing.', color: '#e4b8ff', color2: '#45b6c6', glyph: '\u2696', font: "'Cinzel Decorative'" },
+  ['Equal Sign', 'Starlight levels the field: hostile creatures round you are hurt and slowed to a crawl', 12, '\u2696', '#c79aff', dmg(16, 5), slow(70, 5, 4)]);
+L('zecora', 'Zecora', 'Zebra', '', '#cfcfcf', ['#2a2a2a', '#e8e8e8'], 'swirl', 'leaves', '#b8f0d8', 9113, 0,
+  { epithet: 'Potion Maker of the Wilds', quote: 'A potion brewed with care and time will set your troubles right in rhyme.', color: '#9ee0c0', color2: '#f2c94c', glyph: '\u2697', font: "'Rye'" },
+  ['Brewing Cauldron', 'A bubbling brew: a healing mist spreads round you and your friends, and the wild animals keep their distance', 13, '\u2697', '#7ed8a8', heal(34, 5.2), scare(4.4)]);
+L('trixie', 'Trixie', 'Unicorn', 'h', '#7fb4ea', ['#eef4fa', '#c8daea'], 'wand', 'stars', '#b8d8ff', 9114, 1,
+  { epithet: 'The Great and Powerful', quote: 'Behold the Great and Powerful Trixie!', color: '#9ec8ff', color2: '#c060c0', glyph: '\u{1F387}', font: "'Bungee'" },
+  ['Great and Powerful', 'Fireworks and a puff of smoke: the wild animals run for it and you slip away at speed', 11, '\u{1F387}', '#9ec8ff', scare(5.6), speed(70, 3)]);
+L('derpy', 'Derpy', 'Pegasus', 'w', '#b9bdc9', ['#f2e27a', '#e2cc56'], 'bubbles', 'leaves', '#fff3a8', 9115, 0,
+  { epithet: 'Mail Pony', quote: 'I just don\'t know what went wrong!', color: '#fff0a0', color2: '#9fb0d0', glyph: '\u2709', font: "'Pacifico'" },
+  ['Special Delivery', 'Derpy zooms off with the mail: you rush ahead and a parcel lands on a hostile creature in front', 11, '\u2709', '#f2e27a', speed(100, 4), dmg(16, 4.2, 'cone')]);
+L('cheerilee', 'Cheerilee', 'Earth Pony', '', '#c86e9e', ['#8a2a5c', '#f2a6cc'], 'daisies', 'leaves', '#ffc0e0', 9116, 0,
+  { epithet: 'Schoolteacher', quote: 'Every pony has something to learn, and something to teach.', color: '#ff9ccc', color2: '#ffe14a', glyph: '\u{1F33C}', font: "'Pacifico'" },
+  ['Lesson Time', 'A cheerful lesson: you and your friends feel better and the wild animals sit still to listen', 13, '\u{1F33C}', '#ff9ccc', heal(28, 5), slow(60, 5, 4)]);
+L('sweetie_belle', 'Sweetie Belle', 'Unicorn', 'h', '#f6f4f8', ['#c27ac8', '#f2a8dc'], 'blank', 'leaves', '#f8d0f0', 9117, 0,
+  { epithet: 'Cutie Mark Crusader', quote: 'Cutie Mark Crusaders, singers, yay!', color: '#e8a8f0', color2: '#ffffff', glyph: '\u{1F3B5}', font: "'Pacifico'" },
+  ['Big Voice', 'A surprisingly loud song: the wild animals scatter and hostile creatures ahead are hurt', 12, '\u{1F3B5}', '#e8a8f0', scare(5), dmg(14, 4.4, 'cone')]);
+L('scootaloo', 'Scootaloo', 'Pegasus', 'w', '#f4a64e', ['#b44aa2', '#d070c4'], 'blank', 'leaves', '#ffc890', 9118, 1,
+  { epithet: 'Cutie Mark Crusader', quote: 'Cutie Mark Crusaders, scooter riders, yay!', color: '#ffb060', color2: '#c060c0', glyph: '\u{1F6F4}', font: "'Bungee'" },
+  ['Scooter Dash', 'Scootaloo buzzes off on her scooter: you race away and the wild animals scatter', 11, '\u{1F6F4}', '#ffb060', speed(110, 4), scare(4.4)]);
 })();

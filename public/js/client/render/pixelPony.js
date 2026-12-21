@@ -188,6 +188,11 @@ const PixelPony = (() => {
     // the villagers' marks (data/ponies/villagers.js): one per job
     bread:  ['.###.', '#o#o#', '#####', '#####', '.....'],
     pie:    ['.....', '.###.', '#o#o#', '#####', '.###.'],                    // Granny Smith's apple pie
+    equal:  ['..o..', '#####', '.....', '#####', '..o..'],                    // Starlight Glimmer's: an equal sign between two sparkles
+    swirl:  ['.###.', '#...#', '#.#.#', '#..#.', '.##..'],                    // Zecora's sun swirl
+    wand:   ['....o', '...#.', '..#..', '.#.o.', '#....'],                    // Trixie's wand and stars
+    bubbles: ['##...', '#o#..', '.#.##', '..#o#', '...##'],                   // Derpy's bubbles
+    daisies: ['.#.#.', '#o#o#', '.#.#.', '..#..', '.....'],                   // Cheerilee's smiling flowers
     anvil:  ['#####', '.###.', '..#..', '.###.', '#####'],
     saw:    ['#....', '##...', '#o#..', '#.o#.', '.#.##'],
     wheat:  ['#.#.#', '.###.', '..#..', '..#..', '..#..'],
@@ -660,12 +665,16 @@ const PixelPony = (() => {
   const MLP_HAIR = {
     twilight_sparkle: 'straight', rainbow_dash: 'spiky', rarity: 'swoop', pinkie_pie: 'curly', fluttershy: 'straight', applejack: 'straight', celestia: 'swoop', luna: 'straight',
     big_mac: 'spiky', granny_smith: 'curly', apple_bloom: 'straight',
+    starlight_glimmer: 'straight', zecora: 'spiky', trixie: 'swoop', derpy: 'straight', cheerilee: 'curly', sweetie_belle: 'curly', scootaloo: 'spiky',
     v_baker: 'spiky', v_blacksmith: 'straight', v_carpenter: 'swoop', v_farmer: 'spiky', v_fisher: 'curly', v_guard: 'spiky', v_merchant: 'straight',
     v_veterinarian: 'curly', v_elder: 'swoop', v_child: 'curly', v_innkeeper: 'straight', v_shepherd: 'curly', v_rival: 'spiky',
   };
   const GENE_HAIR = ['straight', 'curly', 'swoop', 'spiky'];
   /** Eye colours of the named characters; another pony's is its eye gene, or a bright shade of its mane. */
-  const MLP_EYES = { twilight_sparkle: '#6a3fb0', rainbow_dash: '#c2186b', rarity: '#3d6fd0', pinkie_pie: '#3fa7e0', fluttershy: '#3fa7c0', applejack: '#3d8a3a', celestia: '#c060b0', luna: '#3a5fd0', big_mac: '#3d8a3a', granny_smith: '#c88a3a', apple_bloom: '#e0a020' };
+  const MLP_EYES = { twilight_sparkle: '#6a3fb0', rainbow_dash: '#c2186b', rarity: '#3d6fd0', pinkie_pie: '#3fa7e0', fluttershy: '#3fa7c0', applejack: '#3d8a3a', celestia: '#c060b0', luna: '#3a5fd0', big_mac: '#3d8a3a', granny_smith: '#c88a3a', apple_bloom: '#e0a020',
+    starlight_glimmer: '#3a6fc0', zecora: '#3a9a88', trixie: '#a8408a', derpy: '#e0b020', cheerilee: '#3d8a3a', sweetie_belle: '#3a9a3a', scootaloo: '#8a4ab0' };
+  /** Coats with stripes (a zebra): the stripes' colour. */
+  const MLP_STRIPES = { zecora: '#2a2a2a' };
   /** What the sprite needs, from a look and its palette, for one frame (F: a TROT or STAND frame; its offsets are in this file's pixels, the sprite's are 2.5 x finer). */
   function mlpSpec(look, C, F, blink, wings, horn, view, flying, wf) {
     let mane = C.manes.map(t => t.b), tail = C.tailManes.map(t => t.b);
@@ -673,7 +682,7 @@ const PixelPony = (() => {
     else if (C.fx === 'frost') mane = tail = [ICE.blue, ICE.pale, ICE.white];
     const M7 = MlpPony.MARK7[C.mark], m5 = MARKS[C.mark] || MARKS.note;
     return {
-      coat: look.coat, mane, tail, wings, horn, sex: look.sex, eye: MLP_EYES[look.variantId] || (look.gene && look.gene.eyeColor) || mix(mane[0], '#3a3fa0', 0.3), blink,
+      coat: look.coat, stripes: MLP_STRIPES[look.variantId] || null, mane, tail, wings, horn, sex: look.sex, eye: MLP_EYES[look.variantId] || (look.gene && look.gene.eyeColor) || mix(mane[0], '#3a3fa0', 0.3), blink,
       mark: M7 ? { rows: M7.r, colors: M7.c } : { rows: m5, colors: { '#': C.markColor, o: accent(C) } },
       maneStyle: MLP_HAIR[look.variantId] || GENE_HAIR[C.sh.mane] || 'straight',
       view, flying, wing: flying ? WING_BEAT[wf] : 0,

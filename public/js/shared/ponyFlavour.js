@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const MARKS = Object.freeze({ hours: 10, chance: 0.3, blank: 0.3, bonus: 1.5 });
+const MARKS = Object.freeze({ hours: 10, chance: 0.3, blank: 0.3, bonus: 1.5, school: 1.5 });   // (school: Starlight Glimmer's Friendship School in Meadowbrook, data/npcs/starlight_glimmer.js)
 const FRIENDS = Object.freeze({ best: 12, max: 30, bonus: 1.1 });
 /** The marks that suit each job (the first ones are the likeliest to appear on a blank flank). */
 const JOB_MARKS = Object.freeze({
@@ -68,7 +68,8 @@ Object.assign(GameServer.prototype, {
   _markHour(a) {
     const job = a.work.job, h = a.mkH || (a.mkH = {});
     h[job] = (h[job] || 0) + 1;
-    if (h[job] < MARKS.hours || this._rand() >= MARKS.chance) return;
+    const school = a.town && a.town.id === 'meadows' && Npcs.get('starlight_glimmer') ? MARKS.school : 1;      // Meadowbrook's ponies learn sooner at Starlight's school
+    if (h[job] < MARKS.hours / school || this._rand() >= MARKS.chance * school) return;
     this._earnMark(a, job);
   },
   /** Its cutie mark appears. */

@@ -33,7 +33,7 @@ const APPLE_KINGDOM = Object.freeze({
     { type: 'apple_stand', x: 21, y: 18, extra: true }
   ],
   batTrees: [[28, 24], [32, 25], [36, 24], [30, 27], [34, 27]],
-  spots: { centre: [20, 15], applejack: [13.5, 18.5], gate: [20.5, 29.5], bats: [32, 25], big_mac: [5.5, 18.2], granny_smith: [11.2, 18.2], apple_bloom: [22.5, 18.6] }
+  spots: { centre: [20, 15], applejack: [13.5, 18.5], gate: [20.5, 29.5], bats: [32, 25], big_mac: [5.5, 18.2], granny_smith: [11.2, 18.2], apple_bloom: [22.5, 18.6], sweetie_belle: [23.6, 19.6], scootaloo: [21.6, 20.2] }
 });
 
 class AppleKingdomLayer {

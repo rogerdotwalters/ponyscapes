@@ -53,7 +53,7 @@
     "test:raids": "node tools/test-raids.js",
     "test:arrivals": "node tools/test-arrivals.js",
     "test:shapeshifters": "node tools/test-shapeshifters.js",
-    "test:friends": "node tools/test-friends.js",
+    "test:friends": "node tools/test-new-friends.js",
     "test:party": "node tools/test-party.js",
     "test:orders": "node tools/test-orders.js",
     "test:routes": "node tools/test-routes.js",
