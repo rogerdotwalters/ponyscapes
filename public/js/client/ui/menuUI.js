@@ -1,11 +1,12 @@
 'use strict';
 /* CLIENT - the Menu: a small window in the middle of the screen. At the top the room and its code (or "offline" and a button to go online); then Inventory,
- * Character (tools, clothes, bag), Pony Book, Journal, Map and Options; at the bottom Save, Load and Exit.
+ * Character (tools, clothes, bag), Pony Book, Town, Journal, Map and Options; at the bottom Save, Load and Exit.
  * Options (the Controls window) holds Controls, Sound, Soundtrack, Graphics and, for the host, Dev settings. */
 const MENU_SECTIONS = [
   { id: 'inventory', label: 'Inventory' },
   { id: 'gear',      label: 'Character' },
   { id: 'ponies',    label: 'Pony Book' },
+  { id: 'town',      label: 'Town' },                                                   // the Town window: ponies' jobs and homes, towns, building projects, storage (townUI.js)
   { id: 'journal',   label: 'Journal' },
   { id: 'map',       label: 'Map' },
   { id: 'options',   label: 'Options' }

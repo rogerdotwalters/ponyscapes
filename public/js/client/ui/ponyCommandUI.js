@@ -1,5 +1,5 @@
 'use strict';
-/* CLIENT - tap one of your own ponies and a small bar appears above the tool bar: its name, Follow / Stay and the four job buttons (workSystem.js) (the server does it: serverOwned.js _ponyCmd). It closes after a few
+/* CLIENT - tap one of your own ponies and a small bar appears above the tool bar: its name, Follow / Stay and the five job buttons (workSystem.js) (the server does it: serverOwned.js _ponyCmd). It closes after a few
  * seconds, when you walk away from the pony or when the pony is gone. The same buttons are on every pony's card in the Pony Book. */
 class PonyCommandUI {
   constructor({ game, bus }) {
