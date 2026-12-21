@@ -1,11 +1,11 @@
 'use strict';
 /* CLIENT - on-screen waypoints. A canvas laid over the game (screen space, under the buttons) draws, for every waypoint that is switched on (shared/waypoints.js: quests,
- * things of interest, home), a dashed line from your pony or feet to the place, with a pin and a label ("Eggs for the Oven - 23") where it is. A place off screen gets
+ * things of interest, home, the Apple Kingdom), a dashed line from your pony or feet to the place, with a pin and a label ("Eggs for the Oven - 23") where it is. A place off screen gets
  * the line up to the edge of the view and an arrow there instead. The three groups are switched on and off from the Map (WaypointPrefs, kept in this browser). */
 const WAYPOINT_STORAGE_KEY = 'ponyscapes.waypoints.v1';
 
 class WaypointPrefs {
-  constructor() { this.on = { quest: true, interest: false, home: false }; this._load(); }
+  constructor() { this.on = { quest: true, interest: false, home: false, kingdom: true }; this._load(); }
   _load() {
     try { const raw = JSON.parse(localStorage.getItem(WAYPOINT_STORAGE_KEY) || 'null'); if (raw) for (const g of Waypoints.GROUPS) if (typeof raw[g] === 'boolean') this.on[g] = raw[g]; } catch (e) { /* defaults */ }
   }

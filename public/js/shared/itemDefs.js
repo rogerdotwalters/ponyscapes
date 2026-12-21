@@ -29,7 +29,7 @@ const ResourceTypes = Object.freeze({
 const ToolKinds = Object.freeze(['axe', 'hammer', 'knife', 'spear', 'bow', 'rod', 'sword', 'shovel', 'leash', 'brush', 'shears', 'hoe', 'trowel', 'water', 'sickle', 'hedge']);
 const ItemEquipSlots = Object.freeze(['crown', 'outfit', 'cape']);                     // the wardrobe slots (equipment.js)
 /** Fields any table entry may carry through to its item: rarity, resource type, where it lies about, a crafting recipe, your pictures. */
-const CRAFT_ITEMS = ['wool', 'string', 'balloon'];                                              // kept in a Craft Stockpile (with every dye and every dress)
+const CRAFT_ITEMS = ['wool', 'string', 'balloon', 'rope', 'linen'];                                              // kept in a Craft Stockpile (with every dye and every dress)
 const ITEM_EXTRAS = ['rarity', 'resource', 'spawns', 'craft', 'sprites', 'lasso', 'groom', 'price', 'sell', 'color', 'dye', 'apple', 'pony', 'blade', 'edge', 'ponyCoin'];
 
 const ItemRegistry = new Registry('items', { required: ['name', 'maxStack'] });

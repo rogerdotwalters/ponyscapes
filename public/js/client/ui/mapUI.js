@@ -33,8 +33,8 @@ class MapUI {
     this.panel.hidden = false; const size = (2 * AREA_MAP_RADIUS + 1) * AREA_MAP_PX;
     this.body.innerHTML = `<div class="mapcontent"><div class="mapwrap"><canvas id="areaMap" width="${size}" height="${size}"></canvas></div><div class="mapside">` +
       '<div class="mapzoom"><button id="zoomNear">Near</button><button id="zoomFar">Far</button><button id="mapCentre" title="Drag the map to look around; this brings it back to you">Centre on me</button></div>' +
-      '<div class="maplegend"><span class="you">\u25CF you</span><span class="pet">\u25CF ponies</span><span class="home">\u2302 home</span><span class="stb">\u25A0 stable</span><span class="x">\u2716 treasure</span><span class="town">\u27A4 town</span><span class="cub">\u{1F43E} lost cub</span><span class="qst">\u2757 quest</span></div>' +
-      '<div class="mapway" id="mapWay"><b>Waypoints on screen</b>' + [['quest', 'wq', '\u2757 Quests'], ['interest', 'wi', '\u2716 Things of interest'], ['home', 'wh', '\u2302 Home']].map(([g, c, t]) => `<label class="${c}"><input type="checkbox" data-way="${g}"${this.prefs && this.prefs.on[g] ? ' checked' : ''}> ${t}</label>`).join('') + '</div>' +
+      '<div class="maplegend"><span class="you">\u25CF you</span><span class="pet">\u25CF ponies</span><span class="home">\u2302 home</span><span class="stb">\u25A0 stable</span><span class="x">\u2716 treasure</span><span class="town">\u27A4 town</span><span class="cub">\u{1F43E} lost cub</span><span class="qst">\u2757 quest</span><span class="kng" style="color:#ff8a7a">\u265B kingdom</span></div>' +
+      '<div class="mapway" id="mapWay"><b>Waypoints on screen</b>' + [['quest', 'wq', '\u2757 Quests'], ['interest', 'wi', '\u2716 Things of interest'], ['home', 'wh', '\u2302 Home'], ['kingdom', 'wk', '\u265B Apple Kingdom']].map(([g, c, t]) => `<label class="${c}"><input type="checkbox" data-way="${g}"${this.prefs && this.prefs.on[g] ? ' checked' : ''}> ${t}</label>`).join('') + '</div>' +
       '<div class="biomekey" id="biomeKey"></div>' +
       '<div class="mapinfo" id="areaInfo"></div><div class="mapnav"><button id="areaTreasure">Treasure maps</button></div></div></div>';
     this.canvas = this.body.querySelector('#areaMap');
@@ -74,6 +74,20 @@ class MapUI {
     if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.draw(); });
   }
   /** An arrow on the edge of the map pointing at something off it, with a label. */
+  /** The kingdom marker: a gold crown on a red shield, with the name under it. */
+  static crown(ctx, x, y, k, label) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+    ctx.fillStyle = '#c0392b'; ctx.strokeStyle = '#4a1010'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(-10, -13); ctx.lineTo(10, -13); ctx.lineTo(10, -1); ctx.quadraticCurveTo(10, 8, 0, 12); ctx.quadraticCurveTo(-10, 8, -10, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#7a5208'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-7, 2); ctx.lineTo(-7, -7); ctx.lineTo(-3.5, -3); ctx.lineTo(0, -10); ctx.lineTo(3.5, -3); ctx.lineTo(7, -7); ctx.lineTo(7, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e5483a'; for (const cx of [-7, 0, 7]) { ctx.beginPath(); ctx.arc(cx, cx ? -7.5 : -10.5, 1.4, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+    if (label) {
+      ctx.font = 'bold 10px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(label).width + 8;
+      ctx.fillStyle = 'rgba(10,20,30,.8)'; ctx.fillRect(x - w / 2, y + 14 * k, w, 13); ctx.fillStyle = '#ffb3a8'; ctx.fillText(label, x, y + 14 * k + 7);
+    }
+  }
   static edgeArrow(ctx, mid, x, y, color, label) {
     const a = Math.atan2(y - mid, x - mid), r = mid - 12, ax = mid + Math.cos(a) * r, ay = mid + Math.sin(a) * r;
     ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); ctx.fillStyle = color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
@@ -227,6 +241,12 @@ class MapUI {
       const r = far ? 6 : 8; ctx.fillStyle = wp.color; ctx.strokeStyle = '#3a2a08'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y - r, r, Math.PI * 0.8, Math.PI * 0.2 + Math.PI * 2); ctx.lineTo(x, y + 1); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#3a2a08'; ctx.font = 'bold 11px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(wp.glyph, x, y - r + 0.5);
       if (!far) { ctx.font = 'bold 10px Georgia'; const w = ctx.measureText(wp.label).width + 8; ctx.fillStyle = 'rgba(10,20,30,.8)'; ctx.fillRect(x - w / 2, y - 2 * r - 15, w, 13); ctx.fillStyle = wp.color; ctx.fillText(wp.label, x, y - 2 * r - 8); }
+    }
+    const K = Waypoints.kingdom(g);                                                                                     // the Apple Kingdom: a crown, always (an arrow on the border when off the map)
+    if (K && !g.grid) {
+      const [kx, ky] = toMap(K.x, K.y);
+      if (inside(kx, ky)) MapUI.crown(ctx, kx, ky, far ? 0.75 : 1, far ? '' : K.name);
+      else MapUI.edgeArrow(ctx, mid, kx, ky, '#e5483a', `\u265B ${K.name} ${Math.round(Math.hypot(K.x - me.x, K.y - me.y))}`);
     }
     const [tx, ty] = toMap(TOWN.x, TOWN.y);                                                                             // the way back to town: always
     if (inside(tx, ty)) {

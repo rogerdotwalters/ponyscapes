@@ -199,4 +199,22 @@ test('a worker that cannot reach a target tries something else for a while', () 
   assert.strictEqual(out.later, out.first, 'and tries it again later');
 });
 
+test('a town builder builds a Pony Cottage from logs alone: it saws the planks, and every starter stockpile has a side to fetch from', () => {
+  const out = run(`(() => {
+    const S2 = new GameServer(4242), A2 = S2.addPlayer(), P2 = S2.players[A2]; GameSettings.setClock(S2.tick, 24 * 3 + 9);
+    const T = S2._ensureTowns().meadows; P2.x = T.x; P2.y = T.y;
+    const open = Object.keys(S2.map.stockpiles).every(k => PileSpots.openSides(S2.map, keyTileX(k), keyTileY(k)) > 0);
+    for (const k of Object.keys(S2.map.stockpiles)) delete S2.map.stockpiles[k].items.plank;
+    Object.values(S2.map.stockpiles).find(p => p.items.log).items.log = 60;
+    let spot = null; const cx = Math.floor(P2.x), cy = Math.floor(P2.y);
+    for (let r = 2; r <= 7 && !spot; r++) for (let dy = -r; dy <= r && !spot; dy++) for (let dx = -r; dx <= r && !spot; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && BuildSystem.canPlace(S2.map, cx + dx, cy + dy, 'c', [P2], null, 'pony_cottage').ok && !Projects.overlaps(S2.map, 'pony_cottage', cx + dx, cy + dy)) spot = [cx + dx, cy + dy];
+    S2._townBuild(A2, { structure: 'pony_cottage', tx: spot[0], ty: spot[1] });
+    const a = S2.animals.release('pony_earth', T.x + 2, T.y + 2, A2, undefined, { level: 1 }); a.leashed = false; a.main = false;
+    S2._townJoin(A2, { animal: a.id, town: 'meadows', house: '-' }); S2._ponyJob(A2, { animal: a.id, job: 'build' });
+    for (let i = 0; i < 30 * 400 && S2.map.projects[tileKey(spot[0], spot[1])]; i++) { if (i % 600 === 0) GameSettings.setClock(S2.tick, 24 * 3 + 9); S2.step(); }
+    return { open, built: !S2.map.projects[tileKey(spot[0], spot[1])], rope: ItemDB.resource('rope') };
+  })()`);
+  assert(out.open, 'no stockpile is walled in'); assert(out.built, 'the cottage got built'); assert.strictEqual(out.rope, 'craft', 'rope has a stockpile');
+});
+
 console.log(passed + ' passed');

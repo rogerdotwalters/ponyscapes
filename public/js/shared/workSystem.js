@@ -6,7 +6,7 @@
  *               gather  picks berries, apples, stones and clay, hauls them to the stockpile for each (food goes to a Granary)
  *               farm    looks after the fields round the site: harvests into the Granary, waters, clears, loosens, digs, plants seeds
  *                       taken from the Granary (only what grows this season) and covers them
- *               build   carries what a building project needs from the stockpiles to it, then builds it
+ *               build   carries what a building project needs from the stockpiles to it (sawing planks from logs, twisting rope from string, baking bricks from clay when there are none), then builds it
  *             A worker sleeps at night (21:00 - 6:30) at its site. Out of every player's sight it is not walked about: it does one piece of
  *             work every WORK_OFFSCREEN seconds instead, so a town keeps going while you are away.
  *   PROJECTS  a blueprint laid on the ground (the Town window's Build tab): map.projects[tileKey] = { type, tx, ty, need, have, work, workNeed }.
@@ -26,6 +26,8 @@ const WorkJobs = Object.freeze({
   sew:    Object.freeze({ id: 'sew',    name: 'Dressmaker', icon: '\u{1F9F5}', verb: 'Sewing a dress' })                    // wool, string and a dye from the Craft Stockpile into a dress                    // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
 });
 const GATHER_KINDS = ['bush', 'stone', 'clay', 'apple_tree'];
+/** What a Builder makes itself at the stockpiles when a project lacks it and the piles hold none: { what it needs, how many, how many it makes }. */
+const BUILD_MAKES = { plank: ['log', 1, 2], rope: ['string', 3, 1], brick: ['clay', 2, 2] };
 const MAKER_GOES = 4;                                                       // goes at the workbench for one batch of balloons or one dress
 /** What the town's makers make from the Craft Stockpile (plan: { use: [[item, n]...], make, n }, or why not, in words). */
 const Makers = {
@@ -161,7 +163,7 @@ Object.assign(GameServer.prototype, {
       if (typeof plan === 'string') return plan;
       const k = piles.find(q => Stockpiles.capacity(map, q) > Stockpiles.total(map.stockpiles[q]));
       if (k === undefined) return 'The Craft Stockpile is full';
-      return { k: 'c' + k + ':' + a.id, x: keyTileX(k) + 0.5, y: keyTileY(k) + 0.5, r: 0.8, kind: 'craft', pile: k, piles, make: job };
+      return { k: 'c' + k + ':' + a.id, ...this._pileStand(k, a), kind: 'craft', pile: k, piles, make: job };
     }
     if (job === 'wood' || job === 'gather') {
       for (let ty = cy - R; ty <= cy + R; ty++) for (let tx = cx - R; tx <= cx + R; tx++) {
@@ -209,7 +211,11 @@ Object.assign(GameServer.prototype, {
         const piles = Stockpiles.keysNear(map, p.tx + 0.5, p.ty + 0.5, TOWN_RANGE), supply = new StockSupply(map, piles), lack = Projects.missing(p);
         const item = Object.keys(lack).find(i => supply.count(i) > 0);
         const size = StructureDefs[p.type].size || [1, 1], px = p.tx + size[0] / 2, py = p.ty + size[1] / 2;
-        if (item) { const from = piles.find(k => (map.stockpiles[k].items[item] || 0) > 0); consider({ k: 'p' + key + ':' + item, x: keyTileX(from) + 0.5, y: keyTileY(from) + 0.5, r: 0.7, project: key, item, pile: from, px, py, pr: Math.max(size[0], size[1]) / 2 + 0.3, kind: 'fetch' }, Math.hypot(px - a.x, py - a.y)); }
+        if (item) { const from = piles.find(k => (map.stockpiles[k].items[item] || 0) > 0); consider({ k: 'p' + key + ':' + item, ...this._pileStand(from, a), project: key, item, pile: from, px, py, pr: Math.max(size[0], size[1]) / 2 + 0.3, kind: 'fetch' }, Math.hypot(px - a.x, py - a.y)); }
+        else if (!Projects.stocked(p)) {                                      // none of it in store: make some from what is (logs into planks, string into rope, clay into bricks)
+          const make = Object.keys(lack).find(i => BUILD_MAKES[i] && supply.count(BUILD_MAKES[i][0]) >= BUILD_MAKES[i][1]);
+          if (make) { const raw = BUILD_MAKES[make][0], from = piles.find(k => (map.stockpiles[k].items[raw] || 0) >= BUILD_MAKES[make][1]); consider({ k: 'm' + key + ':' + make, ...this._pileStand(from, a), project: key, item: make, pile: from, piles, kind: 'make' }, Math.hypot(px - a.x, py - a.y) + 1); }
+        }
         else if (Projects.stocked(p)) consider({ k: 'b' + key, x: px, y: py, r: Math.max(size[0], size[1]) / 2 + 0.3, project: key, kind: 'build', shared: true }, Math.hypot(px - a.x, py - a.y));
       }
       if (best && best.shared) delete res[best.k];                           // (several builders may build the same thing)
@@ -279,6 +285,15 @@ Object.assign(GameServer.prototype, {
       if (n > 0) { pile.items[t.item] -= n; if (pile.items[t.item] <= 0) delete pile.items[t.item]; w.bag[t.item] = (w.bag[t.item] || 0) + n; w.carryTo = t.project; this.stockRev++; }
       return true;
     }
+    if (t.kind === 'make') {                                                   // a few goes, then a batch: up to 5 lots, never more than the project lacks
+      w.craft = (w.craft || 0) + (offscreen ? MAKER_GOES : 1);
+      if (w.craft < MAKER_GOES) { if (!offscreen) this.pendingEvents.push({ type: 'chop', key: 'make' + t.pile, x: t.x, y: t.y }); return false; }
+      w.craft = 0;
+      const [raw, per, out] = BUILD_MAKES[t.item], supply = new StockSupply(map, t.piles), lack = Projects.missing(p)[t.item] || 0;
+      const lots = Math.min(5, Math.ceil(lack / out), Math.floor(supply.count(raw) / per));
+      if (lots > 0) { supply.take(raw, lots * per); const left = supply.put(t.item, lots * out); if (left) w.bag[t.item] = (w.bag[t.item] || 0) + left; this.stockRev++; }
+      return true;
+    }
     if (t.kind === 'build') { p.work = Math.min(p.workNeed, p.work + (offscreen ? 4 : 1)); this.stockRev++; if (!offscreen) this.pendingEvents.push({ type: 'chop', key: 'proj' + t.project, x: t.x, y: t.y }); this._projectCheck(t.project); return Projects.done(p) || !(t.project in map.projects); }
     return true;
   },
@@ -304,17 +319,32 @@ Object.assign(GameServer.prototype, {
     const w = a.work;
     if (w.carryTo && this.map.projects && this.map.projects[w.carryTo]) { const p = this.map.projects[w.carryTo], s = StructureDefs[p.type].size || [1, 1]; return { x: p.tx + s[0] / 2, y: p.ty + s[1] / 2, r: Math.max(s[0], s[1]) / 2 + 0.3 }; }
     const S = this._workSite(a);
-    for (const item of Object.keys(w.bag)) { const k = this._workPilesFor(S, item)[0]; if (k) return { x: keyTileX(k) + 0.5, y: keyTileY(k) + 0.5, r: 0.8 }; }
+    for (const item of Object.keys(w.bag)) { const k = this._workPilesFor(S, item)[0]; if (k) return this._pileStand(k, a); }
     return null;
   },
 
   /** Walk toward (x, y): true once within `r`. */
+  /** Where a pony stands to use a stockpile: beside it on its nearest open side (a pile walled in on some sides is only reached from the others). */
+  _pileStand(k, a) {
+    const tx = keyTileX(k), ty = keyTileY(k), map = this.map;
+    let best = null, bd = Infinity;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = tx + dx + 0.5, y = ty + dy + 0.5, b = map.built[tileKey(tx + dx, ty + dy)];
+      if (map.isSolid(tx + dx, ty + dy) || isWaterTile(map.tile(tx + dx, ty + dy)) || (b && Object.keys(b).length) || circleBlocked(map, x, y, 0.3)) continue;
+      const d = Math.hypot(x - a.x, y - a.y);
+      if (d < bd) { bd = d; best = { x: tx + 0.5 + dx * 0.75, y: ty + 0.5 + dy * 0.75, r: 0.35 }; }
+    }
+    return best || { x: tx + 0.5, y: ty + 0.5, r: 1.0 };
+  },
   _workWalk(a, def, x, y, r, dt) {
     const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
     if (d <= r + (def.radius || 0.4) + 0.25) { this.animals._steerAlong(a, 0, 0, 0); a.facing = Math.atan2(dy, dx); a.stuckT = 0; return true; }
     const moving = Math.hypot(a.vx, a.vy) > 0.3;
     a.stuckT = moving ? 0 : (a.stuckT || 0) + dt;
     const W = a.work || (a._walk || (a._walk = {}));                          // (a town pony going home has no job)
+    const goal = x.toFixed(1) + ',' + y.toFixed(1);                             // (getting no closer counts as stuck too: sliding round a wall of stockpiles, say)
+    if (W.goal !== goal || d < W.best - 0.4) { if (W.goal !== goal) W.stuck = 0; W.goal = goal; W.best = d; W.bestT = 0; } else W.bestT = (W.bestT || 0) + dt;
+    if (W.bestT > 3) { W.bestT = 0; W.best = d; a.nav = null; a.stuckT = 1; }
     if (a.stuckT > 0.8 && !a.nav) { this.animals.crowd.requestPath(a, x, y); a.stuckT = 0; W.stuck = (W.stuck || 0) + 1; }
     if (W.stuck > 6) { W.stuck = 0; return null; }                  // (cannot get there: give it up)
     a.state = 'wander'; this.animals._steerAlong(a, dx, dy, def.wanderSpeed * WORK_SPEED);

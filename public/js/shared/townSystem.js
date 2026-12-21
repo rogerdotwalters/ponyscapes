@@ -52,6 +52,22 @@ const Towns = {
   }
 };
 
+/** Where a stockpile can go without walling a pony out: a clear tile that keeps an open side for itself and for every stockpile beside it. */
+const PileSpots = {
+  SIDES: [[1, 0], [-1, 0], [0, 1], [0, -1]],
+  clear(map, tx, ty) { const b = map.built[tileKey(tx, ty)]; return !isWaterTile(map.tile(tx, ty)) && !map.objAt(tx, ty) && !map.propAt(tx, ty) && !(b && Object.keys(b).length) && !map.isSolid(tx, ty); },
+  openSides(map, tx, ty) { return PileSpots.SIDES.filter(([dx, dy]) => PileSpots.clear(map, tx + dx, ty + dy)).length; },
+  /** Would a stockpile at (tx, ty) still leave itself and its neighbours an open side? */
+  fair(map, tx, ty) {
+    if (!PileSpots.clear(map, tx, ty) || PileSpots.openSides(map, tx, ty) < 1) return false;
+    return PileSpots.SIDES.every(([dx, dy]) => !map.stockpiles || !map.stockpiles[tileKey(tx + dx, ty + dy)] || PileSpots.openSides(map, tx + dx, ty + dy) > 1);
+  },
+  near(map, cx, cy, far = 4) {
+    for (let d = 1; d <= far; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === d && PileSpots.fair(map, cx + dx, cy + dy)) return [cx + dx, cy + dy];
+    return null;
+  },
+};
+
 Object.assign(GameServer.prototype, {
   /** The starting village is always a town. */
   _ensureTowns() {
@@ -93,15 +109,32 @@ Object.assign(GameServer.prototype, {
       if (keys.some(k => Stockpiles.resourceAt(map, k) === 'craft')) continue;
       const g = keys.find(k => Stockpiles.resourceAt(map, k) === 'produce');
       if (g === undefined) continue;
-      const gx = keyTileX(g), gy = keyTileY(g);
-      const ok = (tx, ty) => !isWaterTile(map.tile(tx, ty)) && !map.objAt(tx, ty) && !map.propAt(tx, ty) && !(map.built[tileKey(tx, ty)] && Object.keys(map.built[tileKey(tx, ty)]).length) && !map.isSolid(tx, ty);
-      let spot = null;
-      for (let d = 1; d <= 4 && !spot; d++) for (let dy = -d; dy <= d && !spot; dy++) for (let dx = -d; dx <= d; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === d && ok(gx + dx, gy + dy)) { spot = [gx + dx, gy + dy]; break; }
+      const spot = PileSpots.near(map, keyTileX(g), keyTileY(g));
       if (!spot) continue;
       BuildSystem.place(map, spot[0], spot[1], 'stockpile_craft', 'c'); Stockpiles.ensure(map, spot[0], spot[1]);
       const k = tileKey(spot[0], spot[1]);
       for (const [item, n] of Object.entries({ wool: 12, string: 10, dye_pink: 2, dye_blue: 2, dye_yellow: 2 })) map.stockpiles[k].items[item] = n;
       this.builtRev = (this.builtRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1;
+    }
+    this._unboxCraftPiles();
+  },
+  /** A Craft Stockpile that walls another stockpile in (no open side for a pony to fetch from) moves, with what it holds, to a spot nearby that walls nothing in. */
+  _unboxCraftPiles() {
+    const map = this.map;
+    for (const k of Object.keys(map.stockpiles || {})) {
+      const tx = keyTileX(k), ty = keyTileY(k);
+      if (PileSpots.openSides(map, tx, ty) > 0) continue;
+      for (const [dx, dy] of PileSpots.SIDES) {
+        const nk = tileKey(tx + dx, ty + dy);
+        if (!map.stockpiles[nk] || Stockpiles.resourceAt(map, nk) !== 'craft') continue;
+        const items = Object.assign({}, map.stockpiles[nk].items), nx = tx + dx, ny = ty + dy;
+        BuildSystem.remove(map, nx, ny, 'c');
+        delete map.stockpiles[nk];
+        const spot = PileSpots.near(map, nx, ny);
+        if (spot) { BuildSystem.place(map, spot[0], spot[1], 'stockpile_craft', 'c'); Stockpiles.ensure(map, spot[0], spot[1]); Object.assign(map.stockpiles[tileKey(spot[0], spot[1])].items, items); }
+        this.builtRev = (this.builtRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1;
+        break;
+      }
     }
   },
   /** Something was built (from the bag or a project): a banner founds a town. */

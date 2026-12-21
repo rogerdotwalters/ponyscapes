@@ -4,10 +4,13 @@
  *   quest      where the step of every quest under way points (the villager to hand things to, a place to visit, a puzzle node, the Cave Bear's cave and cubs)
  *   interest   things of interest: the X of a treasure map, a cave mouth a scroll marked, your stables, the village square when you are far from it
  *   home       your home
+ *   kingdom    the Apple Kingdom (a crown on the Map, so it can always be found)
  * collect(game) reads a ClientGame (questLog, npcs, worldMap, treasureMaps, questMarks) and gives [{ id, group, x, y, label, sub, color, glyph }]. */
 const Waypoints = {
-  GROUPS: Object.freeze(['quest', 'interest', 'home']),
-  COLORS: Object.freeze({ quest: '#ffd24a', interest: '#ff7a6a', home: '#7fd1ff' }),
+  GROUPS: Object.freeze(['quest', 'interest', 'home', 'kingdom']),
+  COLORS: Object.freeze({ quest: '#ffd24a', interest: '#ff7a6a', home: '#7fd1ff', kingdom: '#e5483a' }),
+  /** The Apple Kingdom's town, if the world has one (townSystem.js). */
+  kingdom(game) { const t = ((game.worldMap || game.map || {}).towns || {}).apple_kingdom; return t ? { x: t.x, y: t.y, name: t.name || 'Apple Kingdom' } : null; },
   TOWN: Object.freeze({ x: 20.5, y: 20.5, name: 'Town' }),           // the village square: the map always points the way back
   /** How close counts as "arrived" (tiles): the line and the label go away. */
   ARRIVED: 2.5,
@@ -65,8 +68,9 @@ const Waypoints = {
     const T = Waypoints.TOWN;
     if (Math.hypot(T.x - me.x, T.y - me.y) > 14) out.push({ id: 'town', group: 'interest', x: T.x, y: T.y, label: T.name, sub: 'the village square', color: '#e3a92b', glyph: '➤' });
     for (const t of Object.values((game.worldMap.towns) || {})) {                                 // the other towns (townSystem.js): the Apple Kingdom, towns players founded
+      if (t.id === 'apple_kingdom') { out.push({ id: 'kingdom', group: 'kingdom', x: t.x, y: t.y, near: 6, label: t.name || 'Apple Kingdom', sub: 'the Apple family\'s kingdom', color: C.kingdom, glyph: '\u265B' }); continue; }
       if (t.id === 'meadows' || Math.hypot(t.x - me.x, t.y - me.y) < 16) continue;
-      out.push({ id: 'town:' + t.id, group: 'interest', x: t.x, y: t.y, label: t.name, sub: t.id === 'apple_kingdom' ? 'the Apple family\'s farm town' : 'a town', color: t.id === 'apple_kingdom' ? '#e5483a' : '#e3a92b', glyph: t.id === 'apple_kingdom' ? '\u{1F34E}' : '\u2691' });
+      out.push({ id: 'town:' + t.id, group: 'interest', x: t.x, y: t.y, label: t.name, sub: 'a town', color: '#e3a92b', glyph: '\u2691' });
     }
     const home = Waypoints.homeSpot();
     out.push({ id: 'home', group: 'home', x: home.x, y: home.y, label: 'Home', sub: '', color: C.home, glyph: '⌂' });
