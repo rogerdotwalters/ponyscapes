@@ -149,6 +149,7 @@ Object.assign(GameServer.prototype, {
     inventory.adopt(trialInv); if (pack) pack.slots = trialPack.slots;
     this.inventoryRev[id]++;
     if (this._shopGain) this._shopGain(id, near.site, coinPrice);                              // (the shop grows with what you buy: craftLevels.js)
+    if (this._bankShopSale) this._bankShopSale(near.site, coinPrice);                         // (and its town's treasury takes a share: townBank.js)                              // (the shop grows with what you buy: craftLevels.js)
     for (const [itemId] of cart) this.pendingEvents.push({ type: 'bought', to: id, item: itemId, x: p.x, y: p.y });
     const [first] = cart[0], what = cart.length === 1 && cart[0][1] === 1 ? `the ${ItemDefs[first].name}` : cart.map(([item, n]) => `${n} ${ItemDefs[item].name}`).join(', ');
     this._notice(id, `You bought ${what}` + (coinPrice > paidTotal ? '' : paidTotal > coinPrice ? ` (change: ${Coins.format(paidTotal - coinPrice)})` : '') + (cart.length === 1 && Bags.isPlayerBag(first) ? ': wear it from your bag (Wear bag) or Gear' : cart.length === 1 && Bags.isPonyBag(first) ? ': put it on your pony from your bag (Put on pony)' : ''));

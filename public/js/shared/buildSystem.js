@@ -39,6 +39,8 @@ const StructureDefs = Object.freeze({
   cider_mill_part:   defineStructure('station', { name: 'Cider Mill', refundItemId: 'cider_mill', partOf: 'cider_mill' }),
   workshop:          defineStructure('station', { name: 'Workshop', refundItemId: 'workshop', size: [3, 3], door: 1, workshop: true }),
   workshop_part:     defineStructure('station', { name: 'Workshop', refundItemId: 'workshop', partOf: 'workshop' }),
+  bank:              defineStructure('station', { name: 'Bank', refundItemId: 'bank', size: [3, 3], door: 1, tier: 1 }),                // ponies keep their savings here and earn interest (townBank.js): a Hamlet first
+  bank_part:         defineStructure('station', { name: 'Bank', refundItemId: 'bank', partOf: 'bank' }),
   merchant_wagon:    defineStructure('station', { name: "Travelling Merchant's Wagon", refundItemId: null, fixed: true }),        // here for two days a week (merchantSystem.js): never taken down by a player
   friendship_banner: defineStructure('station', { name: 'Friendship Banner', refundItemId: 'friendship_banner', founds: true }),               // founds a town round it                                          // a roofed stall: a wild pony you lead here will take apples and settle
   campfire:       defineStructure('station', { name: 'Campfire', refundItemId: 'campfire', light: true }),

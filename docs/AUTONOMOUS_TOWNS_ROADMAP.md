@@ -83,7 +83,7 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
 - A hungry pony works slower and is unhappy. A starving pony stops working and goes looking for food.
 - Town happiness takes in average hunger, and a meal eaten together adds a mood bonus.
 
-### M3 — Wallets, wages and the Bank
+### M3 — Wallets, wages and the Bank (done: `townBank.js`, `tools/test-bank.js`)
 - `a.purse` holds a pony's copper coins, saved.
 - **Wages:** each finished work piece pays the pony from the **town treasury** (`town.treasury`). The treasury is filled by:
   - shop sales and trade routes,

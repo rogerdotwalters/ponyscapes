@@ -54,6 +54,8 @@ const Towns = {
     if (q.grow === false) out.grow = false;
     if (Array.isArray(q.crafts) && typeof Workshops !== 'undefined') { const c = q.crafts.slice(0, CRAFTS.max).map(Workshops.sanitize).filter(Boolean); if (c.length) out.crafts = c; const s = Workshops.sanitizeShelf(q.shelf); if (s) out.shelf = s; }   // (workshop queues and shelf: workshopSystem.js)
     else if (q.shelf && typeof Workshops !== 'undefined') { const s = Workshops.sanitizeShelf(q.shelf); if (s) out.shelf = s; }
+    if (Number.isFinite(q.treasury)) out.treasury = Math.max(0, Math.min(1e12, Math.round(q.treasury)));       // (its treasury and ledger: townBank.js)
+    if (q.ledger && typeof TownBank !== 'undefined') { const l = TownBank.sanitizeLedger(q.ledger); if (l) out.ledger = l; }
     if (q.pantry && typeof TownNeeds !== 'undefined') { const p = TownNeeds.sanitizePantry(q.pantry); if (p) out.pantry = p; }   // (each home's pantry: townNeeds.js)
     return out;
   }
@@ -190,13 +192,16 @@ Object.assign(GameServer.prototype, {
       const busy = list.length >= 3 ? (jobs >= list.length * 0.5 ? 5 : -5) : 0;                         // (ponies like having something to do)
       const fedList = list.filter(a => a.belly !== undefined), hungry = fedList.filter(a => a.belly < (typeof NEEDS !== 'undefined' ? NEEDS.hungry : 35)).length;
       const hunger = fedList.length ? -Math.round(12 * hungry / fedList.length) : 0;                    // (hungry ponies are unhappy: townNeeds.js)
-      const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + fed + treat + busy + hunger + Math.min(10, homes.length * 2))));
+      const today = Seasons.at(this.tick).day, unpaidN = list.filter(a => a.unpaidDay === today).length;
+      const unpaid = list.length ? -Math.round(8 * unpaidN / list.length) : 0;                          // (and so are ponies working unpaid: townBank.js)
+      const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + fed + treat + busy + hunger + unpaid + Math.min(10, homes.length * 2))));
       const tier = Towns.tierOf(list.length), next = TownTiers[tier + 1];
       out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, hungry, belly: fedList.length ? Math.round(fedList.reduce((n, a) => n + a.belly, 0) / fedList.length) : null, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [], pantry: this._needsPantry ? this._needsPantry(t, h.key) : 0 })) };
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
       if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, festival: !!P.festival, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
       if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));
+      if (this._bankSummary) out[t.id].money = this._bankSummary(t, list);                                     // the treasury, the bank, wages (townBank.js)
       if (this._tradeSummary) Object.assign(out[t.id], this._tradeSummary(t));
       if (this._craftSummary) Object.assign(out[t.id], this._craftSummary(t));
       if (this._wagonSummary) Object.assign(out[t.id], this._wagonSummary(t));                                // the merchant's wagon, if it is here (merchantSystem.js)                                // workshops, their queue, the shelf (workshopSystem.js)                                // trade routes, haulers on the road, planning cottages (townTrade.js)                        // orders, meals, yesterday's report, work speed (townOrders.js)

@@ -456,6 +456,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text;touch-action:man
 .torders{margin:6px 0;padding:4px 6px;background:rgba(255,255,255,.05);border-radius:6px}.torders .ttitle{margin:2px 0 4px}
 .torder{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:13px}.torder>span{flex:0 0 46%}.torder small{min-width:52px;text-align:right}.torder button{padding:1px 6px}.torder.off{opacity:.5}.torder.met>span{color:#9ee69e}
 .torderadd{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.torderadd input{width:56px}.torderadd select,.torderadd input{font-size:13px}
+.tbankadd{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:4px}.tbankadd input{width:64px;font-size:13px}
 .tordermeta{display:flex;flex-direction:column;gap:2px;margin-top:4px}.tbad{color:#ff9a8a}
 .tyesterday{margin:4px 0;font-size:13px}.tyesterday summary{cursor:pointer;color:#f3d89a}
 .mreport{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:60;width:min(380px,92vw);max-height:70vh;overflow:auto;background:#f4e6c4;color:#4a3420;border:3px solid #a8783e;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.5);padding:10px 14px;font-size:14px}

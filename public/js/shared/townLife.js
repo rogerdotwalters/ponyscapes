@@ -104,6 +104,6 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     if (years === null) return undefined;
     const stage = Life.stageOf(a, this.tick), b = this._lifeBlock(a);
     const off = this._lifeOff(a);
-    return { age: Math.floor(years * 10) / 10, stage: stage.id, stageName: stage.name, act: off === 'hungry' ? Life.label(off) : b === 'work' && !a.work ? '' : Life.label(b), belly: a.belly === undefined ? undefined : Math.round(a.belly) };
+    return { age: Math.floor(years * 10) / 10, stage: stage.id, stageName: stage.name, act: off === 'hungry' ? Life.label(off) : b === 'work' && !a.work ? '' : Life.label(b), belly: a.belly === undefined ? undefined : Math.round(a.belly), purse: Math.round(a.purse || 0), savings: Math.round(a.savings || 0) };
   }
 });

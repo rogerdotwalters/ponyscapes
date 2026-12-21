@@ -76,6 +76,7 @@ Object.assign(GameServer.prototype, {
     const bond = a.bond ? a.bond(a.owner) : null, pro = a.pro || (a.pro = {});
     const before = Levels.of(pro[job], LEVELS.pro);
     pro[job] = Math.round(((pro[job] || 0) + n * Levels.bondMul(bond && bond.level)) * 10) / 10;
+    if (this._bankWage) this._bankWage(a, n, job);                                              // (and it is paid for the work: townBank.js)
     const after = Levels.of(pro[job], LEVELS.pro);
     if (after > before) {
       const name = Stable.nameOf(a), word = Levels.name(after);

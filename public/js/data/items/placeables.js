@@ -17,6 +17,7 @@ Placeables.registerAll([
   { id: 'bakery', name: 'Bakery', maxStack: 2 },
   { id: 'cider_mill', name: 'Cider Mill', maxStack: 2 },
   { id: 'workshop', name: 'Workshop', maxStack: 2 },
+  { id: 'bank', name: 'Bank', maxStack: 2 },                               // a town's bank: savings and interest (townBank.js)
   { id: 'pony_cottage', name: 'Pony Cottage', maxStack: 2 },              // homes for town ponies (townSystem.js)
   { id: 'family_house', name: 'Family House', maxStack: 2 },
   { id: 'friendship_banner', name: 'Friendship Banner', maxStack: 3 },     // founds a town

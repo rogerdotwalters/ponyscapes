@@ -35,6 +35,10 @@ class TownUI {
         const f = b.closest('.tcraftadd'), v = n => f.querySelector(`[name="${n}"]`).value;
         g.townCmd('townCraft', { town: d.town, at: d.at, op: 'add', recipe: v('recipe'), n: Math.max(1, Math.round(+v('n')) || 1), keep: v('mode') === 'keep' });
       }
+      else if (d.act === 'bankIn' || d.act === 'bankOut') {                                     // the treasury (townBank.js): an amount in gold
+        const f = b.closest('.tbankadd'), gold = Math.max(0, +f.querySelector('[name="gold"]').value || 0);
+        if (gold > 0) g.townCmd('townBank', { town: d.town, op: d.act === 'bankIn' ? 'deposit' : 'withdraw', copper: Math.round(gold * 100) });
+      }
       else if (d.act === 'townGrow') g.townCmd('townRoute', { town: d.town, op: 'grow' });
       else if (d.act === 'routeAdd') {
         const f = b.closest('.trouteadd'), v = n => f.querySelector(`[name="${n}"]`).value;
@@ -146,9 +150,23 @@ class TownUI {
         `<div class="tstats"><div class="tstat"><b>${t.residents}</b><small>Ponies</small></div><div class="tstat"><b>${t.beds}</b><small>Beds</small></div><div class="tstat"><b>${t.food}</b><small>Food</small></div><div class="tstat"><span class="tface">${face(t.happy)}</span><small>${t.happy}% happy</small></div></div>` +
         (t.shift ? `<div class="tsub tshift">\u26A0 ${t.shift.phase === 'live' ? 'Shapeshifters are attacking! They look like stranger ponies: walk up to them to unmask them' : 'Shapeshifters will attack tonight at ' + t.shift.at + ':00. Guard ponies see through their disguise'}</div>` : '') + arrive + party + (t.harvest && !t.harvest.past && !t.party ? `<div class="tsub">\u{1F34E} Apple Silo: ${t.harvest.have}/${t.harvest.need} apples for the Apple Harvest Festival${t.harvest.today ? ' (today!)' : ` (the last day of autumn)`}</div>` : '') + bats + (t.next ? `<div class="tsub thelp">${t.next.name} at ${t.next.residents} ponies living here${t.next.name === 'Hamlet' ? ': unlocks the Family House' : ''}.</div>` : '') +
         (camping > 0 ? `<div class="tsub tcamp">${camping} ${camping === 1 ? 'pony has' : 'ponies have'} no bed and ${camping === 1 ? 'camps' : 'camp'} (slower work, less happy): plan a Pony Cottage.</div>` : '') +
-        this._orders(t) + this._workshops(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
+        this._orders(t) + this._money(t) + this._workshops(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
         (homes || '<div class="tsub">No homes yet: plan a Pony Cottage in the Build tab while you stand in town.</div>') + living + movein + '</div>';
     }).join('') + '<div class="tsub thelp">New ponies arrive by themselves in healthy towns with a free bed (wild ponies cannot be lassoed). Tap a pony under <b>Move in</b> to move it into that town (it takes a free bed, or camps), or tap a pony in the world and press \u{1F3E0} <b>Live here</b> while you stand in a town. A town pony with a job works all over its town. Ponies sleep in their homes at night. Found a new town with a <b>Friendship Banner</b> (Build tab), at least ' + FOUND_GAP + ' tiles from any other.</div>';
+  }
+  /** A town's money (townBank.js): the treasury that pays wages, the Bank and the ponies' savings, today and the week. */
+  _money(t) {
+    const M = t.money;
+    if (!M || typeof TownBank === 'undefined') return '';
+    const c = TownBank.money, w = M.week, d = M.today;
+    const unpaid = d.unpaid ? `<div class="tsub"><b class="tbad">Ponies worked unpaid today (${c(d.unpaid)} owed): the treasury is empty. Put some coins in.</b></div>` : '';
+    const bank = M.bank ? `<span class="tsub">\u{1F3E6} Bank: ponies have <b>${c(M.savings)}</b> saved (and ${c(M.pockets)} in their pockets); savings earn ${Math.round(BANK.interest * 100)}% a day</span>`
+      : `<span class="tsub">No Bank yet: ponies keep their ${c(M.pockets)} in their pockets. A Bank (Build tab, a Hamlet) keeps their savings and pays interest.</span>`;
+    const add = `<div class="tbankadd"><input name="gold" type="number" min="0.01" step="0.5" value="5"><span class="tsub">gold</span><button class="tup" data-act="bankIn" data-town="${t.id}" title="From your purse into the treasury">Deposit</button>` +
+      `<button class="tup" data-act="bankOut" data-town="${t.id}" ${M.bank ? '' : 'disabled title="Needs a Bank"'}>Withdraw</button></div>`;
+    return `<div class="torders"><div class="ttitle">\u{1F4B0} Treasury <b>${c(M.treasury)}</b></div>` +
+      `<div class="tordermeta"><span class="tsub">Today: wages ${c(d.wages)}, income ${c(d.income)}${d.interest ? `, interest ${c(d.interest)}` : ''}</span><span class="tsub">This week: wages ${c(w.wages)}, income ${c(w.income)}</span>${bank}</div>` +
+      unpaid + add + '</div>';
   }
   /** A town's standing orders ("keep 20 food in the Granary") and tasks ("deliver 30 wood"): idle residents volunteer for them (townOrders.js). */
   _orders(t) {
@@ -232,10 +250,11 @@ class TownUI {
       const L = p.life;
       const st = p.main ? 'Your main pony: it goes where you go' : p.stalled ? 'In the stable' : p.job ? WorkJobs[p.job].name + ' · ' + (p.st || '…') : p.follow ? 'Following you' : p.stay ? 'Staying put' : L && L.act ? L.act : 'Free';
       const age = L ? ` · ${L.stageName}, ${Math.floor(L.age)} yr${Math.floor(L.age) === 1 ? '' : 's'}` : '';
+      const coins = L && (L.purse || L.savings) && typeof TownBank !== 'undefined' ? ` · \u{1F4B0} ${TownBank.money(L.purse)}${L.savings ? ` (+${TownBank.money(L.savings)} saved)` : ''}` : '';
       const belly = L && L.belly !== undefined ? ` · ${L.belly < 35 ? '<b class="tbad">' + TownNeeds.word(L.belly) + '</b>' : TownNeeds.word(L.belly)}` : '';
       const town = p.town && m.towns.find(t => t.id === p.town), home = town && p.house && town.homes.find(h => h.key === p.house);
       const where = town ? `${town.name} · ${home ? StructureDefs[home.type].name + (p.inside ? ' (asleep inside)' : '') : 'camping'}` : 'No town';
-      return `<div class="tcard tpony"><div class="thead"><b>${p.name}</b>${p.bdToday ? ' <span class="tlv">\u{1F382} Birthday today!</span>' : ''}<span class="tsub">${p.dist} tiles away</span></div><div class="tsub tst">${st}${age}${belly}${p.birthday ? ` · \u{1F382} ${p.birthday}` : ''}</div>` + story +
+      return `<div class="tcard tpony"><div class="thead"><b>${p.name}</b>${p.bdToday ? ' <span class="tlv">\u{1F382} Birthday today!</span>' : ''}<span class="tsub">${p.dist} tiles away</span></div><div class="tsub tst">${st}${age}${belly}${coins}${p.birthday ? ` · \u{1F382} ${p.birthday}` : ''}</div>` + story +
         `<div class="thome"><span>\u{1F3E0} ${where}</span>${this._homePicker(p, m)}</div>` +
         `<div class="tjobs">${Object.values(WorkJobs).map(j => btn(j.id, j.icon + ' ' + j.name, j.verb)).join('')}${p.job ? btn('', '✕ Stop', 'No job') : ''}${p.main || p.stalled ? '' : `<button data-act="main" data-animal="${p.id}" title="Make it your main pony: it always goes where you go">\u2B50 Main</button>`}</div></div>`;
     }).join('') + (away.length ? `<div class="tsec">Known ponies (away) · ${away.length}</div>` + awayCards : '');
