@@ -9,6 +9,8 @@
  *   plan              the buildings, as StructureDefs placed by the server once (townSystem.js _ensureAppleKingdom): the Big Red Barn, the Farmhouse,
  *                     the Granary and woodpile, and three Pony Cottages. The town starts run-down: the barn and two cottages are repair projects
  *   spot(name)        named places: 'centre', 'applejack' (where she works), 'gate'
+ *   batTrees          the Fruit Bat Trees in the south-east corner, where the fruit bats roost by day and swarm on a hungry night (fruitBatSystem.js);
+ *                     the Fruit Bat Trough beside them must be full of apples at dusk
  *
  * Plan coordinates are relative to the plot's north-west corner. */
 const APPLE_KINGDOM = Object.freeze({
@@ -22,11 +24,13 @@ const APPLE_KINGDOM = Object.freeze({
     { type: 'stockpile_food', x: 15, y: 16 },
     { type: 'stockpile_wood', x: 17, y: 16 },
     { type: 'stockpile_craft', x: 19, y: 16 },
+    { type: 'stockpile_bat', x: 32, y: 21 },
     { type: 'pony_cottage', x: 25, y: 14 },
     { type: 'pony_cottage', x: 29, y: 14, repair: true },
     { type: 'pony_cottage', x: 33, y: 14, repair: true }
   ],
-  spots: { centre: [20, 15], applejack: [13.5, 18.5], gate: [20.5, 29.5] }
+  batTrees: [[28, 24], [32, 25], [36, 24], [30, 27], [34, 27]],
+  spots: { centre: [20, 15], applejack: [13.5, 18.5], gate: [20.5, 29.5], bats: [32, 25] }
 });
 
 class AppleKingdomLayer {
@@ -81,6 +85,7 @@ class AppleKingdomLayer {
       }
       return null;
     }
+    if (K.batTrees.some(([bx, by]) => bx === x && by === y)) return { t: 'tree', sp: 'bat_tree', x: tx + 0.5, y: ty + 0.5, r: 0.36 / TILE_SCALE, v: 2 * (x % 4), hp: TreeDef.maxHp * 2, batTree: true };   // the fruit bats' roost
     if ((y === 19 || y === 28) && x >= 2 && x <= 17 && x !== 9 && x !== 10) return { t: 'old_fence', x: tx + 0.5, y: ty + 0.5, r: 0.46, v: x + y, rot: 0 };   // the paddock
     if (x === 22 && y === 14) return { t: 'well', x: tx + 0.5, y: ty + 0.5, r: 0.5 / TILE_SCALE, v: 0 };
     if ((x === 7 && y === 16) || (x === 8 && y === 15) || (x === 23 && y === 16) || (x === 14 && y === 15)) return { t: 'barrel', x: tx + 0.5, y: ty + 0.5, r: 0.26 / TILE_SCALE, v: 0 };

@@ -18,6 +18,7 @@ TreeSpecies.registerAll([
   { id: 'apple', name: 'Apple Tree', look: 'leafy', days: 12, seasons: ['spring'],           saplings: [1, 1], color: '#7cc142', fruit: true, spread: { chance: 0.08, range: 2, crowd: 2 } },
   { id: 'spruce', name: 'Spruce',    look: 'pine',  days: 10, seasons: ['autumn', 'winter'], saplings: [1, 2], color: '#2a5a66', tint: 'rgba(30,80,120,.24)', spread: { chance: 0.06, range: 2, crowd: 3 } },
   { id: 'hard_pine', name: 'Hard Pine', look: 'pine', days: 14, seasons: ['autumn', 'winter', 'spring'], saplings: [1, 2], color: '#4a5a2a', tint: 'rgba(70,80,10,.26)', spread: { chance: 0.05, range: 2, crowd: 3 } },
+  { id: 'bat_tree', name: 'Fruit Bat Tree', look: 'leafy', days: 14, seasons: ['autumn'], saplings: [1, 1], color: '#5a2a7a', tint: 'rgba(70,20,110,.55)', scale: 1.25 },   // where the Apple Kingdom's fruit bats roost (fruitBatSystem.js)
   { id: 'ash',   name: 'Ash',        look: 'leafy', days: 8,  seasons: ['spring', 'summer'], saplings: [1, 2], color: '#9fb85a', tint: 'rgba(225,235,130,.2)', spread: { chance: 0.05, range: 2, crowd: 3 } },
   /* the biomes of the deeper zones (js/data/flora/): the same two looks, washed in the zone's colours; `scale` makes a species bigger than a normal tree (its picture, its trunk, its logs) */
   { id: 'gumdrop',   name: 'Gumdrop Tree',  look: 'leafy', days: 8,  seasons: ['spring', 'summer'], saplings: [1, 2], color: '#f48fb1', tint: 'rgba(255,120,180,.34)', spread: { chance: 0.05, range: 2, crowd: 3 } },

@@ -75,7 +75,7 @@ Object.assign(GameServer.prototype, {
     if (!map.towns) map.towns = {};
     if (!map.towns.meadows) { const A = Village.area; map.towns.meadows = { id: 'meadows', name: 'Meadowbrook', x: (A.x0 + A.x1) / 2, y: (A.y0 + A.y1) / 2, r: 40, founder: null }; }
     if (!map.towns.apple_kingdom && map.terrain && map.terrain.apple) this._ensureAppleKingdom();
-    if (!this.craftPilesChecked) { this.craftPilesChecked = true; this._ensureCraftPiles(); }
+    if (!this.craftPilesChecked) { this.craftPilesChecked = true; this._ensureCraftPiles(); if (map.towns.apple_kingdom) this._ensureBatTrough(false); }
     return map.towns;
   },
   /** The Apple Kingdom (layers/appleKingdom.js): a town from the start, its buildings put up once. It starts run-down: the barn and two cottages are
@@ -96,9 +96,25 @@ Object.assign(GameServer.prototype, {
       BuildSystem.place(map, b.tx, b.ty, b.type, 'c');
       if (StructureDefs[b.type].stockpile) Stockpiles.ensure(map, b.tx, b.ty);
     }
+    this._ensureBatTrough(true);
     const g = Stockpiles.list(map).find(q => q.resource === 'produce' && L.inside(q.tx, q.ty));
     if (g) for (const [item, n] of Object.entries({ apple: 30, green_apple: 10, seed_carrot: 6 })) if (ItemDefs[item]) map.stockpiles[g.key].items[item] = (map.stockpiles[g.key].items[item] || 0) + n;
     this.builtRev = (this.builtRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1; this.townsDirty = true;
+  },
+  /** The Apple Kingdom's Fruit Bat Trough (an older world gets one too), full of apples to start with. */
+  _ensureBatTrough(fresh) {
+    const map = this.map, L = map.terrain && map.terrain.apple;
+    if (!L) return;
+    let k = Stockpiles.list(map).find(q => q.resource === 'bat' && L.inside(q.tx, q.ty));
+    if (!k) {
+      const b = L.plan.find(q => q.type === 'stockpile_bat'), spot = b && PileSpots.fair(map, b.tx, b.ty) ? [b.tx, b.ty] : b && PileSpots.near(map, b.tx, b.ty);
+      if (!spot) return;
+      BuildSystem.place(map, spot[0], spot[1], 'stockpile_bat', 'c'); Stockpiles.ensure(map, spot[0], spot[1]);
+      k = { key: tileKey(spot[0], spot[1]) };
+      this.builtRev = (this.builtRev || 0) + 1;
+    } else if (!fresh) return;
+    map.stockpiles[k.key].items.apple = Math.max(map.stockpiles[k.key].items.apple || 0, Stockpiles.capacity(map, k.key));
+    this.stockRev = (this.stockRev || 0) + 1;
   },
   /** Every starting town has a Craft Stockpile for its Balloon Maker and Dressmaker (an older world gets one beside its Granary). */
   _ensureCraftPiles() {
@@ -167,6 +183,7 @@ Object.assign(GameServer.prototype, {
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [] })) };
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
       if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
+      if (t.id === 'apple_kingdom' && this._batSummary) { const bats = this._batSummary(); if (bats) out[t.id].bats = bats; }       // the Fruit Bat Trough and a hungry night (fruitBatSystem.js)
     }
     return out;
   },

@@ -32,6 +32,7 @@ const BuildingUpgrades = Object.freeze({
     { capacity: 100 }, { capacity: 250, cost: [upgradeCost('plank', 30), upgradeCost('rope', 2)] },
     { capacity: 500, cost: [upgradeCost('plank', 60), upgradeCost('stone', 10), upgradeCost('rope', 4)] }, { capacity: 1000, cost: [upgradeCost('plank', 120), upgradeCost('brick', 20), upgradeCost('rope', 6)] }
   ]),
+  stockpile_bat: Object.freeze([{ capacity: 30 }]),                          // (the bats eat it all every night: fruitBatSystem.js)
   stockpile_craft: Object.freeze([
     { capacity: 100 }, { capacity: 250, cost: [upgradeCost('plank', 20), upgradeCost('wool', 6)] },
     { capacity: 500, cost: [upgradeCost('plank', 40), upgradeCost('wool', 12), upgradeCost('rope', 2)] }
@@ -86,12 +87,11 @@ class StockSupply {
   }
   /** Stores up to n in piles of the item's resource with room; returns how many did NOT fit. */
   put(item, n) {
-    const resource = ItemDB.resource(item);
     let left = n;
-    if (!resource) return left;
+    if (!ItemDB.resource(item)) return left;
     for (const { key, pile } of this._piles()) {
       if (left <= 0) break;
-      if (Stockpiles.resourceAt(this.map, key) !== resource) continue;
+      if (!Stockpiles.takes(Stockpiles.resourceAt(this.map, key), item)) continue;
       const room = Stockpiles.capacity(this.map, key) - Stockpiles.total(pile), t = Math.min(room, left);
       if (t > 0) { pile.items[item] = (pile.items[item] || 0) + t; left -= t; }
     }
@@ -106,6 +106,8 @@ class StockSupply {
 
 const Stockpiles = {
   typeAt: (map, key) => { const t = map.built[key]; return (t && t.c) || null; },
+  /** Does a pile of this resource take this item? Its own resource, and the Fruit Bat Trough ('bat') any apple. */
+  takes: (resource, item) => !!resource && (ItemDB.resource(item) === resource || (resource === 'bat' && ItemDB.isApple(item))),
   resourceAt(map, key) { const type = Stockpiles.typeAt(map, key); return type && StructureDefs[type].stockpile || null; },
   isStockpile: type => !!(type && StructureDefs[type] && StructureDefs[type].stockpile),
   total: pile => Object.values(pile.items).reduce((n, c) => n + c, 0),
@@ -160,7 +162,7 @@ const Stockpiles = {
     let room = Stockpiles.capacity(map, key) - Stockpiles.total(pile), count = 0;
     for (const slot of inventory.slots) {
       if (room <= 0) break;
-      if (!slot || ItemDB.resource(slot.id) !== resource) continue;
+      if (!slot || !Stockpiles.takes(resource, slot.id)) continue;
       const t = Math.min(slot.count, room);
       moved[slot.id] = (moved[slot.id] || 0) + t; count += t; room -= t;
     }

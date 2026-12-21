@@ -41,7 +41,7 @@ test('it starts as a town: farmhouse, Granary with apples, a cottage, and orchar
     return { town: AK && AK.name, built: plan.filter(b => !b.repair).map(at), repairs: plan.filter(b => b.repair).map(b => S.map.projects[tileKey(b.tx, b.ty)]).map(p => p && [p.type, !!p.fixed, Projects.stocked(p), Object.keys(p.have).length > 0]), trees, kinds: kinds.size, apples: g && g.items.apple };
   })()`);
   assert.strictEqual(out.town, 'Apple Kingdom');
-  same(out.built, ['farmhouse', 'stockpile_food', 'stockpile_wood', 'stockpile_craft', 'pony_cottage']);
+  same(out.built, ['farmhouse', 'stockpile_food', 'stockpile_wood', 'stockpile_craft', 'stockpile_bat', 'pony_cottage']);
   same(out.repairs, [['barn', true, false, true], ['pony_cottage', true, false, true], ['pony_cottage', true, false, true]]);
   assert(out.trees >= 30, out.trees + ' trees'); assert(out.kinds >= 4, out.kinds + ' kinds');
   assert(out.apples >= 30);

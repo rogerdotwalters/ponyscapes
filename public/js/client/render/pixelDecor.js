@@ -762,6 +762,9 @@ const PixelDecor = (() => {
       for (let i = 0; i < n; i++) { const [c, r] = spots[i], x = -0.38 + c * 0.2 + hash(i, 1) * 0.04, y = -0.32 + hash(i, 2) * 0.2; s.box(x, y, x + 0.22, y + 0.46, 5 + r * 5, 10 + r * 5 - hash(i, 3), M.stone(i % 2 ? '#8d8d93' : '#a2a2a8', { course: 4, seed: i })); }
     } else if (resource === 'produce') {                                                                    // crates of apples, sacks of grain
       for (let i = 0; i < n; i++) { const [c, r] = spots[i], x = -0.38 + c * 0.2, y = -0.32 + hash(i, 7) * 0.1; s.box(x, y, x + 0.19, y + 0.46, 5 + r * 5, 10 + r * 5, i % 3 === 1 ? M.wood('#e2c27a', { pw: 2 }) : M.wood(i % 3 ? '#c0392b' : '#8fbf3a', { pw: 2 })); }
+    } else if (resource === 'bat') {                                                                        // a long purple trough heaped with apples
+      s.box(-0.44, -0.34, 0.44, 0.34, 5, 11, M.wood('#5a3470', { pw: 3 }));
+      for (let i = 0; i < n; i++) { const [c, r] = spots[i], x = -0.38 + c * 0.2, y = -0.24 + hash(i, 11) * 0.1; s.box(x, y, x + 0.17, y + 0.34, 11 + r * 3, 15 + r * 3, M.wood(i % 3 === 2 ? '#8fbf3a' : '#c0392b', { pw: 2 })); }
     } else if (resource === 'craft') {                                                                      // baskets of yarn and folded cloth in every colour
       const cols = ['#ec6fa8', '#5fb6f0', '#ffd54f', '#8fd17a', '#b98cff', '#ffffff'];
       for (let i = 0; i < n; i++) { const [c, r] = spots[i], x = -0.38 + c * 0.2, y = -0.3 + hash(i, 9) * 0.12; s.box(x, y, x + 0.19, y + 0.44, 5 + r * 5, 9 + r * 5, M.wood(cols[i % cols.length], { pw: 2 })); }

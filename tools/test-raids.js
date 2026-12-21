@@ -91,4 +91,37 @@ test('raids are only rolled after dark, and never with monsters switched off', (
   assert.strictEqual(out.day, 0, 'no raids by day'); assert(out.dark > 0, 'rolled at night'); assert.strictEqual(out.off, 0, 'none with monsters off');
 });
 
+test('the Apple Kingdom fruit bats: a full trough at dusk keeps the peace; a short one brings a swarm all night that strips the orchard; apple pickers fill the trough first', () => {
+  const out = run(`(() => {
+    clearPonies(); S.raids = null; S.bats = null;
+    const S9 = new GameServer(777); S9._ensureTowns(); const start = FruitBats.trough(S9.map).apples;
+    const K = S._ensureTowns().apple_kingdom, L = S.map.terrain.apple, T0 = FruitBats.trough(S.map);
+    S.map.stockpiles[T0.key].items.apple = T0.cap;
+    const trees = APPLE_KINGDOM.batTrees.map(([x, y]) => S.map.propAt(L.origin.x + x, L.origin.y + y)).filter(p => p && p.sp === 'bat_tree').length;
+    const a = pony(K.x + 2, K.y + 2); S._townJoin(A, { animal: a.id, town: 'apple_kingdom', house: '-' });
+    P.x = 20; P.y = 24;
+    const said = []; const tell = S._notice.bind(S); S._notice = (id, text) => { said.push(text); tell(id, text); };
+    const at = (day, h) => { GameSettings.setClock(S.tick, day * 24 + h); S.lightCache = []; };
+    const steps = n => { for (let i = 0; i < n; i++) { S.lightCache = []; S.step(); } };
+    const ripe = () => { let n = 0; for (let ty = L.rect.y0; ty <= L.rect.y1; ty++) for (let tx = L.rect.x0; tx <= L.rect.x1; tx++) { const p = S.map.propAt(tx, ty); if (p && p.orchard && p.ripe) n++; } return n; };
+    at(3, 22); steps(60);
+    const fed = { hungry: S.bats.hungry, eaten: FruitBats.trough(S.map).apples, raids: Object.keys(S.raids.live).length };
+    S.map.stockpiles[T0.key].items.apple = 10;
+    at(4, 16); steps(40);
+    const warned = said.some(t => t.includes("Fruit Bat Trough") && t.includes("10/30"));
+    const before = ripe();
+    at(4, 22); for (let i = 0; i < 30 * 200 && S.bats.waves < 3; i++) { if (i % 900 === 0) at(4, 22); S.lightCache = []; S.step(); }
+    const hungry = S.bats.hungry, waves = S.bats.waves, after = ripe();
+    const pick = S._workPilesFor({ x: K.x, y: K.y, range: 40 }, 'apple')[0];
+    S._townsChanged(); S._townTick();
+    return { trees, cap: T0.cap, start, fed, warned, hungry, waves, before, after, swarm: said.some(t => /swarming/.test(t)), troughFirst: pick === T0.key, info: S.map.townInfo.apple_kingdom.bats, said: said.slice(-6) };
+  })()`);
+  assert.strictEqual(out.trees, 5, 'five bat trees'); assert.strictEqual(out.start, out.cap, 'the trough starts full');
+  assert.strictEqual(out.fed.hungry, false); assert.strictEqual(out.fed.eaten, 0, 'they ate it all'); assert.strictEqual(out.fed.raids, 0, 'no raid');
+  assert(out.warned, 'warned in the afternoon ' + JSON.stringify(out.said));
+  assert(out.hungry && out.swarm, 'a hungry swarm'); assert.strictEqual(out.waves, 3, 'wave after wave');
+  assert(out.after < out.before, 'the orchard was stripped: ' + out.before + ' -> ' + out.after);
+  assert(out.troughFirst, 'an apple picker fills the trough first'); assert(out.info && out.info.cap === out.cap, 'the clients see it');
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

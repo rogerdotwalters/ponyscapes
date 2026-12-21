@@ -24,6 +24,7 @@ const ResourceTypes = Object.freeze({
   stone: Object.freeze({ id: 'stone', name: 'Stone', stockpile: 'stockpile_stone' }),
   clay:  Object.freeze({ id: 'clay',  name: 'Clay',  stockpile: 'stockpile_clay' }),
   produce: Object.freeze({ id: 'produce', name: 'Food', stockpile: 'stockpile_food' }),       // anything you eat, and seeds: kept in a Granary (worker ponies fill it, farmers plant from it)
+  bat: Object.freeze({ id: 'bat', name: 'Apples for the bats', stockpile: 'stockpile_bat' }),       // the Fruit Bat Trough: takes any apple (Stockpiles.takes; fruitBatSystem.js)
   craft: Object.freeze({ id: 'craft', name: 'Crafts', stockpile: 'stockpile_craft' })          // wool, string, dyes, dresses and balloons: the Balloon Maker and the Dressmaker work from it (workSystem.js)
 });
 const ToolKinds = Object.freeze(['axe', 'hammer', 'knife', 'spear', 'bow', 'rod', 'sword', 'shovel', 'leash', 'brush', 'shears', 'hoe', 'trowel', 'water', 'sickle', 'hedge']);

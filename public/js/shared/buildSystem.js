@@ -37,7 +37,8 @@ const StructureDefs = Object.freeze({
   stockpile_stone: defineStructure('station', { name: 'Stone Stockpile', refundItemId: 'stockpile_stone', stockpile: 'stone' }),
   stockpile_clay:  defineStructure('station', { name: 'Clay Stockpile', refundItemId: 'stockpile_clay', stockpile: 'clay' }),
   stockpile_food:  defineStructure('station', { name: 'Granary', refundItemId: 'stockpile_food', stockpile: 'produce' }),       // food and seeds
-  stockpile_craft: defineStructure('station', { name: 'Craft Stockpile', refundItemId: 'stockpile_craft', stockpile: 'craft' })    // wool, string, dyes, dresses, balloons
+  stockpile_craft: defineStructure('station', { name: 'Craft Stockpile', refundItemId: 'stockpile_craft', stockpile: 'craft' }),   // wool, string, dyes, dresses, balloons
+  stockpile_bat:   defineStructure('station', { name: 'Fruit Bat Trough', refundItemId: 'stockpile_bat', stockpile: 'bat' })         // apples ONLY, for the fruit bats (fruitBatSystem.js)    // wool, string, dyes, dresses, balloons
 });
 
 const WALL_THICKNESS = 0.2;                                // fraction of a tile

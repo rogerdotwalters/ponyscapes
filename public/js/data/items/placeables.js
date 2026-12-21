@@ -19,6 +19,7 @@ Placeables.registerAll([
   { id: 'stockpile_wood', name: 'Wood Stockpile', maxStack: 3 },          // town storage (stockpiles.js)
   { id: 'stockpile_stone', name: 'Stone Stockpile', maxStack: 3 },
   { id: 'stockpile_clay', name: 'Clay Stockpile', maxStack: 3 },
-  { id: 'stockpile_food', name: 'Granary', maxStack: 3 },                 // food and seeds
+  { id: 'stockpile_food', name: 'Granary', maxStack: 3 },
+  { id: 'stockpile_bat', name: 'Fruit Bat Trough', maxStack: 3 },          // apples only: keep it full or the fruit bats swarm (fruitBatSystem.js)                 // food and seeds
   { id: 'stockpile_craft', name: 'Craft Stockpile', maxStack: 3 }         // wool, string, dyes, dresses, balloons (the Balloon Maker and the Dressmaker)
 ]);

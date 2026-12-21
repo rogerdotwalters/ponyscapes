@@ -107,6 +107,7 @@ class Renderer {
     this._drawWorld(this._sortedWorldItems(state, bounds, tiles), now);
     if (!indoors) this._drawBuildingNames(me);
     this._drawLighting(me, state);
+    this._drawBatsLit();                             // the fruit bats at night, over the dark (fruitBatSystem.js)
     this._drawWeather(frameMs);                      // clouds, rain, snow and lightning over the night, under the particles
     this._drawEffects(frameMs);                      // particles and floating text sit above the night overlay
     this._endFrame();
@@ -231,6 +232,8 @@ class Renderer {
     const target = this.game.buildTarget;
     for (const p of Object.values(this.game.map.projects || {})) { const sz = StructureDefs[p.type].size || [1, 1]; moving.push({ kind: 'project', depth: p.tx + p.ty + sz[0] + sz[1] - 1, p, gx: (p.tx - p.ty) * TILE_HALF_W, gy: (p.tx + p.ty + 1) * TILE_HALF_H }); }   // building projects (workSystem.js)
     for (const t of Object.values(this.game.map.townInfo || {})) if (t.party && t.party.phase !== 'planned') for (const d of this._partyItems(t.party)) moving.push(d);   // a birthday party's decorations (partySystem.js)
+    const bats = (this.game.map.townInfo || {}).apple_kingdom;
+    if (bats && bats.bats && !this.game.grid) for (const d of this._batItems(bats.bats)) moving.push(d);           // the Apple Kingdom's fruit bats (fruitBatSystem.js)
     if (target) moving.push({ kind: 'ghost', depth: target.tx + target.ty + 1, target, gx: (target.tx - target.ty) * TILE_HALF_W, gy: (target.tx + target.ty + 1) * TILE_HALF_H });
     for (const id in state.animals) { const a = state.animals[id]; moving.push({ kind: 'animal', depth: a.x + a.y + (a.rider ? (SpriteRegistry.dirOf(a.facing) === 'down' ? 0.05 : -0.05) : 0) + (a.lift || 0) * 4, id, animal: a }); }   // a ridden pony is drawn just under its rider (but over it when it faces the camera: its head and chest come before the rider)
     for (const id in (state.npcs || {})) { const n = state.npcs[id]; moving.push({ kind: 'npc', depth: n.x + n.y, id, npc: n }); }
@@ -267,6 +270,53 @@ class Renderer {
     const list = all.slice(0, P.phase === 'party' ? all.length : Math.max(1, Math.ceil((P.deco || 0) * all.length)));
     this._partyCache = { [key]: list };
     return list;
+  }
+  /** The fruit bats: hanging in their trees by day; at night feeding at the trough (it was full) or swarming round their trees (it was not). */
+  _batItems(B) {
+    const L = this.game.map.terrain && this.game.map.terrain.apple;
+    if (!L) return [];
+    const dark = LightSources.isDark(this.game.clockTick), o = L.origin, out = [];
+    const at = (x, y, what, seed) => ({ kind: 'bats', what, seed, depth: x + y + 0.6, gx: isoX(x, y), gy: isoY(x, y) });
+    if (dark && !B.hungry) { const tx = keyTileX(B.key) + 0.5, ty = keyTileY(B.key) + 0.5; out.push(at(tx, ty, 'feed', 1)); return out; }
+    APPLE_KINGDOM.batTrees.forEach(([x, y], i) => out.push(at(o.x + x + 0.5, o.y + y + 0.5, dark ? 'swarm' : 'roost', i)));
+    return out;
+  }
+  _drawBats(d, now) {
+    const c = this.ctx;
+    if (typeof c.cut === 'function') c.cut();
+    const night = d.what !== 'roost', lit = this._batsLit || (this._batsLit = []);
+    const bat = (x, y, s, flap, hang) => {                                                    // a little dark fruit bat, wings up or down
+      if (night) { lit.push([x, y, s, flap]); return; }                                       // (at night: drawn over the dark, after the lighting: _drawBatsLit)
+      c.fillStyle = '#2a1838';
+      if (hang) { c.beginPath(); c.ellipse(x, y, 2.6 * s, 4 * s, 0, 0, Math.PI * 2); c.fill(); c.fillRect(x - 0.5, y - 6 * s, 1, 2.5 * s); c.fillStyle = '#ff6a6a'; c.fillRect(x - 1.4 * s, y + 1.5 * s, 1, 1); c.fillRect(x + 0.6 * s, y + 1.5 * s, 1, 1); return; }
+      const w = flap * 5 * s;
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - 4 * s, y - w, x - 8 * s, y - w * 0.4); c.quadraticCurveTo(x - 5 * s, y + 1, x, y + 2 * s);
+      c.quadraticCurveTo(x + 5 * s, y + 1, x + 8 * s, y - w * 0.4); c.quadraticCurveTo(x + 4 * s, y - w, x, y); c.fill();
+      c.beginPath(); c.ellipse(x, y + 0.5 * s, 2 * s, 2.6 * s, 0, 0, Math.PI * 2); c.fill();
+    };
+    const x = d.gx, y = d.gy;
+    if (d.what === 'roost') for (let i = 0; i < 3; i++) bat(x - 14 + i * 13 + d.seed % 3, y - 34 - (i % 2) * 6 + Math.sin(now / 900 + i + d.seed) * 0.8, 1, 0, true);
+    else if (d.what === 'swarm') for (let i = 0; i < 6; i++) {                                // round and round the crown
+      const a = now / (700 + d.seed * 60) + i * Math.PI / 3, r = 30 + (i % 3) * 7;
+      bat(x + Math.cos(a) * r, y - 70 + Math.sin(a) * r * 0.45 + Math.sin(now / 200 + i) * 3, 1.1, Math.sin(now / 70 + i * 2), false);
+    } else for (let i = 0; i < 5; i++) {                                                     // fluttering down to the trough
+      const a = now / 1300 + i * 1.26;
+      bat(x + Math.cos(a) * 18, y - 22 - Math.abs(Math.sin(now / 400 + i)) * 10 + Math.sin(a) * 5, 0.9, Math.sin(now / 80 + i * 2), false);
+    }
+  }
+  /** The night's bats, over the darkness: dusky purple with red eyes, so a swarm can be seen. */
+  _drawBatsLit() {
+    const list = this._batsLit; if (!list || !list.length) return;
+    const c = this.ctx;
+    for (const [x, y, s, flap] of list) {
+      const w = flap * 5 * s;
+      c.fillStyle = 'rgba(120,80,150,.9)';
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - 4 * s, y - w, x - 8 * s, y - w * 0.4); c.quadraticCurveTo(x - 5 * s, y + 1, x, y + 2 * s);
+      c.quadraticCurveTo(x + 5 * s, y + 1, x + 8 * s, y - w * 0.4); c.quadraticCurveTo(x + 4 * s, y - w, x, y); c.fill();
+      c.fillStyle = '#4a2a5a'; c.beginPath(); c.ellipse(x, y + 0.5 * s, 2 * s, 2.6 * s, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ff4040'; c.fillRect(x - 1.3 * s, y - 0.4 * s, 1, 1); c.fillRect(x + 0.4 * s, y - 0.4 * s, 1, 1);
+    }
+    list.length = 0;
   }
   _drawPartyDeco(d, now) {
     const c = this.ctx, x = d.gx, y = d.gy, cols = ['#ff6fa8', '#ffd54f', '#5fb6f0', '#8fd17a', '#b98cff'];
@@ -329,6 +379,7 @@ class Renderer {
     if (item.kind === 'doorLeaf') return StructureSprites.drawDoorLeaf(g, item);
     if (item.kind === 'ghost') return StructureSprites.drawGhost(g, item.target, item.gx, item.gy);
     if (item.kind === 'partyDeco') return this._drawPartyDeco(item, now);
+    if (item.kind === 'bats') return this._drawBats(item, now);
     if (item.kind === 'project') return StructureSprites.drawProject(g, item.p, item.gx, item.gy);
     if (item.kind === 'animal') {
       const a = item.animal, sx = isoX(a.x, a.y), sy = isoY(a.x, a.y);

@@ -454,6 +454,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text;touch-action:man
 .tsec{margin:12px 0 4px;font-weight:bold;color:#f3d68a;border-top:1px solid rgba(255,255,255,.15);padding-top:8px}
 .taway{opacity:.85;border-style:dashed}
 .tparty{color:#ffb3e0;font-weight:bold;margin:4px 0}
+.tbats{color:#d9c2ff;margin:4px 0}.tbats.low{color:#ff9a8a;font-weight:bold}
 .tpchips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px}
 .tpchip{font-size:12px;padding:3px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;cursor:pointer}
 .tpchip:hover{background:rgba(255,255,255,.18)}

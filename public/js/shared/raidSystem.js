@@ -49,6 +49,7 @@ Object.assign(GameServer.prototype, {
     if (this.tick % secondsToTicks(RAID.every)) return;
     const R = this._raidState(), dark = LightSources.isDark(this.tick);
     for (const raid of Object.values(R.live)) this._raidUpdate(raid, dark);
+    if (this._batTick) this._batTick(dark);                                                       // the Apple Kingdom's fruit bats and their trough (fruitBatSystem.js)
     if (!dark || this.animals.hostilesOff || this.raidsOff) { R.pending = {}; return; }
     const night = this._raidNight();
     for (const town of Object.values(this._ensureTowns())) {
@@ -61,11 +62,11 @@ Object.assign(GameServer.prototype, {
   },
 
   /** A raid on `town` begins now (also the Debug / test entry point). Returns the raid. */
-  _raidStart(town) {
+  _raidStart(town, opts = {}) {
     const R = this._raidState(), info = (this.map.townInfo || {})[town.id], tier = info ? info.tier : 0;
-    const n = Math.min(RAID.batsMax, RAID.batsBase + tier * 2 + Math.floor(this.rng() * 2));
+    const n = Math.min(RAID.batsMax, RAID.batsBase + tier * 2 + Math.floor(this.rng() * 2) + (opts.wave ? 2 : 0));       // (a hungry swarm is bigger: fruitBatSystem.js)
     const watchers = this.humanIds().filter(id => { const p = this.players[id]; return p && !gridOf(p) && Math.hypot(p.x - town.x, p.y - town.y) < RAID.liveRange; });
-    const raid = { id: 'r' + R.next++, town: town.id, name: town.name, n, bats: [], stolen: 0, slain: 0, helpers: {}, live: watchers.length > 0, start: this.tick };
+    const raid = { id: 'r' + R.next++, town: town.id, name: town.name, n, bats: [], stolen: 0, slain: 0, helpers: {}, live: watchers.length > 0, start: this.tick, orchard: !!opts.orchard, wave: opts.wave || 0 };
     if (!raid.live) { this._raidOffscreen(raid, town); return raid; }
     const seer = this.players[watchers[0]], a0 = this.rng() * Math.PI * 2;                     // out of the dark beyond the town, but where animals still think (ANIMAL_ACTIVE_RADIUS of a player)
     let from = { x: town.x + Math.cos(a0) * RAID.spawnDist, y: town.y + Math.sin(a0) * RAID.spawnDist };
@@ -77,7 +78,7 @@ Object.assign(GameServer.prototype, {
       raid.bats.push(b.id);
     }
     R.live[raid.id] = raid;
-    for (const id of this.humanIds()) this._notice(id, `\u{1F987} Vampire fruit bats are raiding ${town.name}! Defend the Granary!`);
+    for (const id of this.humanIds()) this._notice(id, raid.orchard ? `\u{1F987} Another swarm of fruit bats is stripping the ${town.name}'s apple trees!` : `\u{1F987} Vampire fruit bats are raiding ${town.name}! Defend the Granary!`);
     this.pendingEvents.push({ type: 'raid', town: town.id, name: town.name, x: town.x, y: town.y, n });
     return raid;
   },
@@ -96,7 +97,8 @@ Object.assign(GameServer.prototype, {
       if (r.gone || r.unseen >= RAID.lost || (r.phase === 'out' && Math.hypot(b.x - r.home.x, b.y - r.home.y) < 1.5)) { delete animals[id]; continue; }   // away with what it carried (or off in the dark where nobody is)
       if (r.phase !== 'in' || r.tgt || !town) continue;
       food = food || this._raidFood(town);
-      const pick = food.piles.length ? { kind: 'pile', key: food.piles[Math.floor(this.rng() * food.piles.length)] } : food.trees.length ? Object.assign({ kind: 'tree' }, food.trees[Math.floor(this.rng() * food.trees.length)]) : null;
+      const pile = food.piles.length ? { kind: 'pile', key: food.piles[Math.floor(this.rng() * food.piles.length)] } : null, tree = food.trees.length ? Object.assign({ kind: 'tree' }, food.trees[Math.floor(this.rng() * food.trees.length)]) : null;
+      const pick = raid.orchard ? tree || pile : pile || tree;                                       // (a later wave of a hungry night goes for the orchard: fruitBatSystem.js)
       if (!pick) { r.phase = 'out'; continue; }
       const tx = pick.kind === 'pile' ? keyTileX(pick.key) : pick.tx, ty = pick.kind === 'pile' ? keyTileY(pick.key) : pick.ty;
       r.tgt = Object.assign(pick, { x: tx + 0.5, y: ty + 0.5 });
@@ -120,10 +122,17 @@ Object.assign(GameServer.prototype, {
   /** Nobody near: settle it at once. */
   _raidOffscreen(raid, town) {
     let guards = 0, others = 0;
+    if (raid.wave) raid.helpers = raid.helpers || {};
     for (const a of Object.values(this.animals.animals)) if (a.owner && a.town && a.town.id === town.id) { if (a.work && a.work.job === 'guard') guards++; else others++; }
     const defence = guards * 2 + others * 0.5;
     if (defence >= raid.n) { raid.slain = raid.n; this._raidTell(town, `${town.name}'s ponies drove off a raid of ${raid.n} fruit bats in the night`); return; }
     const food = this._raidFood(town);
+    if (raid.orchard && food.trees.length) {                                                       // a hungry swarm strips the orchard's trees
+      let strip = Math.round((raid.n - defence) * BATS.strip);
+      for (const t of food.trees) { if (strip <= 0) break; const prop = this.map.propAt(t.tx, t.ty); if (!prop || !prop.ripe || !prop.forage) continue; setForageState(this.map, t.tx, t.ty, false); strip--; raid.stolen += 2; }
+      this._raidTell(town, `Hungry fruit bats stripped ${raid.stolen / 2} of ${town.name}'s apple trees in the night. Keep the Fruit Bat Trough full!`);
+      return;
+    }
     let want = Math.round((raid.n - defence) * RAID.steal);
     for (const k of food.piles) {
       const items = this.map.stockpiles[k].items;

@@ -571,6 +571,7 @@ const ItemIcons = (() => {
     if (resource === 'wood') for (const [x, y] of [[13, 29], [24, 29], [35, 29], [18, 21], [30, 21], [24, 13]]) { ctx.fillStyle = '#9a6b3d'; ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#d9b27a'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill(); }
     else if (resource === 'stone') for (const [x, y, r] of [[14, 29, 6], [26, 30, 7], [36, 29, 5.5], [20, 21, 6], [31, 21, 6], [25, 13, 5]]) { ctx.fillStyle = '#8d8d93'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#b4b4ba'; ctx.beginPath(); ctx.ellipse(x - 1.5, y - 2, r * 0.45, r * 0.3, 0, 0, Math.PI * 2); ctx.fill(); }
     else if (resource === 'craft') for (const [x, y, c] of [[14, 29, '#ec6fa8'], [26, 29, '#5fb6f0'], [36, 29, '#ffd54f'], [20, 21, '#8fd17a'], [31, 21, '#b98cff'], [25, 13, '#ffffff']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 3, 0.5, 3); ctx.stroke(); }
+    else if (resource === 'bat') { ctx.fillStyle = '#4a2a5a'; ctx.fillRect(6, 26, 36, 9); for (const [x, y] of [[13, 24], [21, 22], [29, 24], [37, 23], [17, 17], [33, 17]]) { ctx.fillStyle = '#d9382b'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = '#2a1a3a'; ctx.beginPath(); ctx.moveTo(18, 9); ctx.quadraticCurveTo(24, 4, 30, 9); ctx.lineTo(27, 11); ctx.lineTo(24, 8); ctx.lineTo(21, 11); ctx.closePath(); ctx.fill(); }
     else if (resource === 'produce') for (const [x, y, c] of [[14, 29, '#d9382b'], [26, 29, '#e8c15a'], [36, 29, '#7cc142'], [20, 21, '#e8c15a'], [31, 21, '#d9382b'], [25, 13, '#f2c94c']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.arc(x - 2, y - 2, 1.8, 0, Math.PI * 2); ctx.fill(); }
     else for (const [x, y] of [[14, 29], [26, 29], [36, 29], [20, 21], [31, 21], [25, 13]]) { ctx.fillStyle = '#b8643c'; ctx.beginPath(); ctx.ellipse(x, y, 6, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#d98a5c'; ctx.beginPath(); ctx.ellipse(x - 1.5, y - 1.5, 2.6, 1.6, 0, 0, Math.PI * 2); ctx.fill(); }
   }
@@ -583,6 +584,7 @@ const ItemIcons = (() => {
   painters.stockpile_clay = ctx => stockpileIcon(ctx, 'clay');
   painters.stockpile_food = ctx => stockpileIcon(ctx, 'produce');
   painters.stockpile_craft = ctx => stockpileIcon(ctx, 'craft');
+  painters.stockpile_bat = ctx => stockpileIcon(ctx, 'bat');
   painters.wrapping_paper = ctx => {                                                                        // a roll of pink paper with dots
     ctx.fillStyle = '#ff8fc8'; ctx.fillRect(8, 16, 32, 18); ctx.fillStyle = '#e86aa8'; ctx.beginPath(); ctx.ellipse(40, 25, 4, 9, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff3a0'; for (const [x, y] of [[13, 20], [21, 28], [29, 20], [35, 29], [15, 30]]) { ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill(); }

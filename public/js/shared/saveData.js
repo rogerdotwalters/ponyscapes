@@ -141,7 +141,7 @@ const SaveData = {
       const type = out.built[k] && out.built[k].c;
       if (!keyOk(k) || !Stockpiles.isStockpile(type) || !SaveData._plain(pile) || !SaveData._plain(pile.items)) continue;
       const items = {};
-      for (const [item, n] of Object.entries(pile.items)) if (ItemDefs[item] && ItemDB.resource(item) === StructureDefs[type].stockpile) items[item] = SaveData._int(n, 0, 1e6, 0);
+      for (const [item, n] of Object.entries(pile.items)) if (ItemDefs[item] && Stockpiles.takes(StructureDefs[type].stockpile, item)) items[item] = SaveData._int(n, 0, 1e6, 0);
       out.stockpiles.piles[k] = { items };
     }
     for (const [k, level] of Object.entries(SaveData._plain(stock.levels) ? stock.levels : {})) {

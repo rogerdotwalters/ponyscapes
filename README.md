@@ -278,6 +278,12 @@ The craftable 3 x 2 shelter that used to be called the Stable is now the **Pony 
   * Afterwards everyone tidies up and goes back to work.
 
   The Towns tab shows a party planned for today.
+* **The Apple Kingdom's fruit bats** (`shared/fruitBatSystem.js`, `npm run test:raids`). The fruit bats roost in five purple **Fruit Bat Trees** in the kingdom's south-east corner. By day you can see them hanging there. Beside the trees stands the **Fruit Bat Trough**, a stockpile that takes only apples (30); it starts full. At dusk the bats eat every apple in it.
+  * **Full at dusk:** the bats are content and leave the kingdom alone that night.
+  * **Not full:** they swarm round their trees all night, and up to three bigger waves raid the kingdom. The first goes for the Granary; the next ones strip the orchard's apple trees.
+  * From 15:00 you get a warning if the trough isn't full (players with ponies in the kingdom, or nearby).
+  * Fill it by carrying apples to it (the interact key delivers every apple you carry), or with an **Apple Picker**: pickers fill the trough before the Granary.
+  * The Town window's kingdom card shows how full it is.
 * **Calendar events and birthday presents** (`client/ui/vitalsUI.js`, `shared/giftSystem.js`, `npm run test:party`).
   * Tap the season's name to fold the calendar away, leaving the season, the time and the weather; tap again to bring it back. It is remembered in this browser.
   * Your ponies' birthdays show on the calendar as a pink day with a 🎂.

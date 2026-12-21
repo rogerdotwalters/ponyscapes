@@ -424,7 +424,7 @@ class GameServer {
     const inventory = this.inventories[id], resource = Stockpiles.resourceAt(this.map, pile.key);
     if (!resource) return;
     const result = Stockpiles.deposit(this.map, pile.key, inventory), name = ResourceTypes[resource].name.toLowerCase();
-    if (!result.count) { this._notice(id, result.full ? 'This stockpile is full: upgrade it in the Town window (T)' : `You carry no ${name} to deliver`); return; }
+    if (!result.count) { this._notice(id, result.full ? (resource === 'bat' ? 'The trough is full: the fruit bats will eat well tonight' : 'This stockpile is full: upgrade it in the Town window (T)') : `You carry no ${name} to deliver`); return; }
     this.inventoryRev[id]++; this.stockRev++;
     this.progress.award(id, 'building', Math.min(20, 2 + Math.ceil(result.count / 10)));
     this.pendingEvents.push({ type: 'deposit', to: id, x: pile.tx + 0.5, y: pile.ty + 0.5, moved: result.moved, full: result.full });
