@@ -1,5 +1,5 @@
 'use strict';
-/* CLIENT - asleep: the screen dims under a "Zzz" and says how to get up (you wake by yourself once your energy is full). Everything else is decided by the server (sleepSystem.js). */
+/* CLIENT - asleep: the screen dims under a "Zzz" and says how to get up (you wake by yourself in the morning). Everything else is decided by the server (sleepSystem.js). */
 class SleepUI {
   constructor({ game }) {
     this.game = game; this.shown = '';
@@ -12,7 +12,7 @@ class SleepUI {
 
   update() {
     const p = this.game.local, asleep = !!(p && p.asleep);
-    const text = !asleep ? '' : `${p.camping ? 'Camping' : 'Resting'}: energy ${Math.round(p.energy)}% \u00B7 press E to get up`;
+    const text = !asleep ? '' : `${p.camping ? 'Camping' : 'Asleep'} until morning \u00B7 press E to get up`;
     if (text === this.shown) return;
     this.shown = text;
     this.root.classList.toggle('on', asleep);

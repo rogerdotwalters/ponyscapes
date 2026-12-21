@@ -84,8 +84,6 @@ canvas{display:block}
 .vital{position:fixed;z-index:4;border-radius:8px;overflow:hidden;background:rgba(15,28,43,.6);border:1.5px solid rgba(227,194,122,.55)}
 .vital .fill{position:absolute;left:0;top:0;bottom:0;background:#6dbb5b;transition:width .4s,background .4s}
 .vital.water .fill{background:#4f9bd9}
-.vital.energy .fill{background:#e8c53a}
-.vital.energy.resting .fill{background:#8f9bff}
 .vital.low .fill{background:#e0a23a}
 .vital.starving .fill{background:#d8483f}
 .vital.starving{animation:pulse 1s infinite}
@@ -737,8 +735,6 @@ select,.playerRow select{background:#2a1b10;color:var(--parch);border:2px solid 
 #hint,#portraitHint{font-family:var(--font-title);background:rgba(29,18,10,.82)}
 .vital .fill{background:linear-gradient(#8bd05c,#4f9a2c)}
 .vital.water .fill{background:linear-gradient(#7fc0f0,#3d86c8)}
-.vital.energy .fill{background:linear-gradient(#f6dc6a,#cfa21c)}
-.vital.energy.resting .fill{background:linear-gradient(#aab2ff,#6670d8)}
 .vital.health .fill{background:linear-gradient(#e86a6a,#b02a2a)}
 .vital.low .fill{background:linear-gradient(#f0b84a,#c8882a)}
 .vlabel{font-family:var(--font-title);text-shadow:1px 1px 0 #000}
@@ -831,7 +827,7 @@ select,.playerRow select{background:#2a1b10;color:var(--parch);border:2px solid 
 @media (max-width:640px){#gardenMain{flex-direction:column}#gardenSeeds{width:auto}#gardenSeedList{flex-direction:row;max-height:none;overflow-x:auto;overflow-y:hidden;touch-action:pan-x}.seedPack{min-width:118px}}
 
 /* phones: while the coin bag is open the thumb controls and the tool belt step out of the way; paying turns the shop window into a slim card */
-body.coinsOpen .tbtn,body.coinsOpen #touchUI,body.coinsOpen #toolbar,body.coinsOpen #healthBar,body.coinsOpen #hungerBar,body.coinsOpen #thirstBar,body.coinsOpen #energyBar,body.coinsOpen #btnEmote,body.coinsOpen #hint{visibility:hidden}
+body.coinsOpen .tbtn,body.coinsOpen #touchUI,body.coinsOpen #toolbar,body.coinsOpen #healthBar,body.coinsOpen #hungerBar,body.coinsOpen #thirstBar,body.coinsOpen #btnEmote,body.coinsOpen #hint{visibility:hidden}
 .bagPanel.small .bagTotal{font-size:15px}
 .bagPanel.small .bagBreakdown{font-size:11px}
 .bagPanel.small .bagHint{display:none}
@@ -1140,7 +1136,7 @@ body.coinsOpen .tbtn,body.coinsOpen #touchUI,body.coinsOpen #toolbar,body.coinsO
 @media (max-width:640px){#gardenSeedList{flex:none;flex-direction:row;min-height:66px;max-height:none;overflow-x:auto;overflow-y:hidden}.seedPack{flex:none;min-width:124px}#gardenSeeds{display:flex;width:100%}}
 
 /* phones: the thumb controls step aside while the garden is open, and an open seed pouch is pinned to the bottom of the screen (small) where a seed can be dragged from it up to a hole */
-body.gardenOpen .tbtn,body.gardenOpen #touchUI,body.gardenOpen #toolbar,body.gardenOpen #healthBar,body.gardenOpen #hungerBar,body.gardenOpen #thirstBar,body.gardenOpen #energyBar,body.gardenOpen #btnEmote,body.gardenOpen #hint{visibility:hidden}
+body.gardenOpen .tbtn,body.gardenOpen #touchUI,body.gardenOpen #toolbar,body.gardenOpen #healthBar,body.gardenOpen #hungerBar,body.gardenOpen #thirstBar,body.gardenOpen #btnEmote,body.gardenOpen #hint{visibility:hidden}
 @media (max-width:900px){
   #gardenPanel{padding-bottom:24px !important}#gardenPanel.hasPouch{padding-bottom:190px !important}
   #gardenPouches{position:fixed;left:0;right:0;bottom:2px;top:auto;flex-flow:row nowrap;justify-content:center;gap:10px;z-index:7;overflow:visible}
@@ -1207,8 +1203,8 @@ body.padMenu #padBubbles{display:none}
 body.coinsOpen #miniMap,body.gardenOpen #miniMap{visibility:hidden}
 
 
-/* THE TOOL BAR: one curved frame, bottom centre (a flat bottom, an arched top). Health and energy run along the WHOLE arch, edge to edge (health on the left half,
- * energy on the right, hunger and thirst as thin lines along their bottoms): they are the top of the frame, tallest in the middle where the arch is highest.
+/* THE TOOL BAR: one curved frame, bottom centre (a flat bottom, an arched top). Health runs along the WHOLE arch, edge to edge, with hunger and thirst as thin lines
+ * side by side along its bottom: they are the top of the frame, tallest in the middle where the arch is highest.
  * Its row: the Menu, the five tool slots, the Bag, the Emote button. Nothing floats beside it. Sizes come from the layout (--slot --cap --strip --rise --pad). */
 #toolbar{position:fixed;display:flex;flex-direction:column;gap:0;padding:0 var(--pad,5px) var(--pad,5px);box-sizing:border-box;
   border:2px solid var(--deep);border-radius:50% 50% 22px 22px / var(--rise,16px) var(--rise,16px) 22px 22px;
@@ -1217,7 +1213,8 @@ body.coinsOpen #miniMap,body.gardenOpen #miniMap{visibility:hidden}
   background:var(--deep);border-bottom:2px solid var(--deep)}
 .tbSeg{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;background:rgba(0,0,0,.5)}
 #tbVitals .vital{position:relative;flex:1;min-height:0;border:0;border-radius:0;background:rgba(0,0,0,.35)}
-#tbVitals .vital.thin{flex:none;height:4px}
+#tbVitals .vital.thin{flex:1;height:4px}
+.tbThin{display:flex;gap:2px;flex:none}
 #tbVitals .vital.thin .vlabel{display:none}
 #tbVitals .vlabel{font-size:10px;line-height:1;align-items:flex-end;padding-bottom:3px}
 #tbRow{display:flex;align-items:stretch;gap:var(--gap,4px);padding-top:var(--pad,5px);position:relative}

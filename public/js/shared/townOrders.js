@@ -6,8 +6,8 @@
  *               kind 'deliver'  "bring 50 wood": a one-off task, counted as the town's workers bring it in (done), then struck off
  *             An order not met puts its job first for the town's Helpers (workSystem.js _helperOrder), and IDLE town ponies (no job, not your main
  *             pony, not following you) volunteer as Helpers until every order is met (ORDERS.volunteers for each order not met).
- *   MEALS     at MEALS.hour every pony living in a town eats one food from its Granary. Fed ponies are happy; a pony that went without makes the town
- *             less happy (townSystem.js _townSummary uses the day's meals once there have been any). Never worse than that: it is a cosy game.
+ *   MEALS     breakfast, lunch (at MEALS.hour) and dinner: townNeeds.js. Fed ponies are happy; a pony that went without makes the town
+ *             less happy (townSystem.js _townSummary uses the last meal once there has been one). Never worse than that: it is a cosy game.
  *   MOOD      a town's happiness sets how fast its ponies work: x0.7 when miserable up to x1.3 when joyful (Mood.speed).
  *   REPORT    at REPORT.hour each town's day is summed up (what its workers brought in, meals, newcomers, raids) and every player is shown the
  *             Morning Report; the Town window keeps it until the next one. */
@@ -107,7 +107,6 @@ Object.assign(GameServer.prototype, {
       this._orderVolunteers(t);
     }
     if (this.tick % secondsToTicks(5) === 0 && this._craftTidy) this._craftTidy();                                   // finished workshop jobs struck off (workshopSystem.js)
-    if (hour >= MEALS.hour && hour < MEALS.hour + 6 && this.mealDay !== S.day) { this.mealDay = S.day; this._townMeals(); }
     if (hour >= REPORT.hour && hour < REPORT.hour + 6 && this.reportDay !== S.day) { const first = this.reportDay === undefined; this.reportDay = S.day; if (!first) this._morningReport(S.day); else this.townLogs = {}; }
   },
   /** Idle ponies of a town step in as Helpers while one of its orders is not met, and go back to their day once every order is. */
@@ -126,29 +125,8 @@ Object.assign(GameServer.prototype, {
       this._ponySay(a, 'job');
     }
   },
-  /** Midday: every pony living in a town eats one food from its stockpiles (anything you eat, not seeds). */
-  _townMeals() {
-    const towns = this._ensureTowns();
-    for (const t of Object.values(towns)) {
-      const residents = Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === t.id);
-      if (!residents.length) continue;
-      const keys = Stockpiles.keysNear(this.map, t.x, t.y, t.r).filter(k => Stockpiles.resourceAt(this.map, k) === 'produce');
-      let ate = 0, missed = 0, treats = 0;
-      const isTreat = i => typeof Workshops !== 'undefined' && Workshops.treat(i);
-      for (const a of residents) {
-        let fed = false;
-        let food = null, pile = null;                                                     // (a baked treat first, from any pile, then any food)
-        for (const pass of [true, false]) { for (const k of keys) { const items = this.map.stockpiles[k].items; const f = Object.keys(items).find(i => items[i] > 0 && ItemDefs[i] && ItemDefs[i].food && (!pass || isTreat(i))); if (f) { food = f; pile = items; break; } } if (food) break; }
-        if (food) { if (!--pile[food]) delete pile[food]; fed = true; if (isTreat(food)) treats++; }
-        a.town.fed = fed; if (fed) ate++; else missed++;
-      }
-      this.stockRev++;
-      const meals = this.townMeals || (this.townMeals = {}); meals[t.id] = { ate, missed, treats };
-      const log = this._townLog(t.id); log.ate += ate; log.missed += missed;
-      if (missed) this._raidTell(t, `${missed} ${missed === 1 ? 'pony' : 'ponies'} in ${t.name} went without lunch: the Granary is empty. Hungry ponies are unhappy and work slowly`);
-    }
-    this._townsChanged();
-  },
+  /** Lunch for every town now (the meals themselves run on the clock: townNeeds.js). */
+  _townMeals() { for (const t of Object.values(this._ensureTowns())) { const list = this._needsResidents(t); if (list.length) this._townMeal(t, 'lunch', list); } },
   /** The morning: each town's yesterday, to every player and into the Town window. */
   _morningReport(day) {
     const towns = this._ensureTowns(), out = [], logs = this.townLogs || {};

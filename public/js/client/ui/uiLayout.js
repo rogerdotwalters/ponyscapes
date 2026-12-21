@@ -7,7 +7,7 @@
  *
  *   ┌ day / season / time ┐   [Menu Coins Pony coins Map ⛶ DBG]   ┌ mini map ┐
  *   │  panels (bag, crafting...) open over the middle, under the top row, over the thumb controls (they are modal)  │
- *   └ left thumb: stick       health | hunger | thirst | energy / TOOL BAR (bottom centre) / emote       right thumb: [Let go Ride Rot Board] / [Apple Leash Power] / [Bag Tool] ┘
+ *   └ left thumb: stick       health | hunger | thirst / TOOL BAR (bottom centre) / emote       right thumb: [Let go Ride Rot Board] / [Apple Leash Power] / [Bag Tool] ┘
  */
 const SYSTEM_BUTTONS = [{ id: 'btnFs', w: 36 }, { id: 'btnDbg', w: 40 }];             // (the Menu and the two coin bags are small buttons on the tool bar; the mini map is the Map button)
 const MIN_TOUCH_SLOT = 34, MAX_SLOT = 46, MIN_PANEL_SLOT = 30, BIG_TOOL_SCALE = 1.5;
@@ -48,7 +48,7 @@ function layoutTouchControls({ k, left, right, bottom, m, w, h, topUsed }) {
 
 /**
  * @param {{w:number, h:number, insets?:{top,right,bottom,left}, touch:boolean, host?:boolean}} screen  CSS pixels
- * @returns {{k, topButtons, toolbar, health, hunger, thirst, energy, clock, season, emote, touch, panels, debug, hint}} every rect is { x, y, w, h }
+ * @returns {{k, topButtons, toolbar, health, hunger, thirst, clock, season, emote, touch, panels, debug, hint}} every rect is { x, y, w, h }
  */
 function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0 }, touch, host = false, bigTools = false }) {
   const k = clamp(Math.min(w, h) / 380, 0.8, 1.25);          // phones ~1, tablets / desktop a little larger
@@ -81,11 +81,11 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
   const topButtons = sys.out, systemBar = sys.bar;
   const topUsed = Math.max(season.y + season.h, systemBar.y + systemBar.h) + m;   // y where free space starts (the mini map is a corner: panels may lie over it)
 
-  /* ---- sizing of the tool bar: ONE curved frame. Its row, left to right: the Menu, the ten item bar slots, the Bag, the Emotes; health and energy (with thin hunger and
+  /* ---- sizing of the tool bar: ONE curved frame. Its row, left to right: the Menu, the ten item bar slots, the Bag, the Emotes; health (with thin hunger and
    *      thirst lines) are built into the frame's raised top. Nothing floats beside it. ---- */
   const slots = ItemBar.SLOTS, slotGap = Math.round(4 * k), pad = Math.round(5 * k);
   const CAPS = 3, capW = s => Math.round(s * 0.85);                                        // Menu, Bag and Emote: the buttons built into the row
-  const rise = Math.round(16 * k), vitalsStrip = rise + Math.round(14 * k);                   // the arched top, health | energy running along the whole frame: `rise` is how far the arch climbs, the strip is its tallest (middle) height
+  const rise = Math.round(16 * k), vitalsStrip = rise + Math.round(14 * k);                   // the arched top, health running along the whole frame: `rise` is how far the arch climbs, the strip is its tallest (middle) height
   const barW = s => slots * s + (slots - 1) * slotGap + 2 * pad + CAPS * (capW(s) + slotGap), barH = s => vitalsStrip + s + 2 * pad;
   const maxSlot = Math.round(MAX_SLOT * Math.max(k, 1) * (bigTools ? BIG_TOOL_SCALE : 1)), minSlot = Math.round(MIN_TOUCH_SLOT * k);      // bigTools: a Wii Remote's pointer (or anyone who asks) gets bigger slots to aim at
   const fitSlot = space => Math.floor((space - 2 * pad - (slots - 1) * slotGap - CAPS * slotGap) / (slots + CAPS * 0.85));
@@ -107,7 +107,7 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
 
   /* ---- the vitals are in the frame now: these rectangles are only where the controls that used to be there are looked up from ---- */
   const clock = makeRect(toolbar.x + toolbar.w, toolbar.y, 0, vitalsStrip);
-  const health = null, hunger = null, thirst = null, energy = null;
+  const health = null, hunger = null, thirst = null;
   const ub = Math.round(44 * Math.max(k, 0.85));
   const emote = makeRect(toolbar.x + toolbar.w - pad - capW(slot), toolbar.y + vitalsStrip + pad, capW(slot), slot);       // (the Emote cap, at the right end of the row)
   const utilityAtBottom = true, stackedAbove = false;
@@ -157,7 +157,7 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
 
   /* ---- the Apple button: touch has its own place in the thumb cluster; on desktop it sits beside the emote button ---- */
   const appleRect = touch ? touchLayout.apple : [toolbar.x + toolbar.w + gap, toolbar.x - ub - gap].map(x => makeRect(x, toolbar.y + toolbar.h - ub, ub, ub)).find(r => r.x >= left && r.x + r.w <= right) || makeRect(toolbar.x + toolbar.w - ub, toolbar.y - 2 * (gap + ub), ub, ub);
-  return { k, w, h, minimap, buttonScale: sys.shrink, apple: appleRect, topButtons, systemBar, toolbar: Object.assign(toolbar, { slot, gap: slotGap, pad, cap: capW(slot), strip: vitalsStrip, rise }), health, hunger, thirst, energy, clock, season, emote, abilityBar, fly: touchLayout ? touchLayout.rot : makeRect(toolbar.x + toolbar.w + gap, toolbar.y + toolbar.h - 2 * ub - gap, ub, ub), touch: touchLayout, panels, debug, hint };
+  return { k, w, h, minimap, buttonScale: sys.shrink, apple: appleRect, topButtons, systemBar, toolbar: Object.assign(toolbar, { slot, gap: slotGap, pad, cap: capW(slot), strip: vitalsStrip, rise }), health, hunger, thirst, clock, season, emote, abilityBar, fly: touchLayout ? touchLayout.rot : makeRect(toolbar.x + toolbar.w + gap, toolbar.y + toolbar.h - 2 * ub - gap, ub, ub), touch: touchLayout, panels, debug, hint };
 }
 
 /** Applies a computed layout to the DOM and re-computes it whenever the screen changes. */

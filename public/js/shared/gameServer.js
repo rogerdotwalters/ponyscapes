@@ -674,6 +674,7 @@ class GameServer {
     this._workTick();                                                                 // ponies working where nobody can see them (workSystem.js)
     this._townTick();
     if (this._lifeTick) this._lifeTick();                                              // ages and daily schedules of town ponies (townLife.js)
+    if (this._needsTick) this._needsTick();                                            // bellies, the three meals, pantries (townNeeds.js)
     this._raidTick();
     if (this._shiftTick) this._shiftTick();                                            // the weekly shapeshifter attack (shapeshifterSystem.js)
     this._ponyChatterTick();

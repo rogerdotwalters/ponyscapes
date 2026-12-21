@@ -130,7 +130,7 @@ Object.assign(GameServer.prototype, {
   /** Seconds for one piece of work: slower camping without a bed, faster or slower with the town's happiness (townOrders.js Mood.speed). */
   _workPace(a) {
     const info = a.town && this.map.townInfo && this.map.townInfo[a.town.id], speed = info && typeof Mood !== 'undefined' ? Mood.speed(info.happy) : 1;
-    return WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1) / speed / (this._flavourSpeed ? this._flavourSpeed(a) : 1) / (typeof Levels !== 'undefined' && a.work ? Levels.speed(a, a.work.job) : 1);   // (a cutie mark that suits the job, a best friend at work: ponyFlavour.js)
+    return WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1) / speed / (this._flavourSpeed ? this._flavourSpeed(a) : 1) / (typeof Levels !== 'undefined' && a.work ? Levels.speed(a, a.work.job) : 1) / (this._needsPace ? this._needsPace(a) : 1);   // (and a hungry pony is slow: townNeeds.js)   // (a cutie mark that suits the job, a best friend at work: ponyFlavour.js)
   },
   _workRelease(a) { const w = a.work; if (w && w.tgt && this._workRes()[w.tgt.k] === a.id) delete this._workRes()[w.tgt.k]; if (w) w.tgt = null; },
   _workSay(a, st) { if (a.work.st !== st) { a.work.st = st; this._petsMemo = null; } },

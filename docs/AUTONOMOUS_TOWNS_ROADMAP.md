@@ -77,7 +77,7 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
 - Save: `born` goes in the save.
 - Test: `test-life.js`.
 
-### M2 — Needs: hunger and energy in town
+### M2 — Needs: hunger and meals in town (done: `townNeeds.js`, `tools/test-needs.js`)
 - Per-pony `hunger` (0–100) for town ponies, independent of the stable `ponyCare` toggle. It drains through the day and is filled at meals.
 - Each meal block, a pony eats from its **home pantry** first, then the town Granary.
 - A hungry pony works slower and is unhappy. A starving pony stops working and goes looking for food.

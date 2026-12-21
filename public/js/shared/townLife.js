@@ -21,7 +21,7 @@ const Life = (() => {
     foal: [[0, 'sleep'], [6.5, 'breakfast'], [8, 'play'], [12, 'lunch'], [13, 'play'], [20, 'dinner'], [21, 'sleep']],
     elder: [[0, 'sleep'], [6.5, 'breakfast'], [8, 'free'], [12, 'lunch'], [13, 'free'], [20, 'dinner'], [21, 'sleep']]
   };
-  const LABEL = { sleep: 'Asleep at home', breakfast: 'Breakfast at home', lunch: 'Lunch break', dinner: 'Dinner at home', work: 'At work', school: 'At school', play: 'Playing in the square', free: 'Free time in the square' };
+  const LABEL = { sleep: 'Asleep at home', breakfast: 'Breakfast at home', lunch: 'Lunch break', dinner: 'Dinner at home', work: 'At work', school: 'At school', play: 'Playing in the square', free: 'Free time in the square', hungry: 'Too hungry to work: looking for food' };
   const yearDays = () => Seasons.at(0).length * 4;
   const today = tick => Seasons.at(tick).day;
   /** A number from a pony's id, the same every time. */
@@ -74,6 +74,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _lifeOff(a) {
     if (!a.town || (a.work && (a.work.job === 'guard' || a.work.phase === 'haul'))) return '';
     const b = this._lifeBlock(a);
+    if (b === 'work' && typeof NEEDS !== 'undefined' && a.belly !== undefined && a.belly <= NEEDS.starving) return 'hungry';   // (starving: it stops work to find food, townNeeds.js)
     return b === 'work' || b === 'sleep' ? '' : b;
   },
   /** Where a block takes a pony: home (its door) for meals, the town square for free time and play, the schoolyard for school. */
@@ -102,6 +103,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     const years = Life.ageYears(a, this.tick);
     if (years === null) return undefined;
     const stage = Life.stageOf(a, this.tick), b = this._lifeBlock(a);
-    return { age: Math.floor(years * 10) / 10, stage: stage.id, stageName: stage.name, act: b === 'work' && !a.work ? '' : Life.label(b) };
+    const off = this._lifeOff(a);
+    return { age: Math.floor(years * 10) / 10, stage: stage.id, stageName: stage.name, act: off === 'hungry' ? Life.label(off) : b === 'work' && !a.work ? '' : Life.label(b), belly: a.belly === undefined ? undefined : Math.round(a.belly) };
   }
 });

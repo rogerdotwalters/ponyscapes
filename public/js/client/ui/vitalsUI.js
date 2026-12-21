@@ -5,7 +5,7 @@ class VitalBar {
   constructor({ root, fill, label, config, words }) { Object.assign(this, { root, fill, label, config, words }); this.shown = -1; }
 
   update(value, mode = 'normal') {
-    const resting = mode === 'resting';                                            // (the energy bar while you sleep: it fills in blue and says so)
+    const resting = mode === 'resting';                                            // (a bar can show 'Resting...' in blue)
     if (resting) mode = 'normal';
     const key = Math.ceil(value) + '/' + this.config.max + mode + resting;
     if (key === this.shown) return;

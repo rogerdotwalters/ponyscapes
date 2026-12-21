@@ -49,6 +49,7 @@
     "bench:server": "node tools/bench-ponies.js",
     "bench:render": "node tools/bench-render.js",
     "test:life": "node tools/test-life.js",
+    "test:needs": "node tools/test-needs.js",
     "test:towns": "node tools/test-towns.js",
     "test:applekingdom": "node tools/test-apple-kingdom.js",
     "test:raids": "node tools/test-raids.js",
