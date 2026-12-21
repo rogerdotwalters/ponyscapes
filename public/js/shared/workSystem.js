@@ -144,7 +144,7 @@ Object.assign(GameServer.prototype, {
   _jobNow: w => (w.job === 'helper' && w.cur) || w.job,
   /** Stockpiles serving a work site that can take this item: keys, nearest first. */
   _workPilesFor(w, item) {
-    const map = this.map, bat = k => Stockpiles.resourceAt(map, k) === 'bat' ? 0 : 1;         // (apples go to a Fruit Bat Trough first: keep it full and the bats stay away)
+    const map = this.map, bat = k => ({ bat: 0, silo: 1 })[Stockpiles.resourceAt(map, k)] ?? 2;         // (apples go to a Fruit Bat Trough first: keep it full and the bats stay away)
     return Stockpiles.keysNear(map, w.x, w.y, w.range || TOWN_RANGE).filter(k => Stockpiles.takes(Stockpiles.resourceAt(map, k), item) && Stockpiles.capacity(map, k) > Stockpiles.total(map.stockpiles[k]))
       .sort((p, q) => (bat(p) - bat(q)) || Math.hypot(keyTileX(p) - w.x, keyTileY(p) - w.y) - Math.hypot(keyTileX(q) - w.x, keyTileY(q) - w.y));
   },

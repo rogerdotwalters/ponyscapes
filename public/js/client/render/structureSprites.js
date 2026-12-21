@@ -364,12 +364,48 @@ const StructureSprites = (() => {
     }
   }
 
+  /** The Apple Silo: a tall red-and-white round silo with a domed roof and an apple on top; the window shows how full it is. */
+  function drawSilo(g, tx, ty, fill) {
+    const ctx = g.ctx, [cx, cy] = tileCentre(tx, ty);
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = '#3a1a10';
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(cx, cy + 4, 24, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c8392b'; ctx.beginPath(); ctx.moveTo(cx - 18, cy - 70); ctx.lineTo(cx - 18, cy); ctx.ellipse(cx, cy, 18, 6, 0, Math.PI, 0, true); ctx.lineTo(cx + 18, cy - 70); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#f4ece0'; ctx.lineWidth = 2.5;
+    for (const y of [-52, -30, -10]) { ctx.beginPath(); ctx.ellipse(cx, cy + y, 18, 6, 0, 0.1, Math.PI - 0.1); ctx.stroke(); }
+    ctx.strokeStyle = '#3a1a10'; ctx.lineWidth = 2;
+    ctx.fillStyle = '#8a8f98'; ctx.beginPath(); ctx.ellipse(cx, cy - 70, 18, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(cx - 18, cy - 70); ctx.quadraticCurveTo(cx, cy - 98, cx + 18, cy - 70); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#d9382b'; ctx.beginPath(); ctx.arc(cx, cy - 89, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#5ab04a'; ctx.beginPath(); ctx.ellipse(cx + 3, cy - 96, 3, 1.6, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2a1408'; ctx.fillRect(cx - 5, cy - 46, 10, 30); ctx.strokeRect(cx - 5, cy - 46, 10, 30);
+    const h = Math.round(28 * Math.max(0, Math.min(1, fill || 0)));
+    if (h) { ctx.fillStyle = '#e0483a'; ctx.fillRect(cx - 4, cy - 17 - h, 8, h); }
+    ctx.restore();
+  }
+  /** The Apple Stand: a little wooden stall with a red-and-white awning, baskets of apples and a pie on the counter. */
+  function drawAppleStand(g, tx, ty) {
+    const ctx = g.ctx, [cx, cy] = tileCentre(tx, ty);
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = '#2a170c';
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(cx, cy + 3, 28, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6a4224'; ctx.fillRect(cx - 24, cy - 46, 4, 44); ctx.fillRect(cx + 20, cy - 46, 4, 44);
+    ctx.fillStyle = '#a8703c'; ctx.fillRect(cx - 26, cy - 20, 52, 18); ctx.strokeRect(cx - 26, cy - 20, 52, 18);
+    ctx.fillStyle = '#c48a4c'; ctx.fillRect(cx - 28, cy - 24, 56, 5); ctx.strokeRect(cx - 28, cy - 24, 56, 5);
+    for (const [x, c] of [[-16, '#d9382b'], [0, '#7cc142'], [16, '#f2c94c']]) {
+      ctx.fillStyle = '#7a4a26'; ctx.beginPath(); ctx.ellipse(cx + x, cy - 25, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c; for (const [dx, dy] of [[-3, -1], [3, -1], [0, -4]]) { ctx.beginPath(); ctx.arc(cx + x + dx, cy - 26 + dy, 2.8, 0, Math.PI * 2); ctx.fill(); }
+    }
+    for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#d9382b'; ctx.beginPath(); ctx.moveTo(cx - 30 + i * 10, cy - 56); ctx.lineTo(cx - 20 + i * 10, cy - 56); ctx.lineTo(cx - 20 + i * 10, cy - 46); ctx.quadraticCurveTo(cx - 25 + i * 10, cy - 41, cx - 30 + i * 10, cy - 46); ctx.closePath(); ctx.fill(); }
+    ctx.strokeRect(cx - 30, cy - 56, 60, 10);
+    ctx.fillStyle = '#d9382b'; ctx.beginPath(); ctx.arc(cx, cy - 11, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   /** `info` (optional): { fill 0..1, level } for stockpiles and upgraded buildings. A station item with a `placed` image is drawn from it. */
   function drawStation(g, type, tx, ty, info = null) {
     const img = SpriteRegistry.itemImage(StructureDefs[type] && StructureDefs[type].refundItemId, 'placed');
     if (img) { const [cx, cy] = tileCentre(tx, ty), w = TILE_HALF_W * 2, h = w * img.naturalHeight / img.naturalWidth; g.ctx.drawImage(img, cx - w / 2, cy + TILE_HALF_H - h, w, h); return; }
     if (type === 'friendship_banner') { drawBanner(g, tx, ty); return; }
     if (type === 'merchant_wagon') { drawWagon(g, tx, ty); return; }
+    if (type === 'stockpile_silo') { drawSilo(g, tx, ty, info ? info.fill : 0); return; }
+    if (type === 'apple_stand') { drawAppleStand(g, tx, ty); return; }
     if (StructureDefs[type] && StructureDefs[type].stockpile) drawStockpile(g, type, tx, ty, info ? info.fill : 0, info ? info.level : 1);
     else if (type === 'crafting_table') drawCraftingTable(g, tx, ty);
     else if (type === 'campfire') drawCampfire(g, tx, ty);

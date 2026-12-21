@@ -613,6 +613,11 @@ const ItemIcons = (() => {
   painters.workshop = ctx => shopIcon(ctx, '#c9b79a', '#4c5f7a', '\u{1F6E0}');
   painters.stockpile_craft = ctx => stockpileIcon(ctx, 'craft');
   painters.stockpile_bat = ctx => stockpileIcon(ctx, 'bat');
+  painters.stockpile_silo = ctx => {                                                                    // the Apple Silo: a red round silo with an apple on top
+    ctx.fillStyle = '#c8392b'; ctx.fillRect(15, 14, 18, 28); ctx.fillStyle = '#f4ece0'; ctx.fillRect(15, 22, 18, 2); ctx.fillRect(15, 32, 18, 2);
+    ctx.fillStyle = '#8a8f98'; ctx.beginPath(); ctx.moveTo(15, 14); ctx.quadraticCurveTo(24, 2, 33, 14); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d9382b'; ctx.beginPath(); ctx.arc(24, 6, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#2a1408'; ctx.fillRect(22, 26, 4, 12);
+  };
   painters.wrapping_paper = ctx => {                                                                        // a roll of pink paper with dots
     ctx.fillStyle = '#ff8fc8'; ctx.fillRect(8, 16, 32, 18); ctx.fillStyle = '#e86aa8'; ctx.beginPath(); ctx.ellipse(40, 25, 4, 9, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff3a0'; for (const [x, y] of [[13, 20], [21, 28], [29, 20], [35, 29], [15, 30]]) { ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill(); }

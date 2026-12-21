@@ -679,6 +679,7 @@ class GameServer {
     if (this._tradeTick) this._tradeTick();
     if (this._flavourTick) this._flavourTick();
     if (this._wagonTick) this._wagonTick();                                            // the Travelling Merchant's weekly wagon (merchantSystem.js)                                        // cutie marks earned at work, friendship pairs (ponyFlavour.js)                                            // trade routes, towns planning their own cottages (townTrade.js)                                            // town orders, meals, the morning report (townOrders.js)
+    if (this._harvestTick) this._harvestTick();                                        // the Apple Silo, the stand and the Harvest Festival (appleHarvest.js)
     if (this._arrivalTick) this._arrivalTick();                                        // new ponies come to healthy towns (arrivalSystem.js)
     if (this._partyTick) this._partyTick();                                            // pony birthday parties (partySystem.js)                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)

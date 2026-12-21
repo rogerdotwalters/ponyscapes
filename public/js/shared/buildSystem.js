@@ -47,6 +47,8 @@ const StructureDefs = Object.freeze({
   stockpile_clay:  defineStructure('station', { name: 'Clay Stockpile', refundItemId: 'stockpile_clay', stockpile: 'clay' }),
   stockpile_food:  defineStructure('station', { name: 'Granary', refundItemId: 'stockpile_food', stockpile: 'produce' }),       // food and seeds
   stockpile_craft: defineStructure('station', { name: 'Craft Stockpile', refundItemId: 'stockpile_craft', stockpile: 'craft' }),   // wool, string, dyes, dresses, balloons
+  stockpile_silo:  defineStructure('station', { name: 'Apple Silo', refundItemId: 'stockpile_silo', stockpile: 'silo' }),      // apples ONLY, for the Harvest Festival (appleHarvest.js)
+  apple_stand:     defineStructure('station', { name: 'Apple Stand', refundItemId: null, fixed: true }),                       // the Apple Kingdom's stall: a shop outdoors (appleHarvest.js)
   stockpile_bat:   defineStructure('station', { name: 'Fruit Bat Trough', refundItemId: 'stockpile_bat', stockpile: 'bat' })         // apples ONLY, for the fruit bats (fruitBatSystem.js)    // wool, string, dyes, dresses, balloons
 });
 

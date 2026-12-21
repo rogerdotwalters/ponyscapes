@@ -32,7 +32,8 @@ const BuildingUpgrades = Object.freeze({
     { capacity: 100 }, { capacity: 250, cost: [upgradeCost('plank', 30), upgradeCost('rope', 2)] },
     { capacity: 500, cost: [upgradeCost('plank', 60), upgradeCost('stone', 10), upgradeCost('rope', 4)] }, { capacity: 1000, cost: [upgradeCost('plank', 120), upgradeCost('brick', 20), upgradeCost('rope', 6)] }
   ]),
-  stockpile_bat: Object.freeze([{ capacity: 30 }]),                          // (the bats eat it all every night: fruitBatSystem.js)
+  stockpile_bat: Object.freeze([{ capacity: 30 }]),
+  stockpile_silo: Object.freeze([{ capacity: 300 }, { capacity: 600, cost: [upgradeCost('plank', 40), upgradeCost('stone', 20)] }]),   // the Apple Silo (appleHarvest.js)                          // (the bats eat it all every night: fruitBatSystem.js)
   stockpile_craft: Object.freeze([
     { capacity: 100 }, { capacity: 250, cost: [upgradeCost('plank', 20), upgradeCost('wool', 6)] },
     { capacity: 500, cost: [upgradeCost('plank', 40), upgradeCost('wool', 12), upgradeCost('rope', 2)] }
@@ -107,7 +108,7 @@ class StockSupply {
 const Stockpiles = {
   typeAt: (map, key) => { const t = map.built[key]; return (t && t.c) || null; },
   /** Does a pile of this resource take this item? Its own resource, and the Fruit Bat Trough ('bat') any apple. */
-  takes: (resource, item) => !!resource && (ItemDB.resource(item) === resource || (resource === 'bat' && ItemDB.isApple(item))),
+  takes: (resource, item) => !!resource && (ItemDB.resource(item) === resource || ((resource === 'bat' || resource === 'silo') && ItemDB.isApple(item))),   // (the Apple Silo too: appleHarvest.js)
   resourceAt(map, key) { const type = Stockpiles.typeAt(map, key); return type && StructureDefs[type].stockpile || null; },
   isStockpile: type => !!(type && StructureDefs[type] && StructureDefs[type].stockpile),
   total: pile => Object.values(pile.items).reduce((n, c) => n + c, 0),

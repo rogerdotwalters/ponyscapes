@@ -58,7 +58,8 @@
     "test:orders": "node tools/test-orders.js",
     "test:routes": "node tools/test-routes.js",
     "test:workshops": "node tools/test-workshops.js",
-    "test:flavour": "node tools/test-flavour.js"
+    "test:flavour": "node tools/test-flavour.js",
+    "test:harvest": "node tools/test-apple-harvest.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

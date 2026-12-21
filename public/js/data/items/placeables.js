@@ -12,6 +12,7 @@ Placeables.registerAll([
   { id: 'crafting_table', name: 'Crafting Table', maxStack: 5 },
   { id: 'stable', name: 'Pony Shelter', maxStack: 3 },
   { id: 'barn', name: 'Barn', maxStack: 2 },
+  { id: 'stockpile_silo', name: 'Apple Silo', maxStack: 2 },                 // apples only (appleHarvest.js)
   { id: 'sawmill', name: 'Sawmill', maxStack: 2 },                         // town workshops: an Artisan pony works their queue (workshopSystem.js)
   { id: 'bakery', name: 'Bakery', maxStack: 2 },
   { id: 'cider_mill', name: 'Cider Mill', maxStack: 2 },

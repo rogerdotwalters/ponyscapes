@@ -27,10 +27,13 @@ const APPLE_KINGDOM = Object.freeze({
     { type: 'stockpile_bat', x: 32, y: 21 },
     { type: 'pony_cottage', x: 25, y: 14 },
     { type: 'pony_cottage', x: 29, y: 14, repair: true },
-    { type: 'pony_cottage', x: 33, y: 14, repair: true }
+    { type: 'pony_cottage', x: 33, y: 14, repair: true },
+    { type: 'stockpile_silo', x: 23, y: 23, extra: true },                                   // the Apple Silo, the Cider Mill and the Apple Stand (appleHarvest.js)
+    { type: 'cider_mill', x: 25, y: 19, extra: true },
+    { type: 'apple_stand', x: 21, y: 18, extra: true }
   ],
   batTrees: [[28, 24], [32, 25], [36, 24], [30, 27], [34, 27]],
-  spots: { centre: [20, 15], applejack: [13.5, 18.5], gate: [20.5, 29.5], bats: [32, 25] }
+  spots: { centre: [20, 15], applejack: [13.5, 18.5], gate: [20.5, 29.5], bats: [32, 25], big_mac: [5.5, 18.2], granny_smith: [11.2, 18.2], apple_bloom: [22.5, 18.6] }
 });
 
 class AppleKingdomLayer {
@@ -58,7 +61,7 @@ class AppleKingdomLayer {
   /** A named place, in world tiles: { x, y }. */
   spot(name) { const s = APPLE_KINGDOM.spots[name] || APPLE_KINGDOM.spots.centre, o = this.origin; return { x: o.x + s[0], y: o.y + s[1] }; }
   /** The buildings, in world tiles: [{ type, tx, ty, repair, name }]. */
-  get plan() { const o = this.origin; return APPLE_KINGDOM.plan.map(b => ({ type: b.type, tx: o.x + b.x, ty: o.y + b.y, repair: !!b.repair, name: b.name || null })); }
+  get plan() { const o = this.origin; return APPLE_KINGDOM.plan.map(b => ({ type: b.type, tx: o.x + b.x, ty: o.y + b.y, repair: !!b.repair, name: b.name || null, extra: !!b.extra })); }
   /** Is this the anchor tile of one of the town's own buildings (they cannot be taken down)? */
   isPlanned(tx, ty) { return this.plan.some(b => b.tx === tx && b.ty === ty); }
 

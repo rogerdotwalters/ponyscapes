@@ -187,6 +187,7 @@ const PixelPony = (() => {
     balloons: ['##.##', '#####', '#####', '.#.#.', '..#..'],
     // the villagers' marks (data/ponies/villagers.js): one per job
     bread:  ['.###.', '#o#o#', '#####', '#####', '.....'],
+    pie:    ['.....', '.###.', '#o#o#', '#####', '.###.'],                    // Granny Smith's apple pie
     anvil:  ['#####', '.###.', '..#..', '.###.', '#####'],
     saw:    ['#....', '##...', '#o#..', '#.o#.', '.#.##'],
     wheat:  ['#.#.#', '.###.', '..#..', '..#..', '..#..'],
@@ -658,12 +659,13 @@ const PixelPony = (() => {
   /** Hair styles: the named characters and villagers have their own; any other pony's comes from its mane gene (wavy, cropped, flowing, spiky). */
   const MLP_HAIR = {
     twilight_sparkle: 'straight', rainbow_dash: 'spiky', rarity: 'swoop', pinkie_pie: 'curly', fluttershy: 'straight', applejack: 'straight', celestia: 'swoop', luna: 'straight',
+    big_mac: 'spiky', granny_smith: 'curly', apple_bloom: 'straight',
     v_baker: 'spiky', v_blacksmith: 'straight', v_carpenter: 'swoop', v_farmer: 'spiky', v_fisher: 'curly', v_guard: 'spiky', v_merchant: 'straight',
     v_veterinarian: 'curly', v_elder: 'swoop', v_child: 'curly', v_innkeeper: 'straight', v_shepherd: 'curly', v_rival: 'spiky',
   };
   const GENE_HAIR = ['straight', 'curly', 'swoop', 'spiky'];
   /** Eye colours of the named characters; another pony's is its eye gene, or a bright shade of its mane. */
-  const MLP_EYES = { twilight_sparkle: '#6a3fb0', rainbow_dash: '#c2186b', rarity: '#3d6fd0', pinkie_pie: '#3fa7e0', fluttershy: '#3fa7c0', applejack: '#3d8a3a', celestia: '#c060b0', luna: '#3a5fd0' };
+  const MLP_EYES = { twilight_sparkle: '#6a3fb0', rainbow_dash: '#c2186b', rarity: '#3d6fd0', pinkie_pie: '#3fa7e0', fluttershy: '#3fa7c0', applejack: '#3d8a3a', celestia: '#c060b0', luna: '#3a5fd0', big_mac: '#3d8a3a', granny_smith: '#c88a3a', apple_bloom: '#e0a020' };
   /** What the sprite needs, from a look and its palette, for one frame (F: a TROT or STAND frame; its offsets are in this file's pixels, the sprite's are 2.5 x finer). */
   function mlpSpec(look, C, F, blink, wings, horn, view, flying, wf) {
     let mane = C.manes.map(t => t.b), tail = C.tailManes.map(t => t.b);

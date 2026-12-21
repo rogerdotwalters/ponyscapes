@@ -43,4 +43,14 @@ L('celestia', 'Princess Celestia', 'Alicorn', 'wh', '#fbf6ff', ['#6fe0d0', '#ff9
 L('luna', 'Princess Luna', 'Alicorn', 'wh', '#3a4aa6', ['#58d6e8', '#8f9bff', '#2b3a9a'], 'moon', 'stars', '#9fb4ff', 9108, 2,
   { epithet: 'Keeper of the Night', quote: 'Even the darkest night is full of stars.', color: '#9fb4ff', color2: '#58d6e8', glyph: '\u263E', font: "'Cinzel Decorative'" },
   ['Moonlit Calm', 'Cool moonlight slows the wild animals round you to a crawl and heals you and your friends', 12, '\u263E', '#9fb4ff', slow(80, 5.6, 5), heal(28, 5)]);
+/* the rest of the Apple family, who live in the Apple Kingdom (data/npcs/big_mac.js, granny_smith.js, apple_bloom.js) */
+L('big_mac', 'Big McIntosh', 'Earth Pony', '', '#c8402f', ['#f2b445', '#e39a32'], 'apple', 'leaves', '#ff8a6b', 9109, 0,
+  { epithet: 'Strong and Steady', quote: 'Eeyup.', color: '#ff7a5c', color2: '#7cc142', glyph: '\u{1F34F}', font: "'Rye'" },
+  ['Mighty Pull', 'Big Mac digs in and bucks: a huge cone of force hurts hostile creatures and sends the wild ones running', 10, '\u{1F34F}', '#ff7a5c', dmg(28, 5.2, 'cone'), scare(5.2, 'cone')]);
+L('granny_smith', 'Granny Smith', 'Earth Pony', '', '#a9cf8a', ['#f2efe4', '#d9d4c4'], 'pie', 'leaves', '#d8f0b8', 9110, 0,
+  { epithet: 'Founder of the Apple Kingdom', quote: 'Back in my day, we bucked apples uphill both ways!', color: '#b7e08f', color2: '#f2c94c', glyph: '\u{1F967}', font: "'Rye'" },
+  ['Zap Apple Jam', 'A spoonful of Granny\'s famous jam heals you and your friends and puts a spring in your step', 13, '\u{1F967}', '#b7e08f', heal(36, 5), speed(40, 4)]);
+L('apple_bloom', 'Apple Bloom', 'Earth Pony', '', '#f6e59a', ['#e0384c', '#f05a6a'], 'blank', 'leaves', '#ffd0d6', 9111, 0,
+  { epithet: 'Cutie Mark Crusader', quote: 'Cutie Mark Crusaders, farmers, yay!', color: '#ff8a9a', color2: '#f6e59a', glyph: '\u{1F380}', font: "'Pacifico'" },
+  ['Crusader Charge', 'A fearless dash: you race off and the wild animals scatter', 12, '\u{1F380}', '#ff8a9a', speed(90, 4), scare(4.6)]);
 })();

@@ -23,14 +23,14 @@ Foods.registerAll([
   { id: 'cooked_chicken', name: 'Roast Chicken', category: 'meat', maxStack: 10, hunger: 16, thirst: 0 },
   { id: 'egg', name: 'Egg', category: 'meat', maxStack: 12, hunger: 5, thirst: 0, cooksInto: 'fried_egg', recipe: { id: 'cook_egg', name: 'Fry Egg' } },
   { id: 'fried_egg', name: 'Fried Egg', category: 'meat', maxStack: 12, hunger: 11, thirst: 0 },
-  { id: 'bread', name: 'Loaf of Bread', category: 'fruit', maxStack: 20, hunger: 22, thirst: 0, color: '#c98a3e' },            // baked at a Bakery (workshopSystem.js)
-  { id: 'apple_pie', name: 'Apple Pie', category: 'fruit', maxStack: 10, hunger: 34, thirst: 4, color: '#d9a45a' },             // baked at a Bakery
-  { id: 'apple_cider', name: 'Apple Cider', category: 'drink', maxStack: 10, hunger: 6, thirst: 38, color: '#e0a23a' },        // pressed at a Cider Mill
+  { id: 'bread', name: 'Loaf of Bread', category: 'fruit', maxStack: 20, hunger: 22, thirst: 0, color: '#c98a3e', price: [['silver_coin', 4]] },            // baked at a Bakery (workshopSystem.js)
+  { id: 'apple_pie', name: 'Apple Pie', category: 'fruit', maxStack: 10, hunger: 34, thirst: 4, color: '#d9a45a', price: [['silver_coin', 9]] },             // baked at a Bakery
+  { id: 'apple_cider', name: 'Apple Cider', category: 'drink', maxStack: 10, hunger: 6, thirst: 38, color: '#e0a23a', price: [['silver_coin', 6]] },        // pressed at a Cider Mill
   { id: 'cake_slice', name: 'Slice of Birthday Cake', category: 'fruit', maxStack: 10, hunger: 18, thirst: 0, color: '#ffb3d9' },                 // a gift at a pony's birthday party (partySystem.js)
-  { id: 'apple', name: 'Apple', category: 'fruit', maxStack: 30, hunger: 10, thirst: 3, color: '#d9382b', apple: true, pony: { heal: 0.3 } },
+  { id: 'apple', name: 'Apple', category: 'fruit', maxStack: 30, hunger: 10, thirst: 3, color: '#d9382b', apple: true, pony: { heal: 0.3 }, price: [['silver_coin', 2]] },
   /* ---- more apples: they grow in the Orchard (its `apples` table). Every kind of apple does what an apple does (ponies, taming) ---- */
-  { id: 'green_apple', name: 'Green Apple', category: 'fruit', maxStack: 30, hunger: 9, thirst: 4, color: '#7cc142', apple: true, pony: { heal: 0.3, regen: [2, 6] } },
-  { id: 'golden_apple', name: 'Golden Apple', category: 'fruit', maxStack: 30, hunger: 12, thirst: 3, color: '#f2c94c', apple: true, pony: { heal: 0.5, speed: [40, 15] }, rarity: 'uncommon' },
+  { id: 'green_apple', name: 'Green Apple', category: 'fruit', maxStack: 30, hunger: 9, thirst: 4, color: '#7cc142', apple: true, pony: { heal: 0.3, regen: [2, 6] }, price: [['silver_coin', 2]] },
+  { id: 'golden_apple', name: 'Golden Apple', category: 'fruit', maxStack: 30, hunger: 12, thirst: 3, color: '#f2c94c', apple: true, pony: { heal: 0.5, speed: [40, 15] }, price: [['gold_coin', 2]], rarity: 'uncommon' },
   { id: 'pink_apple', name: 'Pink Lady Apple', category: 'fruit', maxStack: 30, hunger: 11, thirst: 3, color: '#f07fa0', apple: true, pony: { heal: 0.45, cooldowns: 0.5 }, rarity: 'uncommon' },
   { id: 'crab_apple', name: 'Crab Apple', category: 'fruit', maxStack: 30, hunger: 6, thirst: 2, color: '#b5482e', apple: true, pony: { heal: 0.15, regen: [1, 5] } },
   { id: 'crystal_apple', name: 'Crystal Apple', category: 'fruit', maxStack: 30, hunger: 15, thirst: 6, color: '#9fe0e6', apple: true, pony: { heal: 1, cooldowns: 1, speed: [60, 12] }, rarity: 'epic' },   // grows only on Orchard apple trees where the Orchard meets a Crystal Hollow

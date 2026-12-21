@@ -191,11 +191,12 @@ Object.assign(GameServer.prototype, {
       out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [] })) };
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
-      if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
+      if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, festival: !!P.festival, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
       if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));
       if (this._tradeSummary) Object.assign(out[t.id], this._tradeSummary(t));
       if (this._craftSummary) Object.assign(out[t.id], this._craftSummary(t));
       if (this._wagonSummary) Object.assign(out[t.id], this._wagonSummary(t));                                // the merchant's wagon, if it is here (merchantSystem.js)                                // workshops, their queue, the shelf (workshopSystem.js)                                // trade routes, haulers on the road, planning cottages (townTrade.js)                        // orders, meals, yesterday's report, work speed (townOrders.js)
+      if (this._harvestSummary) Object.assign(out[t.id], this._harvestSummary(t));                          // the Apple Silo and the Harvest Festival (appleHarvest.js)
       const sh = this._shiftSummary && this._shiftSummary(t.id); if (sh) out[t.id].shift = sh;                   // a shapeshifter attack warned of or under way (shapeshifterSystem.js)
       if (t.id === 'apple_kingdom' && this._batSummary) { const bats = this._batSummary(); if (bats) out[t.id].bats = bats; }       // the Fruit Bat Trough and a hungry night (fruitBatSystem.js)
     }
