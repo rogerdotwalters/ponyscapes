@@ -1,7 +1,7 @@
 'use strict';
 /* CLIENT - the show-style pony (pixelPony.js draws every view with it): the side view (mirrored for 'left'), the front ('down') and the back ('up'),
  * standing, trotting or flying (wings spread and beating).
- * A 64 x 64 sprite, designed in a 104 x 100 space and rasterised down: big round head and eye, short snout, slim legs, hair as ribbons with the colours
+ * A 64 x 64 sprite, designed in a 104 x 100 space and rasterised down: big round head and eye, short snout, sturdy legs, hair as ribbons with the colours
  * running along each lock as stripes. Everything is painted into a colour / part buffer, then outlined in a darker shade of each part's own colour
  * (a part touching empty space, or a part drawn before it). Hair styles: 'straight', 'swoop' (straight with big curls), 'curly', 'spiky'.
  *   MlpPony.render(spec) -> a 64 x 64 canvas. spec: { coat, mane: [hex], tail: [hex] (defaults to mane), wings, horn, sex: 'f'|'m', maneStyle, eye,
@@ -93,11 +93,11 @@ const MlpPony = (() => {
     const manes = spec.mane.map(tones), n = manes.length, tails = (spec.tail || spec.mane).map(tones), style = spec.maneStyle || 'curly', F = spec.frame || { a: 0, b: 0, lift: [0, 0, 0, 0], bob: 0 }, y0 = F.bob || 0, yb = y0 - 2, hy = y0 + 1;
     let hair = manes, hn = n;                                                                   // the colours the hair being drawn uses (the tail can have its own)
     const R = (p0, p1, p2, p3, w0, w1, part, o = {}) => { if (Array.isArray(o)) o = { bands: o }; ribbon(B, p0, p1, p2, p3, w0, w1, hair, o.bands || bandsOf(hn), part, o.bulge || 0, o.full || 0, !!o.soft); };
-    /** A simple cartoon leg: one smooth shape, slim under the body and flaring a little toward the ground, with a flat sole (no separate hoof). */
+    /** A simple cartoon leg: one smooth, sturdy shape (not a twig), flaring a little toward the ground, with a flat sole (no separate hoof). */
     const leg = (x, top, t, part, dx = 0, lift = 0, hind = false, thick = 0) => {
       const bot = GROUND - lift;
       const cxAt = py => { const k = Math.max(0, Math.min(1, (py - top) / (bot - top))); return x + dx * k - (hind ? 0.6 * Math.sin(Math.min(1, k * 1.5) * Math.PI) : 0); };
-      const half = k => 2.5 + thick + 0.9 * Math.max(0, (k - 0.5) / 0.5) ** 2 + (hind ? 1.6 * Math.max(0, 1 - k * 2.2) ** 2 : 1.0 * Math.max(0, 1 - k * 3) ** 2);
+      const half = k => 4.2 + thick + 1.4 * Math.max(0, (k - 0.5) / 0.5) ** 2 + (hind ? 1.6 * Math.max(0, 1 - k * 2.2) ** 2 : 1.0 * Math.max(0, 1 - k * 3) ** 2);
       fill(B, [x - 10 + dx, top, x + 10 + dx, bot], (px, py) => Math.abs(px - cxAt(py)) <= half((py - top) / (bot - top)),
         (px, py) => ((px + 0.5) / S < cxAt((py + 0.5 - OY) / S) - 1.6 ? t.l : t.b), t.o, part);
     };
@@ -225,7 +225,7 @@ const MlpPony = (() => {
         if (front) fill(B, ...poly([[X(36), 17 + hy], [X(35), 5 + hy], [X(41), 9 + hy], [X(43), 16 + hy]]), () => mix(shade(spec.coat, 0.82), '#d77a9a', 0.35), coat.o, hp); } };
       if (front) {
         if (spec.wings && beat !== null) wingsOut(wfar);
-        leg(42, 72 + yb, far, B.next(), 0, F.lift[1], false, 0.6); leg(62, 72 + yb, far, B.next(), 0, F.lift[0], false, 0.6);       // the hind legs, behind
+        leg(42, 72 + yb, far, B.next(), 0, F.lift[1], false, -0.7); leg(62, 72 + yb, far, B.next(), 0, F.lift[0], false, -0.7);       // the hind legs, behind
         if (spec.wings && beat === null) { fold(36); fold(68); }
         tailDown();                                                                                          // (peeks out under the body)
         // the mane behind the head, falling to the shoulders
@@ -235,7 +235,7 @@ const MlpPony = (() => {
           else { R([48, 10 + hy], [28, 6 + hy], [22, 36 + hy], [30, 56 + hy], 17, 5, mp, { bulge: 0.6 }); R([58, 10 + hy], [74, 8 + hy], [80, 32 + hy], [74, 50 + hy], 14, 4, mp, { bulge: 0.5 });
             if (style === 'swoop') R([30, 54 + hy], [26, 64 + hy], [38, 66 + hy], [38, 56 + hy], 8, 2, B.next()); } }
         const body = fill(B, ...union(ellipse(52, 64 + yb, 13.5, 10.5), ellipse(52, 55 + yb, 8.5, 7), ellipse(44.5, 70 + yb, 6.5, 6), ellipse(59.5, 70 + yb, 6.5, 6)), shaded(coat, 0.12, 0.86), coat.o);
-        leg(45, 73 + yb, coat, B.next(), 0, F.lift[2], false, 0.9); leg(59, 73 + yb, coat, B.next(), 0, F.lift[3], false, 0.9);     // the front legs
+        leg(45, 73 + yb, coat, B.next(), 0, F.lift[2], false, -0.3); leg(59, 73 + yb, coat, B.next(), 0, F.lift[3], false, -0.3);     // the front legs
         dress();
         if (spec.wings && beat !== null) wingsOut(wt);
         const hp = fill(B, ...union(ellipse(52, 31 + hy, 21, 18), ellipse(52, 44 + hy, 11.5, 7.5)), shaded(coat, 0.1, 0.9), coat.o);
@@ -261,7 +261,7 @@ const MlpPony = (() => {
             if (style === 'swoop') R([36, 22 + hy], [32, 30 + hy], [40, 33 + hy], [40, 26 + hy], 6, 1.5, B.next()); } }
         if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1)); fill(B, ...poly([[48, 17 + hy], [52, -1 + hy], [56, 17 + hy]]), (x, y) => (y % 3 === 0 ? g.d : g.b), g.o, B.next()); }
       } else {
-        leg(45, 72 + yb, far, B.next(), 0, F.lift[2], false, 0.6); leg(59, 72 + yb, far, B.next(), 0, F.lift[0], false, 0.6);       // the front legs, beyond
+        leg(45, 72 + yb, far, B.next(), 0, F.lift[2], false, -0.7); leg(59, 72 + yb, far, B.next(), 0, F.lift[0], false, -0.7);       // the front legs, beyond
         if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1)); fill(B, ...poly([[49.5, 10 + hy], [52, -1 + hy], [54.5, 10 + hy]]), () => g.b, g.o, B.next()); }
         const hp = fill(B, ...union(ellipse(52, 30 + hy, 19, 17), ellipse(52, 50 + yb, 9, 8)), shaded(far, 0.1, 0.9), far.o);
         ears(hp);
@@ -273,7 +273,7 @@ const MlpPony = (() => {
             if (style === 'swoop') R([50, 54 + hy], [44, 62 + hy], [56, 64 + hy], [56, 56 + hy], 8, 2, B.next()); } }
         if (spec.wings && beat !== null) wingsOut(wt); else if (spec.wings && !spec.dress) { fold(35); fold(69); }
         fill(B, ...union(ellipse(52, 66 + yb, 16.5, 11.5), ellipse(44, 71 + yb, 9.5, 9), ellipse(60, 71 + yb, 9.5, 9)), shaded(coat, 0.12, 0.86), coat.o);
-        leg(44, 74 + yb, coat, B.next(), 0, F.lift[3], true, 0.6); leg(60, 74 + yb, coat, B.next(), 0, F.lift[1], true, 0.6);   // the hind legs, nearest
+        leg(44, 74 + yb, coat, B.next(), 0, F.lift[3], true, -0.7); leg(60, 74 + yb, coat, B.next(), 0, F.lift[1], true, -0.7);   // the hind legs, nearest
         if (spec.dress) { dress(); if (spec.wings && beat === null) { fold(35); fold(69); } }
         tailDown();
       }
