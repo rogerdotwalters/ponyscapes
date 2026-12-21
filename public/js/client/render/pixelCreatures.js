@@ -109,7 +109,8 @@ const PixelCreatures = (() => {
 
   /**
    * Registers a creature: { id, W, H, ground (the row the feet stand on), anchor (the column over the footprint), shadow [rx, ry] in art pixels,
-   * tick (ms per time-frame, optional), ticks, palette(sprite, variant) -> colours, paint(P, C, F, ctx) }.
+   * tick (ms per time-frame, optional), ticks, palette(sprite, variant) -> colours, paint(P, C, F, ctx), and under(P, C, F) (optional: fine parts,
+   * thin legs and feelers, painted BEHIND the outlined picture with no outline of their own, so a one-pixel leg stays one pixel) }.
    */
   function register(k) { kinds[k.id] = k; }
   const has = kindId => !!kinds[kindId];
@@ -126,6 +127,7 @@ const PixelCreatures = (() => {
     if (!canvas) {
       canvas = document.createElement('canvas'); canvas.width = Math.ceil(k.W * m); canvas.height = Math.ceil(k.H * m);
       const c2 = canvas.getContext('2d', { willReadFrequently: true }); k.paint(painter(c2, m), C, F, c2); outline(c2, C.outline || OUTLINE, canvas.width, canvas.height);
+      if (k.under) { c2.globalCompositeOperation = 'destination-over'; k.under(painter(c2, m), C, F); c2.globalCompositeOperation = 'source-over'; }   // (fine parts behind it, with no outline)
       cache.set(key, canvas);
     }
     const [srx, sry] = k.shadow || [k.W * 0.3, 3], lifted = k.flying ? k.flying(F) : 0;
@@ -466,7 +468,7 @@ const PixelCreatures = (() => {
 
 (() => {
   const { tones, shade, light, mix, membrane } = PixelCreatures.util;
-  const lifted = (F, n) => (F.moving && F.i === n ? 1 : 0);
+  const lifted = (F, n) => (F.moving && F.i === n ? 1 : 0), darker = t => ({ b: shade(t.b, 0.72), d: shade(t.d, 0.7), l: shade(t.l || t.b, 0.78) });
 
   /* ---- BAT: flutters above the ground ---- */
   PixelCreatures.register({
@@ -573,128 +575,184 @@ const PixelCreatures = (() => {
     },
   });
 
-  /* ---- SPIDER (and the Broodmother) ---- */
+  /* ---- SPIDER (and the Broodmother): a hairy wolf-spider / tarantula. A big raised abdomen with a chevron pattern and spinnerets, a narrow
+   *  waist, a cephalothorax with a lighter carapace and a cluster of eyes, fangs (chelicerae) and pedipalps at the front, and eight jointed legs:
+   *  each rises from the body to a knee high above it, then comes down to the ground, banded at the joints. It walks with the alternating
+   *  tetrapod gait (four legs step while the other four hold), and rears its front legs when it hunts. The far legs are fine lines behind it. ---- */
+  const SPIDER_KNEE = [[11, 5], [19, 2], [33, 2], [41, 5]], SPIDER_FOOT = [[1, 30], [11, 30], [42, 30], [51, 30]];
+  function spiderLeg(P, C, F, i, near) {
+    const group = (i + (near ? 0 : 1)) % 2, up = F.moving && F.i === (group ? 1 : 3) ? 2 : 0, sw = (F.moving ? F.swing : 0) * (group ? 2 : -2);
+    const dx = near ? 0 : 3, dy = near ? 0 : -1, hunt = F.hunting && i === 3;
+    const base = [25 + i * 1.6 + dx, 17 + dy], knee = hunt ? [37 + dx, 1] : [SPIDER_KNEE[i][0] + dx + sw * 0.3, SPIDER_KNEE[i][1] + dy - up], foot = hunt ? [45 + dx, 6] : [SPIDER_FOOT[i][0] + dx + sw, SPIDER_FOOT[i][1] - up - (near ? 0 : 1)];
+    const mid = [knee[0] + (foot[0] - knee[0]) * 0.55 + (i < 2 ? -1 : 1), knee[1] + (foot[1] - knee[1]) * 0.55];
+    if (near) {
+      P.limb([base, knee, mid, foot], [2, 1.6, 1.2, 0.8], C.leg, null);
+      for (const j of [knee, mid]) P.px(j[0], j[1], C.band);                                             // (pale bands at the joints)
+    } else {
+      const c = shade(C.leg.b, 0.8);
+      P.line(base[0], base[1], knee[0], knee[1], c); P.line(knee[0], knee[1], mid[0], mid[1], c); P.line(mid[0], mid[1], foot[0], foot[1], c);
+      P.px(knee[0], knee[1], shade(C.band, 0.7));
+    }
+  }
   PixelCreatures.register({
-    id: 'spider', W: 50, H: 30, ground: 28, anchor: 23, shadow: [19, 5],
-    palette: s => ({ body: tones(s.color || '#2b2233'), leg: '#1d1624', mark: mix(s.color || '#2b2233', '#b090e0', 0.45) }),
+    id: 'spider', W: 54, H: 32, ground: 30, anchor: 24, shadow: [19, 5],
+    palette: s => { const c = s.color || '#4a3a30'; return { body: tones(c), leg: tones(shade(c, 0.85)), band: light(c, 0.3), mark: mix(c, '#e8d8b8', 0.45), carapace: tones(light(c, 0.12)), outline: shade(c, 0.4) }; },
     paint(P, C, F) {
-      const legs = (near) => {
-        for (let i = 0; i < 4; i++) {
-          if ((i % 2 === 0) !== near) continue;
-          const w = F.moving ? ((i + F.i) % 2 ? 2 : -2) : (!F.moving && F.i === 1 && i === 0 ? -1 : 0), col = near ? C.leg : shade(C.leg, 1.6);
-          P.line(25, 14, 31 + i * 4, 4 + i + w, col, 2); P.line(31 + i * 4, 4 + i + w, 34 + i * 4 + w, 28, col, near ? 2 : 1);      // forward legs
-          P.line(21, 14, 15 - i * 4, 5 + i - w, col, 2); P.line(15 - i * 4, 5 + i - w, 11 - i * 4 - w, 28, col, near ? 2 : 1);      // backward legs
-        }
-      };
-      legs(false);
-      P.shape([[16, 14, 9, 7]], C.body, { texture: false });
-      for (const [x, y] of [[14, 11], [15, 12], [16, 13], [15, 14], [14, 15], [17, 12], [17, 14]]) P.px(x, y, C.mark);   // a marking on the abdomen
-      P.shape([[28, 15, 5, 4]], tones(shade(C.body.b, 1.2)), { texture: false });
-      legs(true);
-      const eye = F.hunting ? '#ff3030' : '#c24a4a';
-      for (const [x, y] of [[30, 13], [31, 13], [32, 14], [30, 14]]) P.px(x, y, eye);
-      P.px(32, 18, '#e8e0d0'); P.px(31, 19, '#e8e0d0'); if (F.hunting) { P.px(33, 19, '#e8e0d0'); P.px(32, 20, '#e8e0d0'); }   // fangs
+      const rear = F.hunting ? 1 : 0;
+      P.shape([[13, 17, 8.5, 6.5], [8, 18, 4, 4]], C.body, { grain: 5 });                                       // the abdomen
+      for (let k = 0; k < 4; k++) { const x = 18 - k * 3; P.px(x, 13, C.mark); P.px(x - 1, 14, C.mark); P.px(x + 1, 14, C.mark); }   // a chevron pattern down its back
+      P.px(4, 20, C.body.d); P.px(3, 21, C.body.d);                                                                // the spinnerets
+      P.shape([[22, 18, 2, 2]], C.body, { texture: false });                                                       // the waist
+      P.shape([[28, 17 - rear, 5.6, 4]], C.carapace, { grain: 6 });                                                // the cephalothorax
+      P.line(25, 15 - rear, 31, 14 - rear, C.carapace.l);                                                          // (a pale stripe on the carapace)
+      const eye = F.hunting ? '#ff3030' : '#1a1010', glint = F.hunting ? '#ffb0a0' : '#e8e0d8';
+      P.rect(31, 14 - rear, 2, 2, eye); P.px(31, 14 - rear, glint); P.px(33, 16 - rear, eye); P.px(30, 13 - rear, eye); P.px(32, 13 - rear, eye);   // the eye cluster
+      P.limb([[32, 19 - rear], [36, 21 - rear], [37, 25 - rear]], [1.6, 1.3, 1], C.leg, null);                    // a pedipalp
+      P.shape([[34, 19 - rear, 1.6, 2.2]], tones(shade(C.body.b, 0.7)), { texture: false });                      // the chelicerae...
+      P.px(34, 22 - rear, '#e8e0d0'); P.px(35, 22 - rear, '#e8e0d0'); if (F.hunting) { P.px(35, 23 - rear, '#e8e0d0'); P.px(33, 23 - rear, '#e8e0d0'); }   // ...and the fangs
+      for (let i = 0; i < 4; i++) spiderLeg(P, C, F, i, true);
     },
+    under(P, C, F) { for (let i = 0; i < 4; i++) spiderLeg(P, C, F, i, false); },
   });
 
-  /* ---- CENTIPEDE (and the Queen): a wriggling row of plates ---- */
+  /* ---- CENTIPEDE (and the Queen): a long, flat body of armoured plates (each lit along its front ridge, dark at its back edge), a pair of
+   *  thin pale legs on every plate stepping in a wave down the body, long trailing hind legs, a flat head with long jointed antennae and the
+   *  curved venom claws (forcipules) under it. The legs and antennae are fine lines behind the body. ---- */
+  const CENTI_N = 14;
+  const centiSeg = (F, i) => [10 + i * 3.9, 16 - Math.sin(F.t * Math.PI / 4 + i * 0.55) * 1.2 * (F.moving || F.hunting ? 1 : 0.25) - (i === CENTI_N - 1 && F.hunting ? 2 : 0)];
+  const centiStep = (F, i) => Math.sin(F.t * Math.PI / 4 * (F.moving ? 2 : 0.5) - i * 0.9);
   PixelCreatures.register({
-    id: 'centipede', W: 70, H: 26, ground: 24, anchor: 32, shadow: [28, 4], tick: F => (F.moving ? 90 : 240), ticks: 8,
-    palette: s => ({ body: tones(s.color || '#8a3a2a') }),
+    id: 'centipede', W: 72, H: 26, ground: 24, anchor: 33, shadow: [28, 4], tick: F => (F.moving ? 90 : 240), ticks: 8,
+    palette: s => { const c = s.color || '#8a3a2a'; return { body: tones(c), plate: tones(shade(c, 0.86)), leg: mix(c, '#f0c060', 0.6), claw: '#2a1410', outline: shade(c, 0.3) }; },
     paint(P, C, F) {
-      const N = 11, seg = i => [6 + i * 5, 15 - Math.round(Math.sin(F.t * Math.PI / 4 + i * 0.6) * 2) - (i === N - 1 ? 2 : 0)];
-      for (let i = 0; i < N; i++) { const [x, y] = seg(i), w = ((i + F.t) % 2 ? 1 : -1); P.line(x, y + 2, x + w, 24, '#3a2420'); P.line(x, y - 2, x - w, y - 7, '#3a2420'); }
-      for (let i = 0; i < N; i++) { const [x, y] = seg(i), last = i === N - 1; P.shape([[x, y, last ? 4.4 : 3.4, last ? 4 : 3.4]], i % 2 ? tones(shade(C.body.b, 0.82)) : C.body, { texture: false }); }
-      const [hx, hy] = seg(N - 1), eye = F.hunting ? '#ff3030' : '#ffd24a';
-      P.px(hx + 2, hy - 1, eye); P.px(hx + 2, hy + 1, eye);
-      P.line(hx + 4, hy - 1, hx + 8, hy - 2, '#2a1a16'); P.line(hx + 8, hy - 2, hx + 9, hy + 1, '#2a1a16');                           // mandibles
-      P.line(hx + 4, hy + 2, hx + 8, hy + 3, '#2a1a16'); P.line(hx + 8, hy + 3, hx + 9, hy + 1, '#2a1a16');
-      P.line(hx + 2, hy - 4, hx + 8, hy - 9, '#3a2420'); P.line(hx + 3, hy - 3, hx + 10, hy - 6, '#3a2420');                          // antennae
+      for (let i = 0; i < CENTI_N; i++) {                                                                         // the plates, back to front
+        const [x, y] = centiSeg(F, i), r = i === 0 ? 2.2 : 2.7, h = i < 2 ? 2 : 2.5, t = i % 2 ? C.plate : C.body;
+        P.shape([[x, y, r, h]], t, { texture: false });
+        P.line(x - r + 1, y - h + 0.5, x - r + 1, y + h - 1, t.d);                                                 // (the dark back edge of each plate)
+        P.px(x + 0.5, y - h + 0.5, t.l);
+      }
+      const [hx, hy] = centiSeg(F, CENTI_N - 1);
+      P.shape([[hx + 3, hy, 3.2, 2.4]], C.body, { texture: false });                                             // the flat head
+      P.px(hx + 4, hy - 1, F.hunting ? '#ff3030' : '#1a0c08');
+      P.limb([[hx + 4, hy + 2], [hx + 7, hy + 3 + (F.hunting ? 1 : 0)], [hx + 8, hy + 1]], [1.6, 1.2, 0.8], tones(C.claw), null);   // the venom claws
+    },
+    under(P, C, F) {
+      const G = 24;
+      for (const near of [true, false]) for (let i = 0; i < CENTI_N - 1; i++) {                                  // a pair of legs on every plate, stepping in a wave
+        const [x, y] = centiSeg(F, i), s = centiStep(F, i + (near ? 0 : 0.5)), c = near ? C.leg : shade(C.leg, 0.7), up = F.moving && s > 0.6 ? 1 : 0, o = near ? 0 : 1.5;
+        const knee = [x + 2 + o + s * 0.6, y + 4 - (near ? 0 : 1)];
+        P.line(x + o, y + 1, knee[0], knee[1], c); P.line(knee[0], knee[1], x - 0.5 + o + s * 1.8, G - up - (near ? 0 : 1), c);
+      }
+      const [rx, ry] = centiSeg(F, 0);                                                                             // the long trailing hind legs
+      P.line(rx - 2, ry, rx - 6, ry + 1, C.leg); P.line(rx - 6, ry + 1, rx - 10, ry + 4 + centiStep(F, 0), C.leg);
+      P.line(rx - 2, ry + 1, rx - 5, ry + 3, shade(C.leg, 0.7)); P.line(rx - 5, ry + 3, rx - 9, ry + 6, shade(C.leg, 0.7));
+      const [hx, hy] = centiSeg(F, CENTI_N - 1), wave = Math.round(Math.sin(F.t * Math.PI / 2) * 0.8);          // the antennae, feeling the air
+      P.line(hx + 5, hy - 2, hx + 9, hy - 6 + wave, C.leg); P.line(hx + 9, hy - 6 + wave, hx + 14, hy - 7 - wave, C.leg);
+      P.line(hx + 4, hy - 2, hx + 7, hy - 7 - wave, shade(C.leg, 0.7)); P.line(hx + 7, hy - 7 - wave, hx + 11, hy - 10 + wave, shade(C.leg, 0.7));
     },
   });
 
   /* ---- DRAGON (whelp, young, dragon, elder, the bosses): one drawing, the data's colour and scale ----
-   * A deep, scaled body with pale belly plates; an S-curved neck; a horned head with a brow ridge, a slit-pupilled eye and a jaw that opens
-   * on its teeth; spikes from the neck to the tail; a curling tail with a spade; crouched legs with pale claws; great bat wings on arm and
-   * finger bones. The wings beat when it moves or hunts and stir now and then at rest; smoke curls from its nose, fire when it hunts. */
+   * Drawn from its anatomy: a deep chest and a heavy haunch over four jointed, muscled legs (the hind legs bend forward at the knee and back
+   * at the hock, every foot ends in pale claws); a long S-curved neck with pale throat plates; a long head with a heavy brow over a
+   * slit-pupilled eye, a tapering snout, a lower jaw that opens on its teeth, swept-back horns and a frill of spikes at the cheek; a row of
+   * spined plates from the head to the tail; a curling tail with a spade; and great wings on an arm and three finger bones, the membrane
+   * darkest by the bones and paler toward its scalloped edge. The wings beat when it moves or hunts and stir now and then at rest; smoke
+   * curls from its nose, fire when it hunts. */
   const bez = (p0, p1, p2, p3, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]; });
   const DG = 62;                                                                                     // the ground row
   // the wing for each beat: elbow, wrist, and three finger tips, relative to the shoulder
   const DRAGON_WING = [
-    { E: [3, -11], W: [-3, -22], T: [[5, -34], [-11, -31], [-23, -21]] },
-    { E: [4, -8], W: [-1, -16], T: [[8, -27], [-8, -28], [-23, -16]] },
-    { E: [5, -4], W: [1, -8], T: [[13, -14], [-4, -18], [-22, -8]] },
-    { E: [5, 0], W: [3, 3], T: [[14, 9], [0, 11], [-17, 6]] },
+    { E: [4, -11], W: [-3, -21], T: [[7, -31], [-11, -29], [-26, -19]] },
+    { E: [5, -9], W: [-1, -17], T: [[10, -27], [-8, -27], [-25, -15]] },
+    { E: [6, -5], W: [1, -10], T: [[15, -16], [-4, -20], [-24, -9]] },
+    { E: [6, -1], W: [2, 1], T: [[15, 6], [0, 9], [-18, 5]] },
   ];
   function dragonWing(P, C, root, f, far) {
-    const S = DRAGON_WING[f], at = d => [root[0] + d[0], root[1] + d[1]], E = at(S.E), Wr = at(S.W), T = S.T.map(at), back = [root[0] - 13, root[1] + 3];
-    const mem = far ? C.memFar : C.mem, bone = far ? shade(C.bone, 0.8) : C.bone, mid = (a, b) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return [m[0] + (Wr[0] - m[0]) * 0.22, m[1] + (Wr[1] - m[1]) * 0.22]; };
-    P.poly([root, E, Wr, T[0], mid(T[0], T[1]), T[1], mid(T[1], T[2]), T[2], mid(T[2], back), back], mem.b);   // the membrane, scalloped between the fingers
-    P.poly([Wr, T[1], mid(T[1], T[2]), T[2], back, root], mem.d);                                     // the far half a shade darker
-    for (const t of T) P.line(Wr[0], Wr[1], t[0], t[1], bone);                                         // finger bones
-    P.line(root[0], root[1], E[0], E[1], far ? C.body.d : C.body.b, 3); P.line(E[0], E[1], Wr[0], Wr[1], far ? C.body.d : C.body.b, 2);   // the arm
-    P.px(Wr[0] + 1, Wr[1] - 1, C.claw); P.px(Wr[0] + 2, Wr[1] - 2, C.claw);                          // the wing's thumb claw
+    const S = DRAGON_WING[f], at = d => [root[0] + d[0], root[1] + d[1]], E = at(S.E), Wr = at(S.W), T = S.T.map(at), back = [root[0] - 14, root[1] + 4];
+    const mem = far ? C.memFar : C.mem, bone = far ? shade(C.bone, 0.8) : C.bone, arm = far ? C.far : C.body;
+    const sag = (a, b) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return [m[0] + (Wr[0] - m[0]) * 0.24, m[1] + (Wr[1] - m[1]) * 0.24]; };   // (the edge sags in between the fingers)
+    const toward = (p, k) => [Wr[0] + (p[0] - Wr[0]) * k, Wr[1] + (p[1] - Wr[1]) * k];
+    const panels = [[T[0], sag(T[0], T[1]), T[1]], [T[1], sag(T[1], T[2]), T[2]], [T[2], sag(T[2], back), back, root, E]];
+    panels.forEach((pts, k) => {
+      P.poly([Wr, ...pts], mem.b);                                                                       // each panel of membrane...
+      P.poly([Wr, ...pts.map(p => toward(p, 0.6))], mem.d);                                             // ...darker toward the wrist,
+      for (let q = 0; q < pts.length - 1 && q < 2; q++) P.line(pts[q][0], pts[q][1], pts[q + 1][0], pts[q + 1][1], mem.l);   // ...the light through its thin edge
+    });
+    for (const t of T) P.limb([Wr, t], [2, 1], { b: bone, d: shade(bone, 0.8) }, null);                // the finger bones
+    P.limb([root, E, Wr], [5, 3.4, 2.4], arm, null);                                                    // the arm
+    P.px(Wr[0] + 1, Wr[1] - 1, C.claw); P.px(Wr[0] + 2, Wr[1] - 2, C.claw);                          // the thumb claw
   }
   /** A tapering tube along points (neck, tail): lit along its top, a pale underside. */
-  function tube(P, pts, w0, w1, C, belly) {
-    P.shape(pts.map(([x, y], i) => { const r = (w0 + (w1 - w0) * i / (pts.length - 1)) / 2; return [x, y, r, r]; }), C.body, { texture: false, belly: belly ? C.belly.b : undefined });
+  function tube(P, pts, w0, w1, C, belly, col = C.body) {
+    P.shape(pts.map(([x, y], i) => { const r = (w0 + (w1 - w0) * i / (pts.length - 1)) / 2; return [x, y, r, r]; }), col, { grain: 997, belly: belly ? C.belly.b : undefined });
   }
-  function spikes(P, C, pts, every, h) {
-    pts.forEach(([x, y], i) => { if (i % every || i === 0) return; const k = Math.max(1, Math.round(h * (1 - i / pts.length * 0.5))); for (let j = 0; j < k; j++) P.px(x - j * 0.4, y - j, j === k - 1 ? C.spikeTip : C.spike); P.px(x + 1, y, C.spike); });
+  /** Spined plates along a curve: little triangles leaning back, their tips pale. */
+  function spines(P, C, pts, every, h0, h1) {
+    pts.forEach(([x, y], i) => {
+      if (i % every) return;
+      const h = h0 + (h1 - h0) * i / (pts.length - 1);
+      P.poly([[x - h * 0.5, y + 0.5], [x - h * 0.7, y - h], [x + h * 0.5, y + 0.5]], C.spike);
+      P.px(x - h * 0.7, y - h + 0.5, C.spikeTip);
+    });
   }
-  function claws(P, C, x, y) { P.px(x + 1, y, C.claw); P.px(x + 3, y, C.claw); P.px(x + 4, y - 1, C.claw); }
-  /** A leg: thigh (or shoulder) -> knee -> hock -> foot with claws, moved by the stride. */
+  /** A leg with its joints: hind (hip, a forward knee, a high hock, the foot) or front (shoulder, elbow, wrist, the foot); claws at the toes. */
   function dragonLeg(P, C, hip, hind, sw, lift, far) {
-    const col = far ? C.far : C.body, s = sw * 3, knee = hind ? [hip[0] + 3 + s * 0.3, hip[1] + 6] : [hip[0] + 1 + s * 0.3, hip[1] + 6], hock = hind ? [hip[0] - 2 + s * 0.6, DG - 4 - lift] : [hip[0] + 1 + s * 0.7, DG - 2 - lift], foot = [hock[0] + (hind ? 2 : 1) + s * 0.3, DG - lift];
-    P.line(hip[0], hip[1], knee[0], knee[1], col.b, hind ? 6 : 5); P.line(knee[0], knee[1], hock[0], hock[1], col.b, 4); P.line(hock[0], hock[1], foot[0], foot[1], col.d, 3);
-    P.rect(foot[0] - 1, foot[1], 5, 1, col.d); claws(P, C, foot[0] - 1, foot[1]);
+    const t = far ? C.far : C.body, s = sw * 2.5, y = DG - lift * 2;
+    const j = hind ? [hip, [hip[0] + 6 + s * 0.4, DG - 11 - lift], [hip[0] - 1 + s * 0.8, DG - 5 - lift], [hip[0] + 2 + s, y]] : [hip, [hip[0] - 3 + s * 0.3, DG - 10 - lift], [hip[0] + 1 + s * 0.8, DG - 3 - lift], [hip[0] + 2 + s, y]];
+    P.limb(j, hind ? [10, 7, 4, 3.6] : [8, 5.4, 4, 3.6], t, { c: t.d, w: 5, h: 1, toe: 1 });
+    const [fx, fy] = j[3]; for (const dx of [0, 2, 4]) P.px(fx - 1 + dx, fy, C.claw);                 // the claws
   }
   PixelCreatures.register({
     id: 'dragon', W: 84, H: 66, ground: DG, anchor: 36, shadow: [24, 5], tick: F => (F.hunting ? 120 : F.moving ? 170 : 330), ticks: 4,
     palette: s => {
       const col = s.color || '#4f9a5a';
-      return { body: tones(col), far: tones(shade(col, 0.72)), belly: tones(mix(col, '#f3e2b0', 0.55)), mem: tones(mix(light(col, 0.12), '#d9a070', 0.18)), memFar: tones(shade(mix(col, '#d9a070', 0.15), 0.62)),
-        bone: shade(col, 0.5), spike: shade(col, 0.55), spikeTip: mix(col, '#f0e0c0', 0.6), horn: tones('#e8dcc0'), claw: '#f0e6d0', eye: '#ffd24a' };
+      return { body: tones(col), far: tones(shade(col, 0.72)), belly: tones(mix(col, '#f3e2b0', 0.55)), mem: tones(mix(shade(col, 0.78), '#e0a070', 0.12)), memFar: tones(shade(mix(col, '#e0a070', 0.1), 0.55)),
+        bone: shade(col, 0.55), spike: shade(col, 0.6), spikeTip: mix(col, '#f0e0c0', 0.6), horn: tones('#e8dcc0'), claw: '#f0e6d0', eye: '#ffd24a', outline: shade(col, 0.3) };
     },
     paint(P, C, F) {
-      const sw = F.swing, wf = F.hunting || F.moving ? F.t : [1, 1, 1, 2][F.t], b = F.bob, root = [38, DG - 28];
-      P.at(0, b, () => dragonWing(P, C, [root[0] - 4, root[1] - 2], wf, true));                       // far wing
-      dragonLeg(P, C, [25, DG - 17], true, -sw, F.moving && F.i === 3 ? 2 : 0, true);                  // far legs
-      dragonLeg(P, C, [45, DG - 16], false, sw, F.moving && F.i === 1 ? 2 : 0, true);
-      const tail = bez([20, DG - 20], [7, DG - 17], [10, DG - 3], [1 + (F.moving ? 0 : [0, 1, 0, -1][F.i]), DG - 9], 22);
-      const neck = bez([49, DG - 23], [58, DG - 27], [53, DG - 39], [61, DG - 44], 14);
+      const sw = F.swing, wf = F.hunting || F.moving ? F.t : [1, 1, 1, 2][F.t], b = F.bob, root = [40, DG - 29];
+      P.at(0, b, () => dragonWing(P, C, [root[0] - 4, root[1] - 2], wf, true));                       // the far wing
+      dragonLeg(P, C, [24, DG - 19], true, -sw, F.moving && F.i === 3 ? 1 : 0, true);                  // the far legs
+      dragonLeg(P, C, [47, DG - 18], false, sw, F.moving && F.i === 1 ? 1 : 0, true);
+      const tail = bez([19, DG - 22], [6, DG - 19], [9, DG - 4], [0 + (F.moving ? 0 : [0, 1, 0, -1][F.i]), DG - 9], 24);
+      const neck = bez([50, DG - 24], [60, DG - 27], [52, DG - 40], [62, DG - 45], 16);
       P.at(0, b, () => {
-        tube(P, tail, 9, 2, C, true);                                                                     // the tail
-        const [tx, ty] = tail[tail.length - 1]; P.poly([[tx, ty - 3], [tx - 3, ty], [tx, ty + 3], [tx + 2, ty]], C.spike);   // its spade
-        P.shape([[35, DG - 21, 14, 8.5], [24, DG - 20, 8, 7.5], [46, DG - 22, 7, 8.5]], C.body, { texture: false, belly: C.belly.b });
-        for (let y = DG - 26, r = 0; y < DG - 16; y += 3, r++) for (let x = 19 + (r % 2) * 3; x < 52; x += 6) { P.px(x, y, C.body.d); P.px(x + 1, y + 1, C.body.d); P.px(x + 2, y, C.body.d); P.px(x + 1, y - 1, C.body.l); }   // overlapping scales
-        for (let x = 22; x < 50; x++) { P.px(x, DG - 14, C.belly.b); P.px(x, DG - 13, x % 3 ? C.belly.b : C.belly.d); P.px(x, DG - 12, C.belly.d); }   // belly plates
-        tube(P, neck, 9, 6, C, true);
-        neck.forEach(([x, y], i) => { if (i > 1 && i % 2 === 0) { P.px(x + 3, y + 1, C.belly.b); P.px(x + 3, y + 2, C.belly.d); } });   // throat plates
-        spikes(P, C, [...tail].reverse().slice(0, 18), 3, 2);
-        spikes(P, C, bez([22, DG - 28], [30, DG - 31], [42, DG - 31], [48, DG - 29], 10), 2, 3);
-        spikes(P, C, neck.map(([x, y]) => [x - 3, y - 3]), 2, 3);
+        spines(P, C, tail.slice(0, 18).map(([x, y], i) => [x, y - (9 - i * 0.3) / 2]), 3, 3.5, 1.5);  // the tail's spines
+        tube(P, tail, 10, 2, C, true);                                                                  // the tail
+        const [tx, ty] = tail[tail.length - 1]; P.poly([[tx + 1, ty - 3.5], [tx - 3.5, ty], [tx + 1, ty + 3.5], [tx + 2.5, ty]], C.spike);   // its spade
+        spines(P, C, bez([20, DG - 29], [30, DG - 32], [42, DG - 32], [49, DG - 30], 10), 2, 3, 4.5);   // the back's spines
+        P.shape([[25, DG - 21, 9, 8.5], [35, DG - 22, 9, 6.6], [46, DG - 22, 7.5, 8.6]], C.body, { grain: 997, belly: C.belly.b });   // haunch, barrel, deep chest
+        for (let r = 0; r < 3; r++) for (let x = 20 + (r % 2) * 2; x < 52; x += 4) {                      // rows of scales along the flank
+          const y = DG - 25 + r * 3; P.px(x, y, C.body.d); P.px(x + 1, y + 1, C.body.d); P.px(x + 2, y, C.body.d);
+        }
+        for (let x = 24; x < 50; x += 3) P.px(x, DG - 14, C.belly.d);                                   // (the joins of the belly plates)
+        spines(P, C, neck.map(([x, y]) => [x - 2.5, y - 3]), 2, 4, 2.5);                                 // the neck's spines
+        tube(P, neck, 10, 6, C, true);                                                                  // the neck
+        neck.forEach(([x, y], i) => { if (i > 1 && i % 2 === 0) { P.px(x + 3, y + 1, C.belly.b); P.px(x + 3.5, y + 2, C.belly.d); } });   // throat plates
       });
-      P.at(0, b, () => P.shape([[26, DG - 16, 6.5, 6]], C.body, { texture: false }));                // the haunch over the near hind leg
-      dragonLeg(P, C, [27, DG - 14], true, sw, F.moving && F.i === 1 ? 2 : 0, false);                   // near legs
-      dragonLeg(P, C, [47, DG - 14], false, -sw, F.moving && F.i === 3 ? 2 : 0, false);
+      P.at(0, b, () => P.shape([[26, DG - 17, 7.5, 6.5]], C.body, { grain: 997 }));                       // the haunch over the near hind leg
+      dragonLeg(P, C, [26, DG - 17], true, sw, F.moving && F.i === 1 ? 1 : 0, false);                   // the near legs
+      dragonLeg(P, C, [48, DG - 16], false, -sw, F.moving && F.i === 3 ? 1 : 0, false);
       P.at(0, b, () => {
-        const open = F.hunting ? 2 : 0, hx = 63, hy = DG - 46;
-        P.shape([[hx + 5, hy + 4 + open, 5, 1.6]], C.belly, { texture: false });                       // the lower jaw
-        if (open) { P.row(hy + 4, hx + 3, hx + 10, '#5a1010'); P.row(hy + 5, hx + 4, hx + 9, '#ff7a20'); for (let x = hx + 4; x <= hx + 10; x += 2) { P.px(x, hy + 3, '#ffffff'); P.px(x + 1, hy + 6, '#ffffff'); } }   // jaws open on the fire
-        P.shape([[hx, hy, 5.5, 4.5], [hx + 6, hy + 1.5, 5, 2.6]], C.body, { texture: false });         // skull and snout
-        P.row(hy - 3, hx - 2, hx + 3, C.body.d); P.row(hy - 4, hx - 1, hx + 2, C.body.d);                // brow ridge
-        P.px(hx + 1, hy - 1, C.eye); P.px(hx + 2, hy - 1, F.hunting ? '#ff3a1a' : C.eye); P.px(hx + 2, hy - 2, '#1a1010');   // slit-pupilled eye
-        P.px(hx + 10, hy, '#1a1010'); P.row(hy + 3, hx + 3, hx + 9, C.body.d);                           // nostril, mouth line
+        const open = F.hunting ? 3 : 0, hx = 63, hy = DG - 46;
+        P.limb([[hx - 1, hy - 3], [hx - 6, hy - 5], [hx - 11, hy - 5], [hx - 14, hy - 3]], [3, 2.2, 1.4, 0.8], C.horn, null);   // the horn, swept back
+        P.poly([[hx + 1, hy + 2], [hx + 11, hy + 3 + open], [hx + 10.5, hy + 4.5 + open], [hx + 1, hy + 5]], C.belly.b);   // the lower jaw
+        if (open) { P.poly([[hx + 3, hy + 3], [hx + 11, hy + 2.5], [hx + 10.5, hy + 3.5 + open], [hx + 3, hy + 4]], '#5a1010'); for (let x = hx + 4; x <= hx + 10; x += 2) { P.px(x, hy + 3, '#ffffff'); P.px(x + 1, hy + 3 + open, '#ffffff'); } }   // the jaws open on the fire
+        P.shape([[hx, hy, 4.8, 4]], C.body, { texture: false });                                          // the skull
+        P.poly([[hx + 1, hy - 3.5], [hx + 10, hy - 1.5], [hx + 12, hy + 0.5], [hx + 11.5, hy + 2.5], [hx + 2, hy + 3]], C.body.b);   // the long snout
+        P.line(hx + 1, hy - 3.5, hx + 10, hy - 1.5, C.body.l);                                           // (lit along the top)
+        P.row(hy + 2, hx + 2, hx + 11, C.body.d);                                                         // the line of the mouth
         if (!open) for (const x of [hx + 5, hx + 8]) P.px(x, hy + 3, '#ffffff');                       // fangs peeking out
-        P.line(hx - 2, hy - 4, hx - 7, hy - 8, C.horn.b, 2); P.line(hx - 7, hy - 8, hx - 10, hy - 7, C.horn.d);   // horns sweeping back
-        P.line(hx, hy - 4, hx - 4, hy - 9, C.horn.l); P.px(hx - 5, hy - 10, C.horn.l);
-        P.line(hx - 4, hy + 3, hx - 7, hy + 5, C.spike);                                                // a spike at the jaw
-        dragonWing(P, C, root, wf, false);                                                               // near wing
+        P.limb([[hx - 2, hy - 3.5], [hx + 2, hy - 4], [hx + 5, hy - 3]], [2.2, 2, 1.2], { b: C.body.d, d: shade(C.body.d, 0.8) }, null);   // the heavy brow
+        P.px(hx + 2, hy - 2, C.eye); P.px(hx + 3, hy - 2, F.hunting ? '#ff3a1a' : C.eye); P.px(hx + 3, hy - 1, '#1a1010');   // the slit-pupilled eye
+        P.px(hx + 10, hy - 1, '#1a1010');                                                                 // the nostril
+        for (const [x, y] of [[hx - 4, hy + 3], [hx - 3, hy + 5]]) P.poly([[x + 2, y - 1], [x - 2, y], [x + 2, y + 1]], C.spike);   // the cheek frill
+        dragonWing(P, C, root, wf, false);                                                               // the near wing
       });
     },
     live(ctx, C, F, anim, dot) {
-      const f = Math.floor(anim.now / 70), mouth = [74, DG - 41 + F.bob];
+      const f = Math.floor(anim.now / 70), mouth = [75, DG - 43 + F.bob];
       if (F.hunting && (anim.now % 1100) < 520) {                                                      // a long gout of fire
         for (let k = 0; k < 22; k++) { const half = Math.floor(k / 4.5) + (k > 4 && (k + f) % 3 === 0 ? 1 : 0); for (let j = -half; j <= half; j++) {
           if (Math.abs(j) === half && half > 0 && (k * 5 + j + f) % 3 === 0) continue;               // ragged edges, a solid core
