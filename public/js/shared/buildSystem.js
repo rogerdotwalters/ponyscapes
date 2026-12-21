@@ -25,11 +25,11 @@ const StructureDefs = Object.freeze({
   barn_part:      defineStructure('station', { name: 'Barn', refundItemId: 'barn', partOf: 'barn' }),                              // (the other tiles of its footprint: the anchor is the north-west corner)                                              // a big barn: shelters ponies like a stable, with a larger reach and a better apple discount
   stable:         defineStructure('station', { name: 'Pony Shelter', refundItemId: 'stable', size: [3, 2], door: 1 }),                  // a timber stable with stalls, the size of a small home: a wild pony you lead here will take apples and settle
   stable_part:    defineStructure('station', { name: 'Pony Shelter', refundItemId: 'stable', partOf: 'stable' }),
-  pony_cottage:      defineStructure('station', { name: 'Pony Cottage', refundItemId: 'pony_cottage', size: [3, 3], door: 1, beds: 2 }),          // a home for two town ponies (townSystem.js)
+  pony_cottage:      defineStructure('station', { name: 'Pony Cottage', refundItemId: 'pony_cottage', size: [3, 3], door: 1, beds: 2, kitchen: 1 }),          // a home for two town ponies (townSystem.js)
   pony_cottage_part: defineStructure('station', { name: 'Pony Cottage', refundItemId: 'pony_cottage', partOf: 'pony_cottage' }),
   farmhouse:         defineStructure('station', { name: 'Apple Farmhouse', refundItemId: 'family_house', size: [4, 3], door: 1 }),                // the Apple family's home in the Apple Kingdom (only the town places one: layers/appleKingdom.js)
   farmhouse_part:    defineStructure('station', { name: 'Apple Farmhouse', refundItemId: 'family_house', partOf: 'farmhouse' }),
-  family_house:      defineStructure('station', { name: 'Family House', refundItemId: 'family_house', size: [4, 3], door: 1, beds: 4, tier: 1 }),  // four beds: a town must be a Hamlet first
+  family_house:      defineStructure('station', { name: 'Family House', refundItemId: 'family_house', size: [4, 3], door: 1, beds: 4, kitchen: 2, tier: 1 }),  // four beds: a town must be a Hamlet first
   family_house_part: defineStructure('station', { name: 'Family House', refundItemId: 'family_house', partOf: 'family_house' }),
   sawmill:           defineStructure('station', { name: 'Sawmill', refundItemId: 'sawmill', size: [4, 3], door: 1, workshop: true }),                // town workshops: an Artisan works through the queue (workshopSystem.js)
   sawmill_part:      defineStructure('station', { name: 'Sawmill', refundItemId: 'sawmill', partOf: 'sawmill' }),

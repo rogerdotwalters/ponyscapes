@@ -5,6 +5,7 @@
  *    Lunch is eaten out: the Granary first (a baked treat if there is one: workshopSystem.js), then the pantry. A pony with no home eats from the Granary.
  *  - At the end of the working day (17:00) each home's pantry is stocked from the Granary, up to NEEDS.pantryPerBed foods a bed: the ponies BUY
  *    supper and breakfast at the market and bring it home (townMarket.js; _needsStock is the free version, without the market).
+ *  - Dinner is COOKED at home first (a dish from the pantry fills more), then a treat for afters, if there is one (townKitchen.js).
  *  - One food fills `max(NEEDS.fillMin, its hunger x NEEDS.fillPerHunger)`, up to NEEDS.fillMax; a pony still hungry after one eats a second.
  *  - Below NEEDS.hungry a pony works slower (_needsPace) and the town is less happy; at NEEDS.starving it stops working and looks for food every hour.
  * The last meal of each town is `this.townMeals[town] = { ate, missed, treats, meal }` (the Town window, happiness: townSystem.js). */
@@ -64,8 +65,12 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     const home = a.town.house, pantries = t.pantry || (t.pantry = {}), pantry = home && Towns.home(this.map, home) ? (pantries[home] || (pantries[home] = {})) : null;
     const granary = this._needsGranary(t), isTreat = i => typeof Workshops !== 'undefined' && Workshops.treat(i);
     const sources = meal === 'lunch' ? granary.concat(pantry ? [pantry] : []) : (pantry ? [pantry] : []).concat(granary);
-    let ate = 0, treat = false;
-    for (let n = 0; n < 2 && (n === 0 || a.belly < NEEDS.hungry + 5); n++) {
+    let ate = 0, treat = false, cooked = null, dessert = false;
+    if (meal === 'dinner' && pantry && this._kitchenDinner) {                            // (dinner is cooked at home, then a treat for afters: townKitchen.js)
+      cooked = this._kitchenDinner(a, t, pantry); if (cooked) ate++;
+      dessert = this._kitchenDessert(a, pantry); if (dessert) { ate++; treat = true; }
+    }
+    for (let n = 0; n < 2 && ((n === 0 && !ate) || a.belly < NEEDS.hungry + 5); n++) {
       let food = null, from = null;
       for (const pass of meal === 'lunch' ? [true, false] : [false]) {                  // (at lunch, a baked treat from anywhere first)
         for (const items of sources) { const f = Object.keys(items).find(i => items[i] > 0 && TownNeeds.edible(i) && (!pass || isTreat(i))); if (f) { food = f; from = items; break; } }
@@ -80,14 +85,19 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     }
     if (pantry && !Object.keys(pantry).length) delete pantries[home];
     if (ate) { this.stockRev++; a.town.fed = true; } else if (meal !== 'snack') a.town.fed = false;
-    return { ate, treat };
+    return { ate, treat, cooked, dessert };
   },
 
   /** A town sits down to a meal: every resident eats; the town remembers how it went (and says so when ponies went without). */
   _townMeal(t, meal, list = this._needsResidents(t)) {
-    let ate = 0, missed = 0, treats = 0;
-    for (const a of list) { const r = this._needsEat(a, t, meal); if (r.ate) ate++; else missed++; if (r.treat) treats++; }
+    let ate = 0, missed = 0, treats = 0, cooked = 0, loved = 0, desserts = 0; const dishes = {};
+    for (const a of list) {
+      const r = this._needsEat(a, t, meal); if (r.ate) ate++; else missed++; if (r.treat) treats++;
+      if (r.cooked) { cooked++; dishes[r.cooked.dish] = (dishes[r.cooked.dish] || 0) + 1; if (r.cooked.loved) loved++; }
+      if (r.dessert) desserts++;
+    }
     const meals = this.townMeals || (this.townMeals = {}); meals[t.id] = { ate, missed, treats, meal };
+    if (meal === 'dinner') (this.townDinners || (this.townDinners = {}))[t.id] = { ate, missed, cooked, loved, desserts, dishes };   // (home cooking: townKitchen.js)
     const log = this._townLog(t.id); log.ate += ate; log.missed += missed;
     if (missed && this._raidTell) {
       const day = Seasons.at(this.tick).day;

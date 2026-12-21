@@ -194,7 +194,9 @@ Object.assign(GameServer.prototype, {
       const hunger = fedList.length ? -Math.round(12 * hungry / fedList.length) : 0;                    // (hungry ponies are unhappy: townNeeds.js)
       const today = Seasons.at(this.tick).day, unpaidN = list.filter(a => a.unpaidDay === today).length;
       const unpaid = list.length ? -Math.round(8 * unpaidN / list.length) : 0;                          // (and so are ponies working unpaid: townBank.js)
-      const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + fed + treat + busy + hunger + unpaid + Math.min(10, homes.length * 2))));
+      const din = this.townDinners && this.townDinners[t.id], dinN = din ? din.ate + din.missed : 0;
+      const homeCooked = dinN ? Math.round((6 * din.cooked + 3 * din.loved + 3 * din.desserts) / dinN) : 0;   // (home-cooked dinners, favourite dishes and treats: up to +12, townKitchen.js)
+      const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + fed + treat + homeCooked + busy + hunger + unpaid + Math.min(10, homes.length * 2))));
       const tier = Towns.tierOf(list.length), next = TownTiers[tier + 1];
       out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, hungry, belly: fedList.length ? Math.round(fedList.reduce((n, a) => n + a.belly, 0) / fedList.length) : null, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [], pantry: this._needsPantry ? this._needsPantry(t, h.key) : 0 })) };
@@ -202,6 +204,7 @@ Object.assign(GameServer.prototype, {
       if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, festival: !!P.festival, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
       if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));
       if (this._bankSummary) out[t.id].money = this._bankSummary(t, list);
+      if (din) out[t.id].dinner = { ate: din.ate, cooked: din.cooked, loved: din.loved, desserts: din.desserts, dishes: Object.entries(din.dishes || {}).sort((p, q) => q[1] - p[1]).slice(0, 4) };   // (townKitchen.js)
       if (this._marketSummary) out[t.id].market = this._marketSummary(t);                                      // food prices (townMarket.js)                                     // the treasury, the bank, wages (townBank.js)
       if (this._tradeSummary) Object.assign(out[t.id], this._tradeSummary(t));
       if (this._craftSummary) Object.assign(out[t.id], this._craftSummary(t));

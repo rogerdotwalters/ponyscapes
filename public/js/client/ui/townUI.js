@@ -180,7 +180,7 @@ class TownUI {
     const speed = t.speed ? `<span class="tsub">Work speed <b>${Math.round(t.speed * 100)}%</b> (happier ponies work faster)</span>` : '';
     const mealName = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' }[t.meals && t.meals.meal] || 'Lunch';
     const meal = (t.meals ? `<span class="tsub">${mealName}: ${t.meals.ate} ate${t.meals.missed ? `, <b class="tbad">${t.meals.missed} went hungry</b>` : ''}</span>` : `<span class="tsub">Meals at 6:30, ${MEALS.hour}:00 and 20:00 (home pantries, then the Granary)</span>`) +
-      (t.belly !== null && t.belly !== undefined ? ` <span class="tsub">\u{1F37D} Bellies ${t.belly}%${t.hungry ? `, <b class="tbad">${t.hungry} hungry</b>` : ''}</span>` : '');
+      (t.belly !== null && t.belly !== undefined ? ` <span class="tsub">\u{1F37D} Bellies ${t.belly}%${t.hungry ? `, <b class="tbad">${t.hungry} hungry</b>` : ''}</span>` : '') + this._dinnerLine(t);
     return `<div class="torders"><div class="ttitle">Orders</div>${rows || '<div class="tsub">No orders. Idle ponies volunteer to fill them.</div>'}${add}<div class="tordermeta">${speed}${meal}</div></div>`;
   }
   /** Trade routes: goods sent to another town every morning; and whether the town plans its own cottages (townTrade.js). */
@@ -230,6 +230,19 @@ class TownUI {
   _bar(f) { return `<div class="tbar"><i style="width:${Math.round(100 * f)}%"></i><span>${Math.round(100 * f)}%</span></div>`; }
 
   /** A pony's profession level in its job (and its other trades), craftLevels.js. */
+  /** How last night's dinner went: home-cooked dishes, favourites, treats (townKitchen.js). */
+  _dinnerLine(t) {
+    const d = t.dinner;
+    if (!d || !d.ate) return '';
+    const dishes = d.dishes.map(([n, c]) => c > 1 ? `${n} \u00D7${c}` : n).join(', ');
+    return ` <span class="tsub">\u{1F372} Last dinner: ${d.cooked} home-cooked${dishes ? ` (${dishes})` : ''}${d.loved ? `, ${d.loved} had their favourite` : ''}${d.desserts ? `, ${d.desserts} had a treat after` : ''}</span>`;
+  }
+  /** A pony's cooking: level and favourite dish (townKitchen.js). */
+  _cookLine(L) {
+    const c = L && L.cook;
+    if (!c) return '';
+    return `<div class="tsub tmark">\u{1F373} Cook: ${c.name} (level ${c.lv})${c.next ? ` \u00B7 ${c.xp}/${c.next}` : ''} \u00B7 favourite dish: ${c.fav}</div>`;
+  }
   _proLine(p) {
     if (typeof Levels === 'undefined' || (!p.job && !p.pro)) return '';
     const pro = p.pro || {}, cur = p.job ? Levels.progress(pro[p.job] || 0, LEVELS.pro) : null;
@@ -247,7 +260,7 @@ class TownUI {
       const L0 = p.life, noWork = L0 && L0.stage !== 'adult';                                                          // (foals, young ponies and elders do not work: townLife.js)
       const btn = (job, label, title) => `<button data-act="job" data-animal="${p.id}" data-job="${job}" class="${p.job === job ? 'on' : ''}" title="${noWork && job ? (L0.stage === 'elder' ? 'Retired' : 'Too young to work') : job && WorkJobs[job].wings && wingless ? 'Only a pegasus can bring rain' : title}" ${p.main || p.stalled || (job && noWork) || (job && WorkJobs[job].wings && wingless) ? 'disabled' : ''}>${label}</button>`;
       const story = (p.mk === 'blank' ? `<div class="tsub tmark">\u2728 Blank flank: ${p.job ? `${p.mkH}/${MARKS.hours} hours as a ${WorkJobs[p.job].name}, then it may find its cutie mark` : 'give it a job to find its cutie mark'}</div>` : p.mk && typeof CutieMarks !== 'undefined' ? `<div class="tsub tmark">\u{1F31F} Earned its cutie mark: ${CutieMarks.word[p.mk] || p.mk}</div>` : '') +
-        (p.pals.length ? `<div class="tsub tmark">\u{1F91D} Best friends: ${p.pals.join(', ')}</div>` : '') + this._proLine(p);
+        (p.pals.length ? `<div class="tsub tmark">\u{1F91D} Best friends: ${p.pals.join(', ')}</div>` : '') + this._proLine(p) + (p.life && p.life.stage === 'adult' ? this._cookLine(p.life) : '');
       const L = p.life;
       const st = p.main ? 'Your main pony: it goes where you go' : p.stalled ? 'In the stable' : p.job ? WorkJobs[p.job].name + ' · ' + (p.st || '…') : p.follow ? 'Following you' : p.stay ? 'Staying put' : L && L.act ? L.act : 'Free';
       const age = L ? ` · ${L.stageName}, ${Math.floor(L.age)} yr${Math.floor(L.age) === 1 ? '' : 's'}` : '';

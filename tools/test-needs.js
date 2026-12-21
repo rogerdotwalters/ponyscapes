@@ -64,9 +64,9 @@ test('after work the ponies buy food for the home pantry from the Granary; dinne
   })()`);
   assert.strictEqual(out.stocked, 6, 'two beds x 3');
   assert.strictEqual(out.left, 14);
-  assert.strictEqual(out.after, 4, 'dinner was eaten from the pantry');
+  assert.strictEqual(out.after, 0, 'dinner was cooked from the pantry: a three-carrot Harvest Stew each (townKitchen.js)');
   assert.strictEqual(out.granary, 14, 'not from the Granary');
-  assert.strictEqual(out.shown, 4, 'the Town window sees the pantry');
+  assert.strictEqual(out.shown, out.after, 'the Town window sees the pantry');
 });
 
 test('a very hungry pony eats a second helping; one food fills 20 to 60', () => {

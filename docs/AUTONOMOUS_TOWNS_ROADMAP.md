@@ -100,7 +100,7 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
   meals: a shopping list from its favourite recipes and its budget.
 - Prices follow supply. A Granary that is short raises prices, and the morning report notes it.
 
-### M5 — Home cooking
+### M5 — Home cooking (done: `townKitchen.js`, `tools/test-kitchen.js`)
 - Each home gets a kitchen (cottages have one; the Family House has a bigger one).
 - At dinner the pony cooks from its pantry using the `COOK_RECIPES` (`recipeDefs.js`). A cooked meal fills more and lifts happiness more
   than raw food.

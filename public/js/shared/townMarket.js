@@ -4,7 +4,7 @@
  *  - Every food has a price in copper: MARKET.perHunger copper a point of hunger it fills (at least 1), times the town's PRICE FACTOR, which follows
  *    supply: plenty in the Granary (several days of food for everypony) makes food cheap, an emptying Granary makes it dear (MARKET.minFactor..maxFactor).
  *  - SHOPPING: after work (NEEDS.stockHour, townNeeds.js) every pony with a home buys food from the Granary into its home's pantry, up to its share
- *    (NEEDS.pantryPerBed). Its favourite food first (one per pony, from its id), then whatever fills most for the money. It pays from its pocket, then
+ *    (NEEDS.pantryPerBed). What its favourite dish still needs first (townKitchen.js), else its favourite food (one per pony, from its id), then whatever fills most for the money. It pays from its pocket, then
  *    from its savings if the town has a Bank. A pony with no money buys nothing.
  *  - MEALS from the Granary (lunch, or any meal when the pantry is bare) are paid the same way; a pony that cannot pay is fed anyway (the town looks
  *    after its own) and the ledger counts it as `free`.
@@ -63,14 +63,15 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       for (const [key, ponies] of Object.entries(byHome)) for (const a of ponies) {
         if (count(key) >= ponies.length * NEEDS.pantryPerBed) continue;
         const have = stock(), choices = Object.keys(have);
-        if (!choices.length) return this._marketDone(t, bought);
-        const fav = TownMarket.favourite(a.id, choices), money = this._marketMoney(a, t);
+        if (!choices.length) return this._marketDone(t, bought + (this._kitchenTreats ? this._kitchenTreats(t, granary, factor) : 0));
+        const fav = (this._kitchenWant && this._kitchenWant(a, choices, pantries[key])) || TownMarket.favourite(a.id, choices), money = this._marketMoney(a, t);
         const value = i => TownNeeds.fill(i) / this._marketPrice(t, i, factor);
         const pick = (fav && this._marketPrice(t, fav, factor) <= money) ? fav : choices.filter(i => this._marketPrice(t, i, factor) <= money).sort((p, q) => value(q) - value(p))[0];
         if (!pick || !this._marketPay(a, t, this._marketPrice(t, pick, factor)) || !takeOne(pick)) continue;
         const p = pantries[key] || (pantries[key] = {}); p[pick] = (p[pick] || 0) + 1; bought++;
       }
     }
+    if (this._kitchenTreats) bought += this._kitchenTreats(t, granary, factor);                     // (rest days: a treat for every home, townKitchen.js)
     return this._marketDone(t, bought);
   },
   _marketDone(t, bought) {
