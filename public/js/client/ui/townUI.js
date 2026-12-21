@@ -28,6 +28,12 @@ class TownUI {
       else if (d.act === 'deliver') g.townCmd('townDeliver', { key: d.key });
       else if (d.act === 'cancel') g.townCmd('townCancel', { key: d.key });
       else if (d.act === 'orderToggle' || d.act === 'orderRemove') g.townCmd('townOrder', { town: d.town, id: d.id, op: d.act === 'orderToggle' ? 'toggle' : 'remove' });     // a town's standing orders (townOrders.js)
+      else if (d.act === 'routeToggle' || d.act === 'routeRemove') g.townCmd('townRoute', { town: d.town, id: d.id, op: d.act === 'routeToggle' ? 'toggle' : 'remove' });   // trade routes (townTrade.js)
+      else if (d.act === 'townGrow') g.townCmd('townRoute', { town: d.town, op: 'grow' });
+      else if (d.act === 'routeAdd') {
+        const f = b.closest('.trouteadd'), v = n => f.querySelector(`[name="${n}"]`).value;
+        g.townCmd('townRoute', { town: d.town, op: 'add', to: v('to'), goods: v('goods'), count: Math.max(1, Math.round(+v('count')) || 1) });
+      }
       else if (d.act === 'orderAdd') {
         const f = b.closest('.torderadd'), v = n => f.querySelector(`[name="${n}"]`).value;
         g.townCmd('townOrder', { town: d.town, op: 'add', kind: v('kind'), goods: v('goods'), count: Math.max(1, Math.round(+v('count')) || 1) });
@@ -134,7 +140,7 @@ class TownUI {
         `<div class="tstats"><div class="tstat"><b>${t.residents}</b><small>Ponies</small></div><div class="tstat"><b>${t.beds}</b><small>Beds</small></div><div class="tstat"><b>${t.food}</b><small>Food</small></div><div class="tstat"><span class="tface">${face(t.happy)}</span><small>${t.happy}% happy</small></div></div>` +
         (t.shift ? `<div class="tsub tshift">\u26A0 ${t.shift.phase === 'live' ? 'Shapeshifters are attacking! They look like stranger ponies: walk up to them to unmask them' : 'Shapeshifters will attack tonight at ' + t.shift.at + ':00. Guard ponies see through their disguise'}</div>` : '') + arrive + party + bats + (t.next ? `<div class="tsub thelp">${t.next.name} at ${t.next.residents} ponies living here${t.next.name === 'Hamlet' ? ': unlocks the Family House' : ''}.</div>` : '') +
         (camping > 0 ? `<div class="tsub tcamp">${camping} ${camping === 1 ? 'pony has' : 'ponies have'} no bed and ${camping === 1 ? 'camps' : 'camp'} (slower work, less happy): plan a Pony Cottage.</div>` : '') +
-        this._orders(t) + this._yesterday(t.report) +
+        this._orders(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
         (homes || '<div class="tsub">No homes yet: plan a Pony Cottage in the Build tab while you stand in town.</div>') + living + movein + '</div>';
     }).join('') + '<div class="tsub thelp">New ponies arrive by themselves in healthy towns with a free bed (wild ponies cannot be lassoed). Tap a pony under <b>Move in</b> to move it into that town (it takes a free bed, or camps), or tap a pony in the world and press \u{1F3E0} <b>Live here</b> while you stand in a town. A town pony with a job works all over its town. Ponies sleep in their homes at night. Found a new town with a <b>Friendship Banner</b> (Build tab), at least ' + FOUND_GAP + ' tiles from any other.</div>';
   }
@@ -149,6 +155,19 @@ class TownUI {
     const speed = t.speed ? `<span class="tsub">Work speed <b>${Math.round(t.speed * 100)}%</b> (happier ponies work faster)</span>` : '';
     const meal = t.meals ? `<span class="tsub">Lunch today: ${t.meals.ate} ate${t.meals.missed ? `, <b class="tbad">${t.meals.missed} went hungry</b>` : ''}</span>` : `<span class="tsub">Lunch at ${MEALS.hour}:00 (1 food each from the Granary)</span>`;
     return `<div class="torders"><div class="ttitle">Orders</div>${rows || '<div class="tsub">No orders. Idle ponies volunteer to fill them.</div>'}${add}<div class="tordermeta">${speed}${meal}</div></div>`;
+  }
+  /** Trade routes: goods sent to another town every morning; and whether the town plans its own cottages (townTrade.js). */
+  _trade(t, towns) {
+    if (typeof TRADE === 'undefined') return '';
+    const g = id => TownGoods[id] || { icon: '?', name: id }, others = towns.filter(o => o.id !== t.id);
+    const rows = (t.routes || []).map(r => `<div class="torder${r.on ? '' : ' off'}"><span>${g(r.goods).icon} <b>${r.count}</b> ${g(r.goods).name} \u2192 ${r.toName}</span><small>${TRADE.hour}:00</small>` +
+      `<button data-act="routeToggle" data-town="${t.id}" data-id="${r.id}" title="${r.on ? 'Pause' : 'Resume'}">${r.on ? '\u23F8' : '\u25B6'}</button><button data-act="routeRemove" data-town="${t.id}" data-id="${r.id}" title="Remove">\u2715</button></div>`).join('');
+    const road = (t.road || []).map(h => `<div class="tsub">\u{1F69A} ${h.name} ${h.back ? 'is walking home from ' + h.to : 'is taking ' + h.n + ' ' + g(h.goods).name.toLowerCase() + ' to ' + h.to}</div>`).join('');
+    const open = t.tier >= TRADE.tier, add = !others.length ? '<div class="tsub">Found a second town (Friendship Banner) to trade with.</div>' : !open ? `<div class="tsub">Trade routes open when ${t.name} is a ${TownTiers[TRADE.tier].name} (${TownTiers[TRADE.tier].residents} ponies living there).</div>` :
+      (t.routes || []).length < TRADE.max ? `<div class="torderadd trouteadd"><span class="tsub">Send</span><input name="count" type="number" min="1" max="${TRADE.maxCount}" value="20"><select name="goods">${Object.values(TownGoods).map(x => `<option value="${x.id}">${x.icon} ${x.name}</option>`).join('')}</select>` +
+      `<span class="tsub">to</span><select name="to">${others.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select><button class="tup" data-act="routeAdd" data-town="${t.id}">Add</button></div>` : '';
+    const grow = `<div class="tgrow"><button data-act="townGrow" data-town="${t.id}" class="${t.grow ? 'on' : ''}">\u{1F3E0} Plan own cottages: <b>${t.grow ? 'On' : 'Off'}</b></button><span class="tsub">${t.growing ? 'Building a ' + t.growing : t.grow ? 'When ponies camp and the town has a Builder' : 'You plan the homes'}</span></div>`;
+    return `<div class="torders"><div class="ttitle">Trade</div>${rows}${road}${add}${grow}</div>`;
   }
   /** Yesterday in a town: made, eaten, arrived, what happened (townOrders.js _morningReport). */
   _yesterday(r) {

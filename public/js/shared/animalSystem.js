@@ -153,6 +153,7 @@ class AnimalSystem {
       if (this.defendThink && this.defendThink(a, def, dt)) return;                                                         // a bat raid nearby: it fights, your main pony too (raidSystem.js)
       if (a.party && this.partyThink && !gridOf(a) && this.partyThink(a, def, dt)) return;                                         // at a birthday party (partySystem.js)
       if (a.town && this.townThink && !gridOf(a) && this.townThink(a, def, dt)) return;                                          // a town pony: home to bed at night (townSystem.js)
+      if (a.trade && this.tradeThink && !gridOf(a) && this.tradeThink(a, def, dt)) return;                                         // hauling goods to another town (townTrade.js)
       if (a.work && this.workThink && !gridOf(a)) { this.workThink(a, def, dt); return; }                                       // a pony with a job (workSystem.js)
       if (ponyFollows(a) && owner && !owner.boat) { this._follow(a, def, owner, dt, MAIN_PONY_FOLLOW_DISTANCE); a.home = { x: a.x, y: a.y }; return; }   // your main pony (and any pony told to follow) goes where you go
       if (a.stay) { a.hurt = false; a.state = 'idle'; this._steerAlong(a, 0, 0, 0); return; }                                                 // told to stay: it stands where it is

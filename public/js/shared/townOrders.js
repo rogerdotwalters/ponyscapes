@@ -116,7 +116,7 @@ Object.assign(GameServer.prototype, {
     const helping = residents.filter(a => a.work && a.work.volunteer);
     if (!open || this._workNight()) { for (const a of helping) { this._workRelease(a); delete a.work; this._petsMemo = null; } return; }
     const want = open * ORDERS.volunteers - helping.length;
-    const idle = residents.filter(a => !a.work && !a.follow && !a.party);
+    const idle = residents.filter(a => !a.work && !a.follow && !a.party && !a.trade);
     for (const a of idle.slice(0, Math.max(0, want))) {
       a.work = { job: 'helper', x: a.x, y: a.y, st: 'Helping with an order', bag: {}, tgt: null, phase: 'seek', t: 0, volunteer: true };
       a.stay = false; a.roam = false; this._petsMemo = null;

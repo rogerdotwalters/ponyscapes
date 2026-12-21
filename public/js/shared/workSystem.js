@@ -423,7 +423,7 @@ Object.assign(GameServer.prototype, {
     const every = secondsToTicks(WORK_OFFSCREEN);
     for (const a of Object.values(this.animals.animals)) {
       const w = a.work;
-      if (!w || !a.owner || a.stall || a.rider || a.leashed || a.party) continue;
+      if (!w || !a.owner || a.stall || a.rider || a.leashed || a.party || a.trade) continue;
       if (this.tick - (w.seen || 0) < secondsToTicks(2)) continue;            // (it is being walked about: _workThink)
       if (this.tick - (w.cycle || 0) < every * this._workPace(a) / WORK_ACT) continue;
       w.cycle = this.tick;
