@@ -12,7 +12,7 @@ const PAD_GUIDE = {
   PLUS:   { at: [445, 170], route: [445, 162, 445, 52],                     label: [445, 40],  anchor: 'middle', text: 'Menu' },
   ZR:     { at: [505, 92],  route: [538, 92, 595, 60],                      label: [600, 60],  anchor: 'start', text: 'Use tool' },
   R:      { at: [505, 121], route: [538, 121, 595, 100],                    label: [600, 100], anchor: 'start', text: 'Stall menu / Town' },
-  X:      { at: [510, 178], route: [523, 178, 595, 150],                    label: [600, 150], anchor: 'start', text: 'Mount / dismount' },
+  X:      { at: [510, 178], route: [523, 178, 595, 150],                    label: [600, 150], anchor: 'start', text: 'Pony: follow / stay' },
   A:      { at: [537, 205], route: [550, 205, 595, 200],                    label: [600, 200], anchor: 'start', text: 'Talk · Enter · Pet' },
   B:      { at: [510, 232], route: [523, 232, 595, 245],                    label: [600, 245], anchor: 'start', text: 'Pick · Feed · Board' },
   Y:      { at: [483, 205], route: [483, 218, 483, 256, 560, 256, 595, 285], label: [600, 285], anchor: 'start', text: 'Untie / leash' },

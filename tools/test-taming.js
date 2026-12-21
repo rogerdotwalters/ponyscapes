@@ -104,12 +104,15 @@ test('the stable is big: a main room and two wings with twelve walled stalls and
   assert.strictEqual(run(`S.mapOf(PA).plan.layout.furniture.filter(f => f.id === 'stall_gate').length`), 12);
 });
 
-test('the Leash button leashes your own pony, and only a leashed pony can be stabled', () => {
+test('your own ponies are friends: never leashed; the old Leash button calls one to follow, and a following pony can be stabled', () => {
   inStable(); stand(2.5, 6.6);
+  run('P1.follow = false; P1.stay = false; P2.follow = false; P2.stay = false; P1.leashed = false; P2.leashed = false');
   run('S.pendingEvents.length = 0'); run(`S._interact(A, PA)`);
-  assert(menu() && menu().options.length === 0, 'no leashed pony: the menu lists none');
-  run('P1.x = PA.x + 1; P1.y = PA.y; P2.x = PA.x - 1; P2.y = PA.y'); run('S._leashPony(A)'); assert(run('P1.leashed || P2.leashed'), 'one of them is on a leash now');
-  run('S._leashPony(A)'); assert(run('P1.leashed && P2.leashed'));
+  assert(menu() && menu().options.length === 0, 'nobody following: the menu lists none');
+  run('P1.x = PA.x + 1; P1.y = PA.y; P2.x = PA.x - 1; P2.y = PA.y'); run('S._leashPony(A)');
+  assert(!run('P1.leashed || P2.leashed'), 'no leash on a pony of yours');
+  assert(run('P1.follow || P2.follow'), 'one of them follows you now');
+  run('P1.leashed = true'); ticks(2); assert(!run('P1.leashed') && run('P1.follow'), 'an older save\'s leashed pony just follows');
 });
 
 test('stable menu: a leashed pony goes into the stall, keeps to its pen, and comes out through the menu', () => {

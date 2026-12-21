@@ -22,7 +22,8 @@ class ClientGame {
     this.npcs = {}; this.npcView = {}; this.friends = {}; this.beingTypes = {};                    // the villagers (and where they are drawn), and your hearts: { beingId: [level, points] }
     this.weather = null;                               // the sky the server sent: { t: type, rain, wind, lightning, snow, dir } (weather.js)
     this.clockTick = 0;                                // smooth tick counter for the time of day
-    this.inventory = new Inventory(); this.selectedSlot = 0; this.hand = -1;         // selectedSlot: the tool bar (0-4: lasso, hoe, sword, rod, axe); hand: a Bag slot taken in hand instead (-1: none)
+    this.inventory = new Inventory(); this.selectedSlot = 0; this.hand = -1;         // selectedSlot: the tool slot in hand (0-4: lasso, hoe, sword, rod, axe); hand: a Bag slot taken in hand instead (-1: none)
+    this.bar = ClientGame.loadBar();                   // the ITEM BAR: ten slots, any item in any of them (itemBar.js); kept in this browser
     this.questLog = QuestLog.empty();                  // the host world's quests (questSystem.js)
     this.memory = null;                                // the Memory game you sit at (memoryGame.js stateFor), else null
     this.connect4 = null;                              // the Connect Four game you sit at (connectFour.js stateFor), else null
@@ -87,12 +88,38 @@ class ClientGame {
   /** What the character is holding: an item taken in hand from the Bag, else the tool in the selected tool slot. */
   heldItemId() { return Wardrobe.heldFor(this.gear, this.selectedSlot, this.hand, this.inventory); }
   get gear() { return (this.local && this.local.gear) || createWardrobe(); }
+  /** Pick a slot of the item bar (0-9: keys 1-9, 0): its tool, or a stack of its item from the Bag, goes in your hand. */
   selectSlot(index) {
+    if (!(index >= 0 && index < ItemBar.SLOTS)) return;
+    const entry = this.bar[index], r = ItemBar.resolve(entry, this.gear, this.inventory);
+    if (!r) { if (entry && !entry.startsWith('tool:')) this.events.emit('notice', { to: this.myId, text: `No ${ItemDefs[entry] ? ItemDefs[entry].name : entry} in your bag` }); return; }
+    if (r.sel !== undefined) this.selectTool(r.sel); else this.holdFromBag(r.hand);
+  }
+  /** One of the five tool slots in hand (whatever was taken from the Bag goes back). */
+  selectTool(index) {
     if (!(index >= 0 && index < CONFIG.sim.inventory.hotbarSlots) || (index === this.selectedSlot && this.hand < 0)) return;
     this.selectedSlot = index; this.hand = -1;                                    // (choosing a tool puts whatever was in hand back)
     this.events.emit('selectedSlotChanged', index);
     this._refreshBuildTarget();
   }
+  /** Put away what you took from the Bag: the selected tool is in hand again. */
+  putAway() { if (this.hand < 0) return; this.hand = -1; this.events.emit('selectedSlotChanged', this.selectedSlot); this._refreshBuildTarget(); }
+  /** The item bar slot lit for what you hold (-1: what you hold is not on the bar). */
+  barIndex() { return ItemBar.litIndex(this.bar, this.selectedSlot, this.hand, this.inventory); }
+  /** Change the item bar: put an item (its id, or a tool: its tool slot) into slot i, swap two slots, or empty one. Saved in this browser. */
+  barPut(i, itemId) { this._setBar(ItemBar.put(this.bar, i, ItemBar.entryFor(itemId))); }
+  barSwap(a, b) { this._setBar(ItemBar.swap(this.bar, a, b)); }
+  barClear(i) { this._setBar(ItemBar.put(this.bar, i, '')); }
+  _setBar(list) {
+    this.bar = list;
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(ItemBar.STORAGE_KEY, JSON.stringify(list)); } catch (e) { /* (private browsing: it lasts this visit) */ }
+    this.events.emit('itemBarChanged');
+  }
+  static loadBar() {
+    try { return ItemBar.sanitize(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem(ItemBar.STORAGE_KEY) || 'null') : null); } catch (e) { return ItemBar.defaults(); }
+  }
+  /** Food from the Bag (its slot) for one of your ponies: dragged onto it, or from the item bar. The server checks the reach. */
+  feedPonyFrom(animalId, slot) { this.net.sendCommand({ type: 'feedPony', animal: animalId, slot }); }
   /** Take an item out of the Bag into your hand (seeds, food, building pieces, the shovel...): the next tool you select puts it away. */
   holdFromBag(index) {
     if (!this.inventory.itemIdAt(index)) return;
@@ -100,9 +127,10 @@ class ClientGame {
     this.events.emit('selectedSlotChanged', this.selectedSlot);
     this._refreshBuildTarget();
   }
+  /** The mouse wheel, the D-pad: the next item bar slot that has something to hold. */
   cycleSlot(direction) {
-    const n = CONFIG.sim.inventory.hotbarSlots;
-    this.selectSlot((this.selectedSlot + direction + n) % n);
+    const from = this.barIndex(), next = ItemBar.step(this.bar, from < 0 ? (direction > 0 ? -1 : 0) : from, direction > 0 ? 1 : -1, this.gear, this.inventory);
+    if (next >= 0 && next !== from) this.selectSlot(next);
   }
   moveSlot(from, to) { this.net.sendCommand({ type: 'moveSlot', from, to }); }   // server decides; we wait for the update
   /** Drop `count` from a pack slot onto the ground in front of you (anyone can pick it up), or destroy it for good. */
@@ -293,6 +321,8 @@ class ClientGame {
   clearPonies() { this.net.sendCommand({ type: 'clearPonies' }); }                                      // dev: remove every pony in the game
   devLasso(item) { this.net.sendCommand({ type: 'devLasso', item }); }                                  // dev: put any lasso in the lasso slot
   spawnPonies(kind, count, variety = '') { this.net.sendCommand({ type: 'spawnPony', kind, count, variety }); }
+  ponyCall(animal) { this.net.sendCommand({ type: 'ponyCall', animal }); }                     // a known pony, away: it comes back to you
+  makeMainPonyOf(animal) { this.net.sendCommand({ type: 'mainPony', animal }); }                // this pony of yours becomes your main pony
   ponyCmd(animal, mode) { this.net.sendCommand({ type: 'ponyCmd', animal, mode }); }
   ponyJob(animal, job) { this.net.sendCommand({ type: 'ponyJob', animal, job: job || '' }); }                  // a job for one of your ponies (workSystem.js)
   townCmd(type, args) { this.net.sendCommand(Object.assign({}, args, { type })); }                                   // townBuild / townDeliver / townCancel
@@ -306,10 +336,17 @@ class ClientGame {
   rideHint() { const L = this.local; if (!L || L.boat || Downed.isDown(L)) return null; if (L.mount) return 'Dismount'; const r = findRide(L, this.latestAnimals(), this.myId); return r ? 'Ride' : null; }   // (in the saddle the same button reads Dismount)
   requestRide(animalId) { if (this.rideHint()) this.net.sendCommand({ type: 'ride', animal: animalId }); else this.events.emit('notice', { to: this.myId, text: 'No pony of yours is close enough to ride' }); }
   /** Z: get off the pony you ride, else get on the one beside you. */
-  toggleRide(animalId) { if (this.local && this.local.mount) this.requestDismount(); else this.requestRide(animalId); }
+  toggleRide(animalId) { if (this.local && this.local.mount) this.requestDismount(); else if (CONFIG.sim.ride.allowed) this.requestRide(animalId); }   // (no riding: you are a pony)
   /** The Leash button shows when a loose pony of yours is within reach. */
-  leashHint() { const L = this.local; return L && !L.mount && !L.boat && Stable.leashTarget(this.latestAnimals(), L, this.myId, null) ? 'Leash' : null; }
+  leashHint() { const L = this.local; return CONFIG.sim.ponyLeash && L && !L.mount && !L.boat && Stable.leashTarget(this.latestAnimals(), L, this.myId, null) ? 'Leash' : null; }
   leashPony(animalId) { if (this.local && !this.local.mount) this.net.sendCommand({ type: 'leashPony', animal: animalId }); }
+  /** The pony of yours nearest to you within `range` tiles (its pet record), or null. */
+  nearestOwnPony(range = 4) {
+    const L = this.local; if (!L) return null;
+    let best = null, bd = range;
+    for (const p of this.pets) { if (p.gentling || p.stalled || p.away) continue; const d = Math.hypot(p.x - L.x, p.y - L.y); if (d <= bd) { bd = d; best = p; } }
+    return best;
+  }
   /** Do you own a pony (the Apple button is for them)? */
   hasPony() { return this.pets.some(p => !p.gentling); }
   /** A choice in the stable's menu. */

@@ -450,6 +450,8 @@ input,textarea,select{-webkit-user-select:text;user-select:text;touch-action:man
 .tprow{display:grid;grid-template-columns:24px 1fr 1.2fr;gap:6px;align-items:center;font-size:12px}.tprow img{width:22px;height:22px}
 .ttips{margin:2px 0 0 16px;padding:0;font-size:12px}.ttips li{margin-bottom:3px}
 .thelp{margin:6px 0}
+.tsec{margin:12px 0 4px;font-weight:bold;color:#f3d68a;border-top:1px solid rgba(255,255,255,.15);padding-top:8px}
+.taway{opacity:.85;border-style:dashed}
 .tpony .thead{justify-content:space-between}.tst{margin:2px 0 5px}
 .tjobs,.tbtns{display:flex;flex-wrap:wrap;gap:4px}.tbtns{margin-top:4px}
 .tjobs button{font:600 11px Georgia,serif;padding:4px 7px;border-radius:7px;border:1px solid rgba(227,194,122,.4);background:rgba(255,255,255,.05);color:#f4e6c1;cursor:pointer}
@@ -1396,3 +1398,9 @@ body.bigTools .padIc svg{height:36px}
 .lobbyCard .markChips button canvas{background:#f4e6c1;border-radius:3px}
 .thome{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;margin:2px 0 5px}.thome select{max-width:55%;font:12px Georgia,serif;background:#1a2636;color:#f4e6c1;border:1px solid rgba(227,194,122,.5);border-radius:6px;padding:2px}
 .thomerow{display:flex;gap:6px;align-items:center;font-size:12px;margin-top:5px}.thomerow img{width:28px;height:28px}.tcamp{color:#ffb38a;margin:4px 0}
+/* dragging an item (dragItem.js): the Bag goes see-through so you can drop food on a pony behind it; the item bar's slots light up as targets */
+.dragging{opacity:.6;transition:opacity .15s}
+body.itemDragging #tbRow .slot[data-bar]{outline:1px dashed rgba(255,230,150,.55)}
+#tbRow .slot.dropover{outline:2px solid #ffe08a;outline-offset:-2px}
+#tbRow .slot.missing img{opacity:.35;filter:grayscale(1)}
+#tbRow .slot[data-bar]{touch-action:none}

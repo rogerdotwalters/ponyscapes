@@ -85,7 +85,7 @@ const Stable = {
     const out = [];
     for (const id in animals) {
       const a = animals[id], def = AnimalDefs[a.type];
-      if (a.owner === selfId && a.leashed && def && def.pony && !a.stall && !a.captor && !a.rider && sameGrid(a, p) && Math.hypot(a.x - p.x, a.y - p.y) <= 16) out.push(a);
+      if (a.owner === selfId && (a.leashed || (!CONFIG.sim.ponyLeash && (ponyFollows(a) || a.stay) && !a.work && !a.town)) && def && def.pony && !a.stall && !a.captor && !a.rider && sameGrid(a, p) && Math.hypot(a.x - p.x, a.y - p.y) <= 16) out.push(a);
     }
     return out;
   },
@@ -154,6 +154,7 @@ Object.assign(GameServer.prototype, {
     if (!a) { this._notice(id, Object.values(animals).some(x => x.owner === id && x.leashed && sameGrid(x, p)) ? 'Your ponies are already on a leash' : 'No pony of yours is close enough to leash'); return; }
     const cap = Skills.leashCap(p.lv);
     if (this.animals.leashedCount(id) >= cap) { this._notice(id, `Your rope is full: ${cap} animals at most. Untie one first`); return; }
+    if (!CONFIG.sim.ponyLeash) { a.follow = true; a.stay = false; delete a.roam; a.home = { x: a.x, y: a.y }; a.state = 'idle'; this._petsMemo = null; this._notice(id, `${Stable.nameOf(a)} follows you`); return; }   // (friends are not tied: it just comes along)
     a.leashed = true; delete a.roam; a.home = { x: a.x, y: a.y }; a.state = 'idle';
     this._logLeash(id, a);
     this.pendingEvents.push({ type: 'lasso', x0: p.x, y0: p.y, x1: a.x, y1: a.y, hit: true, by: id, item: (p.gear && p.gear.lasso) || 'leash', leash: true });
@@ -242,7 +243,7 @@ Object.assign(GameServer.prototype, {
       if (care && sharing.length === 1 && !this._guestsFor(sharing, [a]).length) { this._notice(id, 'Every pony needs its own stall: only a stallion and a mare can share one, to breed'); return; }
       if (!Stable.leashed(animals, p, id).includes(a)) { this._notice(id, 'Only a pony on a leash can be stabled'); return; }
       const at = Stable.spot(f, sharing);
-      Object.assign(a, { stall: Stable.key(grid, f), stallAt: at, stallBox: Stable.box(f), x: at.x, y: at.y, vx: 0, vy: 0, leashed: false, rider: '', home: at, state: 'idle', facing: Math.PI / 2 });
+      Object.assign(a, { stall: Stable.key(grid, f), stallAt: at, stallBox: Stable.box(f), x: at.x, y: at.y, vx: 0, vy: 0, leashed: false, follow: false, stay: false, rider: '', home: at, state: 'idle', facing: Math.PI / 2 });
       delete a.roam;
       if (a.main) { a.main = false; this._notice(id, `${Stable.nameOf(a)} is no longer your main pony: set it again after taking it out`); }
       this._notice(id, `${Stable.nameOf(a)} settles into the stall`);
@@ -262,6 +263,7 @@ Object.assign(GameServer.prototype, {
     }
     const at = f ? Stable.front(f, Math.floor(this.rng() * 8)) : { x: p.x, y: p.y };
     Object.assign(a, { x: at.x, y: at.y, home: { x: at.x, y: at.y } });
+    if (!CONFIG.sim.ponyLeash && a.owner === id) { a.follow = true; a.stay = false; }        // (out of the stall it comes along with you)
     this._notice(id, `${name} is out of the stall`);
     this.pendingEvents.push({ type: 'unstalled', to: id, animal: a.id, x: at.x, y: at.y, grid });
   },

@@ -1,6 +1,6 @@
 'use strict';
 /* CLIENT - keyboard. Reports a SCREEN-space move axis (W = up on screen) and emits UI events. Which key does what comes from Controls
- * (controlSettings.js), so it can be rebound; the tool bar digits 1-9 and Esc are fixed. */
+ * (controlSettings.js), so it can be rebound; the item bar digits 1-9, 0 and Esc are fixed. */
 const PREVENT_DEFAULT_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab']);
 
 /** action id -> (bus, shift) => emit. */
@@ -61,7 +61,7 @@ class KeyboardInput {
     const action = Controls.actionFor(code);
     if (action && KEY_EVENTS[action]) KEY_EVENTS[action](this.bus, shift);
     if (code === 'Escape') this.bus.emit('closePanels');
-    const digit = /^Digit([1-9])$/.exec(code);
-    if (digit) this.bus.emit('selectSlot', Number(digit[1]) - 1);
+    const digit = /^Digit([0-9])$/.exec(code);
+    if (digit) this.bus.emit('selectSlot', (Number(digit[1]) + 9) % 10);      // 1-9 then 0: the ten slots of the item bar
   }
 }

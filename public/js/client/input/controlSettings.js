@@ -4,7 +4,7 @@
  * The mouse and touch are fixed (see CONTROL_POINTER_HELP): left click / tap = use the thing in your hand on what you point at, right click = lasso. */
 const CONTROL_STORAGE_KEY = 'ponyscapes.controls.v1';
 
-/** group -> actions. `keys` are the defaults. Digits 1-9 (tool bar) and Esc (close windows) are fixed and listed separately. */
+/** group -> actions. `keys` are the defaults. Digits 1-9 and 0 (the item bar) and Esc (close windows) are fixed and listed separately. */
 const CONTROL_ACTIONS = [
   { id: 'moveUp',    group: 'Movement', label: 'Move up',    keys: ['KeyW', 'ArrowUp'] },
   { id: 'moveDown',  group: 'Movement', label: 'Move down',  keys: ['KeyS', 'ArrowDown'] },
@@ -14,18 +14,10 @@ const CONTROL_ACTIONS = [
   { id: 'interact',  group: 'Actions', label: 'Interact (pick, board, talk)', keys: ['KeyF'] },
   { id: 'lasso',     group: 'Actions', label: 'Throw lasso (catch a wild pony)', keys: ['KeyL'] },
   { id: 'stable',    group: 'Actions', label: 'Open the stall beside you (stable menu)', keys: ['Quote'] },
-  { id: 'leash',     group: 'Actions', label: 'Leash your own pony (to stable it)', keys: ['Semicolon'] },
   { id: 'apple',     group: 'Actions', label: 'Give your pony an apple (Shift: change kind)', keys: ['KeyC'] },
   { id: 'drop',      group: 'Actions', label: 'Drop held item (Shift: all)', keys: ['KeyX'] },
   { id: 'release',   group: 'Actions', label: 'Let go / untie', keys: ['KeyU'] },
   { id: 'rotate',    group: 'Actions', label: 'Rotate what you build', keys: ['KeyR'] },
-  { id: 'dismount',  group: 'Riding', label: 'Ride the pony beside you / get off', keys: ['KeyZ'] },
-  { id: 'fly',       group: 'Riding', label: 'Fly / land', keys: ['KeyB'] },
-  { id: 'power1',    group: 'Riding', label: 'Pony power 1', keys: ['KeyH'] },
-  { id: 'power2',    group: 'Riding', label: 'Pony power 2', keys: ['KeyK'] },
-  { id: 'power3',    group: 'Riding', label: 'Pony power 3 (a skill)', keys: ['KeyY'] },
-  { id: 'power4',    group: 'Riding', label: 'Pony power 4 (a skill)', keys: ['KeyO'] },
-  { id: 'mainPony',  group: 'Riding', label: 'Make this your main pony', keys: ['KeyN'] },
   { id: 'inventory', group: 'Windows', label: 'Bag', keys: ['KeyI', 'Tab'] },
   { id: 'crafting',  group: 'Windows', label: 'Crafting', keys: ['KeyQ'] },
   { id: 'journal',   group: 'Windows', label: 'Journal', keys: ['KeyJ'] },
@@ -44,8 +36,8 @@ const CONTROL_POINTER_HELP = [
   ['On a villager', 'Talk: a window offers their shop or quests, or they just say hello.'],
   ['On an animal', 'Hold food to feed it, a lasso to rope it, a weapon to attack; otherwise you pet it.'],
   ['Right click', 'Throw your lasso at the animal under the pointer (PC). Phones have a Lasso button.'],
-  ['Mouse wheel', 'Change the tool bar slot.'],
-  ['1 - 9 / Esc', 'Pick a tool bar slot / close windows (fixed).']
+  ['Mouse wheel', 'Change the item bar slot.'],
+  ['1 - 9, 0 / Esc', 'Pick an item bar slot / close windows (fixed).']
 ];
 
 const Controls = {

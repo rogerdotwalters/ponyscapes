@@ -193,7 +193,8 @@ class MapUI {
         ctx.fillStyle = '#8a5a2c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.fillRect(x - 4, y - 4, 8, 8); ctx.strokeRect(x - 4, y - 4, 8, 8);
       }
     }
-    for (const pet of g.pets) {                                                                                       // your ponies (and ones you are gentling)
+    for (const pet of g.pets) {                                                                                       // your ponies (and ones you are gentling; not the ones away home)
+      if (pet.away) continue;
       const [x, y] = toMap(pet.x, pet.y); if (!inside(x, y)) continue;
       ctx.fillStyle = pet.gentling ? '#ffd24a' : (PONY_KIND_COLORS[pet.type] || '#f48fb1'); ctx.strokeStyle = '#1b2a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, far ? 2.4 : 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }

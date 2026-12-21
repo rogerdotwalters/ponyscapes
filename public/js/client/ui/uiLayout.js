@@ -81,9 +81,9 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
   const topButtons = sys.out, systemBar = sys.bar;
   const topUsed = Math.max(season.y + season.h, systemBar.y + systemBar.h) + m;   // y where free space starts (the mini map is a corner: panels may lie over it)
 
-  /* ---- sizing of the tool bar: ONE curved frame. Its row, left to right: the Menu, the five tool slots, the Bag, the Emotes; health and energy (with thin hunger and
+  /* ---- sizing of the tool bar: ONE curved frame. Its row, left to right: the Menu, the ten item bar slots, the Bag, the Emotes; health and energy (with thin hunger and
    *      thirst lines) are built into the frame's raised top. Nothing floats beside it. ---- */
-  const slots = CONFIG.sim.inventory.hotbarSlots, slotGap = Math.round(4 * k), pad = Math.round(5 * k);
+  const slots = ItemBar.SLOTS, slotGap = Math.round(4 * k), pad = Math.round(5 * k);
   const CAPS = 3, capW = s => Math.round(s * 0.85);                                        // Menu, Bag and Emote: the buttons built into the row
   const rise = Math.round(16 * k), vitalsStrip = rise + Math.round(14 * k);                   // the arched top, health | energy running along the whole frame: `rise` is how far the arch climbs, the strip is its tallest (middle) height
   const barW = s => slots * s + (slots - 1) * slotGap + 2 * pad + CAPS * (capW(s) + slotGap), barH = s => vitalsStrip + s + 2 * pad;

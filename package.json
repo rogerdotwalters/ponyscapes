@@ -50,7 +50,8 @@
     "bench:render": "node tools/bench-render.js",
     "test:towns": "node tools/test-towns.js",
     "test:applekingdom": "node tools/test-apple-kingdom.js",
-    "test:raids": "node tools/test-raids.js"
+    "test:raids": "node tools/test-raids.js",
+    "test:friends": "node tools/test-friends.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

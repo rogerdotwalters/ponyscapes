@@ -21,7 +21,7 @@ Object.assign(GameServer.prototype, {
     const token = this.keyTokens[key];
     if (!token) return 0;
     let n = 0;
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.allOwned()) {                                         // (the ponies away from the world too)
       if (a.owner !== token) continue;
       a.owner = id; n++; this._remember(id, a);
       if (a.parkedFriend) { a.friends[id] = a.parkedFriend; delete a.parkedFriend; }
@@ -34,7 +34,7 @@ Object.assign(GameServer.prototype, {
   /** A player leaves: a pony they were still gentling bolts; every pet they own stays put and waits for them. */
   _parkPets(id) {
     const key = this.playerKeys[id];
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.allOwned()) {
       if (a.captor === id) { this.animals.releaseWild(a.id); continue; }
       if (a.owner !== id) continue;
       if (!key || a.trial) { if (a.leashed) this.animals.unleash(a.id); continue; }       // (nobody to come back for it)
@@ -47,11 +47,11 @@ Object.assign(GameServer.prototype, {
   /** Every pet with a known owner, for the world save: [{ key, type, level, xp, look, hpFraction, x, y, hx, hy, friend }]. */
   _exportOwnedPets() {
     const out = [];
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.allOwned()) {
       const key = this._ownerKeyOf(a);
       if (!key || a.trial) continue;
       const friend = a.friends[a.owner] || a.parkedFriend;
-      out.push(Object.assign({ key, grid: gridOf(a) || undefined, main: a.main || undefined, follow: a.follow || undefined, stay: a.stay || undefined, roam: a.roam || undefined, work: a.work ? { job: a.work.job, x: a.work.x, y: a.work.y } : undefined, town: a.town ? { id: a.town.id, house: a.town.house } : undefined, type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, foal: a.foal > 0 ? Math.round(a.foal) : undefined, breedRest: a.breedRest > 0 ? Math.round(a.breedRest) : undefined, care: a.hunger !== undefined ? [a.hunger, a.thirst, a.happy, a.lowT || 0, a.drops || 0].map(v => Math.round(v * 10) / 10) : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1,
+      out.push(Object.assign({ key, away: this.animals.away[a.id] ? true : undefined, grid: gridOf(a) || undefined, main: a.main || undefined, follow: a.follow || undefined, stay: a.stay || undefined, roam: a.roam || undefined, work: a.work ? { job: a.work.job, x: a.work.x, y: a.work.y } : undefined, town: a.town ? { id: a.town.id, house: a.town.house } : undefined, type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, foal: a.foal > 0 ? Math.round(a.foal) : undefined, breedRest: a.breedRest > 0 ? Math.round(a.breedRest) : undefined, care: a.hunger !== undefined ? [a.hunger, a.thirst, a.happy, a.lowT || 0, a.drops || 0].map(v => Math.round(v * 10) / 10) : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1,
         x: a.x, y: a.y, stall: a.stall ? { k: a.stall, x: a.stallAt ? a.stallAt.x : a.x, y: a.stallAt ? a.stallAt.y : a.y } : undefined, hx: a.home ? a.home.x : a.x, hy: a.home ? a.home.y : a.y, friend: Friendship.hasBond(friend) ? Friendship.encode(friend) : null }, this._exportPack(a)));
     }
     return out;
@@ -76,6 +76,7 @@ Object.assign(GameServer.prototype, {
       pet.hp = Math.max(1, Math.round(pet.maxHp * q.hpFraction)); pet.home = { x: q.hx, y: q.hy };
       if (q.friend) pet.parkedFriend = Friendship.decode(q.friend);
       this._restorePack(pet, q);
+      if (q.away) this.animals.sendAway(pet.id);                                                       // (a known pony, away from the world)
     }
   },
 
@@ -224,13 +225,16 @@ Object.assign(GameServer.prototype, {
     }
   },
   /** Riding one of your own ponies: make it your main pony (the old one stays where it is, near its new home). */
-  _makeMainPony(id) {
-    const p = this.players[id], a = p && this.animals.animals[p.mount];
-    if (!a || a.owner !== id || !AnimalDefs[a.type].pony || a.trial) { this._notice(id, 'Ride one of your own ponies to make it your main pony'); return; }
+  _makeMainPony(id, cmd = {}) {
+    const p = this.players[id], a = p && this.animals.animals[typeof cmd.animal === 'string' ? cmd.animal : p.mount];      // (the pony you tapped: its Main button)
+    if (!a || a.owner !== id || !AnimalDefs[a.type].pony || a.trial) { this._notice(id, 'Tap one of your own ponies to make it your main pony'); return; }
+    if (a.stall) { this._notice(id, `${Stable.nameOf(a)} is in the stable: take it out first`); return; }
+    if (a.work) { this._workRelease(a); delete a.work; }
+    if (a.town) { delete a.town; delete a.inside; this._townsChanged(); }
     if (a.main) { this._notice(id, 'This is already your main pony'); return; }
     const old = this._mainPonyOf(id);
     if (old) { old.main = false; old.home = { x: old.x, y: old.y }; old.state = 'idle'; }
-    a.main = true;
+    a.main = true; a.stay = false; this._petsMemo = null;
     const name = a.look ? PonyLook.describe(a.look).name : AnimalDefs[a.type].name;
     this._notice(id, `${name} is your main pony now: it will follow you everywhere` + (old ? `. ${old.look ? PonyLook.describe(old.look).name : 'Your old one'} stays where it is` : ''));
     this.pendingEvents.push({ type: 'mainPony', to: id, x: a.x, y: a.y, name });
@@ -261,6 +265,34 @@ Object.assign(GameServer.prototype, {
         a.grid = gridOf(p); a.x = spot.x; a.y = spot.y; a.vx = a.vy = 0; a.home = { x: a.x, y: a.y }; a.state = 'idle';
       }
     }
+  },
+  /** Ponies of yours left on their own (not following you, no town, no job, not stabled or fenced in, not a foal) with nobody of theirs near for
+   *  CONFIG.sim.ponyAway.after seconds wander off home: they leave the world and are kept as known ponies (Town window > Ponies) until you call them or give them a town. */
+  _ponyAwayTick(dt) {
+    const R = CONFIG.sim.ponyAway;
+    if (!R || !(R.after > 0)) return;
+    for (const a of Object.values(this.animals.animals)) {
+      const def = AnimalDefs[a.type];
+      if (!a.owner || !def || !def.pony || a.captor || a.trial || a.main || ponyFollows(a) || a.town || a.work || a.stall || a.roam || a.rider || a.foal > 0 || a.leashed || (a.pen && a.pen.enclosed)) { a.aloneT = 0; continue; }
+      const p = this.players[a.owner];
+      if (p && sameGrid(p, a) && Math.hypot(p.x - a.x, p.y - a.y) < R.near) { a.aloneT = 0; continue; }
+      a.aloneT = (a.aloneT || 0) + dt;
+      if (a.aloneT < R.after) continue;
+      const name = Stable.nameOf(a), owner = a.owner;
+      this.animals.sendAway(a.id); this._petsMemo = null;
+      if (this.players[owner]) this._notice(owner, `${name} wandered off home. Call it back or give it a town: Town window > Ponies`);
+    }
+  },
+  /** A known pony comes back to you (cmd.animal): it appears beside you and follows. */
+  _ponyCall(id, cmd) {
+    const p = this.players[id], a = p && typeof cmd.animal === 'string' ? this.animals.away[cmd.animal] : null;
+    if (!a || a.owner !== id) return;
+    const spot = findLanding(this.mapOf(p), p.x - Math.cos(p.facing) * 1.2, p.y - Math.sin(p.facing) * 1.2, AnimalDefs[a.type].radius);
+    const back = this.animals.callBack(a.id, spot.x, spot.y, gridOf(p));
+    back.follow = true; back.stay = false;
+    this._notice(id, `${Stable.nameOf(back)} trots back to you`);
+    this.pendingEvents.push({ type: 'ponyBack', to: id, animal: back.id, x: back.x, y: back.y });
+    this._petsMemo = null;
   },
   /** Somebody with ponies but no main pony (an older save): their first pony becomes it. */
   _ensureMainPony(id) {

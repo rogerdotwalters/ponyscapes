@@ -39,7 +39,7 @@ Object.assign(GameServer.prototype, {
     if (!p || p.down > 0 || p.hp <= 0 || p.asleep) return;
     if (!ItemDB.isApple(item) || !inventory.has(item, 1)) { this._notice(id, 'You have no apples'); return; }
     const pony = given || AppleRules.target(this.animals.animals, p, id);
-    if (!pony) { this._notice(id, 'Ride your pony, or stand next to it, to give it an apple'); return; }
+    if (!pony) { this._notice(id, 'Your pony is too far away: stand next to it to give it an apple (or drag the apple onto it)'); return; }
     if (Stable.locked(pony)) { this._notice(id, `${Stable.nameOf(pony)} is busy breeding`); return; }
     const rule = AppleRules.of(item), hurt = pony.hp < pony.maxHp, care = PonyCare.isOn(this) && (pony.owner === id || pony.stall), peckish = care && PonyCare.ensure(pony).hunger < PonyCare.cfg().hunger.max - 10;
     if (peckish) pony.hunger = Math.min(PonyCare.cfg().hunger.max, pony.hunger + PonyCare.cfg().appleFood);

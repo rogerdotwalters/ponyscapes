@@ -332,6 +332,12 @@ Tabs (reuse `panelGroup.js`):
 * **Map and mini map:** town banners, town names, and a dot per worker if you zoom in.
 * **Controller:** the Ledger has to work with the D-pad. Follow the patterns already in `padIcons.js` and `gamepadHints.js`.
 
+### 8.2a Friends, not mounts (done)
+- You are a pony, so nobody rides (`CONFIG.sim.ride.allowed: false`) and your own ponies never wear a leash (`CONFIG.sim.ponyLeash: false`). A gentled catch follows you.
+- A pony left on its own (not following, no town / job / stall / pen) with you far away goes home after `CONFIG.sim.ponyAway.after` seconds. It is kept off the map in `AnimalSystem.away`, listed under **Known ponies** in the Town window, and saved with the world and the character (`away: true`). From there you can **Call back** (`ponyCall`) or pick a town (`townJoin`).
+- Feeding: a tap with food in hand, or food dragged from the Bag or the item bar onto a pony (`feedPony { animal, slot }`). An apple heals and fills; other food fills and adds friendship.
+- The **item bar** (`shared/itemBar.js`) has ten slots, and any item can go in any of them. It only points at your tools and Bag stacks, so the server protocol did not change.
+
 ### 8.3 Commands (client → server)
 Add these to `clientGame.js` and the `gameServer.js` switch, and handle them in a new mixin `shared/townCommands.js`. The **host's server decides everything**: check ownership (`a.owner === id`), distance where it matters, tier unlocks and costs.
 

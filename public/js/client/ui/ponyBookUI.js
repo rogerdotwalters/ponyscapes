@@ -29,7 +29,7 @@ class PonyBookUI {
   /** What the panel actually shows: positions are NOT part of it, so ponies wandering about never rebuild the buttons under a finger. */
   _signature() {
     const g = this.game;
-    return JSON.stringify([g.pets.map(p => [p.id, p.type, p.level, p.look, p.leashed, p.inPen, p.penArea, p.gentling, p.riding, p.foalMin, p.rest, p.xp && p.xp.into, p.main, p.follow, p.stay, p.stalled, p.roam, p.gen]), g.book, g.varieties, GeneticsView.on, g.pets.length]);
+    return JSON.stringify([g.pets.map(p => [p.id, p.type, p.level, p.look, p.leashed, p.inPen, p.penArea, p.gentling, p.riding, p.foalMin, p.rest, p.xp && p.xp.into, p.main, p.follow, p.stay, p.stalled, p.roam, p.gen, p.away]), g.book, g.varieties, GeneticsView.on, g.pets.length]);
   }
   _refreshSoon() {                                      // pets arrive every snapshot: redraw only when what is shown changed (a rebuild in the middle of a tap loses the tap)
     const sig = this._signature();
@@ -51,6 +51,7 @@ class PonyBookUI {
       const g = pet.gentling, fruit = g.item && ItemDefs[g.item] ? ItemDefs[g.item].name : 'apple';
       return `Stay within ${ROPE_CALM_RANGE} tiles until it calms down (don't let the rope pull tight). A ${fruit} (Feed) speeds it up: ${g.have}/${g.need} fed.<div class="tameBar" title="Calm"><i style="width:${Math.round((g.progress || 0) * 100)}%"></i></div>`;
     }
+    if (pet.away) return 'Away home (left alone). Call it back or give it a town: Town window > Ponies';
     if (pet.stalled) return 'Resting in its stall in the stable';
     if (pet.roam) return 'Out roaming the village';
     if (pet.riding) return pet.main ? '\u2605 Your main pony: carrying you' : 'Carrying you (make it your main pony in the bag: I)';
@@ -59,7 +60,7 @@ class PonyBookUI {
     if (pet.main) return '\u2605 Your main pony: follows you everywhere';
     if (pet.leashed) return 'Following you on a leash';
     if (pet.inPen) return `Safe in a pen (${pet.penArea} tiles)`;
-    return 'Roaming near its home';
+    return 'Roaming near here (left alone it goes home after a while)';
   }
 
   refresh() {

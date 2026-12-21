@@ -126,6 +126,8 @@ Object.assign(GameServer.prototype, {
 
   /** Move one of your ponies into a town (and a home there), or out of it: { animal, town ('' leaves), house ('' = any free bed, '-' = camp) }. */
   _townJoin(id, cmd) {
+    const away = cmd && typeof cmd.animal === 'string' && cmd.town ? this.animals.away[cmd.animal] : null;
+    if (away && away.owner === id && this._ensureTowns()[cmd.town]) { const t = this._ensureTowns()[cmd.town]; this.animals.callBack(away.id, t.x, t.y, ''); away.awayBack = true; }   // a known pony, away: it comes back into the world in that town
     const a = cmd && typeof cmd.animal === 'string' ? this.animals.animals[cmd.animal] : null;
     if (!a || a.owner !== id || !AnimalDefs[a.type].pony || a.captor || a.trial) return;
     const name = Stable.nameOf(a), towns = this._ensureTowns();
@@ -144,7 +146,8 @@ Object.assign(GameServer.prototype, {
     const h = house && Towns.home(this.map, house);
     if (h) a.home = { x: h.doorX, y: h.doorY };
     else if (!a.work) a.home = { x: town.x, y: town.y };
-    if (!a.work && Math.hypot(a.x - a.home.x, a.y - a.home.y) > 60) { a.x = a.home.x; a.y = a.home.y; a.vx = a.vy = 0; }      // (moved to a far town: it travels there)
+    if (a.awayBack || (!a.work && Math.hypot(a.x - a.home.x, a.y - a.home.y) > 60)) { a.x = a.home.x; a.y = a.home.y; a.vx = a.vy = 0; delete a.grid; }
+    delete a.awayBack;      // (moved to a far town: it travels there)
     this._notice(id, `${name} lives in ${town.name} now` + (h ? ` (${StructureDefs[h.type].name})` : ': it has no bed yet and camps (build a Pony Cottage)'));
     this._townsChanged(); this._petsMemo = null;
   },

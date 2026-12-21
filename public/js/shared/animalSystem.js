@@ -39,7 +39,7 @@ const ponyFollows = a => !!a && !a.stay && !!(a.main || a.follow);
 
 class AnimalSystem {
   /** @param {{map, mapOf:(animal)=>World, rng, getTick, emit, damagePlayer:(id,amount)=>void, getLights:()=>Array}} deps  (map: the overworld) */
-  constructor(deps) { Object.assign(this, deps); this.animals = {}; this.nodes = {}; this.hostilesOff = false; this.nextId = 1; this.respawns = []; this.active = null; if (!this.mapOf) this.mapOf = () => this.map; this.crowd = new CrowdAI(this); }
+  constructor(deps) { Object.assign(this, deps); this.animals = {}; this.away = {}; this.nodes = {}; this.hostilesOff = false; this.nextId = 1; this.respawns = []; this.active = null; if (!this.mapOf) this.mapOf = () => this.map; this.crowd = new CrowdAI(this); }
 
   /** @param {number} [gene] decides a pony's look (a chunk's herd always looks the same)
    *  @param {{level?:number, variant?:number, grid?:string, nodeId?:string}} [opts] born level (default: from the distance to the origin), pony variety (default: from the biome here), grid ('' = overworld) */
@@ -147,6 +147,7 @@ class AnimalSystem {
     if (!a.owner && !a.captor) return;
     if (a.stall) { this._thinkStalled(a, def, dt); return; }
     if (a.roam) { a.hurt = false; this._wander(a, def, dt); return; }                  // let out to roam the village (stableSystem.js)
+    if (a.owner && a.leashed && def.pony && !CONFIG.sim.ponyLeash) { a.leashed = false; a.follow = true; a.stay = false; }      // (an older save's pony on a leash: friends follow, they are not tied)
     const leaderId = a.owner || a.captor, owner = humans.find(h => h.id === leaderId);
     if (!a.leashed) {
       if (this.defendThink && this.defendThink(a, def, dt)) return;                                                         // a bat raid nearby: it fights, your main pony too (raidSystem.js)
@@ -226,7 +227,7 @@ class AnimalSystem {
   /** The bar is full: the pony becomes the captor's own pet, and stays on the rope (it is already counted there) until they untie it. */
   _settle(a) {
     const captor = a.captor;
-    a.owner = captor; a.captor = ''; a.leashed = true; a.home = { x: a.x, y: a.y }; a.captureT = 0; a.warned = false; a.state = 'idle'; a.hp = a.maxHp; a.calm = 0; a.rope = 1;
+    a.owner = captor; a.captor = ''; a.leashed = !!CONFIG.sim.ponyLeash; a.follow = !CONFIG.sim.ponyLeash; a.stay = false; a.home = { x: a.x, y: a.y }; a.captureT = 0; a.warned = false; a.state = 'idle'; a.hp = a.maxHp; a.calm = 0; a.rope = 1;
     if (this.onSettled) this.onSettled(captor, a);
   }
 
@@ -424,7 +425,8 @@ class AnimalSystem {
   tame(id, ownerId) {
     const a = this.animals[id];
     this._vacate(a);                                                                   // (no longer a wild animal of its home)
-    a.owner = ownerId; a.leashed = true; a.home = { x: a.x, y: a.y }; a.state = 'idle'; a.fleeT = 0; a.hurt = false; a.hp = AnimalDefs[a.type].hp;
+    const friend = AnimalDefs[a.type].pony && !CONFIG.sim.ponyLeash;                  // (a pony of yours is a friend: it follows you, no rope)
+    a.owner = ownerId; a.leashed = !friend; if (friend) { a.follow = true; a.stay = false; } a.home = { x: a.x, y: a.y }; a.state = 'idle'; a.fleeT = 0; a.hurt = false; a.hp = AnimalDefs[a.type].hp;
     return a;
   }
   /** A wild pony is caught on the lasso: it follows you, but is not yours until it has been gentled with its fruit (and the rainbow bar is full). */
@@ -473,12 +475,40 @@ class AnimalSystem {
     return a;
   }
 
+  /* ---- ponies AWAY: one of yours left alone for a while (not following, no town, no job, not stabled or fenced in) wanders off home. It leaves the world but
+   *  stays yours: it is kept here, listed as a known pony (Town window > Ponies), and comes back when you call it or move it into a town. ---- */
+  /** Take a pony of yours out of the world into the known ponies. Returns it, or null. */
+  sendAway(id) {
+    const a = this.animals[id];
+    if (!a || !a.owner) return null;
+    delete this.animals[id];
+    a.vx = a.vy = 0; a.state = 'idle'; a.follow = false; a.stay = false; a.leashed = false; a.aloneT = 0; delete a.inside; delete a.raidFoe;
+    this.away[id] = a; this._petsMemo = null;
+    return a;
+  }
+  /** Bring a known pony back into the world at (x, y) on `grid` ('' = the overworld). Returns it, or null. */
+  callBack(id, x, y, grid = '') {
+    const a = this.away[id];
+    if (!a) return null;
+    delete this.away[id];
+    a.x = x; a.y = y; a.vx = a.vy = 0; a.home = { x, y }; a.state = 'idle'; a.aloneT = 0; a.stuckT = 0;
+    if (grid) a.grid = grid; else delete a.grid;
+    this.animals[id] = a; this._petsMemo = null;
+    return a;
+  }
+  /** Every pet in or out of the world (the away ones too): for saves and owner hand-overs. */
+  allOwned() { return Object.values(this.animals).concat(Object.values(this.away)); }
+
   /** What an owner sees in their Pony Book: every pet they own (wherever it is) + whether it is fenced in, plus wild ponies they are gentling. */
   petsOf(ownerId, tick) {
     const memo = this._petsMemo;                                                         // (the snapshot asks three times a tick: pets, Pony Book, varieties)
     if (memo && memo.tick === tick && memo.owner === ownerId) return memo.out;
     const out = [], PEN_BUDGET = 6;                                                      // (pens are re-checked a few at a time so they never all land on one tick)
     let checked = 0;
+    for (const id in this.away) {                                                        // known ponies, away from the world: only what the Town window needs
+      const a = this.away[id];
+      if (a.owner === ownerId) out.push({ id, type: a.type, level: a.level, look: a.look, x: a.x, y: a.y, away: true, follow: false, stay: false, main: false, xp: AnimalDefs[a.type].pony ? PonyXp.progress(a) : null, gen: a.look && AnimalDefs[a.type].pony ? PonyQuality.summaryOf(a) : undefined });
+    }
     for (const id in this.animals) {
       const a = this.animals[id];
       if (a.owner !== ownerId && a.captor !== ownerId) continue;

@@ -298,7 +298,7 @@ class GameServer {
       case 'weather': if (id === this.hostId && typeof cmd.id === 'string') { this.weather.force(cmd.id); } break;           // the host's weather control (Dev settings)
       case 'bookView': (this.bookViewers || (this.bookViewers = {}))[id] = !!cmd.on; if (this.bookCache) delete this.bookCache[id]; break;       // the Pony Book / poster window opened or closed: its data is sent only while open
       case 'ability': this._useAbility(id, cmd.id); break;
-      case 'ride': this._rideNearest(id, cmd.animal); break;                                                              // the Ride button (its own button, interaction.js findRide)
+      case 'ride': if (CONFIG.sim.ride.allowed) this._rideNearest(id, cmd.animal); break;                                                              // the Ride button (its own button, interaction.js findRide)
       case 'leashPony': this._leashPony(id, cmd.animal); break;                                                           // the Leash button: your own pony onto a leash (stableSystem.js)
       case 'vendorPick': this._vendorPick(id, cmd); break;                                                    // the pony vendor's menu (ponyTrade.js)
       case 'openStall': this._openStall(id, cmd); break;                                                      // the stall button: open that stall's menu (stableSystem.js)
@@ -309,12 +309,13 @@ class GameServer {
       case 'stallPick': if (typeof cmd.animal === 'string') this._stallPick(id, cmd); break;                  // a choice in the stable's menu
       case 'dismount': if (this.players[id].mount) this._dismount(id, this.players[id]); break;
       case 'ponyCmd': this._ponyCmd(id, cmd); break;
+      case 'ponyCall': this._ponyCall(id, cmd); break;                                                     // a known pony (away) comes back to you (serverOwned.js)
       case 'ponyJob': this._ponyJob(id, cmd); break;                                                       // a job for one of your ponies (workSystem.js)
       case 'townBuild': this._townBuild(id, cmd); break;                                                   // a building project: lay a blueprint,
       case 'townDeliver': this._townDeliver(id, cmd); break;                                               // hand it what you carry,
       case 'townCancel': this._townCancel(id, cmd); break;                                                 // call it off
       case 'townJoin': this._townJoin(id, cmd); break;                                                     // a pony moves into a town / a home (townSystem.js)                                                       // follow / stay, for one of your ponies (the Pony Book, a tap on the pony)
-      case 'mainPony': this._makeMainPony(id); break;                                                       // riding one of your ponies: it becomes the one that follows you                // the dedicated way off a pony (Z)
+      case 'mainPony': this._makeMainPony(id, cmd); break;                                                       // riding one of your ponies: it becomes the one that follows you                // the dedicated way off a pony (Z)
       case 'c4Drop': this.connect4.drop(id, cmd.col); break;                                                 // Connect Four (connectFour.js): a coin into a column,
       case 'c4Leave': this.connect4.leave(id); break;                                                         // stand up,
       case 'c4Ai': this.connect4.playAi(id); break;                                                           // play the computer,
@@ -343,6 +344,7 @@ class GameServer {
       case 'emote': this._handleEmote(id, cmd.id); break;
       case 'release': this._handleRelease(id, cmd); break;
       case 'talkTo': this._talkTo(id, cmd.npc, cmd.act === 'gift' ? 'gift' : 'talk'); break;                                                       // a click / tap on a villager (tapActions.js)
+      case 'feedPony': this._feedPonyItem(id, cmd.animal, Number.isInteger(cmd.slot) ? cmd.slot : -1); break;     // food dragged from the bag onto a pony (tapActions.js)
       case 'animalAct': this._animalAct(id, cmd.animal, cmd.act === 'feed' ? 'feed' : 'pet'); break;       // ...and on an animal
       case 'tradeRequest': this.trade.request(id, cmd.target); break;
       case 'tradeAccept': this.trade.accept(id); break;
@@ -691,7 +693,7 @@ class GameServer {
     this.animals.update(this.tick, this._humans()); this.wildPonies.update(this.tick); this.nightEvents.update(this.tick); this.skyEvents.update(this.tick); this._breedTick(TICK_DT); this._gateTick(); this._careTick(TICK_DT);
     this.npcs.update(this.tick, this._humans()); this.friendship.update(this.tick); this.wants.update(this.tick); this.quests.update(this.tick);
     if (this.tick % 4 === 0) this._gatherCoins();                                     // coins on the ground jump into purses nearby
-    if (this.tick % 15 === 0) this._keepMainPoniesClose();      // (the villagers live in the overworld)
+    if (this.tick % 15 === 0) { this._keepMainPoniesClose(); this._ponyAwayTick(15 * TICK_DT); }      // (the villagers live in the overworld)
     this._streamWorld();
   }
 
@@ -757,7 +759,7 @@ class GameServer {
     else if (action.kind === 'loot') this._openChest(id, p);
     else if (action.kind === 'door') this._toggleDoor(action.door);
     else if (action.kind === 'board') BoatSystem.board(id, p, action.boat);
-    else if (action.kind === 'ride') this._mount(id, p, action.animal);
+    else if (action.kind === 'ride' && CONFIG.sim.ride.allowed) this._mount(id, p, action.animal);
     else if (action.kind === 'feed') this._feedPony(id, action.animal);
     else if (action.kind === 'pickup') this._carryAnimal(id, action.animal);
     else if (action.kind === 'fill') this.vitals.fillJug(id, this.inventories[id]);
@@ -1008,6 +1010,7 @@ class GameServer {
       if (rider && rider.mount) this._dismount(a.rider, rider);
       delete all[id]; n++;
     }
+    for (const id of Object.keys(this.animals.away)) { delete this.animals.away[id]; n++; }       // (the known ponies, away from the world, too)
     this.breeding = {};
     if (this.hostId && this.players[this.hostId]) this._notice(this.hostId, n ? `Cleared ${n} pon${n === 1 ? 'y' : 'ies'} from the game` : 'There were no ponies to clear');
   }

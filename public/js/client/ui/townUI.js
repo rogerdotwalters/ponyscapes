@@ -19,6 +19,8 @@ class TownUI {
       if (d.act === 'take') g.takeFromStockpile(tx, ty, d.item, Number(d.count));
       else if (d.act === 'upgrade') g.upgradeBuilding(tx, ty);
       else if (d.act === 'job') g.ponyJob(d.animal, d.job);
+      else if (d.act === 'call') g.ponyCall(d.animal);                                           // a known pony, away: it comes back to you
+      else if (d.act === 'main') g.makeMainPonyOf(d.animal);
       else if (d.act === 'plan') this._plan(d.type);
       else if (d.act === 'deliver') g.townCmd('townDeliver', { key: d.key });
       else if (d.act === 'cancel') g.townCmd('townCancel', { key: d.key });
@@ -53,7 +55,7 @@ class TownUI {
     const buildings = Buildings.list(map, me).map(b => Object.assign(b, { afford: b.next ? Buildings.afford(map, b.key, g.inventory, b.next.cost) : [] }));
     const usage = Carry.usage(g.inventory, me.carryStacks);
     const ponies = g.pets.filter(p => !p.gentling && AnimalDefs[p.type] && AnimalDefs[p.type].pony)
-      .map(p => ({ id: p.id, name: p.look ? PonyLook.describe(p.look).name : AnimalDefs[p.type].name, job: p.job || '', st: p.jobSt || '', main: !!p.main, stalled: !!p.stalled, follow: !!p.follow, stay: !!p.stay, town: p.town || '', house: p.house || '', inside: !!p.inside, dist: Math.round(Math.hypot(p.x - me.x, p.y - me.y)) }));
+      .map(p => ({ id: p.id, name: p.look ? PonyLook.describe(p.look).name : AnimalDefs[p.type].name, job: p.job || '', st: p.jobSt || '', main: !!p.main, stalled: !!p.stalled, away: !!p.away, follow: !!p.follow, stay: !!p.stay, town: p.town || '', house: p.house || '', inside: !!p.inside, dist: Math.round(Math.hypot(p.x - me.x, p.y - me.y)) }));
     const projects = Projects.list(map, me).map(p => Object.assign(p, { progress: Math.round(p.progress * 100) / 100, carry: Object.keys(p.missing).some(i => g.inventory.count(i) > 0) }));
     const types = Projects.types().map(t => ({ type: t, name: StructureDefs[t].name, need: Projects.needOf(t) }));
     const here = Towns.at(map, me.x, me.y), towns = Object.values(map.townInfo || {}).map(t => Object.assign({}, t, { dist: Math.round(Math.hypot(t.x - me.x, t.y - me.y)), here: !!here && here.id === t.id })).sort((a, b) => a.dist - b.dist);
@@ -110,7 +112,7 @@ class TownUI {
   }
   _homePicker(p, m) {
     const opt = (v, label, on) => `<option value="${v}" ${on ? 'selected' : ''}>${label}</option>`;
-    let html = opt('none', 'No town', !p.town);
+    let html = opt('none', p.away ? 'Away (pick a town)' : 'No town', !p.town);
     for (const t of m.towns) {
       html += `<optgroup label="${t.name}">` + opt(t.id + '|-', 'Camp (no bed)', p.town === t.id && !p.house);
       for (const h of t.homes) { const mine = p.house === h.key, full = h.who.length >= h.beds && !mine; if (!full) html += opt(t.id + '|' + h.key, `${StructureDefs[h.type].name} (${h.who.length}/${h.beds})`, mine); }
@@ -122,15 +124,18 @@ class TownUI {
 
   _ponies(m) {
     if (!m.ponies.length) return '<div class="tempty">You have no ponies yet.</div>';
-    return '<div class="tsub thelp">A job is done round the spot where the pony stands now: walk your pony (or find it) where the work is first.</div>' + m.ponies.map(p => {
+    const here = m.ponies.filter(p => !p.away), away = m.ponies.filter(p => p.away);
+    const awayCards = away.map(p => `<div class="tcard tpony taway"><div class="thead"><b>${p.name}</b><span class="tsub">Away</span></div><div class="tsub tst">Went home after being left alone</div>` +
+      `<div class="thome"><span>\u{1F3E0} Add to a town</span>${this._homePicker(p, m)}</div><div class="tjobs"><button data-act="call" data-animal="${p.id}" title="It comes back to you and follows">\u{1F4E3} Call back</button></div></div>`).join('');
+    return '<div class="tsub thelp">A job is done round the spot where the pony stands now: walk your pony (or find it) where the work is first. A pony left on its own (not following, no town or job) goes home after a while: it waits under Known ponies.</div>' + here.map(p => {
       const btn = (job, label, title) => `<button data-act="job" data-animal="${p.id}" data-job="${job}" class="${p.job === job ? 'on' : ''}" title="${title}" ${p.main || p.stalled ? 'disabled' : ''}>${label}</button>`;
       const st = p.main ? 'Your main pony: it goes where you go' : p.stalled ? 'In the stable' : p.job ? WorkJobs[p.job].name + ' · ' + (p.st || '…') : p.follow ? 'Following you' : p.stay ? 'Staying put' : 'Free';
       const town = p.town && m.towns.find(t => t.id === p.town), home = town && p.house && town.homes.find(h => h.key === p.house);
       const where = town ? `${town.name} · ${home ? StructureDefs[home.type].name + (p.inside ? ' (asleep inside)' : '') : 'camping'}` : 'No town';
       return `<div class="tcard tpony"><div class="thead"><b>${p.name}</b><span class="tsub">${p.dist} tiles away</span></div><div class="tsub tst">${st}</div>` +
         `<div class="thome"><span>\u{1F3E0} ${where}</span>${this._homePicker(p, m)}</div>` +
-        `<div class="tjobs">${Object.values(WorkJobs).map(j => btn(j.id, j.icon + ' ' + j.name, j.verb)).join('')}${p.job ? btn('', '✕ Stop', 'No job') : ''}</div></div>`;
-    }).join('');
+        `<div class="tjobs">${Object.values(WorkJobs).map(j => btn(j.id, j.icon + ' ' + j.name, j.verb)).join('')}${p.job ? btn('', '✕ Stop', 'No job') : ''}${p.main || p.stalled ? '' : `<button data-act="main" data-animal="${p.id}" title="Make it your main pony: it always goes where you go">\u2B50 Main</button>`}</div></div>`;
+    }).join('') + (away.length ? `<div class="tsec">Known ponies (away) · ${away.length}</div>` + awayCards : '');
   }
 
   _build(m) {

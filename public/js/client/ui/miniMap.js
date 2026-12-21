@@ -60,7 +60,8 @@ class MiniMap {
     const H = Village.home, [hx, hy] = toMap((H.x0 + H.x1 + 1) / 2, (H.y0 + H.y1 + 1) / 2);      // your home
     if (inside(hx, hy)) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#6b3d1c'; ctx.lineWidth = 1.2 * u; ctx.fillRect(hx - 4 * u, hy - 2 * u, 8 * u, 6 * u); ctx.strokeRect(hx - 4 * u, hy - 2 * u, 8 * u, 6 * u); ctx.fillStyle = '#b5482f'; ctx.beginPath(); ctx.moveTo(hx - 5 * u, hy - 2 * u); ctx.lineTo(hx, hy - 6 * u); ctx.lineTo(hx + 5 * u, hy - 2 * u); ctx.closePath(); ctx.fill(); }
     }
-    for (const pet of g.pets) {                                            // your ponies
+    for (const pet of g.pets) {                                            // your ponies (not the ones away home)
+      if (pet.away) continue;
       const [x, y] = toMap(pet.x, pet.y); if (!inside(x, y)) continue;
       ctx.fillStyle = pet.gentling ? '#ffd24a' : (PONY_KIND_COLORS[pet.type] || '#f48fb1'); ctx.strokeStyle = '#1b2a3a'; ctx.lineWidth = 1.2 * u; ctx.beginPath(); ctx.arc(x, y, 3 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }

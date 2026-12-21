@@ -2,7 +2,7 @@
 /* CLIENT - what the controller's buttons DO (the Switch layout; the list the player sees is PAD_LAYOUT in gamepadInput.js).
  *
  *   playing   Left stick  move                         A   talk and shop / enter a building / pet
- *             B  pick, pick up and hold, feed          Y   untie / let go, or leash your pony        X  mount / dismount
+ *             B  pick, pick up and hold, feed          Y   untie / let go, or leash your pony        X  your pony: follow / stay
  *             ZR the tool in hand (swing, chop, cast, till, lasso...)   R   the stall, stable or building menu beside you (else the Town)
  *             - map, + menu, L3 bag      L   fly / land     ZL  pony power     D-pad left / right: tool, up / down: which thing is selected (targetSelector.js)
  *   a window  D-pad jumps between the buttons, right stick moves a pointer, A clicks it, B closes the window; hold L and the right stick scrolls a list or pans the map.
@@ -104,7 +104,7 @@ class GamepadActions {
     }
     const pool = { [an.id]: an }, release = findRelease(L, pool, g.myId);
     if (release) return { label: release.label, run: () => g.requestRelease(release) };
-    return Stable.leashTarget(pool, L, g.myId, null) ? { label: 'Leash', run: () => g.leashPony(an.id) } : null;
+    return CONFIG.sim.ponyLeash && Stable.leashTarget(pool, L, g.myId, null) ? { label: 'Leash', run: () => g.leashPony(an.id) } : null;
   }
   _untieOrLeash() {
     const y = this._yFor(this._selectedAnimal()) || this._yFor(null);
@@ -114,6 +114,10 @@ class GamepadActions {
   _xFor(an) {
     const g = this.game, L = g.local;
     if (L.mount) return { label: 'Dismount', run: () => g.toggleRide() };
+    if (!CONFIG.sim.ride.allowed) {                                        // nobody rides now: X tells a pony of yours to follow you, or to stay
+      const pet = an ? g.pets.find(p => p.id === an.id) : g.nearestOwnPony(4);
+      return pet && !pet.stalled && !pet.job ? { label: pet.follow ? 'Stay' : 'Follow', run: () => g.ponyCmd(pet.id, pet.follow ? 'stay' : 'follow') } : null;
+    }
     if (an) return findRide(L, { [an.id]: an }, g.myId) ? { label: 'Ride', run: () => g.toggleRide(an.id) } : null;
     return g.rideHint() ? { label: g.rideHint(), run: () => g.toggleRide() } : null;
   }

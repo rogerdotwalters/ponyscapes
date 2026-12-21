@@ -35,6 +35,8 @@ class InventoryUI {
       if (b.id === 'invMainPony') game.makeMainPony(); else this._onBagSlot(Number(b.dataset.bag));
     });
     for (const ev of ['inventoryChanged', 'selectedSlotChanged', 'packChanged', 'chestChanged', 'gearChanged']) game.events.on(ev, () => this.refresh());
+    game.pickedBagItem = () => { const s = this.isOpen && this.picked && this.picked.sec === 'me' ? this._picked() : null; return s ? s.id : null; };   // (a stack picked here, then a tap on the item bar: it goes there)
+    game.events.on('bagPickUsed', () => { this.picked = null; this.destroyArmed = false; this.refresh(); });
     this._initScrollHandle();
     this.refresh();
   }
@@ -138,43 +140,41 @@ class InventoryUI {
     this.picked = null; this.destroyArmed = false; this.refresh();
   }
 
-  /** Touch: tap to pick, tap to put down. Mouse: press and drag a stack onto another slot (a click without moving still picks / puts down). */
+  /** Tap to pick, tap to put down. Or drag a stack (a mouse: just drag; a finger: rest on it a moment, then drag): onto another slot to move it,
+   *  onto the item bar to keep it there, onto one of your ponies (out in the world, behind the see-through Bag) to feed it. */
   _bindSlot(el, sec, i) {
     el.dataset.sec = sec; el.dataset.i = i;
     el.addEventListener('pointerdown', e => {
-      e.preventDefault(); e.stopPropagation();
-      if (e.pointerType !== 'mouse') { this._onSlotPressed(sec, i); return; }
-      if (e.button !== 0) return;
-      this._beginMouse(e, sec, i);
+      e.stopPropagation();
+      if (e.pointerType === 'mouse') { if (e.button !== 0) return; e.preventDefault(); }
+      this._beginDrag(e, sec, i);
     });
   }
-  _beginMouse(e, sec, i) {
-    const here = { sec, i }, st = { x: e.clientX, y: e.clientY, drag: false, ghost: null };
-    const move = ev => {
-      if (!st.drag) {
-        if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 6 || !this._slot(here)) return;
-        st.drag = true; this.picked = here; this.destroyArmed = false;
-        const g = document.createElement('div'); g.className = 'invGhost';
-        const slot = this._slot(here); g.innerHTML = `<img alt="" src="${ItemIcons.url(slot.id)}">` + (slot.count > 1 ? `<span>${slot.count}</span>` : '');
-        document.body.appendChild(g); st.ghost = g; this.refresh(); this.panel.classList.add('dragging');
+  _beginDrag(e, sec, i) {
+    const here = { sec, i }, slot = this._slot(here);
+    const clear = () => { for (const t of document.querySelectorAll('.dropover')) t.classList.remove('dropover'); };
+    DragItem.begin(e, {
+      icon: slot ? slot.id : '', count: slot ? slot.count : 0, canDrag: !!slot, longPress: 280,
+      onTap: () => this._onSlotPressed(sec, i),
+      onStart: () => { this.picked = here; this.destroyArmed = false; this.refresh(); this.panel.classList.add('dragging'); },
+      onMove: (x, y) => { clear(); const over = this._targetAt(x, y) || this._barTarget(x, y); if (over) over.classList.add('dropover'); },
+      onCancel: () => { clear(); this.panel.classList.remove('dragging'); this.picked = null; this.refresh(); },
+      onDrop: (x, y) => {
+        clear(); this.panel.classList.remove('dragging');
+        const target = this._targetAt(x, y), bar = DragItem.barAt(x, y), s = this._slot(here);
+        if (target && target.dataset.bag !== undefined) this._onBagSlot(Number(target.dataset.bag));
+        else if (target) { const ts = target.dataset.sec; if (ts !== sec || Number(target.dataset.i) !== i) { this.picked = here; this._onSlotPressed(ts, Number(target.dataset.i)); return; } }
+        else if (bar >= 0 && s) this.game.barPut(bar, s.id);                                              // onto the item bar: it stays there (the stack stays in the Bag)
+        else if (s && DragItem.overWorld(x, y)) {                                                         // out into the world: onto a pony, food feeds it
+          const pony = this.game.ponyAt && this.game.ponyAt(x, y);
+          if (pony && sec === 'me') this.game.feedPonyFrom(pony.id, i);
+          else if (pony) this.game.events.emit('notice', { to: this.game.myId, text: 'Move it into your own bag first' });
+        }
+        this.picked = null; this.refresh();
       }
-      st.ghost.style.left = ev.clientX + 'px'; st.ghost.style.top = ev.clientY + 'px';
-      for (const t of this.body.querySelectorAll('.dropover')) t.classList.remove('dropover');
-      const over = this._targetAt(ev.clientX, ev.clientY); if (over) over.classList.add('dropover');
-    };
-    const up = ev => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
-      for (const t of this.body.querySelectorAll('.dropover')) t.classList.remove('dropover');
-      this.panel.classList.remove('dragging');
-      if (!st.drag) { this._onSlotPressed(sec, i); return; }
-      if (st.ghost) st.ghost.remove();
-      const target = ev.type === 'pointerup' ? this._targetAt(ev.clientX, ev.clientY) : null;
-      if (target && target.dataset.bag !== undefined) this._onBagSlot(Number(target.dataset.bag));
-      else if (target) { const ts = target.dataset.sec; if (ts !== sec || Number(target.dataset.i) !== i) { this.picked = here; this._onSlotPressed(ts, Number(target.dataset.i)); return; } }
-      this.picked = null; this.refresh();
-    };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
   }
+  _barTarget(x, y) { const k = DragItem.barAt(x, y); return k >= 0 ? document.querySelector(`.slot[data-bar="${k}"]`) : null; }
   /** The slot (or pony bag slot) under a screen point, inside this panel. */
   _targetAt(x, y) {
     const el = document.elementFromPoint(x, y), t = el && el.closest('.slot[data-sec],button.invbag[data-bag]');
@@ -204,7 +204,7 @@ class InventoryUI {
         ? `<button class="invbag filled" data-bag="${k}" tabindex="-1" title="Take the ${ItemDefs[b].name} off (into your bag)"><img alt="" src="${ItemIcons.url(b)}">${ItemDefs[b].name} &#x2715;</button>`
         : `<button class="invbag" data-bag="${k}" tabindex="-1" title="An empty bag slot: pick a pony bag from your bag, then tap here">empty bag slot</button>`).join('')}</div>`);
       html.push(pack.inventory.size ? '<!--pack-->' : '<div class="invnote">No bags on this pony yet: buy saddlebags at the General Store.</div>');
-    } else html.push('<div class="invnote">Ride one of your ponies, or stand next to it, to open its pack.</div>');
+    } else html.push('<div class="invnote">Stand next to one of your ponies to open its pack.</div>');
     html.push('</div>');
     this.body.innerHTML = html.join('');
     this.slotEls = { me: [], pack: [], chest: [] };
@@ -243,7 +243,7 @@ class InventoryUI {
     this._syncScrollHandle();
     if (!this.actions) return;
     const A = this.actions, def = s && ItemDefs[s.id], use = this._useAction();
-    A.label.textContent = s ? `${def ? def.name : s.id}${s.count > 1 ? ' x' + s.count : ''}${P.sec === 'pack' ? ' (pony pack)' : P.sec === 'chest' ? ' (chest)' : ''}` : 'Tap an item to move, drop or destroy it';
+    A.label.textContent = s ? `${def ? def.name : s.id}${s.count > 1 ? ' x' + s.count : ''}${P.sec === 'pack' ? ' (pony pack)' : P.sec === 'chest' ? ' (chest)' : ''}${P.sec === 'me' ? ' · tap an item bar slot to put it there' : ''}` : 'Tap an item to move, drop or destroy it. Drag it onto the item bar, or onto a pony to feed it';
     A.use.hidden = !use; if (use) A.use.textContent = use.label;
     if (A.hold) A.hold.hidden = !this._holdAction();
     A.drop1.disabled = A.destroy.disabled = !s; A.dropAll.disabled = !s || s.count < 2;

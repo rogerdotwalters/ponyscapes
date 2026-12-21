@@ -50,6 +50,7 @@ function findRelease(p, animals, selfId = p.id) {
 /** The pony the Ride button would put you on: your own, loose (not on a leash, not stabled), the nearest within riding range. { kind: 'ride', label: 'Ride', dist, animal } or null.
  *  Riding has its OWN button and key, so it never shares the action button with picking, feeding, boarding and the rest. */
 function findRide(p, animals, selfId = p.id) {
+  if (!CONFIG.sim.ride.allowed) return null;                   // you are a pony yourself now: ponies are friends, nobody rides them (config.js ride.allowed)
   if (p.mount || p.boat || p.asleep || p.down > 0) return null;
   let best = null;
   for (const id in animals) {

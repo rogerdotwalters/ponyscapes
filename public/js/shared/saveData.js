@@ -192,7 +192,7 @@ const SaveData = {
     const look = Array.isArray(q.look) && q.look.length >= 4 && q.look.every(Number.isInteger) ? q.look.slice(0, PonyGenes.LEN).map(v => Math.max(0, v)) : null;   // [coat, mane, mark, name, variant, rarity, traitSeed, ...genome]
     const x = N(q.x, -1e7, 1e7, NaN), y = N(q.y, -1e7, 1e7, NaN);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-    return Object.assign({ type: q.type, level: I(q.level, 1, CONFIG.sim.levels.max, 1), main: q.main === true || undefined, follow: q.follow === true || undefined, stay: q.stay === true || undefined, town: SaveData._plain(q.town) && typeof q.town.id === 'string' && /^[a-z0-9_]{1,24}$/.test(q.town.id) ? { id: q.town.id, house: typeof q.town.house === 'string' && /^\d{1,16}$/.test(q.town.house) ? q.town.house : '' } : undefined, work: SaveData._plain(q.work) && typeof WorkJobs !== 'undefined' && WorkJobs[q.work.job] && Number.isFinite(q.work.x) && Number.isFinite(q.work.y) ? { job: q.work.job, x: q.work.x, y: q.work.y } : undefined, xp: Number.isFinite(q.xp) ? N(q.xp, 0, 1e9, 0) : undefined, look, hpFraction: N(q.hpFraction, 0.05, 1, 1), x, y,
+    return Object.assign({ type: q.type, away: q.away === true || undefined, level: I(q.level, 1, CONFIG.sim.levels.max, 1), main: q.main === true || undefined, follow: q.follow === true || undefined, stay: q.stay === true || undefined, town: SaveData._plain(q.town) && typeof q.town.id === 'string' && /^[a-z0-9_]{1,24}$/.test(q.town.id) ? { id: q.town.id, house: typeof q.town.house === 'string' && /^\d{1,16}$/.test(q.town.house) ? q.town.house : '' } : undefined, work: SaveData._plain(q.work) && typeof WorkJobs !== 'undefined' && WorkJobs[q.work.job] && Number.isFinite(q.work.x) && Number.isFinite(q.work.y) ? { job: q.work.job, x: q.work.x, y: q.work.y } : undefined, xp: Number.isFinite(q.xp) ? N(q.xp, 0, 1e9, 0) : undefined, look, hpFraction: N(q.hpFraction, 0.05, 1, 1), x, y,
       ped: Pedigree.fromSave(q.ped) || undefined, foal: Number.isFinite(q.foal) && q.foal > 0 ? N(q.foal, 0, Stable.FOAL_SECONDS, 0) : undefined, breedRest: Number.isFinite(q.breedRest) && q.breedRest > 0 ? N(q.breedRest, 0, Stable.BREED_REST, 0) : undefined,
       care: Array.isArray(q.care) && q.care.length === 5 && q.care.every(Number.isFinite) ? [N(q.care[0], 0, 100, 100), N(q.care[1], 0, 100, 100), N(q.care[2], 0, 100, 70), N(q.care[3], 0, 1e5, 0), N(q.care[4], 0, 99, 0)] : undefined,
       friend: Array.isArray(q.friend) && q.friend.length === 2 && q.friend.every(Number.isFinite) ? q.friend : null }, SaveData._pack(q, look));
@@ -248,8 +248,8 @@ const SaveData = {
     const p = server.players[id], inventory = server.inventories[id];
     if (!p || !inventory) return null;
     const out = SaveData.outsideSpot(server, p), spot = SaveData.safeSpot(server, out.x, out.y, p.slot);     // (rowing a boat? put back on the shore; indoors? at the door)
-    const pets = Object.values(server.animals.animals).filter(a => a.owner === id && !a.trial).slice(0, SaveData.MAX_PETS)
-      .map(a => Object.assign({ type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1, main: a.main || undefined, x: gridOf(a) ? spot.x + 1 : a.x, y: gridOf(a) ? spot.y : a.y, friend: Friendship.hasBond(a.friends[id]) ? Friendship.encode(a.friends[id]) : null }, server._exportPack(a)));
+    const pets = server.animals.allOwned().filter(a => a.owner === id && !a.trial).slice(0, SaveData.MAX_PETS)
+      .map(a => Object.assign({ away: server.animals.away[a.id] ? true : undefined, type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1, main: a.main || undefined, x: gridOf(a) ? spot.x + 1 : a.x, y: gridOf(a) ? spot.y : a.y, friend: Friendship.hasBond(a.friends[id]) ? Friendship.encode(a.friends[id]) : null }, server._exportPack(a)));
     const xp = server.progress.ensure(id);
     return {
       v: SaveData.VERSION, savedAt: Date.now(), cid: server.charIds[id],
@@ -305,7 +305,7 @@ const SaveData = {
     if (Array.isArray(data.pets)) for (const q of data.pets.slice(0, SaveData.MAX_PETS)) {
       if (!SaveData._plain(q) || !AnimalDefs[q.type] || !(AnimalDefs[q.type].pony || AnimalDefs[q.type].tameable)) continue;      // only things you can actually keep: a saved "pet" can never be a dragon
       const look = Array.isArray(q.look) && q.look.length >= 4 && q.look.every(Number.isInteger) ? q.look.slice(0, PonyGenes.LEN).map(v => Math.max(0, v)) : null;   // [coat, mane, mark, name, variant, rarity, traitSeed, ...genome]
-      out.pets.push(Object.assign({ type: q.type, main: q.main === true || undefined, level: I(q.level, 1, CONFIG.sim.levels.max, 1), xp: Number.isFinite(q.xp) ? N(q.xp, 0, 1e9, 0) : undefined, look, ped: Pedigree.fromSave(q.ped) || undefined, hpFraction: N(q.hpFraction, 0.05, 1, 1), x: N(q.x, -1e7, 1e7, NaN), y: N(q.y, -1e7, 1e7, NaN), friend: Friendship.decode(q.friend) }, SaveData._pack(q, look)));
+      out.pets.push(Object.assign({ type: q.type, away: q.away === true || undefined, main: q.main === true || undefined, level: I(q.level, 1, CONFIG.sim.levels.max, 1), xp: Number.isFinite(q.xp) ? N(q.xp, 0, 1e9, 0) : undefined, look, ped: Pedigree.fromSave(q.ped) || undefined, hpFraction: N(q.hpFraction, 0.05, 1, 1), x: N(q.x, -1e7, 1e7, NaN), y: N(q.y, -1e7, 1e7, NaN), friend: Friendship.decode(q.friend) }, SaveData._pack(q, look)));
     }
     out.friends = {};                                                                       // hearts with the villagers: { 'n_baker': [level, points] }
     if (SaveData._plain(data.friends)) for (const key of Object.keys(data.friends).slice(0, 40)) { const bond = Friendship.decode(data.friends[key]); if (/^n_[a-z_]+$/.test(key) && Npcs.has(key.slice(2)) && bond) out.friends[key] = bond; }
@@ -332,7 +332,7 @@ const SaveData = {
     const spot = SaveData.safeSpot(server, c.x, c.y, p.slot);
     p.x = spot.x; p.y = spot.y; p.vx = p.vy = 0; p.ack = 0; server.map.ensureAround(p.x, p.y, SERVER_STREAM_RADIUS);
     const waiting = server.petsClaimed && server.petsClaimed[id];           // their ponies were already in the world, waiting for them (world save): the character's copies are older
-    if (!waiting) for (const a of Object.values(server.animals.animals)) if (a.owner === id) delete server.animals.animals[a.id];      // the starter pony makes way for the real ones
+    if (!waiting) { for (const a of Object.values(server.animals.animals)) if (a.owner === id) delete server.animals.animals[a.id]; for (const a of Object.values(server.animals.away)) if (a.owner === id) delete server.animals.away[a.id]; }      // the starter pony makes way for the real ones
     if (!waiting) for (const q of c.pets) {
       const at = SaveData.safeSpot(server, Number.isFinite(q.x) ? q.x : p.x + 1, Number.isFinite(q.y) ? q.y : p.y, p.slot);
       const pet = server.animals.release(q.type, at.x, at.y, id, undefined, { level: q.level, variant: q.look ? q.look[4] | 0 : 0 });
@@ -343,6 +343,7 @@ const SaveData = {
       if (Number.isFinite(q.xp)) pet.xp = q.xp;
       if (q.main) pet.main = true;
       server._restorePack(pet, q);
+      if (q.away && !q.main) server.animals.sendAway(pet.id);                  // (a known pony, away from the world)
     }
     server._ensureMainPony(id);
     const main = server._mainPonyOf(id);

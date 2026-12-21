@@ -21,7 +21,7 @@ const PAD_LAYOUT = [
   { button: 'A',      world: 'Talk and shop / Enter a building / Pet', menu: 'Click where the pointer is' },
   { button: 'B',      world: 'Pick, pick up and hold, feed, board a boat', menu: 'Back (close the window)' },
   { button: 'Y',      world: 'Untie or let go of an animal / Leash your pony', menu: '' },
-  { button: 'X',      world: 'Mount / dismount your pony', menu: '' },
+  { button: 'X',      world: 'Your pony: follow / stay', menu: '' },
   { button: 'ZR',     world: 'Use the tool in hand: swing, chop, cast, till, throw the lasso', menu: '' },
   { button: 'R',      world: 'Open the stall, stable or building menu beside you (else the Town)', menu: '' },
   { button: 'L',      world: 'Fly / land (on a pegasus)', menu: 'Hold: the right stick scrolls and pans' },
