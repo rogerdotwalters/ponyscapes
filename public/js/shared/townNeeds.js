@@ -3,8 +3,8 @@
  * through the day (more slowly asleep) and three meals to fill it: breakfast, lunch and dinner, when the town's schedule says (townLife.js).
  *  - Breakfast and dinner are eaten at home, from the home's PANTRY first (`town.pantry[houseKey]`, saved with the town), then from the Granary.
  *    Lunch is eaten out: the Granary first (a baked treat if there is one: workshopSystem.js), then the pantry. A pony with no home eats from the Granary.
- *  - At the end of the working day (17:00) each home's pantry is stocked from the Granary, up to NEEDS.pantryPerBed foods a bed: the ponies bring
- *    supper and breakfast home.
+ *  - At the end of the working day (17:00) each home's pantry is stocked from the Granary, up to NEEDS.pantryPerBed foods a bed: the ponies BUY
+ *    supper and breakfast at the market and bring it home (townMarket.js; _needsStock is the free version, without the market).
  *  - One food fills `max(NEEDS.fillMin, its hunger x NEEDS.fillPerHunger)`, up to NEEDS.fillMax; a pony still hungry after one eats a second.
  *  - Below NEEDS.hungry a pony works slower (_needsPace) and the town is less happy; at NEEDS.starving it stops working and looks for food every hour.
  * The last meal of each town is `this.townMeals[town] = { ate, missed, treats, meal }` (the Town window, happiness: townSystem.js). */
@@ -53,7 +53,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       }
       const block = typeof Life !== 'undefined' ? Life.blockAt('adult', hour, day) : (hour >= 12 && hour < 13 ? 'lunch' : '');   // (meals are at the same hours for every age)
       if (NEEDS.meals.includes(block)) { const key = day + ':' + block; if ((t.mealKey || '') !== key) { t.mealKey = key; this._townMeal(t, block, list); } }
-      if (hour >= NEEDS.stockHour && hour < 20 && t.stockDay !== day) { t.stockDay = day; this._needsStock(t); }
+      if (hour >= NEEDS.stockHour && hour < 20 && t.stockDay !== day) { t.stockDay = day; if (this._marketShop) this._marketShop(t); else this._needsStock(t); }   // (the ponies buy it at the market: townMarket.js)
       for (const a of list) if (a.belly <= NEEDS.starving && !a.inside && (a.foraged || -1e9) < hours - 1) { a.foraged = hours; this._needsEat(a, t, 'snack'); }
     }
   },
@@ -72,6 +72,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
         if (food) break;
       }
       if (!food) break;
+      if (from !== pantry && this._marketMeal) this._marketMeal(a, t, food);            // (food from the Granary is paid for, or given: townMarket.js)
       if (!--from[food]) delete from[food];
       a.belly = Math.min(NEEDS.max, a.belly + TownNeeds.fill(food)); ate++;
       if (isTreat(food)) treat = true;

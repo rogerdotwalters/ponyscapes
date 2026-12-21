@@ -6,7 +6,7 @@
 const assert = require('assert');
 const { run } = require('./headless')();
 let passed = 0;
-const test = (name, fn) => { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { console.error('  FAIL ' + name + '\n       ' + (e.stack || e).split('\n').slice(0, 5).join('\n       ')); process.exitCode = 1; } };
+const test = (name, fn) => { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { console.error('  FAIL ' + name + '\n       ' + (e.stack || e).split("\n").slice(0, 12).join('\n       ')); process.exitCode = 1; } };
 
 run(`globalThis.S = new GameServer(777); globalThis.A = S.addPlayer(); globalThis.P = S.players[A]; globalThis.INV = S.inventories[A];
   globalThis.at = (day, hour) => GameSettings.setClock(S.tick, day * 24 + hour);
@@ -80,8 +80,8 @@ test('with a Bank: evening savings, morning interest, and withdrawals', () => {
     globalThis.BK = build('bank', spotNear(MB.x, MB.y, 'bank', 6));
     const has = !!TownBank.bankOf(S.map, MB);
     MB.treasury = 1000; PA.purse = 230; PA.savings = 0; MB.depositDay = MB.interestDay = undefined;
-    at(20, 20.5); secs(1.05); const evening = { purse: PA.purse, savings: PA.savings };
-    at(21, 7.5); secs(1.05); const morning = { savings: PA.savings, t: MB.treasury };
+    MB.mealKey = '20:dinner'; at(20, 20.5); S._needsHours = undefined; PA.belly = 100; secs(1.05); const evening = { purse: PA.purse, savings: PA.savings };
+    MB.mealKey = '21:breakfast'; at(21, 7.5); S._needsHours = undefined; PA.belly = 100; secs(1.05); const morning = { savings: PA.savings, t: MB.treasury };
     INV.purse = 0; S._townBank(A, { town: 'meadows', op: 'withdraw', copper: 400 });
     return { has, evening, morning, purse: INV.purse, t: MB.treasury, money: info().money };
   })()`);

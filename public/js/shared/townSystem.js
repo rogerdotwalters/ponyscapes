@@ -201,7 +201,8 @@ Object.assign(GameServer.prototype, {
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
       if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, festival: !!P.festival, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
       if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));
-      if (this._bankSummary) out[t.id].money = this._bankSummary(t, list);                                     // the treasury, the bank, wages (townBank.js)
+      if (this._bankSummary) out[t.id].money = this._bankSummary(t, list);
+      if (this._marketSummary) out[t.id].market = this._marketSummary(t);                                      // food prices (townMarket.js)                                     // the treasury, the bank, wages (townBank.js)
       if (this._tradeSummary) Object.assign(out[t.id], this._tradeSummary(t));
       if (this._craftSummary) Object.assign(out[t.id], this._craftSummary(t));
       if (this._wagonSummary) Object.assign(out[t.id], this._wagonSummary(t));                                // the merchant's wagon, if it is here (merchantSystem.js)                                // workshops, their queue, the shelf (workshopSystem.js)                                // trade routes, haulers on the road, planning cottages (townTrade.js)                        // orders, meals, yesterday's report, work speed (townOrders.js)

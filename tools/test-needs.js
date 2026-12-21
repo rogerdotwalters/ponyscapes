@@ -54,9 +54,9 @@ test('breakfast, lunch and dinner come round on their own', () => {
   assert(fed.every(b => b > 30), 'each meal fills them: ' + out.join(' '));
 });
 
-test('after work the home pantry is stocked from the Granary; dinner comes from it', () => {
+test('after work the ponies buy food for the home pantry from the Granary; dinner comes from it', () => {
   const out = run(`(() => {
-    emptyGranary(); MB.pantry = {}; granary().carrot = 20; PA.belly = PB.belly = 80;
+    emptyGranary(); MB.pantry = {}; granary().carrot = 20; PA.belly = PB.belly = 80; PA.purse = PB.purse = 1000;
     at(13, 17.2); S._needsHours = undefined; secs(1.1);
     const stocked = S._needsPantry(MB, COT), left = granary().carrot;
     PA.belly = 40; PB.belly = 40; at(13, 20.1); secs(1.1);

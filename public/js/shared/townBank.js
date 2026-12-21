@@ -1,7 +1,7 @@
 'use strict';
 /* SHARED (server) - WAGES, THE TREASURY AND THE BANK (docs/AUTONOMOUS_TOWNS_ROADMAP.md, M3). All money here is COPPER (coins.js: 100 copper = 1 gold).
  *  - Every town has a TREASURY (`town.treasury`, saved with the town; a new or older town starts with BANK.start). It is filled by:
- *      players' deposits (Town window), a share of what players spend in the town's shops (BANK.shopShare), and nothing else yet (markets: M4).
+ *      players' deposits (Town window), a share of what players spend in the town's shops (BANK.shopShare), and what its ponies pay at the market (townMarket.js).
  *  - WAGES: a town pony is paid for its work from its town's treasury: BANK.wage copper for each piece of work it is credited with (the same count
  *    that grows its profession, craftLevels.js _proGain), x(1 + BANK.levelBonus per level above Novice). No money in the treasury: it works on unpaid
  *    (a cosy game), but unpaid ponies make the town less happy (townSystem.js).
@@ -26,7 +26,7 @@ const TownBank = {
   sanitizeLedger(q) {
     if (!Array.isArray(q)) return null;
     const I = v => (Number.isFinite(v) ? Math.max(0, Math.min(1e12, Math.round(v))) : 0);
-    const out = q.slice(-BANK.days).filter(r => r && typeof r === 'object' && Number.isFinite(r.day)).map(r => ({ day: Math.round(r.day), wages: I(r.wages), income: I(r.income), interest: I(r.interest), unpaid: I(r.unpaid) }));
+    const out = q.slice(-BANK.days).filter(r => r && typeof r === 'object' && Number.isFinite(r.day)).map(r => ({ day: Math.round(r.day), wages: I(r.wages), income: I(r.income), interest: I(r.interest), unpaid: I(r.unpaid), sales: I(r.sales), free: I(r.free) }));
     return out.length ? out : null;
   },
   money: c => (!(c >= 1) ? '0 copper' : typeof Coins !== 'undefined' ? Coins.format(Math.round(c)) : Math.round(c) + 'c')
@@ -39,7 +39,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _ledgerToday(t) {
     const day = Seasons.at(this.tick).day, L = t.ledger || (t.ledger = []);
     let row = L[L.length - 1];
-    if (!row || row.day !== day) { row = { day, wages: 0, income: 0, interest: 0, unpaid: 0 }; L.push(row); while (L.length > BANK.days) L.shift(); }
+    if (!row || row.day !== day) { row = { day, wages: 0, income: 0, interest: 0, unpaid: 0, sales: 0, free: 0 }; L.push(row); while (L.length > BANK.days) L.shift(); }
     return row;
   },
   /** Pay a town pony for `n` pieces of work (craftLevels.js _proGain calls this). */
@@ -129,7 +129,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     const row = this._ledgerToday(t), week = (t.ledger || []).slice(-BANK.days);
     const sum = k => week.reduce((n, r) => n + r[k], 0);
     return { treasury: Math.round(this._treasury(t)), bank: !!TownBank.bankOf(this.map, t), savings: list.reduce((n, a) => n + (a.savings || 0), 0), pockets: list.reduce((n, a) => n + (a.purse || 0), 0),
-      today: { wages: row.wages, income: row.income, interest: row.interest, unpaid: row.unpaid }, week: { wages: sum('wages'), income: sum('income'), interest: sum('interest'), unpaid: sum('unpaid') },
+      today: { wages: row.wages, income: row.income, interest: row.interest, unpaid: row.unpaid, sales: row.sales || 0, free: row.free || 0 }, week: { wages: sum('wages'), income: sum('income'), interest: sum('interest'), unpaid: sum('unpaid'), sales: week.reduce((n, r) => n + (r.sales || 0), 0) },
       ledger: week.map(r => [r.day, r.wages, r.income]) };
   }
 });

@@ -84,14 +84,24 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     const h = a.town.house && Towns.home(this.map, a.town.house);
     if ((b === 'breakfast' || b === 'lunch' || b === 'dinner') && h) return { x: h.doorX, y: h.doorY, r: 1.5 };
     if (b === 'school') return { x: t.x + 3, y: t.y - 3, r: 2.5 };
+    if (this._lifeShopping(a, b)) {                                                                     // (the first hour after work: off to the market, townMarket.js)
+      const k = Stockpiles.keysNear(this.map, t.x, t.y, t.r).find(q => Stockpiles.resourceAt(this.map, q) === 'produce');
+      if (k) return { x: keyTileX(k) + 0.5, y: keyTileY(k) + 1.6, r: 1.6 };
+    }
     const s = Life.seed(a.id + ':' + Math.floor(this.tick / secondsToTicks(25))), ang = (s % 628) / 100, d = 1.5 + (s >> 10) % 5;   // (a new spot in the square now and then)
     return { x: t.x + Math.cos(ang) * d, y: t.y + Math.sin(ang) * d, r: 1 };
+  },
+  /** Is a pony out shopping now? (A grown pony with a home, in the first hour of its free time on a market day.) */
+  _lifeShopping(a, b = this._lifeBlock(a)) {
+    if (b !== 'free' || !a.town.house || typeof MARKET === 'undefined') return false;
+    const h = DayCycle.hourAt(this.tick);
+    return h >= NEEDS.stockHour && h < NEEDS.stockHour + 1 && Life.stageOf(a, this.tick).id === 'adult';
   },
   /** A seen town pony outside its work hours: walks to where its block is spent and idles there. Returns true when it took over. */
   _lifeThink(a, def, dt) {
     const b = this._lifeOff(a);
     if (!b) return false;
-    if (a.work) { this._workRelease(a); a.work.tgt = null; a.work.phase = 'seek'; this._workSay(a, Life.label(b)); }
+    if (a.work) { this._workRelease(a); a.work.tgt = null; a.work.phase = 'seek'; this._workSay(a, this._lifeShopping(a, b) ? 'Shopping at the market' : Life.label(b)); }
     const at = this._lifeSpot(a, b);
     if (!at) return false;
     const got = this._workWalk(a, def, at.x, at.y, at.r, dt);
@@ -104,6 +114,6 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     if (years === null) return undefined;
     const stage = Life.stageOf(a, this.tick), b = this._lifeBlock(a);
     const off = this._lifeOff(a);
-    return { age: Math.floor(years * 10) / 10, stage: stage.id, stageName: stage.name, act: off === 'hungry' ? Life.label(off) : b === 'work' && !a.work ? '' : Life.label(b), belly: a.belly === undefined ? undefined : Math.round(a.belly), purse: Math.round(a.purse || 0), savings: Math.round(a.savings || 0) };
+    return { age: Math.floor(years * 10) / 10, stage: stage.id, stageName: stage.name, act: off === 'hungry' ? Life.label(off) : this._lifeShopping(a, b) ? 'Shopping at the market' : b === 'work' && !a.work ? '' : Life.label(b), belly: a.belly === undefined ? undefined : Math.round(a.belly), purse: Math.round(a.purse || 0), savings: Math.round(a.savings || 0) };
   }
 });

@@ -164,8 +164,9 @@ class TownUI {
       : `<span class="tsub">No Bank yet: ponies keep their ${c(M.pockets)} in their pockets. A Bank (Build tab, a Hamlet) keeps their savings and pays interest.</span>`;
     const add = `<div class="tbankadd"><input name="gold" type="number" min="0.01" step="0.5" value="5"><span class="tsub">gold</span><button class="tup" data-act="bankIn" data-town="${t.id}" title="From your purse into the treasury">Deposit</button>` +
       `<button class="tup" data-act="bankOut" data-town="${t.id}" ${M.bank ? '' : 'disabled title="Needs a Bank"'}>Withdraw</button></div>`;
+    const K = t.market, mk = K && K.prices.length ? `<span class="tsub">\u{1F6D2} Market${K.factor >= 1.5 ? ' <b class="tbad">(food is dear: the Granary is low)</b>' : K.factor <= 0.8 ? ' (food is cheap: plenty in store)' : ''}: ${K.prices.map(([i, p]) => `${ItemDefs[i] ? ItemDefs[i].name : i} ${c(p)}`).join(', ')}</span>` : '';
     return `<div class="torders"><div class="ttitle">\u{1F4B0} Treasury <b>${c(M.treasury)}</b></div>` +
-      `<div class="tordermeta"><span class="tsub">Today: wages ${c(d.wages)}, income ${c(d.income)}${d.interest ? `, interest ${c(d.interest)}` : ''}</span><span class="tsub">This week: wages ${c(w.wages)}, income ${c(w.income)}</span>${bank}</div>` +
+      `<div class="tordermeta"><span class="tsub">Today: wages ${c(d.wages)}, income ${c(d.income)} (market ${c(d.sales)})${d.interest ? `, interest ${c(d.interest)}` : ''}${d.free ? `, ${d.free} free meal${d.free === 1 ? '' : 's'} for ponies with no money` : ''}</span><span class="tsub">This week: wages ${c(w.wages)}, income ${c(w.income)}</span>${bank}${mk}</div>` +
       unpaid + add + '</div>';
   }
   /** A town's standing orders ("keep 20 food in the Granary") and tasks ("deliver 30 wood"): idle residents volunteer for them (townOrders.js). */

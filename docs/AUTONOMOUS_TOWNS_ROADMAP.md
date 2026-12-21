@@ -94,7 +94,7 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
   - The player can see balances, deposit to the treasury and take out loans for building projects.
 - Town window: a Treasury tab with income, wages, savings and a 7-day chart.
 
-### M4 — Market: buying ingredients
+### M4 — Market: buying ingredients (done: `townMarket.js`, `tools/test-market.js`)
 - Shops and the Granary stall sell to ponies. Shop stock comes from town stockpiles, and the town is paid.
 - Each pony keeps a **home pantry** (`home.pantry`, per house). In free time or on the way home it buys what it lacks for tomorrow's
   meals: a shopping list from its favourite recipes and its budget.
