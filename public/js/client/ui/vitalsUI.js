@@ -65,7 +65,7 @@ class SeasonUI {
     this.root.style.setProperty('--season', s.color);
     q('.sbIcon').textContent = s.icon; q('.sbName').textContent = s.name;
     const sky = weather && Weather.TYPES[weather.t], sbw = q('.sbWeather'); sbw.textContent = sky ? sky.icon : ''; sbw.parentNode.title = sky ? sky.name : '';      // today's weather
-    q('.sbDate').textContent = SeasonUI.dayName(info.dayInSeason, info.day % 7);
+    q('.sbDate').textContent = SeasonUI.dayName(info.dayInSeason, info.day % 7) + (typeof Life !== 'undefined' && Life.restDay(info.day) ? ' · Rest day' : '');
     this.root.title = `${s.name}, day ${info.dayInSeason} of ${info.length}, year ${info.year}`;
     this._calendar(info);
     if (this.season && this.season !== s.id) {                                       // a new season: say so for a moment

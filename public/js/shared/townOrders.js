@@ -115,9 +115,11 @@ Object.assign(GameServer.prototype, {
     const open = (town.orders || []).filter(o => this._orderOpen(town, o)).length;
     const residents = Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === town.id && !a.captor && !a.stall && !a.main);
     const helping = residents.filter(a => a.work && a.work.volunteer);
+    const onDuty = a => !this._lifeBlock || (this._lifeBlock(a) === 'work' && (!Number.isFinite(a.born) || Life.canWork(Life.stageOf(a, this.tick).id)));   // (only in work hours, only grown ponies: townLife.js)
+    for (const a of helping) if (!onDuty(a)) { this._workRelease(a); delete a.work; this._petsMemo = null; }
     if (!open || this._workNight()) { for (const a of helping) { this._workRelease(a); delete a.work; this._petsMemo = null; } return; }
     const want = open * ORDERS.volunteers - helping.length;
-    const idle = residents.filter(a => !a.work && !a.follow && !a.party && !a.trade);
+    const idle = residents.filter(a => !a.work && !a.follow && !a.party && !a.trade && onDuty(a));
     for (const a of idle.slice(0, Math.max(0, want))) {
       a.work = { job: 'helper', x: a.x, y: a.y, st: 'Helping with an order', bag: {}, tgt: null, phase: 'seek', t: 0, volunteer: true };
       a.stay = false; a.roam = false; this._petsMemo = null;

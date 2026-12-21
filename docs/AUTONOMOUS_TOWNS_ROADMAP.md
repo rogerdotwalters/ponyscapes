@@ -1,0 +1,183 @@
+# Autonomous Towns — Roadmap
+
+Goal: towns that run on their own. Ponies keep a daily schedule of work, meals, school and free time. They earn wages and keep them in a
+bank, buy ingredients, cook and eat. They farm and gather, and they breed livestock. They make friends, marry, have foals, and grow up and
+grow old over several calendar years. The player founds towns and steers them; the ponies do the living.
+
+This builds on what exists (see `docs/PONY_TOWNS_DESIGN.md`):
+
+| What | Where |
+|---|---|
+| Towns, homes, residents | `townSystem.js` |
+| Jobs and work | `workSystem.js` |
+| Standing orders and the noon meal | `townOrders.js` |
+| Workshops | `workshopSystem.js` |
+| Shops | `shopSystem.js` |
+| Fields | `farming.js` |
+| Stable breeding | `stableSystem.js` |
+| Birthdays and parties | `partySystem.js` |
+| Seasons and the calendar | `seasons.js` |
+
+All simulation runs in `GameServer` mixins (`public/js/shared/*.js`, one `_xxxTick` per system in `GameServer.step()`).
+
+## Time scale
+
+- One game day is about 9.6 real minutes.
+- One season is 20 days.
+- One **year is 80 days, about 12.8 real hours of play** (the Admin page changes the season length).
+- Life stages by age in calendar years:
+
+| Stage | Ages | What they do |
+|---|---|---|
+| Foal | 0–1 | stays at home or by a parent, plays |
+| Filly / colt | 1–4 | goes to school, plays |
+| Adult | 4–16 | works, can marry |
+| Elder | 16+ | retires: hobbies, mentoring |
+| Old age | 24+ | a chance each year to "retire to the Evergreen Meadows" (leaves the world gently: a memorial on the calendar) |
+
+A pony's birth day is `a.born`, an absolute game day saved with the pony. Ponies with no birth day (all existing ones) get an adult age
+derived from their id when they first live in a town.
+
+## Daily schedule
+
+The schedule is set by hour and by day of the week. A week is 7 days and days 6 and 7 are rest days.
+
+| Hours | Adult (working day) | Adult (rest day) | Child | Elder | Foal |
+|---|---|---|---|---|---|
+| 21:00–6:30 | sleep | sleep | sleep | sleep | sleep |
+| 6:30–8:00 | breakfast | breakfast | breakfast | breakfast | breakfast |
+| 8:00–12:00 | **work** | free time | **school** | free time | play |
+| 12:00–13:00 | lunch | lunch | lunch | lunch | lunch |
+| 13:00–17:00 | **work** | free time | school until 14:00, then play | free time | play |
+| 17:00–20:00 | free time | free time | play | free time | play |
+| 20:00–21:00 | dinner | dinner | dinner | dinner | dinner |
+
+Notes:
+- Guards keep their own shifts and parties override free time.
+- Volunteers for town orders only step in during work hours.
+- Meals happen at home if the pony has a home, otherwise at the town square.
+- Free time goes to the town square, a friend's house, the park, a shop, or a hobby (fishing, painting).
+
+## Milestones
+
+Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, a browser check, and a commit.
+
+### M1 — Life clock and schedules (done: `townLife.js`, `tools/test-life.js`)
+- `townLife.js`:
+  - `Life` covers ages, stages, the week, and `blockAt(stage, hour, day)`.
+  - Its server mixin provides `_lifeTick` (gives every town pony a birth day and announces when one grows up) and `_lifeBlock(a)`.
+- Work gating:
+  - A town pony works only in its `work` block. Outside it, the pony walks home for meals and to the square for free time. The status
+    line says so ("Lunch at home", "Free time", "At school").
+  - Ponies seen by a player and ponies off screen follow the same schedule.
+- Children and elders never take a job. A foal born in a stable keeps the existing 5-minute grow-up timer: town ageing is calendar based.
+- Client:
+  - The Town window resident list shows age, stage and the current activity.
+  - The calendar header shows "Rest day".
+- Save: `born` goes in the save.
+- Test: `test-life.js`.
+
+### M2 — Needs: hunger and energy in town
+- Per-pony `hunger` (0–100) for town ponies, independent of the stable `ponyCare` toggle. It drains through the day and is filled at meals.
+- Each meal block, a pony eats from its **home pantry** first, then the town Granary.
+- A hungry pony works slower and is unhappy. A starving pony stops working and goes looking for food.
+- Town happiness takes in average hunger, and a meal eaten together adds a mood bonus.
+
+### M3 — Wallets, wages and the Bank
+- `a.purse` holds a pony's copper coins, saved.
+- **Wages:** each finished work piece pays the pony from the **town treasury** (`town.treasury`). The treasury is filled by:
+  - shop sales and trade routes,
+  - taxes on sales (a small percentage),
+  - the player's deposits.
+- **Bank** building (new structure, Village tier):
+  - Ponies deposit savings above a pocket amount, earn small daily interest and withdraw to buy.
+  - The player can see balances, deposit to the treasury and take out loans for building projects.
+- Town window: a Treasury tab with income, wages, savings and a 7-day chart.
+
+### M4 — Market: buying ingredients
+- Shops and the Granary stall sell to ponies. Shop stock comes from town stockpiles, and the town is paid.
+- Each pony keeps a **home pantry** (`home.pantry`, per house). In free time or on the way home it buys what it lacks for tomorrow's
+  meals: a shopping list from its favourite recipes and its budget.
+- Prices follow supply. A Granary that is short raises prices, and the morning report notes it.
+
+### M5 — Home cooking
+- Each home gets a kitchen (cottages have one; the Family House has a bigger one).
+- At dinner the pony cooks from its pantry using the `COOK_RECIPES` (`recipeDefs.js`). A cooked meal fills more and lifts happiness more
+  than raw food.
+- Cooking skill grows like profession XP. A pony has a favourite dish (from its look hash) and asks to buy its ingredients.
+- The Bakery and Cider Mill sell treats. On rest days, families buy a treat.
+
+### M6 — Farming autonomy
+- Farmer ponies plan fields by season and demand. They choose crops from `crops.js` for what the town is short of, buy seeds from the
+  treasury, keep seed in the Granary for next season, and rotate fields.
+- Winter: farmers tend greenhouses, if built, or do other work.
+
+### M7 — Livestock and ranching
+- New **Pasture** (a fenced area recognised by `penSystem.js`) and a **Coop** / **Barn** link.
+- Livestock (chickens, sheep, goats, cows) is bought from the wagon or tamed:
+  - It needs food and water from the Granary.
+  - Each animal produces eggs, wool or milk daily into the stockpiles.
+  - Two adults of a kind in one pasture, with space and food, breed (a gestation timer, then a young animal that grows up over days).
+- New job: **Rancher**, which feeds, collects, shears and herds animals back in at night. A pasture has a capacity; the surplus is sold
+  to the market.
+
+### M8 — Friendships and courtship
+- Daily interactions in free time and at work (sharing a job, sitting together at meals) build `bond` between pairs (`a.pals` is extended).
+- Bond levels: Acquaintance → Friend → Best friend → Sweetheart (for compatible adults: neither married, both adults). Speech bubbles and
+  calendar notes show the milestones.
+- Sweethearts go on dates in free time: a picnic, the fountain, a walk.
+
+### M9 — Weddings and households
+- Sweethearts with high bond plan a **wedding**:
+  - a calendar event a few days ahead,
+  - the town decorates (party system reuse),
+  - guests come,
+  - and there is cake from the Bakery.
+- Married couples move into one home: a Family House if one is free, otherwise they ask for one to be built (an automatic building
+  order).
+- A household (`town.households[id] = { members, home, purse? }`) shares its pantry and food budget.
+
+### M10 — Foals and family life
+- A married couple with a bed free in their home can have a foal. The chance is checked each season and is limited by the town's beds and
+  food. Genetics come from `PonyGenes.inherit` and `Pedigree`.
+- A foal is born on a calendar day (an announcement and a birthday from then on), lives with its parents and grows by calendar years.
+- Parents walk foals to school. The family eats together.
+
+### M11 — School and growing up
+- **School** building (Hamlet tier), with a teacher job (an adult with Teacher profession XP).
+- Children attend on working days. Lessons grow `skills` (a small head start in up to two professions) and a love of a subject that
+  becomes the pony's preferred job.
+- At 4 years old, a pony graduates (a calendar event and a small party) and picks a job by preference and town need. Its cutie mark can
+  come soon after.
+
+### M12 — Elders and generations
+- Elders retire from work. They mentor (a bonus to apprentices' XP), garden, tell stories at the square, and get a pension from the
+  treasury.
+- Old age: past 24 years, there is a small yearly chance that the pony gently retires to the Evergreen Meadows: it leaves the world, its
+  savings go to its family, and a memorial note goes on the calendar.
+- A family tree view uses `ponyPedigree.js`.
+
+### M13 — Town brain and balance
+- The town brain plans:
+  - which buildings to request (houses for families, a school when children arrive, a bank when coins pile up),
+  - job quotas,
+  - and treasury spending.
+  The player approves or sets an "autonomy" level per town.
+- An Admin page for every number: tick rates, wages, interest, hunger drain, the marriage chance, and fertility.
+- A long simulation test runs 3 game years headless and checks that the town stays alive and fed and that the population is stable.
+
+## Rules for each milestone (instructions)
+
+1. **Design:** read this file and `PONY_TOWNS_DESIGN.md`. Keep new pony fields on the animal, sanitised in `saveData.js`, exported in
+   `serverOwned.js` `_exportOwnedPets` and restored in `_restoreOwnedPets`.
+2. **Server:** create a new `public/js/shared/<system>.js` with `Object.assign(GameServer.prototype, {...})`. Add its `_tick` to
+   `GameServer.step()` and its script tag to `public/index.html` in dependency order (`tools/headless.js` loads that order).
+3. **Ponies seen and unseen:** each behaviour needs both paths:
+   - `_townThink` / `_workThink` for ponies a player can see,
+   - and the 1-second / 15-second off-screen ticks.
+4. **Client:** the Town window and the calendar show the new state. Speech bubbles (`ponyChatter.js`) give it voice.
+5. **Test:** add `tools/test-<system>.js` (headless, `assert`) and a script for it in `package.json`. Run the town suites (`towns`,
+   `work`, `orders`, `party`, `arrivals`, `saves`) before committing.
+6. **Check in the browser:** load the game with a town, set the clock with `GameSettings.setClock`, take screenshots, and check for page
+   errors.
+7. **Commit** with a message naming the milestone, then push.

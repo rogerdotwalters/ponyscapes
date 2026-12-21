@@ -59,6 +59,7 @@ class GameServer {
     this.animals.shiftSeen = (a, humans) => this._shiftSeen(a, humans);        // the weekly shapeshifter attack (shapeshifterSystem.js)
     this.animals.shiftReveal = a => this._shiftReveal(a);
     this.animals.townThink = (a, def, dt) => this._townThink(a, def, dt);
+    this.animals.lifeOf = a => (this._lifeSummary ? this._lifeSummary(a) : undefined);
     this.animals.partyThink = (a, def, dt) => this._partyThink(a, def, dt);                       // guests at a birthday party (partySystem.js)                         // town ponies (townSystem.js)                         // ponies with jobs (workSystem.js)                  // (a caught pony's taming bar is full: it becomes a pet)
     this.npcs = new NpcSystem({ map: this.map, rng: this.rng, server: this });                                    // the villagers (placed once the server is fully built, below)
     this.friendship = new FriendshipSystem(this);                                                   // the heart meter, for people and animals alike
@@ -672,6 +673,7 @@ class GameServer {
     this._farmDays();                                                                 // a new day: crops grow (farming.js)
     this._workTick();                                                                 // ponies working where nobody can see them (workSystem.js)
     this._townTick();
+    if (this._lifeTick) this._lifeTick();                                              // ages and daily schedules of town ponies (townLife.js)
     this._raidTick();
     if (this._shiftTick) this._shiftTick();                                            // the weekly shapeshifter attack (shapeshifterSystem.js)
     this._ponyChatterTick();

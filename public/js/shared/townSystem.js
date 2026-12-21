@@ -273,6 +273,7 @@ Object.assign(GameServer.prototype, {
       if (got !== false) { a.inside = h.key; a.state = 'idle'; this.animals._steerAlong(a, 0, 0, 0); if (a.work) this._workSay(a, 'Asleep at home'); }
       return true;
     }
+    if (this._lifeThink && this._lifeThink(a, def, dt)) return true;                    // meals, school, free time: its daily schedule (townLife.js)
     return false;
   }
 });

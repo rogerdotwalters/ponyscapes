@@ -112,6 +112,8 @@ Object.assign(GameServer.prototype, {
     if (!cmd.job) { if (a.work) { this._workRelease(a); delete a.work; a.home = { x: a.x, y: a.y }; a.state = 'idle'; this._notice(id, `${name} stopped working`); } this._petsMemo = null; return; }
     const job = WorkJobs[cmd.job];
     if (!job) return;
+    const stage = typeof Life !== 'undefined' && Number.isFinite(a.born) ? Life.stageOf(a, this.tick) : null;
+    if (stage && !Life.canWork(stage.id)) { this._notice(id, stage.id === 'elder' ? `${name} has retired and does not work any more` : `${name} is too young to work`); return; }
     if (job.wings && !AnimalDefs[a.type].wings) { this._notice(id, `Only a pegasus can be a ${job.name}`); return; }
     if (a.stall) { this._notice(id, `${name} is in the stable: take it out first`); return; }
     if (gridOf(a)) { this._notice(id, `${name} can only work outdoors`); return; }
@@ -437,6 +439,8 @@ Object.assign(GameServer.prototype, {
       w.cycle = this.tick;
       if (this._workNight() && w.job !== 'guard') { this._workSay(a, 'Sleeping'); if (a.town && a.town.house && Towns.home(this.map, a.town.house)) a.inside = a.town.house; continue; }
       if (a.inside) { const h = Towns.home(this.map, a.inside); delete a.inside; if (h) { a.x = h.doorX; a.y = h.doorY; } }
+      const off = this._lifeOff && this._lifeOff(a);
+      if (off) { this._workRelease(a); this._workSay(a, Life.label(off)); continue; }                  // (out of its work hours: townLife.js)
       this._workRelease(a);
       const t = this._workFind(a), S = this._workSite(a);
       if (typeof t === 'string') { this._workSay(a, t); continue; }
