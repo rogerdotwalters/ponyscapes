@@ -62,6 +62,7 @@ const Waypoints = {
       if (!t.shift) continue;
       out.push({ id: 'shift:' + t.id, group: 'quest', x: t.x, y: t.y, near: 8, label: '\u26A0 Shapeshifters: ' + t.name, sub: t.shift.phase === 'live' ? 'attacking now: unmask the stranger ponies' : 'they attack at ' + t.shift.at + ':00 tonight', color: '#c27bff', glyph: '\u26A0' });
     }
+    for (const t of Object.values(game.worldMap.townInfo || {})) if (t.wagon) out.push({ id: 'wagon:' + t.id, group: 'interest', x: t.wagon.x, y: t.wagon.y, near: 3, label: '\u{1F3AA} Travelling Merchant', sub: 'in ' + t.name + ' until ' + t.wagon.until + ':00', color: '#e2a93b', glyph: '\u{1F3AA}' });   // (merchantSystem.js)
     for (const m of game.treasureMaps || []) out.push({ id: 'x:' + m.key, group: 'interest', x: m.tx + 0.5, y: m.ty + 0.5, label: m.kind === 'dungeon' ? 'Marked cave' : 'Treasure', sub: '', color: C.interest, glyph: m.kind === 'dungeon' ? '◓' : '✖' });
     const stables = [];
     for (const key in game.worldMap.built || {}) {

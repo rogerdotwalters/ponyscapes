@@ -39,6 +39,7 @@ const StructureDefs = Object.freeze({
   cider_mill_part:   defineStructure('station', { name: 'Cider Mill', refundItemId: 'cider_mill', partOf: 'cider_mill' }),
   workshop:          defineStructure('station', { name: 'Workshop', refundItemId: 'workshop', size: [3, 3], door: 1, workshop: true }),
   workshop_part:     defineStructure('station', { name: 'Workshop', refundItemId: 'workshop', partOf: 'workshop' }),
+  merchant_wagon:    defineStructure('station', { name: "Travelling Merchant's Wagon", refundItemId: null, fixed: true }),        // here for two days a week (merchantSystem.js): never taken down by a player
   friendship_banner: defineStructure('station', { name: 'Friendship Banner', refundItemId: 'friendship_banner', founds: true }),               // founds a town round it                                          // a roofed stall: a wild pony you lead here will take apples and settle
   campfire:       defineStructure('station', { name: 'Campfire', refundItemId: 'campfire', light: true }),
   stockpile_wood:  defineStructure('station', { name: 'Wood Stockpile', refundItemId: 'stockpile_wood', stockpile: 'wood' }),      // town storage: see stockpiles.js
@@ -257,6 +258,7 @@ const BuildSystem = {
     let best = null, bestScore = Infinity;
     const consider = (tx, ty, slot, type, floorPenalty) => {
       if (stationsOnly && slot !== 'c') return;
+      if (slot === 'c' && StructureDefs[type] && StructureDefs[type].fixed) return;                       // (the merchant's wagon)
       if (slot === 'c' && map.terrain && map.terrain.apple) { const a = anchorOf(map, tx, ty); if (a && map.terrain.apple.isPlanned(a.tx, a.ty)) return; }   // (the Apple Kingdom's own buildings stay)
       const [x0, y0, x1, y1] = slabBox(tx, ty, slot), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const gap = Math.hypot(p.x - clamp(p.x, x0, x1), p.y - clamp(p.y, y0, y1));

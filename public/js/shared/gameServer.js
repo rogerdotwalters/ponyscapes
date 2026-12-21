@@ -52,6 +52,7 @@ class GameServer {
     this.animals.onRopeSnapped = (ownerId, animal) => { this._notice(ownerId, 'The rope snapped! The pony bolted'); this.pendingEvents.push({ type: 'letGo', to: ownerId, x: animal.x, y: animal.y }); };
     this.animals.onSettled = (ownerId, animal) => this._settled(ownerId, animal);
     this.animals.workThink = (a, def, dt) => this._workThink(a, def, dt);
+    this.animals.bestFriends = a => this._bestFriends ? this._bestFriends(a) : [];
     this.animals.tradeThink = (a, def, dt) => this._tradeThink ? this._tradeThink(a, def, dt) : false;
     this.animals.defendThink = (a, def, dt) => this._raidDefend(a, def, dt);                     // ponies fighting off a bat raid (raidSystem.js)
     this.animals.raidSteal = a => (a.raid && this.raids && (this.raids.live[a.raid.id] || {}).kind === 'shift' ? this._shiftSteal(a) : this._raidSteal(a));
@@ -675,7 +676,9 @@ class GameServer {
     if (this._shiftTick) this._shiftTick();                                            // the weekly shapeshifter attack (shapeshifterSystem.js)
     this._ponyChatterTick();
     if (this._orderTick) this._orderTick();
-    if (this._tradeTick) this._tradeTick();                                            // trade routes, towns planning their own cottages (townTrade.js)                                            // town orders, meals, the morning report (townOrders.js)
+    if (this._tradeTick) this._tradeTick();
+    if (this._flavourTick) this._flavourTick();
+    if (this._wagonTick) this._wagonTick();                                            // the Travelling Merchant's weekly wagon (merchantSystem.js)                                        // cutie marks earned at work, friendship pairs (ponyFlavour.js)                                            // trade routes, towns planning their own cottages (townTrade.js)                                            // town orders, meals, the morning report (townOrders.js)
     if (this._arrivalTick) this._arrivalTick();                                        // new ponies come to healthy towns (arrivalSystem.js)
     if (this._partyTick) this._partyTick();                                            // pony birthday parties (partySystem.js)                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)

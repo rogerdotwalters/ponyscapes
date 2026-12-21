@@ -17,10 +17,10 @@ class AnimalSprite {
   constructor(g) { this.g = g; this.state = {}; this.looks = new LruCache(400); this.specs = new WeakMap(); }
 
   /** A pony's drawn look (PonyLook.describe), worked out once per set of numbers rather than once per frame. */
-  _look(numbers) {
-    const k = numbers ? numbers.join() : '';
+  _look(numbers, mk) {
+    const k = (numbers ? numbers.join() : '') + (mk ? '|' + mk : '');
     let look = this.looks.get(k);
-    if (!look) { look = PonyLook.describe(numbers); this.looks.set(k, look); }
+    if (!look) { look = PonyLook.describe(numbers); if (mk) look = Object.assign({}, look, { mark: mk }); this.looks.set(k, look); }      // (an earned cutie mark, or a blank flank: ponyFlavour.js)
     return look;
   }
   /** A creature's sprite spec (its data's sprite, defaulting to a sheep), made once per creature type. */
@@ -88,7 +88,7 @@ class AnimalSprite {
 
   /** The retro pixel-art pony (pixelPony.js): its kind's wings and horn, its biome's effects, and a soft glow / magic aura behind it. */
   _drawPixelPony(animal, st, dir, sx, sy, speed, now, seed) {
-    const ctx = this.g.ctx, def = AnimalDefs[animal.type], look = this._look(animal.look);
+    const ctx = this.g.ctx, def = AnimalDefs[animal.type], look = this._look(animal.look, animal.mk);
     if (look.glow || def.mystical) {                                                              // (only a glowing or magical pony needs the shifted origin)
       ctx.save(); ctx.translate(sx, sy);
       if (look.glow) this._glow(look.aura, now);                                                // (in the colour of its mane)

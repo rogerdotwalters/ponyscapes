@@ -57,7 +57,8 @@
     "test:party": "node tools/test-party.js",
     "test:orders": "node tools/test-orders.js",
     "test:routes": "node tools/test-routes.js",
-    "test:workshops": "node tools/test-workshops.js"
+    "test:workshops": "node tools/test-workshops.js",
+    "test:flavour": "node tools/test-flavour.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

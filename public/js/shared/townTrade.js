@@ -198,10 +198,10 @@ Object.assign(GameServer.prototype, {
     return true;
   },
   /** A free spot in a town for a building: it could stand there, with a tile of room round it (doors and paths stay open), nearest the middle first. */
-  _townSpot(t, type) {
+  _townSpot(t, type, margin = GROW.margin) {
     const size = StructureDefs[type].size || [1, 1], cx = Math.floor(t.x), cy = Math.floor(t.y), R = Math.floor(t.r) - Math.max(size[0], size[1]) - 1;
     const clear = (tx, ty) => {
-      for (let y = ty - GROW.margin; y < ty + size[1] + GROW.margin; y++) for (let x = tx - GROW.margin; x < tx + size[0] + GROW.margin; x++) {
+      for (let y = ty - margin; y < ty + size[1] + margin; y++) for (let x = tx - margin; x < tx + size[0] + margin; x++) {
         const b = this.map.built[tileKey(x, y)];
         if ((b && Object.keys(b).length) || this.map.isSolid(x, y) || isWaterTile(this.map.tile(x, y)) || (this.map.stockpiles && this.map.stockpiles[tileKey(x, y)])) return false;
       }

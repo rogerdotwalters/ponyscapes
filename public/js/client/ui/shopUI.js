@@ -22,7 +22,7 @@ class ShopUI {
       if (e.target.closest('button[data-cancel]')) { this._stopPaying(); this.refresh(); return; }
       const chip = e.target.closest('[data-take]'); if (chip && this.paying && !this.paying.sent) this.coinBag.unoffer(Number(chip.dataset.take));
     });
-    game.events.on('shop', e => { this.items = e.items || []; this.site = e.site; requestOpen(); });
+    game.events.on('shop', e => { this.items = e.items || []; this.site = e.site; this.name = e.name || 'Shop'; requestOpen(); });
     game.events.on('bought', () => { if (this.paying) { this.cart.clear(); this._stopPaying(); this.refresh(); } });
     for (const ev of ['inventoryChanged', 'packChanged', 'gearChanged']) game.events.on(ev, () => this.isOpen && !this.paying && this.refresh());
   }
@@ -119,7 +119,7 @@ class ShopUI {
     const g = this.game, site = BuildingSites.list[this.site], purse = InventoryUI.coinHtml(g.inventory.coins);
     if (this.paying) {                                                                  // the counter: what the shop asks for, and where the coins go
       const cart = this.paying.cart, [id] = cart[0], count = cart.reduce((sum, [, n]) => sum + n, 0), title = cart.length === 1 && cart[0][1] === 1 ? ItemDefs[id].name : `Your cart (${count} items)`;
-      this.body.innerHTML = `<div class="payTitle"><img alt="" src="${ItemIcons.url(id)}"><span>${title}</span><small>${site ? site.def.name : 'Shop'}</small></div>` +
+      this.body.innerHTML = `<div class="payTitle"><img alt="" src="${ItemIcons.url(id)}"><span>${title}</span><small>${site ? site.def.name : this.name || 'Shop'}</small></div>` +
         `<div class="shopPay"><div class="askLine"><span>Put down:</span></div><div id="shopCounter"></div><div class="paidRow" id="shopPaid"></div>` +
         `<div class="gempty">Hold a coin in your coin bag and drag it onto the slot of its own kind. Double-tap a coin to break it into smaller ones; Merge coins makes bigger ones.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
       this._drawPay(); return;
@@ -132,7 +132,7 @@ class ShopUI {
       const cost = (copper ? ShopUI.askChips(copper) : '') + others.map(([item, n]) => `<span class="need${this._have(item) < n ? ' missing' : ''}">x${n}<img alt="" src="${ItemIcons.url(item)}"></span>`).join(' ');
       return `<div class="recipe"><div class="out"><img alt="" src="${ItemIcons.url(id)}">${inCart ? `<span class="qty">${inCart}</span>` : ''}</div><div class="info"><div class="name">${def.name}</div><small class="gwho">${ShopUI.what(id, g.gear)}</small><div class="needs">${cost}</div></div><button class="shopbuy" data-add="${id}">Add</button></div>`;
     });
-    this.body.innerHTML = `<div class="shophead">${site ? site.def.name : 'Shop'} &middot; your coins: <span class="shopPurse">${purse}</span></div>` + tabs + this._cartHtml() + (rows.join('') || '<div class="gnone">Nothing for sale.</div>');
+    this.body.innerHTML = `<div class="shophead">${site ? site.def.name : this.name || 'Shop'} &middot; your coins: <span class="shopPurse">${purse}</span></div>` + tabs + this._cartHtml() + (rows.join('') || '<div class="gnone">Nothing for sale.</div>');
   }
 
   /** The cart box: each line with - / + buttons, the total, and Checkout (the only place you pay). */
@@ -155,6 +155,6 @@ class ShopUI {
       return `<div class="recipe"><div class="out"><img alt="" src="${ItemIcons.url(id)}"><span class="qty">${n}</span></div><div class="info"><div class="name">${ItemDefs[id].name}</div><div class="needs">${ShopUI.askChips(each)} each</div></div>` +
         `<button class="shopbuy" data-sell="${id}" data-count="1">Sell 1</button>${n > 1 ? `<button class="shopbuy" data-sell="${id}" data-count="all">All ${n}</button>` : ''}</div>`;
     });
-    this.body.innerHTML = `<div class="shophead">${site ? site.def.name : 'Shop'} &middot; your coins: <span class="shopPurse">${purse}</span></div>` + tabs + (rows.join('') || '<div class="gnone">Your bag has nothing to sell.</div>');
+    this.body.innerHTML = `<div class="shophead">${site ? site.def.name : this.name || 'Shop'} &middot; your coins: <span class="shopPurse">${purse}</span></div>` + tabs + (rows.join('') || '<div class="gnone">Your bag has nothing to sell.</div>');
   }
 }

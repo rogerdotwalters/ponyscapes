@@ -80,7 +80,8 @@ Object.assign(GameServer.prototype, {
     this._notice(owner, `\u{1F434} A new pony came to ${town.name}: ${name} the ${AnimalDefs[kind].name}` + (bed ? ` moved into a free bed` : ' (no bed: it camps; build a Pony Cottage)'));
     this.pendingEvents.push({ type: 'arrived', to: owner, id: a.id, town: town.id, x: a.x, y: a.y, animal: kind });
     this._ponySay(a, 'arrive', true);
-    if (this._townLog) this._townLog(town.id).arrived.push(name);                       // (the morning report: townOrders.js)
+    if (this._townLog) this._townLog(town.id).arrived.push(name);
+    if (typeof MARKS !== 'undefined' && Math.random() < MARKS.blank && !AnimalDefs[a.type].mystical) a.mk = 'blank';      // a blank flank: it finds its talent by working (ponyFlavour.js)                       // (the morning report: townOrders.js)
     return a;
   },
   /** Where a newcomer appears: a walkable tile on the edge of town (the centre if none). */

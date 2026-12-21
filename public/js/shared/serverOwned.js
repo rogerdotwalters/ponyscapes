@@ -51,7 +51,7 @@ Object.assign(GameServer.prototype, {
       const key = this._ownerKeyOf(a);
       if (!key || a.trial) continue;
       const friend = a.friends[a.owner] || a.parkedFriend;
-      out.push(Object.assign({ key, away: this.animals.away[a.id] ? true : undefined, grid: gridOf(a) || undefined, main: a.main || undefined, follow: a.follow || undefined, stay: a.stay || undefined, roam: a.roam || undefined, work: a.work && !a.work.volunteer ? { job: a.work.job, x: a.work.x, y: a.work.y } : undefined, town: a.town ? { id: a.town.id, house: a.town.house } : undefined, type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, outfit: a.outfit || undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, foal: a.foal > 0 ? Math.round(a.foal) : undefined, breedRest: a.breedRest > 0 ? Math.round(a.breedRest) : undefined, care: a.hunger !== undefined ? [a.hunger, a.thirst, a.happy, a.lowT || 0, a.drops || 0].map(v => Math.round(v * 10) / 10) : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1,
+      out.push(Object.assign({ key, away: this.animals.away[a.id] ? true : undefined, grid: gridOf(a) || undefined, main: a.main || undefined, follow: a.follow || undefined, stay: a.stay || undefined, roam: a.roam || undefined, work: a.work && !a.work.volunteer ? { job: a.work.job, x: a.work.x, y: a.work.y } : undefined, town: a.town ? { id: a.town.id, house: a.town.house } : undefined, type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, outfit: a.outfit || undefined, mk: a.mk || undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, foal: a.foal > 0 ? Math.round(a.foal) : undefined, breedRest: a.breedRest > 0 ? Math.round(a.breedRest) : undefined, care: a.hunger !== undefined ? [a.hunger, a.thirst, a.happy, a.lowT || 0, a.drops || 0].map(v => Math.round(v * 10) / 10) : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1,
         x: a.x, y: a.y, stall: a.stall ? { k: a.stall, x: a.stallAt ? a.stallAt.x : a.x, y: a.stallAt ? a.stallAt.y : a.y } : undefined, hx: a.home ? a.home.x : a.x, hy: a.home ? a.home.y : a.y, friend: Friendship.hasBond(friend) ? Friendship.encode(friend) : null }, this._exportPack(a)));
     }
     return out;
@@ -63,7 +63,8 @@ Object.assign(GameServer.prototype, {
       if (q.look && AnimalDefs[q.type].pony) pet.look = q.look;
       if (q.ped) pet.ped = q.ped;
       if (Number.isFinite(q.xp)) pet.xp = q.xp;
-      if (q.outfit) pet.outfit = q.outfit;                                                            // (the dress it wears)
+      if (q.outfit) pet.outfit = q.outfit;
+      if (q.mk) pet.mk = q.mk;                                                                       // (its earned cutie mark, or a blank flank: ponyFlavour.js)                                                            // (the dress it wears)
       if (q.main) pet.main = true;
       if (q.follow) pet.follow = true;
       if (q.stay) pet.stay = true;

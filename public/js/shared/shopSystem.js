@@ -51,6 +51,8 @@ const Shops = {
   _sell: {},
   /** Pure (client + server): a shop counter within reach of p in this room? { site, dist } or null. */
   counterNear(map, p) {
+    const wagon = typeof Wagon !== 'undefined' ? Wagon.near(map, p) : null;                          // the Travelling Merchant's wagon, outdoors (merchantSystem.js)
+    if (wagon) return wagon;
     if (!map || map.kind !== 'room' || !map.plan || !map.plan.layout) return null;
     const site = Grids.siteOf(map.grid);
     if (!Shops.stock(site).length) return null;
@@ -67,10 +69,13 @@ const Shops = {
 
 function findShopInteraction(map, p) {
   const near = Shops.counterNear(map, p);
-  return near ? { kind: 'shop', label: 'Shop', dist: near.dist, site: near.site.index } : null;
+  return near ? { kind: 'shop', label: near.site.index === 'wagon' ? 'Wagon' : 'Shop', dist: near.dist, site: near.site.index } : null;
 }
 Interactions.extra.push(findShopInteraction);
-InteractionHandlers.shop = (server, id, p, action) => server.pendingEvents.push({ type: 'shop', to: id, site: action.site, items: Shops.stock(BuildingSites.list[action.site]) });
+InteractionHandlers.shop = (server, id, p, action) => {
+  const site = action.site === 'wagon' ? (Shops.counterNear(server.mapOf(p), p) || {}).site : BuildingSites.list[action.site];
+  server.pendingEvents.push({ type: 'shop', to: id, site: action.site, name: site && site.def ? site.def.name : 'Shop', items: Shops.stock(site) });
+};
 
 /** Server side: buying and selling. Added to GameServer. */
 Object.assign(GameServer.prototype, {

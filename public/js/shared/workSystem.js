@@ -26,6 +26,7 @@ const WorkJobs = Object.freeze({
   helper: Object.freeze({ id: 'helper', name: 'Helper',     icon: '\u{1F9ED}', verb: 'Helping out' }),                   // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
   balloons: Object.freeze({ id: 'balloons', name: 'Balloon Maker', icon: '\u{1F388}', verb: 'Making balloons' }),        // string and dye from the Craft Stockpile into balloons (a party puts them up: partySystem.js)
   sew:    Object.freeze({ id: 'sew',    name: 'Dressmaker', icon: '\u{1F9F5}', verb: 'Sewing a dress' }),
+  weather: Object.freeze({ id: 'weather', name: 'Weather Pony', icon: '\u{1F327}\uFE0F', verb: 'Bringing rain', wings: true }),     // pegasi only: rain clouds over the town's fields (ponyFlavour.js)
   craft:  Object.freeze({ id: 'craft',  name: 'Artisan',    icon: '\u{1F6E0}\uFE0F', verb: 'Working at the workshop' })     // works the town's Sawmill, Bakery, Cider Mill and Workshop queues (workshopSystem.js)                    // wool, string and a dye from the Craft Stockpile into a dress                    // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
 });
 const GATHER_KINDS = ['bush', 'stone', 'clay', 'apple_tree'];
@@ -41,6 +42,7 @@ const Makers = {
   talented(a, job) {
     const marks = Makers.TALENT[job] || [], own = typeof PonyVariantTable !== 'undefined' && a.type && PonyVariantTable.get(a.type.replace(/^pony_/, ''));   // (a legend: its kind's own mark)
     if (own && own.legend) return marks.includes(own.marks[0]);
+    if (a.mk) return marks.includes(a.mk);                                     // (an earned cutie mark, or a blank flank: ponyFlavour.js)
     try { return marks.includes(PonyLook.describe(a.look).mark); } catch (e) { return false; }
   },
   BALLOONS_ENOUGH: 40, DRESSES_ENOUGH: 8,
@@ -110,6 +112,7 @@ Object.assign(GameServer.prototype, {
     if (!cmd.job) { if (a.work) { this._workRelease(a); delete a.work; a.home = { x: a.x, y: a.y }; a.state = 'idle'; this._notice(id, `${name} stopped working`); } this._petsMemo = null; return; }
     const job = WorkJobs[cmd.job];
     if (!job) return;
+    if (job.wings && !AnimalDefs[a.type].wings) { this._notice(id, `Only a pegasus can be a ${job.name}`); return; }
     if (a.stall) { this._notice(id, `${name} is in the stable: take it out first`); return; }
     if (gridOf(a)) { this._notice(id, `${name} can only work outdoors`); return; }
     if (a.main) { this._notice(id, `${name} is your main pony and goes where you go: pick another pony to work`); return; }
@@ -125,7 +128,7 @@ Object.assign(GameServer.prototype, {
   /** Seconds for one piece of work: slower camping without a bed, faster or slower with the town's happiness (townOrders.js Mood.speed). */
   _workPace(a) {
     const info = a.town && this.map.townInfo && this.map.townInfo[a.town.id], speed = info && typeof Mood !== 'undefined' ? Mood.speed(info.happy) : 1;
-    return WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1) / speed;
+    return WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1) / speed / (this._flavourSpeed ? this._flavourSpeed(a) : 1);   // (a cutie mark that suits the job, a best friend at work: ponyFlavour.js)
   },
   _workRelease(a) { const w = a.work; if (w && w.tgt && this._workRes()[w.tgt.k] === a.id) delete this._workRes()[w.tgt.k]; if (w) w.tgt = null; },
   _workSay(a, st) { if (a.work.st !== st) { a.work.st = st; this._petsMemo = null; } },
@@ -167,7 +170,8 @@ Object.assign(GameServer.prototype, {
     let best = null, bestD = Infinity;
     const consider = (t, d) => { if (d < bestD && free(t.k)) { best = t; bestD = d; } };
     if (job === 'guard') return LightSources.isDark(this.tick) ? 'On watch for bats' : 'Standing guard';
-    if (job === 'craft') return this._craftFind ? this._craftFind(a, free) : 'Idle';                       // (workshopSystem.js)
+    if (job === 'craft') return this._craftFind ? this._craftFind(a, free) : 'Idle';
+    if (job === 'weather') return this._weatherFind ? this._weatherFind(a, S, free) : 'Idle';                 // (ponyFlavour.js)                       // (workshopSystem.js)
     if (job === 'balloons' || job === 'sew') {                                                       // a maker works at the Craft Stockpile: what can it make from what is there?
       const piles = Stockpiles.keysNear(map, S.x, S.y, S.range).filter(k => Stockpiles.resourceAt(map, k) === 'craft');
       if (!piles.length) return 'No Craft Stockpile nearby';
@@ -277,7 +281,8 @@ Object.assign(GameServer.prototype, {
       this._farmChanged();
       return true;
     }
-    if (t.kind === 'workshop') return this._craftDo(a, t, offscreen);                                // an Artisan at a workshop (workshopSystem.js)
+    if (t.kind === 'workshop') return this._craftDo(a, t, offscreen);
+    if (t.kind === 'rain') return this._weatherDo(a, t, offscreen);                                    // a Weather pony's rain cloud (ponyFlavour.js)                                // an Artisan at a workshop (workshopSystem.js)
     if (t.kind === 'craft') {                                                                        // a few goes at the workbench, then it is made (all at once out of sight)
       const goes = Makers.talented(a, t.make) ? MAKER_GOES / 2 : MAKER_GOES;                       // (a pony born for it, by its cutie mark, works twice as fast)
       w.craft = (w.craft || 0) + (offscreen ? goes : 1);

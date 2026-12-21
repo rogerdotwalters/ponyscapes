@@ -312,6 +312,24 @@ const StructureSprites = (() => {
     }
   }
 
+  /** The Travelling Merchant's wagon: a painted caravan with a striped awning, a star on its side, wheels and a little lantern. */
+  function drawWagon(g, tx, ty) {
+    const ctx = g.ctx, [cx, cy] = tileCentre(tx, ty), t = Date.now() / 600;
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = '#2a170c';
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(cx, cy + 4, 34, 11, 0, 0, Math.PI * 2); ctx.fill();
+    const wheel = (x, y) => { ctx.fillStyle = '#7a4a26'; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#d9b06a'; ctx.lineWidth = 1.4; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 8, y - Math.sin(a) * 8); ctx.lineTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8); ctx.stroke(); } ctx.strokeStyle = '#2a170c'; ctx.lineWidth = 2; };
+    ctx.fillStyle = '#6a3f8f'; ctx.fillRect(cx - 30, cy - 46, 60, 38); ctx.strokeRect(cx - 30, cy - 46, 60, 38);
+    ctx.fillStyle = '#8a5ab8'; ctx.fillRect(cx - 30, cy - 46, 60, 8);
+    ctx.fillStyle = '#ffd34a'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 4 : 9, a = -Math.PI / 2 + i * Math.PI / 5; ctx.lineTo(cx + Math.cos(a) * r, cy - 26 + Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#5a3416'; ctx.beginPath(); ctx.moveTo(cx - 34, cy - 46); ctx.quadraticCurveTo(cx, cy - 74, cx + 34, cy - 46); ctx.closePath(); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#e0457b'; ctx.beginPath(); ctx.moveTo(cx - 36 + i * 12, cy - 44); ctx.lineTo(cx - 24 + i * 12, cy - 44); ctx.lineTo(cx - 24 + i * 12, cy - 38); ctx.quadraticCurveTo(cx - 30 + i * 12, cy - 33, cx - 36 + i * 12, cy - 38); ctx.closePath(); ctx.fill(); }
+    ctx.strokeRect(cx - 36, cy - 44, 72, 6);
+    wheel(cx - 20, cy - 6); wheel(cx + 20, cy - 6);
+    ctx.strokeStyle = '#5a3416'; ctx.beginPath(); ctx.moveTo(cx + 30, cy - 14); ctx.lineTo(cx + 46, cy - 6); ctx.stroke();
+    ctx.fillStyle = `rgba(255,214,90,${0.65 + 0.3 * Math.sin(t)})`; ctx.beginPath(); ctx.arc(cx - 34, cy - 30, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   /** A Friendship Banner: a tall pole with a pennant in the town's colours, waving. */
   function drawBanner(g, tx, ty) {
     const ctx = g.ctx, [cx, cy] = tileCentre(tx, ty), t = Date.now() / 400, top = cy - 58;
@@ -351,6 +369,7 @@ const StructureSprites = (() => {
     const img = SpriteRegistry.itemImage(StructureDefs[type] && StructureDefs[type].refundItemId, 'placed');
     if (img) { const [cx, cy] = tileCentre(tx, ty), w = TILE_HALF_W * 2, h = w * img.naturalHeight / img.naturalWidth; g.ctx.drawImage(img, cx - w / 2, cy + TILE_HALF_H - h, w, h); return; }
     if (type === 'friendship_banner') { drawBanner(g, tx, ty); return; }
+    if (type === 'merchant_wagon') { drawWagon(g, tx, ty); return; }
     if (StructureDefs[type] && StructureDefs[type].stockpile) drawStockpile(g, type, tx, ty, info ? info.fill : 0, info ? info.level : 1);
     else if (type === 'crafting_table') drawCraftingTable(g, tx, ty);
     else if (type === 'campfire') drawCampfire(g, tx, ty);
