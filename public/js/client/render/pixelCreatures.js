@@ -50,10 +50,11 @@ const PixelCreatures = (() => {
         }
         const span = {}, lit = Math.max(1, Math.round((opts.lit || 1) * m)), dark = Math.max(1, Math.round(2 * m));
         for (const x in cols) { const ys = [...cols[x]]; span[x] = [Math.min(...ys), Math.max(...ys)]; }
-        for (const [x, y] of pts) {
-          const [top, bot] = span[x];
+        for (const [x, y] of pts) {                                                                     // lit from above: a light rim, the coat, a dithered turn into shadow, a dark (or pale-bellied) underside
+          const [top, bot] = span[x], r = (y - top) / Math.max(1, bot - top);
           let c = y - top < lit ? t.l : bot - y < dark ? (opts.belly || t.d) : t.b;
-          if (opts.texture !== false && c === t.b && (x * 3 + y * 5) % (opts.grain || 11) === 0) c = t.d;
+          if (opts.texture !== false && c === t.b && !opts.belly && (r > 0.72 || (r > 0.6 && ((x + y) & 1)))) c = t.d;   // (the side turns into shadow: one dithered row, then shade)
+          if (opts.texture !== false && c === t.b && r > 0.2 && r < 0.5 && (x * 7 + y * 3) % (opts.grain || 23) === 0) c = t.l;   // a few glints of fur
           dot(x, y, c);
         }
       },
@@ -62,6 +63,20 @@ const PixelCreatures = (() => {
         const end = ground - lift;
         for (let y = top; y <= end; y++) { const k = (y - top) / Math.max(1, end - top), xx = x + Math.round(dx * k); P.rect(xx, y, w, 1, t.b); if (w > 1) P.px(xx + w - 1, y, t.d); }
         if (foot) P.rect(x + dx - (w > 2 ? 0 : 0), end, w + 1, 1, foot);
+      },
+      /** A jointed, tapering limb through joints [[x, y]...] with widths [w...] (art pixels): its back edge in shadow, a paw / hoof at the end
+       *  (foot: { c, w, h, toe } or null). Drawn as one solid piece, so it reads as a leg with a knee and a hock, not a stick. */
+      limb(joints, widths, t, foot) {
+        const seg = (shift, cut, c) => {
+          for (let i = 0; i < joints.length - 1; i++) {
+            const [x0, y0] = joints[i], [x1, y1] = joints[i + 1], len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+            const w0 = Math.max(0.5, widths[i] / 2 - cut), w1 = Math.max(0.5, widths[i + 1] / 2 - cut);
+            P.poly([[x0 + nx * w0 + shift, y0 + ny * w0], [x1 + nx * w1 + shift, y1 + ny * w1], [x1 - nx * w1 + shift, y1 - ny * w1], [x0 - nx * w0 + shift, y0 - ny * w0]], c);
+          }
+        };
+        seg(0, 0, t.d); seg(0.6, 0.5, t.b);                                                            // (the shadowed back edge shows behind the coat)
+        if (t.l) { const [x0, y0] = joints[0], [x1, y1] = joints[1]; P.line(x0 + widths[0] / 2 - 0.5, y0 + 1, x1 + widths[1] / 2 - 0.5, y1 - 1, t.l); }   // a light along the front of the upper leg
+        if (foot) { const [fx, fy] = joints[joints.length - 1]; P.rect(Math.round(fx - (foot.w - 1) / 2), Math.round(fy) - (foot.h || 1) + 1, foot.w + (foot.toe || 0), foot.h || 1, foot.c); }
       },
       /** A filled polygon ([[x, y], ...]) in art space, at full resolution. */
       poly(pts, c) {
@@ -153,6 +168,26 @@ const PixelCreatures = (() => {
 (() => {
   const { tones, shade, light, mix, membrane } = PixelCreatures.util;
   const HOOF = '#2e2622';
+  /* Legs with joints, for the four-legged animals. Walking, the legs move in diagonal pairs: the far front and near hind lift on frame 1,
+   * the near front and far hind on frame 3. front: shoulder, elbow, knee, fetlock, hoof. hind: hip, stifle (forward), hock (back, high),
+   * fetlock, hoof. w thickens the whole leg; a paw leg (plantigrade bears, big cats) is the same shape with a broad foot. */
+  const lifted = (F, n) => (F.moving && F.i === n ? 1 : 0);
+  const darker = t => ({ b: shade(t.b, 0.72), d: shade(t.d, 0.7) });
+  function frontLeg(P, x, top, G, d, up, t, o = {}) {
+    const w = o.w || 1, h = G - top, y = G - up * 2, fx = x + d * 2.5;
+    P.limb([[x + 1, top], [x + d * 0.4, top + h * 0.42], [x + d * 1.2 + (o.paw ? 0 : 0.3), G - h * 0.3 + up], [fx, y - 1], [fx + 0.5, y]], [3.6 * w, 2.6 * w, 2 * w, 1.7 * w, 2 * w], t, o.foot === null ? null : { c: o.foot || HOOF, w: Math.max(2, Math.round((o.paw ? 3 : 2) * w)), h: 1, toe: o.paw ? 1 : 0 });
+  }
+  function hindLeg(P, x, top, G, d, up, t, o = {}) {
+    const w = o.w || 1, h = G - top, y = G - up * 2, fx = x + d * 2.5;
+    P.limb([[x, top], [x + 2.6 * w + d * 0.5, top + h * 0.4], [x - 1.4 * w + d * 1.5, G - h * 0.36 + up], [fx - 0.3, y - 1], [fx, y]], [5.4 * w, 3.2 * w, 2 * w, 1.7 * w, 2 * w], t, o.foot === null ? null : { c: o.foot || HOOF, w: Math.max(2, Math.round((o.paw ? 3 : 2) * w)), h: 1, toe: o.paw ? 1 : 0 });
+  }
+  /** All four legs around a body: far pair (in shade) first, then draw(), then the near pair. */
+  function fourLegs(P, F, L, body) {
+    const sw = F.swing;
+    frontLeg(P, L.fx - (L.gap || 2), L.ftop, L.G, -sw, lifted(F, 1), darker(L.t), L.o); hindLeg(P, L.hx - (L.gap || 2), L.htop, L.G, sw, lifted(F, 3), darker(L.t), L.o);
+    body();
+    hindLeg(P, L.hx, L.htop, L.G, -sw, lifted(F, 1), L.t, L.o); frontLeg(P, L.fx, L.ftop, L.G, sw, lifted(F, 3), L.t, L.o);
+  }
 
   /* ---- RABBIT: hops ---- */
   PixelCreatures.register({
@@ -178,7 +213,7 @@ const PixelCreatures = (() => {
     palette: s => ({ wool: tones(s.color || '#efeadf'), face: tones('#3b3a3a') }),
     paint(P, C, F) {
       const sw = F.swing;
-      for (const [x, d] of [[10, -sw], [21, sw]]) P.leg(x, 16, 24, d, 0, 2, { b: shade('#3b3a3a', 0.7), d: '#2a2929' });
+      frontLeg(P, 21, 16, 24, -sw, lifted(F, 1), { b: '#2c2b2b', d: '#1e1d1d' }, { w: 0.8 }); hindLeg(P, 10, 16, 24, sw, lifted(F, 3), { b: '#2c2b2b', d: '#1e1d1d' }, { w: 0.8 });
       const shorn = F.extra === 'shorn';
       P.at(0, F.bob, () => {
         if (shorn) {                                                                                       // shorn: a slim pink-grey body with a short fuzz
@@ -191,7 +226,7 @@ const PixelCreatures = (() => {
           for (let y = 6; y < 18; y += 3) for (let x = 7 + (y % 2); x < 26; x += 4) { P.px(x, y, C.wool.d); P.px(x + 1, y - 1, C.wool.l); }   // curls
         }
       });
-      for (const [x, d] of [[8, sw], [19, -sw]]) P.leg(x, 16, 24, d, 0, 2, C.face);
+      hindLeg(P, 12, 16, 24, -sw, lifted(F, 1), C.face, { w: 0.8 }); frontLeg(P, 22, 16, 24, sw, lifted(F, 3), C.face, { w: 0.8 });
       P.at(0, F.bob + (!F.moving && F.i === 3 ? 2 : 0), () => {                                          // (it grazes now and then)
         P.shape([[28, 11, 3.6, 3.4]], C.face, { texture: false }); P.row(9, 24, 25, C.face.d);        // head, ear
         if (!shorn) P.shape([[27, 7, 2.4, 1.6]], C.wool, { texture: false });                            // woolly forehead
@@ -200,134 +235,175 @@ const PixelCreatures = (() => {
     },
   });
 
-  /* ---- GOAT: horned and bearded ---- */
+  /* ---- GOAT: a lean, angular body, a straight back, horns sweeping back, a beard, a short upright tail ---- */
   PixelCreatures.register({
-    id: 'goat', W: 32, H: 28, ground: 26, anchor: 15, shadow: [12, 4],
-    palette: s => ({ coat: tones(s.color || '#e4dccb'), horn: tones('#8a7a63'), leg: tones('#8a7866') }),
+    id: 'goat', W: 34, H: 30, ground: 28, anchor: 16, shadow: [12, 3.5],
+    palette: s => ({ coat: tones(s.color || '#e4dccb'), horn: tones('#8a7a63'), leg: tones(s.color || '#e4dccb'), outline: shade(s.color || '#e4dccb', 0.3) }),
     paint(P, C, F) {
-      const sw = F.swing;
-      for (const [x, d] of [[10, -sw], [21, sw]]) P.leg(x, 18, 26, d, 0, 2, { b: C.leg.d, d: shade(C.leg.d, 0.8) }, HOOF);
-      P.at(0, F.bob, () => {
-        P.shape([[15, 15, 9, 5]], C.coat);
-        P.px(5, 11, C.coat.d); P.px(6, 11, C.coat.b); P.px(6, 12, C.coat.b);                            // stubby tail
-        P.line(21, 14, 24, 9, C.coat.b, 3);                                                              // neck
-      });
-      for (const [x, d] of [[8, sw], [19, -sw]]) P.leg(x, 18, 26, d, 0, 2, C.leg, HOOF);
-      P.at(0, F.bob + (!F.moving && F.i === 3 ? 1 : 0), () => {
-        P.shape([[25, 8, 3.6, 3.2], [28, 9, 2.2, 1.8]], C.coat, { texture: false });                       // head and muzzle
-        P.line(24, 5, 21, 2, C.horn.b, 1); P.line(25, 5, 22, 1, C.horn.l, 1); P.px(20, 3, C.horn.d);     // horns sweeping back
-        P.px(22, 6, C.coat.d); P.px(21, 7, C.coat.d);                                                    // ear
-        P.px(26, 7, F.hunting ? '#ff3a2a' : '#c9a227'); P.px(30, 9, '#3a2a22');                          // a goat's golden eye, the nose
-        P.rect(27, 11, 1, 3, C.coat.l); P.px(28, 12, C.coat.l);                                          // beard
+      const G = 28, graze = !F.moving && F.i === 3 ? 3 : 0;
+      fourLegs(P, F, { G, fx: 22, ftop: 17, hx: 10, htop: 15, t: C.leg }, () => P.at(0, F.moving ? F.bob : 0, () => {
+        P.shape([[10, 15, 4.2, 3.8], [16, 14.5, 5, 3.4], [21, 15, 4, 4.2]], C.coat);                       // haunch, barrel, chest
+        P.poly([[6, 12], [5, 9], [7, 9], [8, 12]], C.coat.b);                                                 // the short tail, held up
+        P.poly([[20, 12], [24, 6 + graze], [27, 7 + graze], [24, 17]], C.coat.b); P.line(20, 12, 24, 6 + graze, C.coat.l);   // the neck
+      }));
+      P.at(0, (F.moving ? F.bob : 0) + graze, () => {
+        P.shape([[26, 6, 2.6, 2.4]], C.coat, { texture: false });
+        P.poly([[27, 4.5], [31, 6.5], [31, 8.5], [27, 8.5]], C.coat.b); P.px(31, 7, '#3a2a22');               // the long face, the nose
+        P.poly([[25, 4], [21, 0], [20, 1], [24, 5]], C.horn.b); P.line(25, 4, 21, 0, C.horn.l);               // horns sweeping back
+        P.poly([[24, 6], [21, 7], [21, 8], [24, 7]], C.coat.d);                                               // the ear, out to the side
+        P.px(27, 5, F.hunting ? '#ff3a2a' : '#c9a227');                                                       // a goat's golden eye
+        P.poly([[29, 9], [31, 9], [30, 12]], C.coat.l);                                                       // beard
       });
     },
   });
 
-  /* ---- CANINES: dog, fox, wolf, cat ---- */
+  /* ---- CANINES (and the cats): dog, fox, wolf, cat, panther. Drawn from the animal's anatomy: a deep chest and a tucked-up waist, elbows
+   *  level with the bottom of the chest, hind legs that bend forward at the knee and back at a high hock, a neck rising from the
+   *  shoulders, and a head with a skull, a stop and a muzzle. Each variant changes the proportions: h (height at the withers), len
+   *  (body length), sn (muzzle), ears, tail, and the colours of the coat, the pale underside and the legs. ---- */
   const CANINE = {
-    dog:  { k: 1.0,  body: '#c49a62', belly: '#e4cfa6', leg: '#a9814d', ear: 'floppy', snout: 3, tail: 'up',   tip: null,      nose: '#2a1c14' },
-    fox:  { k: 0.95, body: '#d9742b', belly: '#f6efe2', leg: '#3a2a22', ear: 'point',  snout: 4, tail: 'bush', tip: '#f6efe2', nose: '#1a1410' },
-    wolf: { k: 1.2,  body: '#8b8f96', belly: '#c9ccd1', leg: '#6b6f76', ear: 'point',  snout: 4, tail: 'low',  tip: null,      nose: '#1a1410' },
-    cat:  { k: 0.75, body: '#9a9a9a', belly: '#e8e4dc', leg: '#808080', ear: 'point',  snout: 1, tail: 'curl', tip: null,      nose: '#d98a8a' },
-    panther: { k: 1.2, body: '#25222b', belly: '#34303b', leg: '#1d1a22', ear: 'point', snout: 1, tail: 'curl', tip: null,     nose: '#4a4450', eye: '#f2d43a' },
+    dog:  { k: 1.0,  body: '#b07f48', belly: '#e6cfa2', leg: '#b07f48', h: 15, len: 0.95, sn: 3, ear: 'floppy', tail: 'up',   tip: null,      nose: '#22160f', sock: null,      mask: '#e6cfa2', head: 1.15 },
+    fox:  { k: 0.95, body: '#d06a26', belly: '#f6efe2', leg: '#3a2a22', h: 12, len: 1.05, sn: 4, ear: 'point',  tail: 'bush', tip: '#f6efe2', nose: '#1a1410', sock: null,      mask: '#f6efe2' },
+    wolf: { k: 1.15, body: '#8a8d93', belly: '#d4d6da', leg: '#7a7d83', h: 16, len: 1.05, sn: 4, head: 1.1, ear: 'point',  tail: 'low',  tip: '#3c3e44', nose: '#141416', sock: null,      mask: '#d4d6da', saddle: '#5b5e64' },
+    cat:  { k: 0.75, body: '#8f8f93', belly: '#e8e4dc', leg: '#8f8f93', h: 11, len: 0.92, sn: 1, ear: 'cat',    tail: 'curl', tip: null,      nose: '#d98a8a', sock: '#e8e4dc', mask: '#e8e4dc', stripes: '#6a6a70' },
+    panther: { k: 1.2, body: '#2a2630', belly: '#34303b', leg: '#24212a', h: 12, len: 1.1, sn: 1, ear: 'cat',    tail: 'curl', tip: null,      nose: '#4a4450', sock: null,      mask: null, eye: '#f2d43a' },
   };
   PixelCreatures.register({
-    id: 'canine', W: 34, H: 26, ground: 24, anchor: 15, shadow: [11, 3.5],
-    palette: s => { const V = CANINE[s.variant] || CANINE.dog; return { V, k: V.k, body: tones(s.color || V.body), belly: V.belly, leg: tones(V.leg) }; },
+    id: 'canine', W: 44, H: 32, ground: 30, anchor: 21, shadow: [12, 3.5],
+    palette: s => {
+      const V = CANINE[s.variant] || CANINE.dog, body = s.color || V.body;
+      return { V, k: V.k, body: tones(body), belly: V.belly, leg: tones(s.color && V.leg === V.body ? body : V.leg), outline: shade(body, 0.3) };
+    },
     paint(P, C, F) {
-      const V = C.V, sw = F.swing, wag = !F.moving ? [0, 1, 0, -1][F.i] : 0;
-      for (const [x, d] of [[10, -sw], [20, sw]]) P.leg(x, 16, 24, d * 2, 0, 2, { b: shade(C.leg.b, 0.78), d: shade(C.leg.d, 0.8) });
-      P.at(0, F.bob, () => {
-        // the tail
-        if (V.tail === 'up') P.line(7, 12, 4 + wag, 5, C.body.b, 2);
-        else if (V.tail === 'bush') { P.line(7, 12, 2, 18 + wag, C.body.b, 3); P.rect(1, 17 + wag, 3, 3, V.tip); }
-        else if (V.tail === 'low') P.line(7, 12, 3, 20, C.body.d, 2);
-        else { P.line(7, 12, 4, 6, C.body.b, 2); P.line(4, 6, 6 + wag, 3, C.body.b, 2); }
-        P.shape([[15, 13, 8.5, 4.2]], C.body, { belly: V.belly });
-        if (sprite_is(C, 'wolf')) P.row(9, 13, 21, C.body.d);                                             // a darker ruff
+      const V = C.V, G = 30, T = G - V.h, L = V.len, X = x => 21 + (x - 21) * L, sw = F.swing, cat = V.ear === 'cat';
+      const wag = F.moving ? [0, 1, 0, -1][F.i] : [0, 1, 2, 1][F.i], low = F.hunting ? 2 : 0, look = !F.moving && F.i === 3 ? 1 : 0;
+      const far = t => ({ b: shade(t.b, 0.72), d: shade(t.d, 0.7) }), paw = c => ({ c, w: cat ? 2 : 3, h: 1, toe: cat ? 1 : 0 });
+      const lift = n => (F.moving && F.i === n ? 1 : 0);
+      // a leg: front (shoulder, elbow, wrist, paw) or hind (hip, knee, hock, paw); d swings the foot, up lifts it while it steps forward
+      const front = (x, d, up, t, sock) => {
+        const fx = X(x) + d * 3, y = G - up * 2;
+        P.limb([[X(x + 1), T + 5], [X(x) + d, T + 9], [fx - 0.5, y - 3 + up], [fx + 0.5, y]], [cat ? 3 : 3.4, 2.6, 2, 2], t, paw(sock || shade(t.d, 0.8)));
+        if (sock) P.rect(Math.round(fx - 1), y - 2, 3, 2, sock);
+      };
+      const hind = (x, d, up, t, sock) => {
+        const fx = X(x) + d * 3, y = G - up * 2;
+        P.limb([[X(x), T + 3], [X(x + 4) + d, T + 9], [X(x - 1) + d * 2, y - 5 + up], [fx, y]], [6, 3.6, 2, 2], t, paw(sock || shade(t.d, 0.8)));
+        if (sock) P.rect(Math.round(fx - 1), y - 2, 3, 2, sock);
+      };
+      // the far legs, behind the body (in shade)
+      front(27, -sw, lift(1), far(C.leg)); hind(12, sw, lift(3), far(C.leg));
+      P.at(0, F.moving ? F.bob : 0, () => {
+        // the tail, from the croup
+        const tx = X(9), ty = T + 2;
+        if (V.tail === 'up') { P.line(tx, ty, tx - 3, ty - 3, C.body.b, 2); P.line(tx - 3, ty - 3, tx - 3 + wag, ty - 7, C.body.b, 2); P.px(tx - 3 + wag, ty - 7, C.body.l); }
+        else if (V.tail === 'bush') { P.shape([[tx - 3, ty + 4, 2.4, 3.6], [tx - 5 + wag * 0.5, ty + 8, 2.2, 2.4]], C.body, { texture: false }); P.shape([[tx - 5 + wag * 0.5, ty + 10, 1.6, 1.4]], tones(V.tip), { texture: false }); }
+        else if (V.tail === 'low') { P.shape([[tx - 2, ty + 4, 1.8, 3.4], [tx - 3, ty + 8 + (wag > 0 ? 1 : 0), 1.6, 2]], C.body, { texture: false }); P.px(tx - 3, ty + 10, V.tip); }
+        else { P.line(tx, ty + 1, tx - 4, ty + 3, C.body.b, 2); P.line(tx - 4, ty + 3, tx - 6, ty - 1 - wag, C.body.b, 2); P.line(tx - 6, ty - 1 - wag, tx - 5, ty - 4 - wag, C.body.b, 2); }
+        // the body: haunch, a tucked-up waist, a deep chest, the shoulder
+        P.shape([[X(13), T + 3.5, 4.6 * L, 4.2], [X(18), T + 2.6, 4.5 * L, 2.4], [X(25), T + 4.2, 5.4 * L, 5], [X(28), T + 2.5, 3, 3.4]], C.body);
+        if (V.saddle) P.shape([[X(18), T + 1.6, 6 * L, 1.4]], tones(V.saddle), { texture: false });                       // a wolf's dark saddle
+        if (V.stripes) for (const sx of [14, 18, 22]) { P.px(X(sx), T + 1, V.stripes); P.px(X(sx), T + 2, V.stripes); P.px(X(sx) + 1, T + 3, V.stripes); }   // a tabby's stripes
+        if (V.mask) P.shape([[X(29.5), T + 5.5, 1.6, 2.6]], tones(V.mask), { texture: false });                                   // a pale chest / bib
       });
-      for (const [x, d] of [[8, sw], [18, -sw]]) P.leg(x, 16, 24, d * 2, 0, 2, C.leg, shade(C.leg.d, 0.6));
-      P.at(0, F.bob, () => {
-        P.line(21, 12, 24, 8, C.body.b, 3);                                                              // neck
-        P.shape([[25, 8, 3.8, 3.4]], C.body, { texture: false });                                         // head
-        P.rect(28, 8, V.snout + 1, 3, V.belly); P.row(8, 28, 27 + V.snout, C.body.b);                   // the muzzle
-        P.px(28 + V.snout, 8, V.nose); if (F.hunting && V.snout > 2) { P.px(29, 11, '#ffffff'); P.px(31, 11, '#ffffff'); }   // bared teeth
-        if (V.ear === 'floppy') { P.rect(22, 6, 2, 5, shade(C.body.b, 0.7)); }
-        else { P.line(23, 5, 23, 1, C.body.b, 2); P.line(25, 5, 26, 1, C.body.b, 2); P.px(23, 3, '#e8b3b3'); }
-        P.eye(26, 7, F, V.eye);
-        if (V.ear === 'point' && sprite_is(C, 'cat')) { P.px(30, 9, '#ffffff'); P.px(31, 8, '#ffffff'); P.px(31, 10, '#ffffff'); }   // whiskers
+      // the near legs
+      hind(14, -sw, lift(1), C.leg, V.sock); front(28, sw, lift(3), C.leg, V.sock);
+      // the neck and the head
+      P.at(0, (F.moving ? F.bob : 0) + low, () => {
+        const nx = X(29), hx = nx + 4 + look, hy = T - 4 - (cat ? -2 : 0);
+        P.poly([[nx - 2, T + 1], [hx - 2, hy - 1], [hx + 1, hy + 1], [nx + 2, T + 6]], C.body.b);                             // the neck, rising forward
+        P.line(nx - 2, T + 1, hx - 2, hy - 1, C.body.l);                                                                       // (lit along its crest)
+        if (V.mask) P.poly([[nx + 1, T + 5], [hx, hy + 2], [hx + 1, hy + 3], [nx + 2, T + 6]], V.mask);                       // a pale throat
+        const hs = V.head || 1; P.shape([[hx, hy, (cat ? 2.8 : 2.9) * hs, (cat ? 2.6 : 2.5) * hs]], C.body, { texture: false });                                    // the skull
+        if (V.sn > 1) {                                                                                                       // the muzzle, below the stop
+          P.poly([[hx + 2, hy - 1], [hx + 2 + V.sn, hy - 0.4], [hx + 2 + V.sn, hy + 1.8], [hx + 1, hy + 2.8]], C.body.b);
+          P.row(Math.round(hy - 1), hx + 2, hx + 1 + V.sn, C.body.l);                                                          // (the bridge of the nose catches the light)
+          if (V.mask) P.row(Math.round(hy + 2), hx, hx + V.sn, V.mask);
+          P.row(Math.round(hy + 1), hx + 2, hx + 1 + V.sn, F.hunting ? '#f4efe6' : C.body.d);                                   // the mouth (teeth when it snarls)
+          P.px(hx + 2 + V.sn, hy, V.nose); P.px(hx + 2 + V.sn, hy - 1, V.nose);
+        } else {                                                                                                              // a cat's short face: a little nose, a pale chin
+          if (V.mask) P.rect(hx + 1, hy + 1, 2, 2, V.mask);
+          P.px(hx + 3, hy, V.nose);
+          if (F.hunting) P.px(hx + 2, hy + 2, '#f4efe6');
+        }
+        if (V.ear === 'floppy') { P.poly([[hx - 2.5, hy - 2.5], [hx + 0.5, hy - 3], [hx, hy + 2.5], [hx - 1.5, hy + 3.5], [hx - 3, hy + 1]], shade(C.body.b, 0.6)); P.line(hx - 2, hy - 2, hx - 0.5, hy - 2.5, C.body.d); }
+        else if (V.ear === 'cat') { P.poly([[hx - 2, hy - 2], [hx - 1.5, hy - 5], [hx + 1, hy - 2]], C.body.b); P.px(hx - 1, hy - 3, V.mask ? '#e8a8a8' : shade(C.body.b, 0.6)); }
+        else { P.poly([[hx - 3, hy - 1], [hx - 2, hy - 6], [hx + 0.5, hy - 2]], C.body.b); P.line(hx - 2, hy - 2, hx - 2, hy - 4, V.tip && V.tail !== 'low' ? '#2a1a12' : shade(C.body.b, 0.6)); }
+        P.eye(hx + 1, hy - 1, F, V.eye || '#1a110c');
+        if (cat) { P.px(hx + 4, hy + 1, 'rgba(255,255,255,0.7)'); P.px(hx + 4, hy - 0, 'rgba(255,255,255,0.5)'); }            // whiskers
       });
     },
   });
   function sprite_is(C, v) { return C.V === CANINE[v]; }
 
-  /* ---- DEER (and the elk): long legs, a white tail, antlers on stags ---- */
+  /* ---- DEER (and the elk): slender legs with high hocks, a deep chest over a light belly, a long neck carried up, a narrow head with big
+   *  ears, a white scut; stags carry antlers ---- */
   PixelCreatures.register({
-    id: 'deer', W: 38, H: 44, ground: 42, anchor: 17, shadow: [14, 4],
-    palette: s => ({ coat: tones(s.color || '#a8794a'), belly: '#d2b080', antler: tones('#d9c9a6'), great: s.antlers === 'great' }),
+    id: 'deer', W: 40, H: 46, ground: 44, anchor: 18, shadow: [13, 3.5],
+    palette: s => ({ coat: tones(s.color || '#a8794a'), belly: '#e6d2ad', antler: tones('#d9c9a6'), great: s.antlers === 'great', outline: shade(s.color || '#a8794a', 0.3) }),
     paint(P, C, F) {
-      const sw = F.swing, stag = C.great || F.extra === 'stag';
-      for (const [x, d] of [[11, -sw], [23, sw]]) P.leg(x, 28, 42, d * 2, 0, 2, { b: C.coat.d, d: shade(C.coat.d, 0.8) }, HOOF);
-      P.at(0, F.bob, () => {
-        P.shape([[17, 25, 10, 5]], C.coat, { belly: C.belly });
-        P.rect(6, 21, 2, 3, '#f3efe6');                                                                  // the white tail
-        for (const [x, y] of [[13, 22], [18, 21], [10, 24]]) P.px(x, y, '#f0e6d2');                        // dapples
-        P.line(24, 23, 28, 13, C.coat.b, 4);                                                             // neck
-      });
-      for (const [x, d] of [[9, sw], [21, -sw]]) P.leg(x, 28, 42, d * 2, 0, 2, C.coat, HOOF);
-      P.at(0, F.bob + (!F.moving && F.i === 3 ? 3 : 0), () => {
-        P.shape([[31, 12, 3.8, 2.8], [34, 13, 2.2, 1.8]], C.coat, { texture: false });
-        P.px(36, 12, '#2a1e16'); P.rect(27, 8, 2, 3, C.coat.d); P.eye(31, 11, F);                          // nose, ear, eye
-        if (stag) {                                                                                       // antlers
-          const a = C.antler.b;
-          P.line(30, 9, 28, 2, a); P.line(29, 5, 32, 2, a); P.line(28, 3, 26, 1, a);
-          if (C.great) { P.line(31, 9, 32, -0, a); P.line(32, 4, 36, 1, a); P.line(28, 2, 24, 0, a); P.line(32, 1, 34, -1, a); }
+      const G = 44, stag = C.great || F.extra === 'stag', graze = !F.moving && F.i === 3 ? 4 : 0;
+      fourLegs(P, F, { G, fx: 26, ftop: 29, hx: 12, htop: 27, t: C.coat, o: { w: 0.9 } }, () => P.at(0, F.moving ? F.bob : 0, () => {
+        P.shape([[12, 27, 5, 4.6], [19, 27, 6, 4.2], [26, 28, 4.8, 5.2]], C.coat, { belly: C.belly });   // haunch, barrel, chest
+        P.shape([[7.5, 24.5, 1.4, 2]], tones('#f6f2ea'), { texture: false });                               // the white scut
+        for (const [x, y] of [[14, 24], [18, 23], [11, 26], [21, 24], [16, 26]]) P.px(x, y, '#f0e4cc');      // dapples
+        P.poly([[25, 24], [30, 12 + graze], [33, 13 + graze], [30, 31]], C.coat.b); P.line(25, 24, 30, 12 + graze, C.coat.l);   // the neck, carried up
+        P.poly([[29, 28], [32, 15 + graze], [33, 16 + graze], [30, 30]], C.belly);                       // the pale throat
+      }));
+      P.at(0, (F.moving ? F.bob : 0) + graze, () => {
+        P.shape([[32, 11.5, 2.8, 2.5]], C.coat, { texture: false });                                       // the skull
+        P.poly([[33, 9.5], [38, 12], [38, 13.5], [33, 14]], C.coat.b); P.row(10, 34, 36, C.coat.l);       // the long, narrow muzzle
+        P.px(38, 12, '#1e1612'); P.px(38, 13, '#1e1612'); P.px(35, 14, C.belly); P.px(36, 14, C.belly);    // nose, chin
+        P.poly([[30, 10], [26, 6], [27, 5], [31, 9]], C.coat.d); P.px(28, 7, '#e8c9a8');                   // the big ear
+        P.eye(33, 11, F);
+        if (stag) {                                                                                       // antlers: a beam sweeping back and up, tines forward
+          const a = C.antler.b, l = C.antler.l;
+          P.line(31, 9, 29, 3, a); P.line(29, 3, 31, -1, a); P.line(30, 6, 33, 4, l); P.line(30, 2, 33, 0, l);
+          if (C.great) { P.line(31, -1, 28, -3, a); P.line(29, 3, 25, 1, a); P.line(26, 2, 25, -2, l); P.line(31, -1, 34, -3, l); }
         }
       });
     },
   });
 
-  /* ---- BOAR: low and bulky, bristles, tusks ---- */
+  /* ---- BOAR: heavy forequarters over short legs, a high bristled ridge, a long wedge of a head, tusks ---- */
   PixelCreatures.register({
-    id: 'boar', W: 36, H: 26, ground: 24, anchor: 16, shadow: [13, 4],
-    palette: s => ({ coat: tones(s.color || '#6b4a3a'), snout: light(s.color || '#6b4a3a', 0.3) }),
+    id: 'boar', W: 38, H: 28, ground: 26, anchor: 17, shadow: [13, 3.5],
+    palette: s => ({ coat: tones(s.color || '#5e4232'), snout: light(s.color || '#5e4232', 0.3), outline: shade(s.color || '#5e4232', 0.3) }),
     paint(P, C, F) {
-      const sw = F.swing, legs = { b: '#3a2a22', d: '#2a1c16' };
-      for (const [x, d] of [[11, -sw], [21, sw]]) P.leg(x, 18, 24, d, 0, 3, legs);
-      P.at(0, F.bob, () => {
-        P.shape([[16, 13, 10.5, 6], [24, 14, 5, 5]], C.coat);
-        for (let x = 8; x < 25; x += 2) { P.px(x, 6 + (x % 4 ? 0 : -1), C.coat.d); P.px(x + 1, 6, C.coat.d); }   // the bristled crest
-        P.px(4, 11, C.coat.d); P.px(3, 10, C.coat.d); P.px(4, 9, C.coat.d);                              // curly tail
-      });
-      for (const [x, d] of [[8, sw], [19, -sw]]) P.leg(x, 18, 24, d, 0, 3, { b: '#4a3628', d: '#2a1c16' });
-      P.at(0, F.bob + (!F.moving && F.i === 3 ? 1 : 0), () => {
-        P.shape([[28, 14, 4.5, 4]], tones(shade(C.coat.b, 0.9)), { texture: false });
-        P.rect(31, 13, 3, 4, C.snout); P.px(33, 14, '#2a1c14');                                          // snout, nostril
-        P.px(32, 17, '#f3eee3'); P.px(33, 16, '#f3eee3'); P.px(33, 15, '#f3eee3');                        // tusk
-        P.px(26, 9, C.coat.d); P.px(27, 9, C.coat.d); P.px(26, 8, C.coat.d);                             // ear
-        P.eye(29, 12, F);
+      const G = 26, legs = tones(shade(C.coat.b, 0.7)), root = !F.moving && F.i === 3 ? 1 : 0;
+      fourLegs(P, F, { G, fx: 24, ftop: 18, hx: 10, htop: 16, t: legs, o: { w: 0.95 } }, () => P.at(0, F.moving ? F.bob : 0, () => {
+        P.shape([[10, 15, 5, 4.6], [17, 14, 6, 5.4], [23, 13, 5.4, 6.4]], C.coat);                         // the body: low behind, massive at the shoulder
+        for (let x = 9; x < 27; x += 2) P.poly([[x, 9 - (x > 18 ? 2 : 0)], [x + 1, 6 - (x > 18 ? 2 : 0) + (x % 4 ? 1 : 0)], [x + 2, 9 - (x > 18 ? 2 : 0)]], C.coat.d);   // the bristled ridge
+        P.line(6, 12, 4, 14, C.coat.d); P.px(4, 15, C.coat.d);                                              // the thin tail
+      }));
+      P.at(0, (F.moving ? F.bob : 0) + root, () => {
+        P.poly([[26, 9], [33, 14], [35, 17], [33, 19], [26, 19]], C.coat.b); P.line(26, 9, 33, 14, C.coat.l);   // the long wedge of the head
+        P.rect(34, 15, 2, 3, C.snout); P.px(35, 16, '#2a1c14');                                             // the disc of the snout
+        P.poly([[31, 18], [33, 15], [34, 16], [32, 19]], '#f3eee3');                                         // tusk
+        P.poly([[26, 9], [24, 6], [27, 7]], C.coat.d);                                                       // ear
+        P.eye(29, 13, F);
       });
     },
   });
 
-  /* ---- BEAR (the cub, the bear, the Cave Bear): hump-shouldered, heavy paws ---- */
+  /* ---- BEAR (the cub, the bear, the Cave Bear): a shoulder hump, a long heavy body, thick legs on broad plantigrade paws, a low head
+   *  with a long muzzle and small round ears ---- */
   PixelCreatures.register({
-    id: 'bear', W: 48, H: 36, ground: 34, anchor: 22, shadow: [20, 5],
-    palette: s => ({ coat: tones(s.color || '#5a3a22'), muzzle: '#cdb08a' }),
+    id: 'bear', W: 50, H: 38, ground: 36, anchor: 23, shadow: [19, 4.5],
+    palette: s => ({ coat: tones(s.color || '#5a3a22'), muzzle: tones(light(s.color || '#5a3a22', 0.35)), outline: shade(s.color || '#5a3a22', 0.3) }),
     paint(P, C, F) {
-      const sw = F.swing, far = { b: shade(C.coat.b, 0.72), d: shade(C.coat.d, 0.75) };
-      for (const [x, d] of [[11, -sw], [29, sw]]) P.leg(x, 24, 34, d * 2, 0, 5, far, shade(C.coat.d, 0.5));
-      P.at(0, F.bob, () => {
-        P.shape([[22, 20, 14, 8], [17, 14, 7, 5], [34, 20, 6, 7]], C.coat);
-        P.shape([[6, 18, 2.4, 2.4]], C.coat, { texture: false });                                       // stub tail
-      });
-      for (const [x, d] of [[15, sw], [33, -sw]]) P.leg(x, 24, 34, d * 2, 0, 5, C.coat, shade(C.coat.d, 0.6));
-      P.at(0, F.bob, () => {
-        P.shape([[40, 16, 5.6, 5]], C.coat, { texture: false });
-        P.shape([[44, 18, 3, 2.4]], tones(C.muzzle), { texture: false }); P.rect(46, 16, 2, 2, '#1c1410');   // muzzle, nose
-        P.shape([[37, 11, 1.8, 1.8], [41, 10.5, 1.8, 1.8]], tones(C.coat.d), { texture: false });            // ears
-        P.eye(42, 15, F);
-        if (F.hunting) { P.row(20, 42, 46, '#3a1010'); P.px(43, 20, '#f2ead8'); P.px(45, 20, '#f2ead8'); } // a roar
+      const G = 36, paw = shade(C.coat.d, 0.55);
+      fourLegs(P, F, { G, fx: 33, ftop: 23, hx: 13, htop: 21, gap: 3, t: C.coat, o: { w: 2.1, paw: true, foot: paw } }, () => P.at(0, F.moving ? F.bob : 0, () => {
+        P.shape([[14, 21, 8, 7.4], [22, 22, 9, 7.6], [31, 19, 7.4, 8.6]], C.coat);                         // rump, belly, the hump of the shoulders
+        P.shape([[6, 19, 2, 2]], C.coat, { texture: false });                                               // the stub of a tail
+        for (const [x, y] of [[12, 16], [20, 17], [28, 13], [33, 14], [24, 16]]) P.px(x, y, C.coat.l);     // shaggy fur catching the light
+      }));
+      P.at(0, F.moving ? F.bob : 0, () => {
+        P.shape([[40, 21, 5.2, 4.6]], C.coat, { texture: false });                                          // the head, carried low
+        P.poly([[43, 19], [49, 21], [49, 24], [43, 25]], C.muzzle.b); P.row(19, 44, 47, C.muzzle.l);       // the long muzzle
+        P.rect(48, 20, 2, 2, '#1c1410');                                                                    // nose
+        P.shape([[37, 16, 1.8, 1.6]], tones(C.coat.d), { texture: false });                                  // the small round ear
+        P.eye(42, 19, F);
+        if (F.hunting) { P.row(24, 44, 48, '#3a1010'); P.px(45, 24, '#f2ead8'); P.px(47, 24, '#f2ead8'); } // a roar
       });
     },
   });
@@ -336,29 +412,32 @@ const PixelCreatures = (() => {
   const lion = manticore => ({
     id: manticore ? 'manticore' : 'lion', W: 50, H: manticore ? 52 : 38, ground: manticore ? 50 : 36, anchor: 22, shadow: [18, 4.5],
     tick: 260,
-    palette: s => { const col = s.color || '#c9a24a'; return { coat: tones(col), mane: tones(manticore ? '#5a2a1a' : shade(col, 0.62)), face: tones(manticore ? '#e0b48a' : col), wing: tones('#a3452a') }; },
+    palette: s => { const col = s.color || '#c9a24a'; return { coat: tones(col), mane: tones(manticore ? '#5a2a1a' : shade(col, 0.62)), face: tones(manticore ? '#e0b48a' : col), wing: tones('#a3452a'), outline: shade(col, 0.28) }; },
     paint(P, C, F) {
       const G = manticore ? 50 : 36, sw = F.swing, far = { b: shade(C.coat.b, 0.72), d: shade(C.coat.d, 0.75) };
       if (manticore) {                                                                                   // bat wings behind the shoulders
         const up = [-4, -1, 2, -1][F.t];
         for (const [dx, t] of [[-4, tones(shade(C.wing.b, 0.75))], [0, C.wing]]) membrane(P, [24 + dx, G - 22], [6 + dx, G - 44 + up * 2], [12 + dx, G - 18], t);
       }
-      for (const [x, d] of [[12, -sw], [30, sw]]) P.leg(x, G - 12, G, d * 2, 0, 3, far);
+      frontLeg(P, 30, G - 14, G, -sw, lifted(F, 1), far, { w: 1.3, paw: true, foot: shade(C.coat.d, 0.6) }); hindLeg(P, 12, G - 15, G, sw, lifted(F, 3), far, { w: 1.3, paw: true, foot: shade(C.coat.d, 0.6) });
       P.at(0, F.bob, () => {
         if (manticore) {                                                                                 // the scorpion's tail, arching over the back
           const segs = [[9, G - 16], [5, G - 22], [4, G - 29], [6, G - 35], [11, G - 38], [16, G - 37]];
           segs.forEach(([x, y], i) => P.shape([[x, y, 2.6 - i * 0.2, 2.4 - i * 0.2]], tones(shade(C.coat.b, 0.85 - i * 0.03)), { texture: false }));
           P.line(17, G - 37, 20, G - 34, '#3a1f1a', 2);
         } else { P.line(9, G - 17, 4, G - 24, C.coat.b, 2); P.shape([[4, G - 26, 2, 2.4]], C.mane, { texture: false }); }   // tail with a dark tuft
-        P.shape([[21, G - 17, 12, 5.5]], C.coat);
+        P.shape([[14, G - 17, 5.4, 5.2], [21, G - 17.5, 6, 4.2], [29, G - 17, 6, 6.2]], C.coat);                       // haunch, a lean waist, a deep chest
       });
-      for (const [x, d] of [[15, sw], [33, -sw]]) P.leg(x, G - 12, G, d * 2, 0, 3, C.coat, shade(C.coat.d, 0.6));
+      hindLeg(P, 15, G - 15, G, -sw, lifted(F, 1), C.coat, { w: 1.3, paw: true, foot: shade(C.coat.d, 0.6) }); frontLeg(P, 33, G - 14, G, sw, lifted(F, 3), C.coat, { w: 1.3, paw: true, foot: shade(C.coat.d, 0.6) });
       P.at(0, F.bob, () => {
-        P.shape([[37, G - 21, 7.5, 7.5]], C.mane, { grain: 5 });                                          // the shaggy mane
-        for (let a = 0; a < 12; a++) { const r = 8.5, x = 37 + Math.cos(a / 12 * Math.PI * 2) * r, y = G - 21 + Math.sin(a / 12 * Math.PI * 2) * r; if (a % 2) P.px(x, y, C.mane.d); }
-        P.shape([[40, G - 20, 4.5, 4], [44, G - 18, 2.4, 2]], C.face, { texture: false });                 // face and muzzle
-        P.px(46, G - 19, '#2a1a14'); P.px(38, G - 26, C.mane.d); P.eye(41, G - 21, F);
-        if (F.hunting) { P.row(G - 16, 42, 45, '#3a1010'); P.px(43, G - 16, '#f4ecd6'); }
+        P.shape([[37, G - 22, 6.6, 7.6], [33, G - 15, 4.8, 5.6]], C.mane, { grain: 7 });                         // the mane: over the head and neck, down the chest
+        for (const [x, y] of [[29, G - 26], [30, G - 13], [31, G - 10], [35, G - 9], [28, G - 20], [38, G - 28]]) P.poly([[x, y], [x - 3, y + 1], [x - 1, y + 2]], C.mane.d);   // shaggy locks at its edge
+        P.shape([[40, G - 21, 3.4, 3.4]], C.face, { texture: false });                                    // the head
+        P.poly([[41, G - 23], [47, G - 20], [47, G - 17], [41, G - 16]], C.face.b); P.row(G - 22, 42, 45, C.face.l);   // a broad muzzle
+        P.rect(46, G - 20, 2, 2, '#3a2418'); P.row(G - 17, 43, 46, C.face.d);                               // nose, mouth
+        P.shape([[38, G - 25, 1.4, 1.4]], C.face, { texture: false });                                      // the round ear in the mane
+        P.eye(42, G - 22, F, '#3a2a12');
+        if (F.hunting) { P.row(G - 17, 42, 46, '#3a1010'); P.px(43, G - 17, '#f4ecd6'); P.px(45, G - 17, '#f4ecd6'); }
       });
     },
   });
