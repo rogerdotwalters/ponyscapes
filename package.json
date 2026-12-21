@@ -53,6 +53,7 @@
     "test:bank": "node tools/test-bank.js",
     "test:market": "node tools/test-market.js",
     "test:kitchen": "node tools/test-kitchen.js",
+    "test:farm": "node tools/test-farm.js",
     "test:towns": "node tools/test-towns.js",
     "test:applekingdom": "node tools/test-apple-kingdom.js",
     "test:raids": "node tools/test-raids.js",

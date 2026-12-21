@@ -56,6 +56,7 @@ const Towns = {
     else if (q.shelf && typeof Workshops !== 'undefined') { const s = Workshops.sanitizeShelf(q.shelf); if (s) out.shelf = s; }
     if (Number.isFinite(q.treasury)) out.treasury = Math.max(0, Math.min(1e12, Math.round(q.treasury)));       // (its treasury and ledger: townBank.js)
     if (q.ledger && typeof TownBank !== 'undefined') { const l = TownBank.sanitizeLedger(q.ledger); if (l) out.ledger = l; }
+    if (q.farmPlan && typeof TownFarm !== 'undefined') { const f = TownFarm.sanitize(q.farmPlan); if (f) out.farmPlan = f; }   // (what each field grows: townFarm.js)
     if (q.pantry && typeof TownNeeds !== 'undefined') { const p = TownNeeds.sanitizePantry(q.pantry); if (p) out.pantry = p; }   // (each home's pantry: townNeeds.js)
     return out;
   }
@@ -205,6 +206,7 @@ Object.assign(GameServer.prototype, {
       if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));
       if (this._bankSummary) out[t.id].money = this._bankSummary(t, list);
       if (din) out[t.id].dinner = { ate: din.ate, cooked: din.cooked, loved: din.loved, desserts: din.desserts, dishes: Object.entries(din.dishes || {}).sort((p, q) => q[1] - p[1]).slice(0, 4) };   // (townKitchen.js)
+      if (this._farmSummary) out[t.id].farm = this._farmSummary(t);                                              // the fields' plan (townFarm.js)
       if (this._marketSummary) out[t.id].market = this._marketSummary(t);                                      // food prices (townMarket.js)                                     // the treasury, the bank, wages (townBank.js)
       if (this._tradeSummary) Object.assign(out[t.id], this._tradeSummary(t));
       if (this._craftSummary) Object.assign(out[t.id], this._craftSummary(t));

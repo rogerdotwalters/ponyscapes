@@ -107,7 +107,7 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
 - Cooking skill grows like profession XP. A pony has a favourite dish (from its look hash) and asks to buy its ingredients.
 - The Bakery and Cider Mill sell treats. On rest days, families buy a treat.
 
-### M6 — Farming autonomy
+### M6 — Farming autonomy (done: `townFarm.js`, `tools/test-farm.js`; a Greenhouse building was added for winter)
 - Farmer ponies plan fields by season and demand. They choose crops from `crops.js` for what the town is short of, buy seeds from the
   treasury, keep seed in the Granary for next season, and rotate fields.
 - Winter: farmers tend greenhouses, if built, or do other work.

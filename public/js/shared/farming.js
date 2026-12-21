@@ -142,7 +142,8 @@ Object.assign(GameServer.prototype, {
       if (!def || !def.seed || plot.c || !plot.h) return;
       if (!inventory.has(item, 1)) { this._notice(id, 'You have no more of those seeds'); return; }
       const season = Seasons.at(this.tick);
-      if (!Farming.inSeason(def.seed, season.index)) { this._notice(id, `${Crops.get(def.seed).name} only grows in ${Farming.seasonNames(def.seed)}: it is ${season.season.name} now`); return; }
+      const glass = typeof TownFarm !== 'undefined' && TownFarm.sheltered(TownFarm.greenhouses(this.map), tx, ty);   // (a Greenhouse: any season, townFarm.js)
+      if (!glass && !Farming.inSeason(def.seed, season.index)) { this._notice(id, `${Crops.get(def.seed).name} only grows in ${Farming.seasonNames(def.seed)}: it is ${season.season.name} now`); return; }
       inventory.remove(item, 1); this.inventoryRev[id]++;
       plot.c = def.seed; plot.d = 0; plot.dead = false; plot.v = 0; field.idle = 0; this.progress.award(id, 'foraging', 2); event('planted');
     } else if (op === 'cover') {
@@ -183,17 +184,17 @@ Object.assign(GameServer.prototype, {
     if (this.farmDay > today) this.farmDay = today;                                                  // (the clock went back: an older save)
   },
   _farmNewDay(prev) {
-    const farm = this._farm(), season = Seasons.indexOfDay(prev + 1);
+    const farm = this._farm(), season = Seasons.indexOfDay(prev + 1), glass = typeof TownFarm !== 'undefined' ? TownFarm.greenhouses(this.map) : [];
     for (const [key, field] of Object.entries(farm)) {
       if (Groves.isKey(key)) { this._growGrove(key, field); continue; }                              // a planted sapling (groves.js): it grows every day
       if (!Farming.isKey(key)) continue;                                                             // cut grass (grass.js) and hedges: they grow back by themselves
-      let busy = false;
+      let busy = false; const [ftx, fty] = Farming.tileOf(key), under = glass.length && TownFarm.sheltered(glass, ftx, fty);   // (a Greenhouse keeps every season: townFarm.js)
       for (const plot of field.cells) {
         const watered = plot.w === prev;
         if (plot.c) {
           busy = true;
           if (plot.dead) continue;
-          if (!Farming.inSeason(plot.c, season)) plot.dead = true;                                   // its season is over
+          if (!under && !Farming.inSeason(plot.c, season)) plot.dead = true;                                   // its season is over
           else if (plot.v && watered && !Farming.ripe(plot)) plot.d++;
         } else if (watered) busy = true;
       }

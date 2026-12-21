@@ -285,10 +285,11 @@ const StructureSprites = (() => {
     bakery: { wall: '#f4dcb0', roof: '#b0562e', trim: '#6a4a2e', stone: '#a49c90', glass: '#ffe7a8', infill: 'plaster', chimney: true, dormer: false, props: ['flowers', 'barrels', 'lantern'] },
     cider_mill: { wall: '#d8b27a', roof: '#8a2f2a', trim: '#4a3322', stone: '#8d8a83', glass: '#f6e6a8', infill: 'planks', chimney: false, dormer: true, props: ['barrels', 'barrels', 'crates', 'lantern'] },
     workshop: { wall: '#c9b79a', roof: '#4c5f7a', trim: '#4a3322', stone: '#8d8a83', glass: '#bfe3f2', infill: 'planks', chimney: true, dormer: false, props: ['crates', 'firewood', 'lantern'] },
+    greenhouse: { wall: '#cfeee6', roof: '#9fd8cc', trim: '#e8f4ee', stone: '#8d8a83', glass: '#e8fbff', infill: 'plaster', chimney: false, dormer: false, props: ['flowers', 'flowers', 'crates', 'flowers'] },
     bank:   { wall: '#e6e0d2', roof: '#3f5a7a', trim: '#b08a3a', stone: '#9a958c', glass: '#cfe6f2', infill: 'plaster', chimney: false, dormer: true, props: ['flowers', 'lantern', 'flowers'] },
     barn:   { wall: '#b4382c', roof: '#5d4c47', trim: '#efe3cc', stone: '#8d8a83', glass: '#aab7e4', infill: 'planks', chimney: false, dormer: true, props: ['hay', 'crates', 'hay', 'lantern'] }
   };
-  const WORKSHOP_SIGNS = { sawmill: '\u{1FA9A}', bakery: '\u{1F35E}', cider_mill: '\u{1F34E}', workshop: '\u{1F6E0}', bank: '\u{1F4B0}' };
+  const WORKSHOP_SIGNS = { sawmill: '\u{1FA9A}', bakery: '\u{1F35E}', cider_mill: '\u{1F34E}', workshop: '\u{1F6E0}', bank: '\u{1F4B0}', greenhouse: '\u{1F331}' };
   const farmSites = new Map();                                                                     // 'type@tx,ty' -> the house-like description PixelBuildings paints from
   function farmSite(a) {
     const id = `${a.type}@${a.tx},${a.ty}`;

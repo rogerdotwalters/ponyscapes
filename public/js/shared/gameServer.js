@@ -676,7 +676,8 @@ class GameServer {
     this._townTick();
     if (this._lifeTick) this._lifeTick();                                              // ages and daily schedules of town ponies (townLife.js)
     if (this._needsTick) this._needsTick();
-    if (this._bankTick) this._bankTick();                                              // the bank: evening deposits, morning interest (townBank.js)                                            // bellies, the three meals, pantries (townNeeds.js)
+    if (this._bankTick) this._bankTick();
+    if (this._farmTick) this._farmTick();                                              // the fields' plan and seeds (townFarm.js)                                              // the bank: evening deposits, morning interest (townBank.js)                                            // bellies, the three meals, pantries (townNeeds.js)
     this._raidTick();
     if (this._shiftTick) this._shiftTick();                                            // the weekly shapeshifter attack (shapeshifterSystem.js)
     this._ponyChatterTick();

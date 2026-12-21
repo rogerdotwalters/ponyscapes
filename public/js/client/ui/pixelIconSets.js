@@ -415,6 +415,7 @@
   add('pony_cottage', house('#efe4cc', '#5a8ad8', g => g.fill(ell(12, 8, 1.4, 1.4), T('#ff8fc8'))));
   add('family_house', house('#f2d8e8', '#9a5ab8', g => g.fill(or(ell(11.3, 8, 1, 1), ell(12.7, 8, 1, 1), poly([[10.4, 8.3], [13.6, 8.3], [12, 10]])), T('#e5483a'))));
   add('bakery', house('#f2e0c0', '#c8643a', g => g.fill(and(ell(18, 4.5, 3.6, 2.6), above(6)), T('#d9a45a'))));
+  add('greenhouse', house('#cfeee6', '#9fd8cc', g => { g.fill(ell(16, 20, 2.4, 2.4), T('#4fae4e')); g.px(16, 17, '#7fd06a'); }));
   add('bank', house('#ece6d8', '#3f5a7a', g => { g.fill(ell(18.5, 5, 2.6, 2.6), T('#e8b030')); g.px(18, 4, '#fff0a8'); }));
   add('cider_mill', house('#d9b88a', '#8a2a2a', g => { g.fill(ell(18.5, 5, 2.6, 2.6), T('#d9382b')); g.px(19, 2, LEAF.m); }));
   add('workshop', house('#c8b090', '#5a6a7a', g => { g.fill(cap(16, 7, 20, 3, 0.8), WOOD); g.fill(R(19, 2, 22, 4), IRON); }));

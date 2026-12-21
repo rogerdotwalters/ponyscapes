@@ -143,7 +143,7 @@ Object.assign(GameServer.prototype, {
     return { x: w.x, y: w.y, r: WORK_RADIUS, range: TOWN_RANGE, town: null };
   },
   /** The job a pony is doing this moment (a Helper picks one each time it looks for work). */
-  _jobNow: w => (w.job === 'helper' && w.cur) || w.job,
+  _jobNow: w => ((w.job === 'helper' || w.job === 'farm') && w.cur) || w.job,                 // (a Farmer with nothing to grow helps out: townFarm.js)
   /** Stockpiles serving a work site that can take this item: keys, nearest first. */
   _workPilesFor(w, item) {
     const map = this.map, bat = k => ({ bat: 0, silo: 1 })[Stockpiles.resourceAt(map, k)] ?? 2;         // (apples go to a Fruit Bat Trough first: keep it full and the bats stay away)
@@ -156,6 +156,12 @@ Object.assign(GameServer.prototype, {
   _workFind(a) {
     const w = a.work, S = this._workSite(a);
     if (w.bad) for (const k in w.bad) if (w.bad[k] <= this.tick) delete w.bad[k];
+    if (w.job === 'farm') {                                                                          // (winter with no Greenhouse: a town Farmer does what a Helper would, townFarm.js)
+      const t = this._workFindAs(a, 'farm', S);
+      if (typeof t !== 'string' || !S.town || !this._farmIdle || !this._farmIdle(S.town)) { w.cur = ''; return t; }
+      for (const job of this._helperOrder(S).filter(j => j !== 'farm')) { const o = this._workFindAs(a, job, S); if (typeof o !== 'string') { w.cur = job; return o; } }
+      w.cur = ''; return 'Nothing grows in winter: build a Greenhouse';
+    }
     if (w.job !== 'helper') return this._workFindAs(a, w.job, S);
     for (const job of this._helperOrder(S)) { const t = this._workFindAs(a, job, S); if (typeof t !== 'string') { w.cur = job; return t; } }
     w.cur = ''; return 'Nothing needs doing right now';
@@ -202,23 +208,27 @@ Object.assign(GameServer.prototype, {
       const today = this._today(), season = Seasons.at(this.tick).index, gKeys = Stockpiles.keysNear(map, S.x, S.y, S.range).filter(k => Stockpiles.resourceAt(map, k) === 'produce');
       const granary = gKeys.length ? new StockSupply(map, gKeys) : null, room = this._workPilesFor(S, 'apple').length > 0;
       const seed = granary && Object.keys(ItemDefs).find(i => ItemDefs[i].seed && granary.count(i) > 0 && Farming.inSeason(ItemDefs[i].seed, season));
+      const anySeed = granary && Object.keys(ItemDefs).find(i => ItemDefs[i].seed && granary.count(i) > 0);
+      const glass = typeof TownFarm !== 'undefined' ? TownFarm.greenhouses(map) : [];               // (fields under glass grow anything, any season: townFarm.js)
       const RANK = { harvest: 0, water: 1, cover: 2, plant: 3, clear: 4, dig: 5, till: 6 };
       for (const [key, field] of Object.entries(map.farm || {})) {
         if (!Farming.isKey(key)) continue;
         const [tx, ty] = key.slice(1).split(',').map(Number);
         if (Math.hypot(tx + 0.5 - S.x, ty + 0.5 - S.y) > R) continue;
+        const under = glass.length && TownFarm.sheltered(glass, tx, ty);
+        const fseed = (S.town && this._farmSeedFor && this._farmSeedFor(S.town, key, granary)) || (under ? anySeed : seed);   // (the town's plan for this field first)
         field.cells.forEach((plot, i) => {
           let op = '';
           if (plot.c && Farming.ripe(plot)) op = room ? 'harvest' : '';
           else if (plot.c && plot.dead) op = 'clear';
           else if (plot.c && plot.w !== today) op = 'water';
           else if (plot.c && !plot.v) op = 'cover';
-          else if (!plot.c && plot.h) op = seed ? 'plant' : '';
-          else if (!plot.c && plot.u) op = seed ? 'till' : '';
-          else if (!plot.c) op = seed ? 'dig' : '';
+          else if (!plot.c && plot.h) op = fseed ? 'plant' : '';
+          else if (!plot.c && plot.u) op = fseed ? 'till' : '';
+          else if (!plot.c) op = fseed ? 'dig' : '';
           if (!op) return;
           const x = tx + (i % 3 + 0.5) / 3, y = ty + (Math.floor(i / 3) + 0.5) / 3;
-          consider({ k: 'f' + tx + ',' + ty + ':' + i, x, y, r: 0.2, tx, ty, i, op, seed, kind: 'plot' }, RANK[op] * 100 + Math.hypot(x - a.x, y - a.y));
+          consider({ k: 'f' + tx + ',' + ty + ':' + i, x, y, r: 0.2, tx, ty, i, op, seed: fseed, kind: 'plot' }, RANK[op] * 100 + Math.hypot(x - a.x, y - a.y));
         });
       }
       return best || (Object.keys(map.farm || {}).some(k => Farming.isKey(k)) ? (granary ? 'The fields are tended' : 'No Granary nearby') : 'No fields nearby: till some soil');
@@ -268,7 +278,8 @@ Object.assign(GameServer.prototype, {
       if (t.op === 'harvest' && Farming.ripe(plot)) {
         const crop = Crops.get(plot.c), item = crop.produce || crop.id, [lo, hi] = crop.yield || [1, 1];
         w.bag[item] = (w.bag[item] || 0) + lo + Math.floor(this.rng() * (hi - lo + 1));
-        if (this.rng() < 0.35) w.bag['seed_' + crop.id] = (w.bag['seed_' + crop.id] || 0) + 1;
+        const S0 = this._workSite(a);
+        if (this.rng() < 0.35 || (S0.town && this._farmKeepSeed && this._farmKeepSeed(S0.town, crop.id))) w.bag['seed_' + crop.id] = (w.bag['seed_' + crop.id] || 0) + 1;
         if (crop.regrow) plot.d = Math.max(0, Farming.growDays(plot.c) - crop.regrow); else { plot.c = ''; plot.d = 0; plot.v = 0; plot.h = 0; plot.u = 1; }
         if (!offscreen) this.pendingEvents.push({ type: 'harvested', x: t.x, y: t.y, color: crop.colors.crop });
       } else if (t.op === 'water' && plot.c && plot.w !== today) { plot.w = today; field.idle = 0; ev('watered'); }

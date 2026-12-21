@@ -44,6 +44,7 @@ const BASE_RECIPES = ({
   make_pony_cottage:  makeRecipe('make_pony_cottage', 'Pony Cottage', [ing('plank', 40), ing('stone', 10)], [ing('pony_cottage', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
   make_family_house:  makeRecipe('make_family_house', 'Family House', [ing('plank', 80), ing('stone', 30), ing('brick', 10)], [ing('family_house', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
   make_sawmill:       makeRecipe('make_sawmill', 'Sawmill', [ing('plank', 30), ing('stone', 10), ing('rope', 4)], [ing('sawmill', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
+  make_greenhouse:    makeRecipe('make_greenhouse', 'Greenhouse', [ing('plank', 18), ing('stone', 10), ing('string', 6)], [ing('greenhouse', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
   make_bank:          makeRecipe('make_bank', 'Bank', [ing('plank', 20), ing('stone', 36), ing('brick', 16)], [ing('bank', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
   make_bakery:        makeRecipe('make_bakery', 'Bakery', [ing('plank', 26), ing('stone', 14), ing('brick', 8)], [ing('bakery', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
   make_cider_mill:    makeRecipe('make_cider_mill', 'Cider Mill', [ing('plank', 32), ing('stone', 8), ing('rope', 4)], [ing('cider_mill', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),

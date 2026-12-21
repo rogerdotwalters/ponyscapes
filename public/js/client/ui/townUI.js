@@ -166,7 +166,7 @@ class TownUI {
       `<button class="tup" data-act="bankOut" data-town="${t.id}" ${M.bank ? '' : 'disabled title="Needs a Bank"'}>Withdraw</button></div>`;
     const K = t.market, mk = K && K.prices.length ? `<span class="tsub">\u{1F6D2} Market${K.factor >= 1.5 ? ' <b class="tbad">(food is dear: the Granary is low)</b>' : K.factor <= 0.8 ? ' (food is cheap: plenty in store)' : ''}: ${K.prices.map(([i, p]) => `${ItemDefs[i] ? ItemDefs[i].name : i} ${c(p)}`).join(', ')}</span>` : '';
     return `<div class="torders"><div class="ttitle">\u{1F4B0} Treasury <b>${c(M.treasury)}</b></div>` +
-      `<div class="tordermeta"><span class="tsub">Today: wages ${c(d.wages)}, income ${c(d.income)} (market ${c(d.sales)})${d.interest ? `, interest ${c(d.interest)}` : ''}${d.free ? `, ${d.free} free meal${d.free === 1 ? '' : 's'} for ponies with no money` : ''}</span><span class="tsub">This week: wages ${c(w.wages)}, income ${c(w.income)}</span>${bank}${mk}</div>` +
+      `<div class="tordermeta"><span class="tsub">Today: wages ${c(d.wages)}, income ${c(d.income)} (market ${c(d.sales)})${d.interest ? `, interest ${c(d.interest)}` : ''}${d.seeds ? `, seeds ${c(d.seeds)}` : ''}${d.free ? `, ${d.free} free meal${d.free === 1 ? '' : 's'} for ponies with no money` : ''}</span><span class="tsub">This week: wages ${c(w.wages)}, income ${c(w.income)}</span>${bank}${mk}</div>` +
       unpaid + add + '</div>';
   }
   /** A town's standing orders ("keep 20 food in the Granary") and tasks ("deliver 30 wood"): idle residents volunteer for them (townOrders.js). */
@@ -180,7 +180,7 @@ class TownUI {
     const speed = t.speed ? `<span class="tsub">Work speed <b>${Math.round(t.speed * 100)}%</b> (happier ponies work faster)</span>` : '';
     const mealName = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' }[t.meals && t.meals.meal] || 'Lunch';
     const meal = (t.meals ? `<span class="tsub">${mealName}: ${t.meals.ate} ate${t.meals.missed ? `, <b class="tbad">${t.meals.missed} went hungry</b>` : ''}</span>` : `<span class="tsub">Meals at 6:30, ${MEALS.hour}:00 and 20:00 (home pantries, then the Granary)</span>`) +
-      (t.belly !== null && t.belly !== undefined ? ` <span class="tsub">\u{1F37D} Bellies ${t.belly}%${t.hungry ? `, <b class="tbad">${t.hungry} hungry</b>` : ''}</span>` : '') + this._dinnerLine(t);
+      (t.belly !== null && t.belly !== undefined ? ` <span class="tsub">\u{1F37D} Bellies ${t.belly}%${t.hungry ? `, <b class="tbad">${t.hungry} hungry</b>` : ''}</span>` : '') + this._dinnerLine(t) + this._farmLine(t);
     return `<div class="torders"><div class="ttitle">Orders</div>${rows || '<div class="tsub">No orders. Idle ponies volunteer to fill them.</div>'}${add}<div class="tordermeta">${speed}${meal}</div></div>`;
   }
   /** Trade routes: goods sent to another town every morning; and whether the town plans its own cottages (townTrade.js). */
@@ -236,6 +236,14 @@ class TownUI {
     if (!d || !d.ate) return '';
     const dishes = d.dishes.map(([n, c]) => c > 1 ? `${n} \u00D7${c}` : n).join(', ');
     return ` <span class="tsub">\u{1F372} Last dinner: ${d.cooked} home-cooked${dishes ? ` (${dishes})` : ''}${d.loved ? `, ${d.loved} had their favourite` : ''}${d.desserts ? `, ${d.desserts} had a treat after` : ''}</span>`;
+  }
+  /** What the fields grow this season, the Greenhouse, winter (townFarm.js). */
+  _farmLine(t) {
+    const f = t.farm;
+    if (!f || !f.fields) return '';
+    const crops = f.crops.map(([n, k]) => k > 1 ? `${n} \u00D7${k}` : n).join(', ');
+    const glass = f.under ? ` \u00B7 ${f.under} under glass` : '';
+    return ` <span class="tsub">\u{1F33E} Fields (${f.fields}): ${f.idle ? 'nothing grows in winter, so the Farmers help elsewhere. A Greenhouse keeps fields growing all year' : crops ? `${f.season} plan: ${crops}` : 'no plan yet'}${glass}</span>`;
   }
   /** A pony's cooking: level and favourite dish (townKitchen.js). */
   _cookLine(L) {
