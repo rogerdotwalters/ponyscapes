@@ -18,6 +18,8 @@ const WORK_RADIUS = 14, TOWN_WORK_RADIUS = 26, WORK_BAD_SECONDS = 45, WORK_BAG =
 const WorkJobs = Object.freeze({
   wood:   Object.freeze({ id: 'wood',   name: 'Woodcutter', icon: '\u{1FA93}', verb: 'Chopping wood' }),
   gather: Object.freeze({ id: 'gather', name: 'Gatherer',   icon: '\u{1F9FA}', verb: 'Gathering' }),
+  apples: Object.freeze({ id: 'apples', name: 'Apple Picker', icon: '\u{1F34E}', verb: 'Picking apples' }),             // only apple trees (the orchards too): into the Granary
+  rocks:  Object.freeze({ id: 'rocks',  name: 'Rock Gatherer', icon: '\u{1FAA8}', verb: 'Gathering rocks' }),           // only stones and clay: into the stone and clay stockpiles
   farm:   Object.freeze({ id: 'farm',   name: 'Farmer',     icon: '\u{1F955}', verb: 'Farming' }),
   build:  Object.freeze({ id: 'build',  name: 'Builder',    icon: '\u{1F528}', verb: 'Building' }),
   guard:  Object.freeze({ id: 'guard',  name: 'Guard',      icon: '\u{1F6E1}\uFE0F', verb: 'On watch' }),               // keeps watch at its post all night and charges raiding bats (raidSystem.js)
@@ -26,6 +28,8 @@ const WorkJobs = Object.freeze({
   sew:    Object.freeze({ id: 'sew',    name: 'Dressmaker', icon: '\u{1F9F5}', verb: 'Sewing a dress' })                    // wool, string and a dye from the Craft Stockpile into a dress                    // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
 });
 const GATHER_KINDS = ['bush', 'stone', 'clay', 'apple_tree'];
+/** What each gathering job picks: a Gatherer anything ripe, an Apple Picker apples, a Rock Gatherer stones and clay. */
+const GATHER_BY = { gather: GATHER_KINDS, apples: ['apple_tree'], rocks: ['stone', 'clay'] };
 /** What a Builder makes itself at the stockpiles when a project lacks it and the piles hold none: { what it needs, how many, how many it makes }. */
 const BUILD_MAKES = { plank: ['log', 1, 2], rope: ['string', 3, 1], brick: ['clay', 2, 2] };
 const MAKER_GOES = 4;                                                       // goes at the workbench for one batch of balloons or one dress
@@ -165,7 +169,7 @@ Object.assign(GameServer.prototype, {
       if (k === undefined) return 'The Craft Stockpile is full';
       return { k: 'c' + k + ':' + a.id, ...this._pileStand(k, a), kind: 'craft', pile: k, piles, make: job };
     }
-    if (job === 'wood' || job === 'gather') {
+    if (job === 'wood' || GATHER_BY[job]) {
       for (let ty = cy - R; ty <= cy + R; ty++) for (let tx = cx - R; tx <= cx + R; tx++) {
         if ((tx - cx) ** 2 + (ty - cy) ** 2 > R * R) continue;
         const prop = map.propAt(tx, ty);
@@ -174,11 +178,11 @@ Object.assign(GameServer.prototype, {
         if (job === 'wood') { if (prop.t === 'tree' && prop.alive && !prop.forage) consider({ k: 't' + tx + ',' + ty, x: prop.x, y: prop.y, r: prop.r || 0.4, tx, ty, kind: 'tree' }, d); }
         else {
           const kind = ForageDefs[forageKind(prop)] ? forageKind(prop) : '';
-          if (!GATHER_KINDS.includes(kind) || !prop.ripe || !prop.drop || !this._workPilesFor(S, prop.drop).length) continue;
+          if (!GATHER_BY[job].includes(kind) || !prop.ripe || !prop.drop || !this._workPilesFor(S, prop.drop).length) continue;
           consider({ k: 'g' + tx + ',' + ty, x: prop.x, y: prop.y, r: 0.4, tx, ty, kind }, d);
         }
       }
-      return best || (job === 'wood' ? 'No trees nearby' : 'Nothing ripe nearby');
+      return best || (job === 'wood' ? 'No trees nearby' : job === 'apples' ? 'No ripe apples nearby' : job === 'rocks' ? 'No rocks nearby' : 'Nothing ripe nearby');
     }
     if (job === 'farm') {
       const today = this._today(), season = Seasons.at(this.tick).index, gKeys = Stockpiles.keysNear(map, S.x, S.y, S.range).filter(k => Stockpiles.resourceAt(map, k) === 'produce');

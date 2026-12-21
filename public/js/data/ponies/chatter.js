@@ -16,6 +16,8 @@ const PonyChatter = Object.freeze({
   wood:     ['Timber!', 'Chop, chop!', 'This one\'s a big one.'],
   balloons: ['One more balloon for the party!', 'Pop! ...oops. Again!', 'Pink, blue, yellow... all of them!', 'You can never have too many balloons.'],
   sew:      ['Measure twice, stitch once.', 'This one will be fabulous, darling!', 'A little ruffle here...', 'Who wants a new dress?'],
+  apples:   ['These apples are perfect!', 'One for the basket, one for me...', 'Apple-picking time!', 'Mind the branches!'],
+  rocks:    ['Heave-ho!', 'This rock looks sturdy.', 'Stones for the builders!', 'Clay on my hooves again.'],
   gather:   ['Ooh, berries!', 'Found some!', 'My basket\'s getting heavy.'],
   farm:     ['Grow, little seeds!', 'The carrots look great.', 'Dirt on my hooves again!'],
   build:    ['Measure twice, hammer once!', 'Almost done!', 'Hand me a plank?'],

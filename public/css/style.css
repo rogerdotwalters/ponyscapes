@@ -154,6 +154,7 @@ canvas{display:block}
 .pkind span{flex:1}
 .pkind i{font-style:normal;color:#ffe08a}
 .pcard{display:flex;align-items:center;gap:8px;padding:6px;margin-bottom:6px;border-radius:9px;background:rgba(10,18,28,.55);border:1px solid rgba(227,194,122,.25)}
+.ptown{margin:4px 0 8px;padding:6px;border-radius:9px;background:rgba(10,18,28,.45);border:1px solid rgba(127,209,140,.3)}.ptownhead{font-weight:bold;color:#bfe8a8;margin-bottom:4px}.ptownhead small{color:#cdbb92;font-weight:normal;margin-left:6px}.ptrow{display:flex;align-items:center;gap:8px;padding:2px 0}.ptrow .portrait.small{width:46px;height:40px}.ptname{flex:1;color:#f3e6c6}.ptname small{color:#cdbb92}.ptownout{padding:3px 8px;border-radius:7px;border:1px solid #c79c52;background:#3a2a12;color:#ffe9b0;cursor:pointer}
 .portrait{flex:none;width:68px;height:60px;border-radius:7px;background:linear-gradient(#2b4a3a,#3c6a4a)}
 .pinfo{flex:1;min-width:0}
 .pname{font:700 14px Georgia,serif;color:#ffd6e8}

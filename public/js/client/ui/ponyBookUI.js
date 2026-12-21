@@ -11,6 +11,7 @@ class PonyBookUI {
     body.addEventListener('click', e => {
       const b = e.target.closest('button.prelease'); if (b) { this.game.requestReleasePet(b.dataset.id); return; }
       const f = e.target.closest('button.pfollow'); if (f) { this.game.ponyCmd(f.dataset.id, f.dataset.mode); return; }
+      const o = e.target.closest('button.ptownout'); if (o) { this.game.townCmd('townJoin', { animal: o.dataset.id, town: '', house: '' }); return; }
       const t = e.target.closest('button.gtree'); if (t) { this.game.lineage(t.dataset.id); return; }
       if (e.target.closest('button.gbackbtn')) { this.view = null; this.refresh(); }
     });
@@ -29,7 +30,7 @@ class PonyBookUI {
   /** What the panel actually shows: positions are NOT part of it, so ponies wandering about never rebuild the buttons under a finger. */
   _signature() {
     const g = this.game;
-    return JSON.stringify([g.pets.map(p => [p.id, p.type, p.level, p.look, p.leashed, p.inPen, p.penArea, p.gentling, p.riding, p.foalMin, p.rest, p.xp && p.xp.into, p.main, p.follow, p.stay, p.stalled, p.roam, p.gen, p.away]), g.book, g.varieties, GeneticsView.on, g.pets.length]);
+    return JSON.stringify([g.pets.map(p => [p.id, p.type, p.level, p.look, p.leashed, p.inPen, p.penArea, p.gentling, p.riding, p.foalMin, p.rest, p.xp && p.xp.into, p.main, p.follow, p.stay, p.stalled, p.roam, p.gen, p.away, p.town, p.job]), g.book, g.varieties, GeneticsView.on, g.pets.length]);
   }
   _refreshSoon() {                                      // pets arrive every snapshot: redraw only when what is shown changed (a rebuild in the middle of a tap loses the tap)
     const sig = this._signature();
@@ -71,7 +72,7 @@ class PonyBookUI {
       const def = AnimalDefs[k.type], color = PONY_KIND_COLORS[k.type] || rarityOf(def.rarity).color;
       return `<div class="pkind${k.seen ? ' got' : ''}" style="--c:${color}" title="${PonyBookUI.lassoNeed(k.type)}"><b>${k.seen ? '\u2713' : '?'}</b><span>${def.name}</span><i>${k.owned ? '\u00d7' + k.owned : ''}</i></div>`;
     }).join('');
-    const order = g.pets.map((pet, i) => i).sort((a, b) => (!!g.pets[b].gentling - !!g.pets[a].gentling) || (!!g.pets[b].leashed - !!g.pets[a].leashed));   // ponies you are gentling first (they need you), then ones on a rope
+    const order = g.pets.map((pet, i) => i).filter(i => !g.pets[i].town).sort((a, b) => (!!g.pets[b].gentling - !!g.pets[a].gentling) || (!!g.pets[b].leashed - !!g.pets[a].leashed));   // ponies you are gentling first (they need you), then ones on a rope
     const cards = order.map(i => {
       const pet = g.pets[i], def = AnimalDefs[pet.type], name = pet.look ? PonyLook.describe(pet.look).name : def.name;
       const mystical = def.mystical ? '<em>mystical</em>' : '';
@@ -89,7 +90,7 @@ class PonyBookUI {
     }).join('');
     const varHtml = varieties ? `<div class="gtitle">Pony varieties <small>one lives in each biome; sky ponies come out in the right weather or hour</small></div><div class="pkinds pvars">${varieties}</div>` : '';
     const kindsHtml = `<div class="pkinds">${kinds}</div>${varHtml}`;
-    const animalsHtml = '<div class="gtitle">Your animals</div>' + (cards || '<div class="gempty">Nothing yet. Throw your lasso at a wild pony, then stay close until it calms down. Apples help.</div>');
+    const animalsHtml = '<div class="gtitle">Your animals</div>' + (cards || (g.pets.some(p => p.town) ? '<div class="gempty">All your ponies live in towns: see Town ponies below.</div>' : '<div class="gempty">Nothing yet. Throw your lasso at a wild pony, then stay close until it calms down. Apples help.</div>')) + PonyBookUI.townList(g);
     const gentling = g.pets.some(p => p.gentling);                               // a pony you are gentling needs you: show it before the collection grid
     const genetics = `<div class="gbar">${GeneticsView.toggleHtml()}</div>${GeneticsView.on ? GeneticsView.herdHtml(this.herd) : ''}`;
     this.body.innerHTML = summary + (owned ? genetics : '') + (gentling ? animalsHtml + kindsHtml : kindsHtml + animalsHtml);
@@ -97,6 +98,22 @@ class PonyBookUI {
       const pet = g.pets[Number(canvas.dataset.i)];
       if (pet) renderAnimalPortrait(canvas, pet.type, pet.look);
     });
+  }
+  /** The ponies that live in a town: no longer on your own list, but here, town by town (Move out brings one back to you). */
+  static townList(g) {
+    const by = {};
+    g.pets.forEach((p, i) => { if (p.town) (by[p.town] = by[p.town] || []).push(i); });
+    const ids = Object.keys(by);
+    if (!ids.length) return '';
+    const towns = (g.map && g.map.towns) || {}, info = (g.map && g.map.townInfo) || {};
+    return '<div class="gtitle">Town ponies <small>they live and work in their town; Move out brings one back to your list</small></div>' + ids.map(id => {
+      const name = (info[id] && info[id].name) || (towns[id] && towns[id].name) || 'A town';
+      const rows = by[id].map(i => {
+        const p = g.pets[i], def = AnimalDefs[p.type], job = p.job && WorkJobs[p.job];
+        return `<div class="ptrow"><canvas class="portrait small" width="46" height="40" data-i="${i}"></canvas><span class="ptname">${p.look ? PonyLook.describe(p.look).name : def.name} <small>Lv ${p.level || 1}${job ? ' &middot; ' + job.icon + ' ' + job.name : ''}${p.away ? ' &middot; away' : ''}</small></span><button class="ptownout" data-id="${p.id}">Move out</button></div>`;
+      }).join('');
+      return `<div class="ptown"><div class="ptownhead">\u{1F3E1} ${name} <small>${by[id].length} ${by[id].length === 1 ? 'pony' : 'ponies'}</small></div>${rows}</div>`;
+    }).join('');
   }
   /** Top speed and how far to the next level (ponies you own): riding, work in the saddle, food and grooming all count. */
   /** The pony's genes as they show (eyes, mane, tail, body, hooves, head), with a swatch for each colour that is not the classic one. */

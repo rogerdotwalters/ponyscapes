@@ -217,4 +217,14 @@ test('a town builder builds a Pony Cottage from logs alone: it saws the planks, 
   assert(out.open, 'no stockpile is walled in'); assert(out.built, 'the cottage got built'); assert.strictEqual(out.rope, 'craft', 'rope has a stockpile');
 });
 
+test('an Apple Picker picks only apples and a Rock Gatherer only stones and clay', () => {
+  const out = run(`(() => {
+    const K = S._ensureTowns().apple_kingdom, T = S._ensureTowns().meadows, kinds = (job, x, y) => { const a = pony(x, y); S._ponyJob(A, { animal: a.id, job }); const seen = new Set(); for (let i = 0; i < 6; i++) { const t = S._workFind(a); if (typeof t === 'string') break; seen.add(t.kind); S._workRes()[t.k] = 'x'; } return [...seen]; };
+    return { apples: kinds('apples', K.x, K.y), rocks: kinds('rocks', T.x + 8, T.y + 8), jobs: ['apples', 'rocks'].every(j => WorkJobs[j]) };
+  })()`);
+  assert(out.jobs);
+  assert(out.apples.length && out.apples.every(k => k === 'apple_tree'), JSON.stringify(out.apples));
+  assert(out.rocks.length && out.rocks.every(k => k === 'stone' || k === 'clay'), JSON.stringify(out.rocks));
+});
+
 console.log(passed + ' passed');

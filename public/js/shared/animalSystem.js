@@ -508,7 +508,7 @@ class AnimalSystem {
     let checked = 0;
     for (const id in this.away) {                                                        // known ponies, away from the world: only what the Town window needs
       const a = this.away[id];
-      if (a.owner === ownerId) out.push({ id, type: a.type, level: a.level, look: a.look, x: a.x, y: a.y, away: true, follow: false, stay: false, main: false, xp: AnimalDefs[a.type].pony ? PonyXp.progress(a) : null, gen: a.look && AnimalDefs[a.type].pony ? PonyQuality.summaryOf(a) : undefined });
+      if (a.owner === ownerId) out.push({ id, type: a.type, level: a.level, look: a.look, x: a.x, y: a.y, away: true, follow: false, stay: false, main: false, town: a.town ? a.town.id : undefined, job: a.work ? a.work.job : undefined, xp: AnimalDefs[a.type].pony ? PonyXp.progress(a) : null, gen: a.look && AnimalDefs[a.type].pony ? PonyQuality.summaryOf(a) : undefined });
     }
     for (const id in this.animals) {
       const a = this.animals[id];

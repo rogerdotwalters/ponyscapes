@@ -184,6 +184,8 @@ Object.assign(GameServer.prototype, {
   _townJoin(id, cmd) {
     const away = cmd && typeof cmd.animal === 'string' && cmd.town ? this.animals.away[cmd.animal] : null;
     if (away && away.owner === id && this._ensureTowns()[cmd.town]) { const t = this._ensureTowns()[cmd.town]; this.animals.callBack(away.id, t.x, t.y, ''); away.awayBack = true; }   // a known pony, away: it comes back into the world in that town
+    const gone = cmd && typeof cmd.animal === 'string' && !cmd.town ? this.animals.away[cmd.animal] : null;
+    if (gone && gone.owner === id && gone.town) { delete gone.town; this._notice(id, `${Stable.nameOf(gone)} left town`); this._townsChanged(); this._petsMemo = null; return; }   // (a known pony, away, moves out too)
     const a = cmd && typeof cmd.animal === 'string' ? this.animals.animals[cmd.animal] : null;
     if (!a || a.owner !== id || !AnimalDefs[a.type].pony || a.captor || a.trial) return;
     const name = Stable.nameOf(a), towns = this._ensureTowns();
