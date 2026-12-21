@@ -601,7 +601,8 @@ class AnimalSystem {
         if (a.grid) out[id].grid = a.grid;
         if (a.jumpLift) out[id].lift = Math.round(a.jumpLift * 100) / 100;                     // the Slime King mid-leap: how high (0..1; drawn like a flying pony's lift)
         if (a.main) out[id].main = true;
-        if (a.outfit || a.partyWear) out[id].wear = a.outfit || a.partyWear;                    // what it wears: a dress put on it, or its party outfit (partySystem.js)
+        if (a.outfit || a.partyWear) out[id].wear = a.outfit || a.partyWear;
+        else if (a.work && a.work.job === 'guard' && a.owner) out[id].wear = 'garb_guard';             // a town guard on duty wears its armor and helmet (workSystem.js)                    // what it wears: a dress put on it, or its party outfit (partySystem.js)
         if (a.dance) out[id].dance = 1;                                                       // dancing at a party
         if (a.captor) { out[id].tame = Math.round(this.tameProgress(a) * 100) / 100; out[id].rope = Math.round((a.rope === undefined ? 1 : a.rope) * 100) / 100; }   // a caught pony's calm bar and its rope's integrity (0..1)
         if (a.breedP !== undefined) out[id].breed = Math.round(a.breedP * 100) / 100;           // breeding in a stall: the same rainbow bar (0..1)

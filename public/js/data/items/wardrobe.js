@@ -28,6 +28,7 @@ WardrobeItems.registerAll([
   { id: 'garb_doublet',   name: 'Gilded Doublet',    slot: 'outfit', body: 'any', look: { style: 'doublet',  color: '#7b1fa2', trim: '#f2c14e' }, craft: [['wool', 6], ['string', 3], ['gold_coin', 3]], price: [['gold_coin', 10]] },
   { id: 'garb_suit',      name: 'Dapper Suit',       slot: 'outfit', body: 'any', look: { style: 'suit',     color: '#2b2b36', trim: '#c0303a' }, craft: [['wool', 6], ['string', 3], ['dye_black', 1]],  price: [['gold_coin', 8]] },
   { id: 'garb_hunter',    name: "Hunter's Garb",     slot: 'outfit', body: 'any', look: { style: 'hunter',   color: '#3f6b3a', trim: '#8a5a33' }, craft: [['hide', 4], ['string', 2]] },
+  { id: 'garb_guard',     name: 'Guard Armor',       slot: 'outfit', body: 'any', look: { style: 'armor',    color: '#9aa4b0', trim: '#d4a23a' }, craft: [['stone', 6], ['rope', 2], ['gold_coin', 2]],  price: [['gold_coin', 10]] },   // plate barding and a plumed helmet: every town Guard pony wears it on duty
   { id: 'garb_midnight',  name: 'Midnight Garb',     slot: 'outfit', body: 'any', look: { style: 'doublet',  color: '#1c2240', trim: '#b9a6ff' } },
   /* ---- capes ---- */
   { id: 'cape_traveler',  name: "Traveller's Cape",  slot: 'cape', body: 'any', look: { style: 'plain',  color: '#7a5a3a', trim: '#5a3f26' }, power: 0.05, def: 1, craft: [['wool', 3], ['string', 1]] },

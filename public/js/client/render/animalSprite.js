@@ -4,6 +4,8 @@
  *   - Otherwise the procedural artwork (CreatureSprites, from the creature's data): a profile mirrored for left / right. The UP and DOWN views
  *     are boilerplate for now (_drawUp / _drawDown reuse the profile) until they are drawn, either as images or here.
  * (sx, sy) is the animal's footprint. Legs swing and rabbits hop with the animal's speed. */
+/** How a shapeshifter looks unmasked (drawn by the pony sprite: mlpPony.js `shifter`): a mottled dusk-violet coat, a spiky mane of violet and sickly green, a jagged horn. */
+const SHIFTER_LOOK = Object.freeze({ key: 'shapeshifter', coat: '#3a2f52', mane: ['#4a2e72', '#6cdc94'], style: 'spiky', sex: 'm', horn: true, hornColor: '#5aa878', eye: '#8dffb0', shifter: true, noMark: true });
 class AnimalSprite {
   /** How a worn outfit is drawn on a pony (mlpPony.js): { style, color, trim }, or null. A dress with no colour of its own takes one from the pony. */
   static dressOf(itemId, look) {
@@ -42,7 +44,11 @@ class AnimalSprite {
 
     const disguised = !!(def.shifter && animal.look);                                     // a shapeshifter in disguise: drawn as the stranger pony it pretends to be
     const drawn = !disguised && !opts.procedural && SpriteRegistry.drawCreature(ctx, animal.type, animal.look, dir, sx, sy, speed > 0.2, now);
-    if (disguised) {
+    if (def.shifter && !disguised && !opts.procedural && typeof MlpPony !== 'undefined') {       // a shapeshifter unmasked: its true shape, in the ponies' own style
+      const r = PixelPony.drawPlayer(ctx, SHIFTER_LOOK, dir, sx, sy, { moving: speed > 0.2, phase: st.phase, now, seed: seed * 0.13, scale: 1.08 });
+      this._shifterSmoke(sx, sy, r, dir, now, seed, animal.state === 'chase');
+    }
+    else if (disguised) {
       this._drawPixelPony(animal, st, dir, sx, sy, speed, now, seed);
       const flick = Math.sin(now / 900 + seed * 1.7);                                     // ...but now and then its outline ripples: a tell for a sharp eye
       if (flick > 0.93) { ctx.save(); ctx.globalAlpha = (flick - 0.93) * 6; this.g.ellipse(sx, sy - 26, 24, 22, '#6a3a9a'); ctx.restore(); }
@@ -61,6 +67,23 @@ class AnimalSprite {
     const hearts = !animal.rider && view && (view.friend || view.invite);
     if (hearts) HeartMeter.draw(ctx, sx, sy - tagY - 16, view.friend || null, now);        // your hearts with it (or three faint empty ones, inviting you to make friends)
     if (animal.want && view && view.wantNear) WantBubble.draw(ctx, sx, sy - tagY - (hearts ? 30 : 10) - (bar ? 10 : 0), animal.want, animal.wantN, now, view.holding === animal.want || (Wants.of(animal.type) || { items: [] }).items.includes(view.holding));   // what it is asking for
+  }
+
+  /** Violet smoke curling off an unmasked shapeshifter, and the glow of its eyes. */
+  _shifterSmoke(sx, sy, r, dir, now, seed, angry) {
+    const ctx = this.g.ctx, s = r.h / (MlpPony.GROUND_ROW - 1), side = dir === 'left' || dir === 'right', m = dir === 'left' ? -1 : 1;
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const t = ((now / 1600 + i / 6 + seed) % 1), x = sx + (i - 2.5) * 5 + Math.sin(t * 7 + i) * 4, y = sy - r.h * 0.55 - t * 30;
+      ctx.globalAlpha = 0.4 * (1 - t); ctx.fillStyle = i % 2 ? '#6a3a9a' : '#3b2a5a';
+      ctx.beginPath(); ctx.arc(x, y, 2 + 5 * (1 - t), 0, Math.PI * 2); ctx.fill();
+    }
+    if (dir !== 'up') {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 220 + seed), ex = side ? [sx + m * (85 * 0.6154 - 32) * s] : [sx - 9.5 * 0.6154 * s, sx + 9.5 * 0.6154 * s], ey = r.top + 20.2 * s;   // (the eyes' place in the 64 x 64 sprite: mlpPony.js)
+      ctx.globalAlpha = (angry ? 0.45 : 0.28) * (0.6 + 0.4 * pulse); ctx.fillStyle = '#8dffb0';
+      for (const x of ex) { ctx.beginPath(); ctx.arc(x, ey, 5 + 2 * pulse, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.restore();
   }
 
   /** The retro pixel-art pony (pixelPony.js): its kind's wings and horn, its biome's effects, and a soft glow / magic aura behind it. */

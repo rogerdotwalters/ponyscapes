@@ -112,4 +112,16 @@ test('nobody near: guards drive them off; without them, the band steals', () => 
   assert.strictEqual(out.kept, 0); assert(out.t2.some(t => /saw through/.test(t)), out.t2.join('|'));
 });
 
+test('a town guard on duty wears its armor and helmet; off duty it does not', () => {
+  const out = run(`(() => {
+    P.x = MB.x; P.y = MB.y; const g = S.animals.release('pony_earth', MB.x + 3, MB.y, A, undefined, { level: 1 });
+    S._townJoin(A, { animal: g.id, town: 'meadows', house: '-' }); S._ponyJob(A, { animal: g.id, job: 'guard' });
+    const on = (S.animals.states([P])[g.id] || {}).wear;
+    S._ponyJob(A, { animal: g.id, job: '' });
+    const off = (S.animals.states([P])[g.id] || {}).wear;
+    return { on, off: off || null, look: ItemDefs.garb_guard && ItemDefs.garb_guard.look.style };
+  })()`);
+  assert.strictEqual(out.on, 'garb_guard'); assert.strictEqual(out.off, null); assert.strictEqual(out.look, 'armor');
+});
+
 console.log(`${passed} passed`);

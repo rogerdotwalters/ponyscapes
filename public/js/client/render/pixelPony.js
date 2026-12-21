@@ -764,8 +764,8 @@ const PixelPony = (() => {
     if (!canvas) {
       const rows = MARKS[P.mark] || MARKS.star;
       canvas = MlpPony.render({
-        coat: P.coat, mane: P.mane, tail: P.mane, wings, horn, sex: P.sex, eye: P.eye, blink,
-        mark: { rows, colors: { '#': P.markColor, o: mix(P.markColor, '#ffffff', 0.6) } }, maneStyle: P.style || 'straight', view, flying, wing: flying ? WING_BEAT[wf] : 0, dress: anim.dress || null,
+        coat: P.coat, mane: P.mane, tail: P.mane, wings, horn, sex: P.sex, eye: P.eye, blink, shifter: !!P.shifter, hornColor: P.hornColor,
+        mark: P.noMark ? null : { rows, colors: { '#': P.markColor, o: mix(P.markColor, '#ffffff', 0.6) } }, maneStyle: P.style || 'straight', view, flying, wing: flying ? WING_BEAT[wf] : 0, dress: anim.dress || null,
         frame: flying ? { a: 3, b: -3, lift: [9, 8, 9, 8], bob: [0, -1, -2, -1][wf], sway: 1 }
           : { a: F.A[0] * 2.5, b: F.B[0] * 2.5, lift: [F.B[1] * 2.5, F.A[1] * 2.5, F.A[1] * 2.5, F.B[1] * 2.5], bob: F.bob * 2, sway: F.sway || 0 },
       });

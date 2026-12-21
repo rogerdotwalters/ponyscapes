@@ -6,7 +6,9 @@
  * (a part touching empty space, or a part drawn before it). Hair styles: 'straight', 'swoop' (straight with big curls), 'curly', 'spiky'.
  *   MlpPony.render(spec) -> a 64 x 64 canvas. spec: { coat, mane: [hex], tail: [hex] (defaults to mane), wings, horn, sex: 'f'|'m', maneStyle, eye,
  *     mark: { rows, colors } (one letter a colour; '.' is coat), blink, frame: { a, b, lift: [farFront, farHind, nearFront, nearHind], bob, sway },
- *     view: 'right' | 'down' (facing the camera) | 'up' (facing away), flying, wing (the wingbeat: radians above level), dress: { style, color, trim } }
+ *     view: 'right' | 'down' (facing the camera) | 'up' (facing away), flying, wing (the wingbeat: radians above level), dress: { style, color, trim }
+ *     (style 'armor': plate barding and a plumed helmet, the town guards' kit), shifter (a Shapeshifter's true shape: glowing slit eyes, a jagged horn and
+ *     mouth, a mottled coat), hornColor }
  *   MlpPony.GROUND_ROW: the sprite row the hooves stand on; MlpPony.MARK7: the 7 x 7 cutie marks that have show-style art. */
 const MlpPony = (() => {
   const W = 64, H = 64, DW = 104, DH = 100, S = W / DW, OY = H - DH * S, GROUND = 94;   // design space 104 x 100, drawn onto a 64 x 64 grid
@@ -17,7 +19,7 @@ const MlpPony = (() => {
   const mix = (a, b, k) => { const A = hex(a), B = hex(b); return css(A.map((v, i) => v + (B[i] - v) * k)); };
   const tones = c => ({ b: c, l: light(c, 0.32), d: shade(c, 0.8), o: shade(c, 0.5) });
   /** Each dress style's cut: [the hem's height in the design space (the ground is 94), how far the skirt flares]. */
-  const DRESS_CUT = { ball: [88, 9], gala: [88, 9], star: [88, 9], scaled: [84, 6], sundress: [80, 5], party: [80, 6], flower: [81, 5], tutu: [76, 11], tunic: [77, 1], doublet: [75, 1], hunter: [76, 1], suit: [75, 0] };
+  const DRESS_CUT = { ball: [88, 9], gala: [88, 9], star: [88, 9], scaled: [84, 6], sundress: [80, 5], party: [80, 6], flower: [81, 5], tutu: [76, 11], tunic: [77, 1], doublet: [75, 1], hunter: [76, 1], suit: [75, 0], armor: [78, 1] };
 
   function canvasBuf() {
     const col = new Array(W * H).fill(null), part = new Int16Array(W * H).fill(-1), edge = new Array(W * H).fill(null);
@@ -134,11 +136,26 @@ const MlpPony = (() => {
         if (D.style === 'flower' && (px * 7 + py * 5) % 13 === 0) return tr.l;                                                                // little flowers
         if (D.style === 'scaled' && (px + py) % 3 === 0) return t.d;                                                                          // scales
         if (D.style === 'star' && (px * 5 + py * 11) % 17 === 0) return '#fff6b0';                                                             // stars
+        if (D.style === 'armor') return py % 3 === 0 ? t.d : (px * 5 + py * 3) % 11 === 0 && py % 3 === 1 ? tr.l : ny < 0.3 ? t.l : t.b;   // plates with seams between them, and rivets
         if ((D.style === 'doublet' || D.style === 'suit') && Math.abs(X - (side ? 71 : 52)) < 1.4 && py % 2 === 0 && Y < hem - 1) return tr.b;   // buttons
         return ny < 0.15 ? t.l : ny > 0.85 ? t.d : t.b;
       }, t.o, dp);
       if (D.style === 'suit' || D.style === 'gala') { const bx = side ? 74 : 52, by = (side ? 57 : 51) + yb, bt = D.style === 'suit' ? tones(D.trim || '#202028') : tr;   // a bow tie, or a bow at the throat
         fill(B, ...union(ellipse(bx - 2.6, by, 2.4, 1.8), ellipse(bx + 2.6, by, 2.4, 1.8), ellipse(bx, by, 1.2, 1.2)), (x, y, ny) => (ny < 0.3 ? bt.l : bt.b), bt.o); }
+    };
+    /** The guard's helmet (with the 'armor' outfit): a steel cap with a brim over the brow and a red plume, drawn over the mane and ears. */
+    const helmet = () => {
+      const D = spec.dress; if (!D || D.style !== 'armor') return;
+      const t = tones(D.color || '#9aa4b0'), tr = tones(D.trim || '#d4a23a'), pl = tones('#c8303a'), side = view === 'right', front = view === 'down';
+      const cx = side ? 72 : 52, cy = 21 + hy, rx = side ? 20 : 22, ry = 20, brim = 22 + hy, hp = B.next();   // (tall enough to cover the ears)
+      const [box, inE] = ellipse(cx, cy, rx, ry);
+      fill(B, box, (x, y) => y <= brim && inE(x, y), (px, py, ny) => { const Y = (py + 0.5 - OY) / S; return Y > brim - 2.4 ? tr.b : ny < 0.25 ? t.l : (px + py) % 7 === 0 ? t.d : t.b; }, t.o, hp);
+      if (side) { fill(B, ...poly([[86, brim - 1], [92, brim - 1], [90, brim + 7], [87, brim + 7]]), () => t.d, t.o); }   // a nose guard down the front
+      const pp = B.next(), save = hair, sn = hn; hair = [pl, tones('#e85a5a')]; hn = 2;
+      if (side) R([cx + 2, cy - ry + 1], [cx - 8, cy - ry - 10], [cx - 20, cy - ry - 6], [cx - 27, cy - ry + 6], 7, 3, pp, { bands: [0, 1, 0] });
+      else R([cx, cy - ry + 2], [cx - 1, cy - ry - 5], [cx + 1, cy - ry - 9], [cx, cy - ry - 13], 6, 4, pp, { bands: [0, 1, 0] });
+      hair = save; hn = sn;
+      if (front) fill(B, ...ellipse(cx, brim - 1, 2, 2), () => tr.l, tr.o);    // a badge on the brow
     };
     if (view === 'down' || view === 'up') { drawFacing(); } else {
     // far legs, behind the body
@@ -185,6 +202,9 @@ const MlpPony = (() => {
       if (spec.blink) {                                                                           // shut: a lid line curving down, lashes for a mare
         for (let dx = -6; dx <= 6; dx += 0.5) B.set(cx + dx, cy + 3 + Math.sqrt(Math.max(0, 36 - dx * dx)) * 0.35, ink, ep, ink);
         if (spec.sex === 'f') for (const [dx, dy] of [[6, 2], [8, 1]]) B.set(cx + dx, cy + dy, ink, ep, ink);
+      } else if (spec.shifter) {                                                                    // a shapeshifter: a glowing green eye with a slit pupil, no shine
+      fill(B, ...ellipse(cx, cy, 7, 10), (x, y, ny) => (ny < 0.25 ? '#3fbf6a' : ny > 0.8 ? '#2a8a4a' : '#8dffb0'), '#0c1a10', ep);
+      fill(B, ...ellipse(cx + 1.5, cy + 1, 1.4, 6.5), () => '#0c1a10', '#0c1a10', ep);
       } else {
       fill(B, ...ellipse(cx, cy, 7, 10), () => '#ffffff', ink, ep);
       fill(B, ...ellipse(cx + 1.6, cy + 1.4, 5.4, 7.8), (x, y, ny) => (ny < 0.3 ? iris.d : ny > 0.7 ? iris.l : iris.b), ink, ep);
@@ -194,7 +214,8 @@ const MlpPony = (() => {
       if (spec.sex === 'f') for (const [dx, dy] of [[6, -8], [8, -9], [7, -5], [9, -6]]) B.set(cx + dx, cy + dy, ink, ep, ink);
       }
     }
-    for (const [x, y] of [[93, 43.5], [95, 45], [97.5, 44]]) B.set(x, y + hy, coat.o, hp, coat.o);          // a small smile near the front of the snout
+    if (spec.shifter) { for (const [x, y] of [[90, 44], [92, 45.5], [94, 44], [96, 45.5], [98, 44]]) B.set(x, y + hy, coat.o, hp, coat.o); B.set(93, 46.5 + hy, '#f0f0e0', hp, '#f0f0e0'); B.set(97, 46.5 + hy, '#f0f0e0', hp, '#f0f0e0'); }   // a jagged grin with two fangs
+    else for (const [x, y] of [[93, 43.5], [95, 45], [97.5, 44]]) B.set(x, y + hy, coat.o, hp, coat.o);          // a small smile near the front of the snout
     B.set(100, 37 + hy, coat.o, hp, coat.o);                                                               // the nostril
     // the forelock over the brow, above the eye, in the mane's style
     { const fp = B.next();
@@ -205,8 +226,9 @@ const MlpPony = (() => {
     }
     // the ears and the horn stand up out of the mane (the horn is the coat's colour, with a spiral)
     if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1));
-      fill(B, ...poly([[81, 22 + hy], [98, -2 + hy], [94, 23 + hy]]), (x, y) => ((y * 2 - x) % 4 === 0 ? g.d : g.b), g.o, B.next()); }
+      fill(B, ...poly(spec.shifter ? [[81, 22 + hy], [85, 15 + hy], [83.5, 13 + hy], [90, 6 + hy], [88.5, 4 + hy], [98, -2 + hy], [94, 23 + hy]] : [[81, 22 + hy], [98, -2 + hy], [94, 23 + hy]]), (x, y) => ((y * 2 - x) % 4 === 0 ? g.d : g.b), g.o, B.next()); }
     if (spec.wings && beat !== null) spread(54, 61 + yb, 54 - 14 - 14 * Math.cos(beat), 58 + yb - 38 * Math.sin(beat), 38, 64 + yb, wt);   // the near wing, over the mane
+    helmet();
     }
 
     /** The FRONT ('down': walking toward the camera) and BACK ('up') views, centred on x = 52. */
@@ -245,6 +267,7 @@ const MlpPony = (() => {
         for (const m of [-1, 1]) {
           const cx = 52 + m * 9.5, cy = 32 + hy;
           if (spec.blink) { for (let dx = -5.5; dx <= 5.5; dx += 0.5) B.set(cx + dx, cy + 3 + Math.sqrt(Math.max(0, 30 - dx * dx)) * 0.35, ink, ep, ink); continue; }
+          if (spec.shifter) { fill(B, ...ellipse(cx, cy, 6.3, 9.5), (x, y, ny) => (ny < 0.25 ? '#3fbf6a' : ny > 0.8 ? '#2a8a4a' : '#8dffb0'), '#0c1a10', ep); fill(B, ...ellipse(cx, cy + 1, 1.3, 6), () => '#0c1a10', '#0c1a10', ep); continue; }
           fill(B, ...ellipse(cx, cy, 6.3, 9.5), () => '#ffffff', ink, ep);
           fill(B, ...ellipse(cx - m * 0.8, cy + 1.5, 4.8, 7.4), (x, y, ny) => (ny < 0.3 ? iris.d : ny > 0.7 ? iris.l : iris.b), ink, ep);
           fill(B, ...ellipse(cx - m * 0.8, cy + 1.4, 2.7, 4.3), () => '#180c16', '#180c16', ep);
@@ -252,14 +275,16 @@ const MlpPony = (() => {
           if (spec.sex === 'f') for (const [dx, dy] of [[6, -7], [7.5, -5]]) B.set(cx + m * dx, cy + dy, ink, ep, ink);
         }
         for (const x of [48.5, 55.5]) B.set(x, 44 + hy, coat.o, hp, coat.o);                                 // nostrils
-        for (const [x, y] of [[49, 48.5], [52, 49.5], [55, 48.5]]) B.set(x, y + hy, coat.o, hp, coat.o);     // a smile
+        if (spec.shifter) { for (const [x, y] of [[46, 48.5], [49, 49.5], [52, 48.5], [55, 49.5], [58, 48.5]]) B.set(x, y + hy, coat.o, hp, coat.o); B.set(49, 50.5 + hy, '#f0f0e0', hp, '#f0f0e0'); B.set(55, 50.5 + hy, '#f0f0e0', hp, '#f0f0e0'); }
+        else for (const [x, y] of [[49, 48.5], [52, 49.5], [55, 48.5]]) B.set(x, y + hy, coat.o, hp, coat.o);     // a smile
         // the bangs, in the mane's style
         { const fp = B.next();
           if (style === 'curly') [[38, 14, 5.5], [45, 9, 6], [53, 8, 6], [61, 10, 6], [67, 16, 5]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[(i + 1) % n], fp));
           else if (style === 'spiky') [[[50, 16], [36, 4], 10], [[52, 14], [54, 0], 10], [[54, 16], [68, 5], 9]].forEach(([a, b, w], i) => R([a[0], a[1] + hy], [(a[0] + b[0]) / 2, a[1] + hy - 3], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + hy], [b[0], b[1] + hy], w, 1, fp, { bands: [i % n], bulge: 0.4 }));
           else { R([66, 12 + hy], [56, 3 + hy], [38, 7 + hy], [35, 24 + hy], 13, 3, fp, { bulge: 0.5 }); R([60, 14 + hy], [52, 9 + hy], [45, 13 + hy], [43, 22 + hy], 7, 1.5, B.next(), { bands: [n > 1 ? 1 : 0], soft: true });
             if (style === 'swoop') R([36, 22 + hy], [32, 30 + hy], [40, 33 + hy], [40, 26 + hy], 6, 1.5, B.next()); } }
-        if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1)); fill(B, ...poly([[48, 17 + hy], [52, -1 + hy], [56, 17 + hy]]), (x, y) => (y % 3 === 0 ? g.d : g.b), g.o, B.next()); }
+        if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1)); fill(B, ...poly(spec.shifter ? [[48, 17 + hy], [50, 10 + hy], [48.5, 9 + hy], [52, -1 + hy], [55.5, 9 + hy], [54, 10 + hy], [56, 17 + hy]] : [[48, 17 + hy], [52, -1 + hy], [56, 17 + hy]]), (x, y) => (y % 3 === 0 ? g.d : g.b), g.o, B.next()); }
+        helmet();
       } else {
         leg(45, 72 + yb, far, B.next(), 0, F.lift[2], false, -0.7); leg(59, 72 + yb, far, B.next(), 0, F.lift[0], false, -0.7);       // the front legs, beyond
         if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1)); fill(B, ...poly([[49.5, 10 + hy], [52, -1 + hy], [54.5, 10 + hy]]), () => g.b, g.o, B.next()); }
@@ -276,6 +301,7 @@ const MlpPony = (() => {
         leg(44, 74 + yb, coat, B.next(), 0, F.lift[3], true, -0.7); leg(60, 74 + yb, coat, B.next(), 0, F.lift[1], true, -0.7);   // the hind legs, nearest
         if (spec.dress) { dress(); if (spec.wings && beat === null) { fold(35); fold(69); } }
         tailDown();
+        helmet();
       }
     }
     // outline: a filled pixel touching empty space, or a part drawn earlier, takes its part's outline colour (a darker shade of itself)
@@ -284,7 +310,7 @@ const MlpPony = (() => {
       const i = y * W + x, c = B.col[i]; if (!c) continue;
       let o = false;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) { o = true; break; } const j = ny * W + nx; if (!B.col[j] || B.part[j] < B.part[i]) { o = true; break; } }
-      out[i] = o && B.edge[i] ? B.edge[i] : c;
+      out[i] = o && B.edge[i] ? B.edge[i] : spec.shifter && (c === coat.b || c === coat.l) && ((x * 7 + y * 3) % 11 === 0 || (x * 3 + y * 5) % 17 === 0) ? coat.d : c;   // (a shapeshifter's coat is mottled)
     }
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
     for (let i = 0; i < W * H; i++) if (out[i]) { ctx.fillStyle = out[i]; ctx.fillRect(i % W, (i / W) | 0, 1, 1); }
