@@ -204,7 +204,6 @@ const PixelIcons = (() => {
     for (const y of [9, 12, 15]) g.line(4 + (y - 9) / 2, y, 20 - (y - 9) / 2, y, sh.d);                   // its segments
     g.line(7, 7, 11, 6, '#9fd8c0'); g.px(15, 7, '#c8a8f0');                                               // an oily sheen
   });
-  P.feather = null;                                                                                      // (its own painter is fine)
   P.flour = ctx => icon(ctx, g => {
     const sack = T('#e8dcbc', 0.35, 0.7);
     g.fill(or(ell(12, 15, 8, 7), poly([[7, 8], [17, 8], [19, 14], [5, 14]])), sack);                    // the plump sack
@@ -241,13 +240,18 @@ const PixelIcons = (() => {
     g.fill(ell(16, 16.5, 2.2, 2.2), T('#b0282e')); g.px(15, 15, '#e86a6a');                               // a wax seal
   });
 
+  /** More icons, added by pixelIconSets.js: by id, or by a family test on the item's data (first match wins). */
+  const families = [];
+  const add = (id, fn) => { P[id] = fn; };
+  const family = (test, make) => families.push([test, make]);
   /** The pixel painter for an item, or null. */
   function painter(id, def) {
     if (P[id]) return P[id];
+    for (const [test, make] of families) if (test(id, def || {})) { const fn = make(id, def || {}); if (fn) return fn; }
     if (id === 'wooden_sword') return ctx => sword(ctx, '#c9a26a', '#f0d9ae', { id });
     if (id === 'stone_sword') return ctx => sword(ctx, '#8f8f98', '#d2d2d8', { id });
     if (def && def.blade && !P[id]) return ctx => sword(ctx, def.blade, def.edge || '#f4f8ff', def);
     return null;
   }
-  return { painter, icon, shapes: { poly, ell, cap, and, or, not }, T };
+  return { painter, icon, shapes: { poly, ell, cap, and, or, not }, T, add, family, util: { shade, light, WOOD, IRON, STONE, GOLD, LEATHER } };
 })();

@@ -88,6 +88,13 @@ const PixelCreatures = (() => {
           if (inside) ctx.fillRect(x, y, 1, 1);
         }
       },
+      /** A shader over a box of art space, at full resolution: fn(x, y, sx, sy) gets the art position of each real pixel (and its canvas
+       *  position, for dithering) and returns a colour, or nothing to leave it. For smooth, glossy things (slimes). */
+      field(x0, y0, x1, y1, fn) {
+        for (let sy = Math.floor((y0 + oy) * m); sy < Math.ceil((y1 + oy) * m); sy++) for (let sx = Math.floor((x0 + ox) * m); sx < Math.ceil((x1 + ox) * m); sx++) {
+          const c = fn((sx + 0.5) / m - ox, (sy + 0.5) / m - oy, sx, sy); if (c) dot(sx, sy, c);
+        }
+      },
       clear(x, y) { const x0 = X(Math.round(x)), y0 = Y(Math.round(y)); ctx.clearRect(x0, y0, Math.max(1, X(Math.round(x) + 1) - x0), Math.max(1, Y(Math.round(y) + 1) - y0)); },
       eye(x, y, F, color = '#1a110c', big = false) {
         if (F.hunting) { P.px(x, y, RED); if (big) { P.px(x + 1, y, RED); P.px(x, y + 1, '#ffb0a0'); } return; }
@@ -803,7 +810,7 @@ const PixelCreatures = (() => {
 
 /* ---- THE JUNGLE: monkey, lemur, snake ---- */
 (() => {
-  const { tones, shade, light } = PixelCreatures.util;
+  const { tones, shade, light, mix } = PixelCreatures.util;
 
   const lifted = (F, n) => (F.moving && F.i === n ? 1 : 0), darker = t => ({ b: shade(t.b, 0.72), d: shade(t.d, 0.7), l: shade(t.l, 0.78) });
 
@@ -888,19 +895,62 @@ const PixelCreatures = (() => {
     },
   });
 
-  /* ---- SLIME: a glossy jelly blob that squashes and stretches as it oozes, with a shine, two eyes and a few bubbles inside ---- */
+  /* ---- SLIME: a translucent jelly dome, shaded as a lit sphere (light from the upper left): a dark heart deep inside, light glowing
+   *  through its lower rim, a hard specular shine, bubbles drifting up, a puddle lip that spreads as it squashes and stretches.
+   *  The Slime King (variant 'king') wears a jewelled gold crown and has gold coins swallowed in its heart. ---- */
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   PixelCreatures.register({
-    id: 'slime', W: 30, H: 22, ground: 19, anchor: 15, shadow: [10, 2.2], tick: F => (F.moving ? 150 : 340), ticks: 4,
-    palette: s => { const c = s.color || '#5fbf6a'; return { body: tones(c), deep: shade(c, 0.5), shine: light(c, 0.65), outline: shade(c, 0.32), crown: s.variant === 'king' }; },      // variant 'king': the Slime King wears a crown
+    id: 'slime', W: 32, H: 26, ground: 23, anchor: 16, shadow: [10, 2.2], tick: F => (F.moving ? 150 : 340), ticks: 4,
+    palette: s => {
+      const c = s.color || '#5fbf6a';
+      return { ramp: [shade(c, 0.42), shade(c, 0.62), shade(c, 0.82), c, light(c, 0.28), light(c, 0.55)], core: shade(c, 0.34), shine: light(c, 0.85),
+        bubble: light(c, 0.42), eye: shade(c, 0.16), outline: shade(c, 0.3), king: s.variant === 'king' };
+    },
     paint(P, C, F) {
-      const phase = [0, 1, 0, -1][F.t], squash = F.moving || F.hunting ? phase * 1.6 : phase * 0.7;                  // wider and flatter, then taller and narrower
-      const rx = 10 + squash, ry = 8 - squash * 0.9, cx = 15, base = 19;
-      P.shape([[cx, base - ry + 1, rx, ry], [cx, base - 2, rx + 1.4, 2.4]], C.body, { texture: false, belly: C.deep, lit: 2 });   // the body, and a spreading puddle edge
-      P.rect(cx - 6, base - ry * 1.5 + 1, 4, 1, C.shine); P.rect(cx - 7, base - ry * 1.5 + 2, 2, 2, C.shine); P.px(cx - 4, base - ry * 1.5 + 4, C.shine);   // the glossy shine
-      P.px(cx + 5, base - 6, C.deep); P.px(cx + 6, base - 5, C.body[3]); P.px(cx - 2, base - 3, C.deep); P.px(cx + 3, base - 4, C.body[3]);        // bubbles inside
-      P.eye(cx - 3, base - ry * 0.9 + 1, F, '#1a2a1c', true); P.eye(cx + 3, base - ry * 0.9 + 1, F, '#1a2a1c', true);
-      if (F.hunting) P.row(base - ry * 0.9 + 4, cx - 2, cx + 2, '#1a2a1c');                                         // a snarl
-      if (C.crown) { const ty = Math.round(base - ry * 2 + 2); P.rect(cx - 3, ty - 2, 7, 2, '#f2c94c'); for (const dx of [-3, 0, 3]) P.px(cx + dx, ty - 3, '#f2c94c'); P.px(cx, ty - 1, '#d93a2f'); }   // a little gold crown
+      const phase = [0, 1, 0, -1][F.t], squash = F.moving || F.hunting ? phase * 1.5 : phase * 0.6;
+      const cx = 16, G = 23, rx = 10.2 + squash, ry = 9.2 - squash * 1.1, cy = G - 2, R = C.ramp;
+      const kx = cx + 1.5, ky = cy - ry * 0.08, krx = rx * 0.4, kry = ry * 0.3;                           // the heart
+      P.field(cx - rx - 3, cy - ry - 1, cx + rx + 3, G + 1, (x, y, sx, sy) => {
+        let nx = (x - cx) / rx, ny = (y - cy) / ry, lip = false;
+        if (y > cy) { const w = rx + (y - cy) * 0.9; if (y > G + 0.5 || Math.abs(x - cx) > w - Math.max(0, y - G + 0.6) * 2) return; nx = (x - cx) / w; ny = 0.55; lip = true; }
+        else if (nx * nx + ny * ny > 1) return;
+        const nz = lip ? 0.35 : Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+        let v = Math.max(0, -0.55 * nx - 0.62 * ny + 0.56 * nz) * 0.9 + 0.08;                           // diffuse light
+        v += (1 - nz) * Math.max(0, Math.min(1, (ny + 0.1) * 1.4)) * 0.5;                              // light through the lower rim
+        const kd = ((x - kx) / krx) ** 2 + ((y - ky) / kry) ** 2;
+        if (kd < 1) v -= 0.28 * (1 - kd * 0.6);                                                        // the dark heart, seen through the jelly
+        const sp = -0.37 * nx - 0.44 * ny + 0.82 * nz;
+        if (!lip && sp > 0.975) return C.shine;                                                        // the specular shine
+        const lv = v * 5 + (BAYER[(sy & 3) * 4 + (sx & 3)] / 16 - 0.5) * (lip ? 0 : 0.45);
+        return R[Math.max(0, Math.min(R.length - 2, Math.round(lv)))];
+      });
+      const ring = (bx, by, r) => P.field(bx - r - 1, by - r - 1, bx + r + 1, by + r + 1, (x, y) => {
+        const d = Math.hypot(x - bx, y - by); if (d > r) return;
+        return d > r - 0.75 ? C.bubble : (x < bx - r * 0.2 && y < by - r * 0.2) ? C.shine : null;
+      });
+      const rise = F.t * 0.8;
+      ring(cx + 7, cy - 2.5 - rise, 1.2); ring(cx - 5, cy - 1 - ((rise + 1.6) % 3.2), 0.9); ring(cx - 1, cy - ry * 0.75 - rise * 0.3, 0.7);   // bubbles drifting up
+      if (C.king) for (const [gx, gy] of [[kx - 2, ky + 1], [kx + 2, ky + 0.5]]) {                // swallowed gold coins
+        P.rect(gx - 1, gy, 3, 1, mix('#c99a2e', R[1], 0.45)); P.px(gx - 1, gy, mix('#f2d36a', R[2], 0.4));
+      }
+      P.line(cx - rx * 0.62, cy - ry * 0.35, cx - rx * 0.48, cy - ry * 0.62, C.shine);                  // a glint along the shine's edge
+      const ey = Math.round(cy - ry * 0.42), ex = [Math.round(cx - 1), Math.round(cx + 4)];
+      for (const x of ex) {
+        if (F.hunting) { P.rect(x, ey, 2, 2, '#ff3a2a'); P.px(x, ey, '#ffd0c0'); P.line(x - 1, ey - 2, x + 2, ey - 1, C.eye); continue; }
+        P.rect(x, ey - 1, 2, 3, C.eye); P.px(x, ey - 1, '#ffffff'); P.px(x + 1, ey + 1, R[3]);
+      }
+      if (F.hunting) { P.rect(ex[0] + 1, ey + 3, 4, 2, C.eye); P.px(ex[0] + 1, ey + 3, '#f4f0e0'); P.px(ex[0] + 4, ey + 3, '#f4f0e0'); }   // a snarl with two fangs
+      else { P.px(ex[0] + 2, ey + 3, C.eye); P.px(ex[0] + 3, ey + 3, C.eye); }
+      if (C.king) {                                                                                     // the crown, sunk a little into the jelly
+        const top = Math.round(cy - ry), x0 = cx - 5, gold = ['#8a5a14', '#c99a2e', '#f2c94c', '#ffeaa0'];
+        P.rect(x0, top - 2, 11, 3, gold[2]); P.row(top, x0, x0 + 10, gold[1]); P.row(top - 2, x0, x0 + 10, gold[3]);
+        for (const [px, h] of [[0, 3], [5, 5], [10, 3]]) {
+          P.poly([[x0 + px - 1.5, top - 2], [x0 + px, top - 2 - h], [x0 + px + 1.5, top - 2]], gold[2]);
+          P.px(x0 + px, top - 2 - h, gold[3]); P.px(x0 + px + 1, top - 3, gold[1]);
+        }
+        P.rect(x0 + 4, top - 3, 3, 3, '#c0283a'); P.px(x0 + 4, top - 3, '#ff8a8a'); P.px(x0 + 6, top - 1, '#7a1020');   // the ruby
+        P.px(x0 + 1, top - 1, '#3a7ad9'); P.px(x0 + 9, top - 1, '#3a7ad9'); P.px(x0 + 10, top + 1, gold[0]); P.px(x0, top + 1, gold[0]);
+      }
     },
   });
 })();
