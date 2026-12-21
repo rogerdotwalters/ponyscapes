@@ -32,6 +32,10 @@ const BuildingUpgrades = Object.freeze({
     { capacity: 100 }, { capacity: 250, cost: [upgradeCost('plank', 30), upgradeCost('rope', 2)] },
     { capacity: 500, cost: [upgradeCost('plank', 60), upgradeCost('stone', 10), upgradeCost('rope', 4)] }, { capacity: 1000, cost: [upgradeCost('plank', 120), upgradeCost('brick', 20), upgradeCost('rope', 6)] }
   ]),
+  stockpile_craft: Object.freeze([
+    { capacity: 100 }, { capacity: 250, cost: [upgradeCost('plank', 20), upgradeCost('wool', 6)] },
+    { capacity: 500, cost: [upgradeCost('plank', 40), upgradeCost('wool', 12), upgradeCost('rope', 2)] }
+  ]),
   crafting_table: Object.freeze([
     { linkRange: 10 }, { linkRange: 20, cost: [upgradeCost('plank', 30), upgradeCost('rope', 4), upgradeCost('stone', 10)] },
     { linkRange: 40, cost: [upgradeCost('plank', 60), upgradeCost('brick', 20), upgradeCost('rope', 6)] }

@@ -54,7 +54,8 @@ class GameServer {
     this.animals.workThink = (a, def, dt) => this._workThink(a, def, dt);
     this.animals.defendThink = (a, def, dt) => this._raidDefend(a, def, dt);                     // ponies fighting off a bat raid (raidSystem.js)
     this.animals.raidSteal = a => this._raidSteal(a);
-    this.animals.townThink = (a, def, dt) => this._townThink(a, def, dt);                         // town ponies (townSystem.js)                         // ponies with jobs (workSystem.js)                  // (a caught pony's taming bar is full: it becomes a pet)
+    this.animals.townThink = (a, def, dt) => this._townThink(a, def, dt);
+    this.animals.partyThink = (a, def, dt) => this._partyThink(a, def, dt);                       // guests at a birthday party (partySystem.js)                         // town ponies (townSystem.js)                         // ponies with jobs (workSystem.js)                  // (a caught pony's taming bar is full: it becomes a pet)
     this.npcs = new NpcSystem({ map: this.map, rng: this.rng, server: this });                                    // the villagers (placed once the server is fully built, below)
     this.friendship = new FriendshipSystem(this);                                                   // the heart meter, for people and animals alike
     Object.assign(InteractionHandlers, {
@@ -120,7 +121,7 @@ class GameServer {
   _buildStarterStockpiles() {
     const spots = [[18, 29], [18, 30], [18, 31], [19, 29], [19, 30], [13, 29], [13, 30], [13, 31]];
     const free = ([tx, ty]) => !isWaterTile(this.map.tile(tx, ty)) && !this.map.objAt(tx, ty) && !this.map.propAt(tx, ty) && !this.map.built[tileKey(tx, ty)];
-    for (const [type, items] of [['stockpile_wood', { log: 30, plank: 40 }], ['stockpile_stone', { stone: 20 }], ['stockpile_clay', { clay: 10 }], ['stockpile_food', this._starterSeeds({ apple: 12 })]]) {
+    for (const [type, items] of [['stockpile_wood', { log: 30, plank: 40 }], ['stockpile_stone', { stone: 20 }], ['stockpile_clay', { clay: 10 }], ['stockpile_food', this._starterSeeds({ apple: 12 })], ['stockpile_craft', { wool: 12, string: 10, dye_pink: 2, dye_blue: 2, dye_yellow: 2 }]]) {
       const spot = spots.find(free);
       if (!spot) return;
       BuildSystem.place(this.map, spot[0], spot[1], type, 'c');
@@ -663,7 +664,8 @@ class GameServer {
     this._workTick();                                                                 // ponies working where nobody can see them (workSystem.js)
     this._townTick();
     this._raidTick();
-    this._ponyChatterTick();                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
+    this._ponyChatterTick();
+    if (this._partyTick) this._partyTick();                                            // pony birthday parties (partySystem.js)                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)
     if (this.later.length) { const due = this.later.filter(l => l.at <= this.tick); if (due.length) { this.later = this.later.filter(l => l.at > this.tick); due.forEach(l => l.fn()); } }
     this.bots.update();                                                               // (the test bot writes its input first)

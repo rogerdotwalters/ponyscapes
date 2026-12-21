@@ -21,6 +21,7 @@ const APPLE_KINGDOM = Object.freeze({
     { type: 'farmhouse', x: 9, y: 14 },
     { type: 'stockpile_food', x: 15, y: 16 },
     { type: 'stockpile_wood', x: 17, y: 16 },
+    { type: 'stockpile_craft', x: 19, y: 16 },
     { type: 'pony_cottage', x: 25, y: 14 },
     { type: 'pony_cottage', x: 29, y: 14, repair: true },
     { type: 'pony_cottage', x: 33, y: 14, repair: true }

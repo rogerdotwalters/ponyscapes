@@ -23,6 +23,7 @@ Foods.registerAll([
   { id: 'cooked_chicken', name: 'Roast Chicken', category: 'meat', maxStack: 10, hunger: 16, thirst: 0 },
   { id: 'egg', name: 'Egg', category: 'meat', maxStack: 12, hunger: 5, thirst: 0, cooksInto: 'fried_egg', recipe: { id: 'cook_egg', name: 'Fry Egg' } },
   { id: 'fried_egg', name: 'Fried Egg', category: 'meat', maxStack: 12, hunger: 11, thirst: 0 },
+  { id: 'cake_slice', name: 'Slice of Birthday Cake', category: 'fruit', maxStack: 10, hunger: 18, thirst: 0, color: '#ffb3d9' },                 // a gift at a pony's birthday party (partySystem.js)
   { id: 'apple', name: 'Apple', category: 'fruit', maxStack: 30, hunger: 10, thirst: 3, color: '#d9382b', apple: true, pony: { heal: 0.3 } },
   /* ---- more apples: they grow in the Orchard (its `apples` table). Every kind of apple does what an apple does (ponies, taming) ---- */
   { id: 'green_apple', name: 'Green Apple', category: 'fruit', maxStack: 30, hunger: 9, thirst: 4, color: '#7cc142', apple: true, pony: { heal: 0.3, regen: [2, 6] } },

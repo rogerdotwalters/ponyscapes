@@ -47,6 +47,7 @@ const BASE_RECIPES = ({
   make_stockpile_wood:  makeRecipe('make_stockpile_wood', 'Wood Stockpile', [ing('plank', 10), ing('rope', 2)], [ing('stockpile_wood', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
   make_stockpile_stone: makeRecipe('make_stockpile_stone', 'Stone Stockpile', [ing('plank', 8), ing('stone', 6), ing('rope', 1)], [ing('stockpile_stone', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
   make_stockpile_food:  makeRecipe('make_stockpile_food', 'Granary', [ing('plank', 10), ing('rope', 2)], [ing('stockpile_food', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
+  make_stockpile_craft: makeRecipe('make_stockpile_craft', 'Craft Stockpile', [ing('plank', 8), ing('wool', 2), ing('rope', 1)], [ing('stockpile_craft', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
   make_stockpile_clay:  makeRecipe('make_stockpile_clay', 'Clay Stockpile', [ing('plank', 8), ing('clay', 4), ing('rope', 1)], [ing('stockpile_clay', 1)], { station: 'crafting_table', tools: ['stone_hammer'] }),
 
   /* ---- weapons: at the crafting table ---- */

@@ -59,6 +59,7 @@ Object.assign(GameServer.prototype, {
     if (!map.towns) map.towns = {};
     if (!map.towns.meadows) { const A = Village.area; map.towns.meadows = { id: 'meadows', name: 'Meadowbrook', x: (A.x0 + A.x1) / 2, y: (A.y0 + A.y1) / 2, r: 40, founder: null }; }
     if (!map.towns.apple_kingdom && map.terrain && map.terrain.apple) this._ensureAppleKingdom();
+    if (!this.craftPilesChecked) { this.craftPilesChecked = true; this._ensureCraftPiles(); }
     return map.towns;
   },
   /** The Apple Kingdom (layers/appleKingdom.js): a town from the start, its buildings put up once. It starts run-down: the barn and two cottages are
@@ -82,6 +83,26 @@ Object.assign(GameServer.prototype, {
     const g = Stockpiles.list(map).find(q => q.resource === 'produce' && L.inside(q.tx, q.ty));
     if (g) for (const [item, n] of Object.entries({ apple: 30, green_apple: 10, seed_carrot: 6 })) if (ItemDefs[item]) map.stockpiles[g.key].items[item] = (map.stockpiles[g.key].items[item] || 0) + n;
     this.builtRev = (this.builtRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1; this.townsDirty = true;
+  },
+  /** Every starting town has a Craft Stockpile for its Balloon Maker and Dressmaker (an older world gets one beside its Granary). */
+  _ensureCraftPiles() {
+    const map = this.map;
+    for (const t of Object.values(map.towns)) {
+      if (t.id !== 'meadows' && t.id !== 'apple_kingdom') continue;
+      const keys = Stockpiles.keysNear(map, t.x, t.y, t.r);
+      if (keys.some(k => Stockpiles.resourceAt(map, k) === 'craft')) continue;
+      const g = keys.find(k => Stockpiles.resourceAt(map, k) === 'produce');
+      if (g === undefined) continue;
+      const gx = keyTileX(g), gy = keyTileY(g);
+      const ok = (tx, ty) => !isWaterTile(map.tile(tx, ty)) && !map.objAt(tx, ty) && !map.propAt(tx, ty) && !(map.built[tileKey(tx, ty)] && Object.keys(map.built[tileKey(tx, ty)]).length) && !map.isSolid(tx, ty);
+      let spot = null;
+      for (let d = 1; d <= 4 && !spot; d++) for (let dy = -d; dy <= d && !spot; dy++) for (let dx = -d; dx <= d; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === d && ok(gx + dx, gy + dy)) { spot = [gx + dx, gy + dy]; break; }
+      if (!spot) continue;
+      BuildSystem.place(map, spot[0], spot[1], 'stockpile_craft', 'c'); Stockpiles.ensure(map, spot[0], spot[1]);
+      const k = tileKey(spot[0], spot[1]);
+      for (const [item, n] of Object.entries({ wool: 12, string: 10, dye_pink: 2, dye_blue: 2, dye_yellow: 2 })) map.stockpiles[k].items[item] = n;
+      this.builtRev = (this.builtRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1;
+    }
   },
   /** Something was built (from the bag or a project): a banner founds a town. */
   _townOnBuilt(type, tx, ty, by) {
@@ -111,6 +132,8 @@ Object.assign(GameServer.prototype, {
       const tier = Towns.tierOf(list.length), next = TownTiers[tier + 1];
       out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [] })) };
+      const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
+      if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
     }
     return out;
   },

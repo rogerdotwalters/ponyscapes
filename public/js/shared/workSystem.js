@@ -21,9 +21,38 @@ const WorkJobs = Object.freeze({
   farm:   Object.freeze({ id: 'farm',   name: 'Farmer',     icon: '\u{1F955}', verb: 'Farming' }),
   build:  Object.freeze({ id: 'build',  name: 'Builder',    icon: '\u{1F528}', verb: 'Building' }),
   guard:  Object.freeze({ id: 'guard',  name: 'Guard',      icon: '\u{1F6E1}\uFE0F', verb: 'On watch' }),               // keeps watch at its post all night and charges raiding bats (raidSystem.js)
-  helper: Object.freeze({ id: 'helper', name: 'Helper',     icon: '\u{1F9ED}', verb: 'Helping out' })                    // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
+  helper: Object.freeze({ id: 'helper', name: 'Helper',     icon: '\u{1F9ED}', verb: 'Helping out' }),                   // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
+  balloons: Object.freeze({ id: 'balloons', name: 'Balloon Maker', icon: '\u{1F388}', verb: 'Making balloons' }),        // string and dye from the Craft Stockpile into balloons (a party puts them up: partySystem.js)
+  sew:    Object.freeze({ id: 'sew',    name: 'Dressmaker', icon: '\u{1F9F5}', verb: 'Sewing a dress' })                    // wool, string and a dye from the Craft Stockpile into a dress                    // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
 });
 const GATHER_KINDS = ['bush', 'stone', 'clay', 'apple_tree'];
+const MAKER_GOES = 4;                                                       // goes at the workbench for one batch of balloons or one dress
+/** What the town's makers make from the Craft Stockpile (plan: { use: [[item, n]...], make, n }, or why not, in words). */
+const Makers = {
+  /** The cutie marks of the ponies born for a maker's job: balloons for a Balloon Maker, gems or a sparkle for a Dressmaker. */
+  TALENT: { balloons: ['balloons', 'sprinkles', 'note'], sew: ['gems', 'sparkle', 'flower'] },
+  talented(a, job) {
+    const marks = Makers.TALENT[job] || [], own = typeof PonyVariantTable !== 'undefined' && a.type && PonyVariantTable.get(a.type.replace(/^pony_/, ''));   // (a legend: its kind's own mark)
+    if (own && own.legend) return marks.includes(own.marks[0]);
+    try { return marks.includes(PonyLook.describe(a.look).mark); } catch (e) { return false; }
+  },
+  BALLOONS_ENOUGH: 40, DRESSES_ENOUGH: 8,
+  DYE_DRESS: Object.freeze({ dye_pink: 'dress_tutu', dye_blue: 'dress_party', dye_green: 'dress_flower', dye_purple: 'dress_gala', dye_black: 'garb_suit', dye_red: 'dress_ball', dye_yellow: 'dress_sun' }),
+  plan(job, supply) {
+    if (job === 'balloons') {
+      if (supply.count('balloon') >= Makers.BALLOONS_ENOUGH) return 'Plenty of balloons';
+      if (supply.count('string') < 1) return 'Needs string in the Craft Stockpile';
+      const dye = Object.keys(ItemDefs).find(i => ItemDefs[i].dye && supply.count(i) > 0);
+      return dye ? { use: [['string', 1], [dye, 1]], make: 'balloon', n: 5 } : { use: [['string', 1]], make: 'balloon', n: 2 };     // (a dye makes a bigger, brighter batch)
+    }
+    const dresses = Object.keys(ItemDefs).filter(i => ItemDefs[i].equip && ItemDefs[i].equip.slot === 'outfit').reduce((n, i) => n + supply.count(i), 0);
+    if (dresses >= Makers.DRESSES_ENOUGH) return 'The town has plenty of dresses';
+    if (supply.count('wool') < 3 || supply.count('string') < 2) return 'Needs wool and string in the Craft Stockpile';
+    const dye = Object.keys(Makers.DYE_DRESS).find(d => supply.count(d) > 0 && (Makers.DYE_DRESS[d] !== 'dress_gala' || supply.count('wool') >= 6));
+    const make = dye ? Makers.DYE_DRESS[dye] : 'dress_sun', wool = make === 'dress_gala' || make === 'dress_ball' ? 6 : 3;
+    return { use: [['wool', wool], ['string', 2]].concat(dye ? [[dye, 1]] : []), make, n: 1 };
+  }
+};
 
 const Projects = {
   /** Buildings a project can be: stations with a recipe (a barn, a stable, a stockpile, a crafting table...). */
@@ -125,6 +154,15 @@ Object.assign(GameServer.prototype, {
     let best = null, bestD = Infinity;
     const consider = (t, d) => { if (d < bestD && free(t.k)) { best = t; bestD = d; } };
     if (job === 'guard') return LightSources.isDark(this.tick) ? 'On watch for bats' : 'Standing guard';
+    if (job === 'balloons' || job === 'sew') {                                                       // a maker works at the Craft Stockpile: what can it make from what is there?
+      const piles = Stockpiles.keysNear(map, S.x, S.y, S.range).filter(k => Stockpiles.resourceAt(map, k) === 'craft');
+      if (!piles.length) return 'No Craft Stockpile nearby';
+      const supply = new StockSupply(map, piles), plan = Makers.plan(job, supply);
+      if (typeof plan === 'string') return plan;
+      const k = piles.find(q => Stockpiles.capacity(map, q) > Stockpiles.total(map.stockpiles[q]));
+      if (k === undefined) return 'The Craft Stockpile is full';
+      return { k: 'c' + k + ':' + a.id, x: keyTileX(k) + 0.5, y: keyTileY(k) + 0.5, r: 0.8, kind: 'craft', pile: k, piles, make: job };
+    }
     if (job === 'wood' || job === 'gather') {
       for (let ty = cy - R; ty <= cy + R; ty++) for (let tx = cx - R; tx <= cx + R; tx++) {
         if ((tx - cx) ** 2 + (ty - cy) ** 2 > R * R) continue;
@@ -219,6 +257,19 @@ Object.assign(GameServer.prototype, {
         if (supply.take(t.seed, 1)) { plot.c = ItemDefs[t.seed].seed; plot.d = 0; plot.dead = false; plot.v = 0; field.idle = 0; this.stockRev++; ev('planted'); }
       }
       this._farmChanged();
+      return true;
+    }
+    if (t.kind === 'craft') {                                                                        // a few goes at the workbench, then it is made (all at once out of sight)
+      const goes = Makers.talented(a, t.make) ? MAKER_GOES / 2 : MAKER_GOES;                       // (a pony born for it, by its cutie mark, works twice as fast)
+      w.craft = (w.craft || 0) + (offscreen ? goes : 1);
+      if (w.craft < goes) { if (!offscreen) this.pendingEvents.push({ type: 'chop', key: 'craft' + t.pile, x: t.x, y: t.y }); return false; }
+      w.craft = 0;
+      const supply = new StockSupply(map, t.piles), plan = Makers.plan(t.make, supply);
+      if (typeof plan === 'string') return true;
+      for (const [item, n] of plan.use) supply.take(item, n);
+      supply.put(plan.make, plan.n);
+      this.stockRev++; a.xp = (a.xp || 0) + 1;
+      if (!offscreen) this.pendingEvents.push({ type: 'pick', prop: 'craft', key: 'craft' + t.pile, x: t.x, y: t.y });
       return true;
     }
     const p = (map.projects || {})[t.project];
@@ -332,7 +383,7 @@ Object.assign(GameServer.prototype, {
     const every = secondsToTicks(WORK_OFFSCREEN);
     for (const a of Object.values(this.animals.animals)) {
       const w = a.work;
-      if (!w || !a.owner || a.stall || a.rider || a.leashed) continue;
+      if (!w || !a.owner || a.stall || a.rider || a.leashed || a.party) continue;
       if (this.tick - (w.seen || 0) < secondsToTicks(2)) continue;            // (it is being walked about: _workThink)
       if (this.tick - (w.cycle || 0) < every) continue;
       w.cycle = this.tick;

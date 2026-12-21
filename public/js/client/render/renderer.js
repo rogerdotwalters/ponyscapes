@@ -230,6 +230,7 @@ class Renderer {
     const moving = [];
     const target = this.game.buildTarget;
     for (const p of Object.values(this.game.map.projects || {})) { const sz = StructureDefs[p.type].size || [1, 1]; moving.push({ kind: 'project', depth: p.tx + p.ty + sz[0] + sz[1] - 1, p, gx: (p.tx - p.ty) * TILE_HALF_W, gy: (p.tx + p.ty + 1) * TILE_HALF_H }); }   // building projects (workSystem.js)
+    for (const t of Object.values(this.game.map.townInfo || {})) if (t.party && t.party.phase !== 'planned') for (const d of this._partyItems(t.party)) moving.push(d);   // a birthday party's decorations (partySystem.js)
     if (target) moving.push({ kind: 'ghost', depth: target.tx + target.ty + 1, target, gx: (target.tx - target.ty) * TILE_HALF_W, gy: (target.tx + target.ty + 1) * TILE_HALF_H });
     for (const id in state.animals) { const a = state.animals[id]; moving.push({ kind: 'animal', depth: a.x + a.y + (a.rider ? (SpriteRegistry.dirOf(a.facing) === 'down' ? 0.05 : -0.05) : 0) + (a.lift || 0) * 4, id, animal: a }); }   // a ridden pony is drawn just under its rider (but over it when it faces the camera: its head and chest come before the rider)
     for (const id in (state.npcs || {})) { const n = state.npcs[id]; moving.push({ kind: 'npc', depth: n.x + n.y, id, npc: n }); }
@@ -250,6 +251,55 @@ class Renderer {
     while (i < still.length) out[k++] = still[i++];
     while (j < moving.length) out[k++] = moving[j++];
     return out;
+  }
+
+  /** A birthday party's decorations round its spot: four bunting poles with streamers between them, two bunches of balloons, the cake table in the
+   *  middle. While the ponies set up (deco 0..1) they appear one by one. */
+  _partyItems(P) {
+    const key = `${P.x},${P.y},${P.deco}`;
+    if (this._partyCache && this._partyCache[key]) return this._partyCache[key];
+    const at = (x, y, what, extra) => Object.assign({ kind: 'partyDeco', what, depth: x + y, gx: isoX(x, y), gy: isoY(x, y) }, extra || {});
+    const R = Math.min(5.4, (P.r || 5) + 0.4), poles = [0, 1, 2, 3].map(i => { const a = Math.PI / 4 + i * Math.PI / 2; return [P.x + Math.cos(a) * R, P.y + Math.sin(a) * R]; });
+    const all = poles.map(([x, y], i) => { const [nx, ny] = poles[(i + 1) % 4]; return at(x, y, 'pole', { nx: isoX(nx, ny), ny: isoY(nx, ny), seed: i }); });
+    all.push(at(P.x - R * 0.66, P.y + 0.2, 'balloons', { seed: 1 }), at(P.x + 0.2, P.y - R * 0.66, 'balloons', { seed: 2 }));
+    for (let i = 0; i < Math.floor((P.balloons || 0) / 2); i++) { const a = Math.PI * (0.25 + i * 0.5); all.push(at(P.x + Math.cos(a) * R * 0.9, P.y + Math.sin(a) * R * 0.9, 'balloons', { seed: 3 + i })); }   // (the Balloon Maker's balloons, by the poles)
+    all.push(at(P.x, P.y, 'cake'));
+    const list = all.slice(0, P.phase === 'party' ? all.length : Math.max(1, Math.ceil((P.deco || 0) * all.length)));
+    this._partyCache = { [key]: list };
+    return list;
+  }
+  _drawPartyDeco(d, now) {
+    const c = this.ctx, x = d.gx, y = d.gy, cols = ['#ff6fa8', '#ffd54f', '#5fb6f0', '#8fd17a', '#b98cff'];
+    if (typeof c.cut === 'function') c.cut();
+    if (d.what === 'pole') {
+      c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(x, y, 5, 2, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#7a4f2c'; c.fillRect(x - 1.5, y - 38, 3, 38); c.fillStyle = '#ffd54f'; c.beginPath(); c.arc(x, y - 39, 2.5, 0, Math.PI * 2); c.fill();
+      const x2 = d.nx, y2 = d.ny - 36, x1 = x, y1 = y - 36, mx = (x1 + x2) / 2, my = (y1 + y2) / 2 + 12;      // the streamer to the next pole, sagging, with little flags
+      c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(mx, my, x2, y2); c.stroke();
+      for (let i = 1; i < 12; i++) {
+        const t = i / 12, px = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * mx + t * t * x2, py = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * my + t * t * y2, sw = Math.sin(now / 300 + i + d.seed) * 1.2;
+        c.fillStyle = cols[(i + d.seed) % cols.length]; c.beginPath(); c.moveTo(px - 3, py); c.lineTo(px + 3, py); c.lineTo(px + sw, py + 6); c.closePath(); c.fill();
+      }
+    } else if (d.what === 'balloons') {
+      for (let i = 0; i < 3; i++) {
+        const bx = x + (i - 1) * 7, by = y - 44 - (i === 1 ? 6 : 0) + Math.sin(now / 520 + i * 2 + d.seed) * 2.5;
+        c.strokeStyle = 'rgba(80,60,60,.7)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y - 2); c.lineTo(bx, by + 7); c.stroke();
+        c.fillStyle = cols[(i + d.seed * 2) % cols.length]; c.beginPath(); c.ellipse(bx, by, 6, 7.5, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(bx - 2, by - 3, 1.6, 2.2, 0, 0, Math.PI * 2); c.fill();
+      }
+      c.fillStyle = '#7a4f2c'; c.fillRect(x - 2, y - 3, 4, 3);
+    } else {                                                                                            // the cake table
+      c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(x, y, 16, 6, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#8a5a33'; c.fillRect(x - 11, y - 12, 2, 12); c.fillRect(x + 9, y - 12, 2, 12);
+      c.fillStyle = '#fdf6ee'; c.beginPath(); c.ellipse(x, y - 13, 16, 6, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ff9fc8'; c.fillRect(x - 16, y - 13, 32, 3);
+      c.fillStyle = '#ffe3ef'; c.fillRect(x - 8, y - 24, 16, 9); c.fillStyle = '#ff6fa8'; c.fillRect(x - 8, y - 24, 16, 2);
+      c.fillStyle = '#fff6fa'; c.fillRect(x - 5, y - 31, 10, 7); c.fillStyle = '#ff6fa8'; c.fillRect(x - 5, y - 31, 10, 2);
+      for (let i = -1; i <= 1; i++) {
+        c.fillStyle = cols[i + 2]; c.fillRect(x + i * 3 - 0.5, y - 36, 1.5, 5);
+        c.fillStyle = Math.sin(now / 90 + i * 3) > 0 ? '#ffd54f' : '#ff9a3a'; c.beginPath(); c.ellipse(x + i * 3 + 0.2, y - 38, 1.2, 2, 0, 0, Math.PI * 2); c.fill();
+      }
+    }
   }
 
   /** A villager who is a pony (their data's `pony`: a village pony from data/ponies/villagers.js, or a legend from data/ponies/legends.js): the pony's own sprite with a name tag,
@@ -278,6 +328,7 @@ class Renderer {
     if (item.kind === 'station') return StructureSprites.drawStation(g, item.type, item.tx, item.ty, this._stationInfo(item));
     if (item.kind === 'doorLeaf') return StructureSprites.drawDoorLeaf(g, item);
     if (item.kind === 'ghost') return StructureSprites.drawGhost(g, item.target, item.gx, item.gy);
+    if (item.kind === 'partyDeco') return this._drawPartyDeco(item, now);
     if (item.kind === 'project') return StructureSprites.drawProject(g, item.p, item.gx, item.gy);
     if (item.kind === 'animal') {
       const a = item.animal, sx = isoX(a.x, a.y), sy = isoY(a.x, a.y);

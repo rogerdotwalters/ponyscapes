@@ -23,11 +23,13 @@ const ResourceTypes = Object.freeze({
   wood:  Object.freeze({ id: 'wood',  name: 'Wood',  stockpile: 'stockpile_wood' }),
   stone: Object.freeze({ id: 'stone', name: 'Stone', stockpile: 'stockpile_stone' }),
   clay:  Object.freeze({ id: 'clay',  name: 'Clay',  stockpile: 'stockpile_clay' }),
-  produce: Object.freeze({ id: 'produce', name: 'Food', stockpile: 'stockpile_food' })        // anything you eat, and seeds: kept in a Granary (worker ponies fill it, farmers plant from it)
+  produce: Object.freeze({ id: 'produce', name: 'Food', stockpile: 'stockpile_food' }),       // anything you eat, and seeds: kept in a Granary (worker ponies fill it, farmers plant from it)
+  craft: Object.freeze({ id: 'craft', name: 'Crafts', stockpile: 'stockpile_craft' })          // wool, string, dyes, dresses and balloons: the Balloon Maker and the Dressmaker work from it (workSystem.js)
 });
 const ToolKinds = Object.freeze(['axe', 'hammer', 'knife', 'spear', 'bow', 'rod', 'sword', 'shovel', 'leash', 'brush', 'shears', 'hoe', 'trowel', 'water', 'sickle', 'hedge']);
 const ItemEquipSlots = Object.freeze(['crown', 'outfit', 'cape']);                     // the wardrobe slots (equipment.js)
 /** Fields any table entry may carry through to its item: rarity, resource type, where it lies about, a crafting recipe, your pictures. */
+const CRAFT_ITEMS = ['wool', 'string', 'balloon'];                                              // kept in a Craft Stockpile (with every dye and every dress)
 const ITEM_EXTRAS = ['rarity', 'resource', 'spawns', 'craft', 'sprites', 'lasso', 'groom', 'price', 'sell', 'color', 'dye', 'apple', 'pony', 'blade', 'edge', 'ponyCoin'];
 
 const ItemRegistry = new Registry('items', { required: ['name', 'maxStack'] });
@@ -86,7 +88,7 @@ const ItemDB = {
   /** Any kind of apple (red, green, golden ...): ponies love them all and settle on any of them. */
   isApple: id => !!(ItemDefs[id] && ItemDefs[id].apple),
   rarity: id => rarityOf(ItemDefs[id] && ItemDefs[id].rarity),
-  resource: id => { const d = ItemDefs[id]; return !d ? null : d.resource || (d.food || d.seed ? 'produce' : null); },     // (food and seeds are 'produce' without saying so)
+  resource: id => { const d = ItemDefs[id]; return !d ? null : d.resource || (d.food || d.seed ? 'produce' : d.dye || CRAFT_ITEMS.includes(id) || (d.equip && d.equip.slot === 'outfit') ? 'craft' : null); },     // (food and seeds are 'produce' without saying so; sewing things 'craft')
   maxStack: id => (ItemDefs[id] ? ItemDefs[id].maxStack : 1),
   getTool: id => (ItemDefs[id] && ItemDefs[id].tool) || null,
   getDrink: id => (ItemDefs[id] && ItemDefs[id].drink) || null,

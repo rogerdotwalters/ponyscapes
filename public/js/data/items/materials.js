@@ -28,6 +28,7 @@ Materials.registerAll([
   { id: 'brick', name: 'Brick', maxStack: 40, resource: 'stone' },
   { id: 'arrow', name: 'Arrow', maxStack: 30 },
   { id: 'string', name: 'String', maxStack: 40 },
+  { id: 'balloon', name: 'Balloon', maxStack: 30, color: '#ff6fa8' },                 // made by a Balloon Maker pony from string and dye (workSystem.js); a party puts them up
   { id: 'linen', name: 'Linen', maxStack: 20, color: '#efe8d6' },                // woven from string on a loom (in your home)
   /* ---- dyes: squeezed out of anything at a dye press (in your home); each thing gives the dye of its colour (js/shared/homeCrafts.js) ---- */
   { id: 'dye_red', name: 'Red Dye', maxStack: 20, dye: true, color: '#c62828' },
