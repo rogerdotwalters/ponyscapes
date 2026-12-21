@@ -22,13 +22,43 @@ class VitalBar {
   }
 }
 
+const CALENDAR_FOLD_KEY = 'ponyscapes.calendarFolded';
 /** The season bar at the top: the season's name and icon, the day in it, a bar that fills as it passes (a notch per day), and a word when a new one begins. */
 class SeasonUI {
   /** The date card (a grid of 2 columns x 3 rows): the season across the top; the calendar across the middle, a week of seven boxes three times over, one box
    *  for every day of the season (the days gone by are filled, today is lit); the time of day (picture and name) and today's weather side by side below. */
-  constructor({ root }) { this.root = root; this.shown = ''; this.season = null; this.cells = []; this.cellsFor = 0; }
+  constructor({ root, game }) {
+    this.root = root; this.game = game || null; this.shown = ''; this.season = null; this.cells = []; this.cellsFor = 0; this.info = null; this.openDay = 0; this.bdays = {};
+    const head = root.querySelector('.sbHead');
+    if (head && !head.querySelector('.sbFold')) { const f = document.createElement('span'); f.className = 'sbFold'; f.textContent = '\u25BE'; head.appendChild(f); }
+    try { if (localStorage.getItem(CALENDAR_FOLD_KEY) === '1') root.classList.add('folded'); } catch (e) { /* shown */ }
+    if (head) head.addEventListener('click', () => this.fold(!root.classList.contains('folded')));          // tap the season's name: the calendar folds away (or comes back)
+    const cal = root.querySelector('.sbCal');
+    if (cal) cal.addEventListener('click', e => { const c = e.target.closest('i[data-day]'); if (c) this.showDay(+c.dataset.day); });
+    if (game && game.events) {
+      game.events.on('petsChanged', () => { this.shown = ''; if (this.openDay) this._refreshEvent(); });   // (a pony's birthday shows once the server has sent it)
+      game.events.on('inventoryChanged', () => { if (this.openDay) this._refreshEvent(); });
+      game.events.on('gridChanged', () => { if (this.openDay) this._refreshEvent(); });
+    }
+  }
+  /** Fold the calendar away (just the season, the time and the weather stay) or show it; remembered in this browser. */
+  fold(on) {
+    this.root.classList.toggle('folded', !!on);
+    const f = this.root.querySelector('.sbFold'); if (f) f.textContent = on ? '\u25B8' : '\u25BE';
+    if (on) this.closeEvent();
+    try { localStorage.setItem(CALENDAR_FOLD_KEY, on ? '1' : '0'); } catch (e) { /* this visit only */ }
+  }
+  /** Your ponies' birthdays this season: { day: [pet, ...] } (pets from the server, each with its birthday: partySystem.js). */
+  _birthdays(info) {
+    const out = {}, pets = this.game ? this.game.pets || [] : [];
+    for (const p of pets) if (p.birthday && !p.gentling && p.birthday.season === info.index) (out[p.birthday.day] = out[p.birthday.day] || []).push(p);
+    return out;
+  }
   update(info, weather) {
-    const s = info.season, text = `${s.id}|${info.day}|${info.dayInSeason}|${info.length}|${info.year}|${weather ? weather.t : ''}`;
+    this.info = info;
+    const bdays = this._birthdays(info), bkey = Object.keys(bdays).map(d => d + ':' + bdays[d].length).join(',');
+    const s = info.season, text = `${s.id}|${info.day}|${info.dayInSeason}|${info.length}|${info.year}|${weather ? weather.t : ''}|${bkey}`;
+    this.bdays = bdays;
     if (text === this.shown) return;
     this.shown = text;
     const q = sel => this.root.querySelector(sel);
@@ -62,7 +92,64 @@ class SeasonUI {
       for (let i = 0; i < count; i++) { const c = document.createElement('i'), day = i - offset + 1; c.textContent = day >= 1 && day <= info.length ? day : ''; cal.appendChild(c); this.cells.push(c); }       // (each box wears its day number)
       this.cellsFor = key;
     }
-    this.cells.forEach((c, i) => { const day = i - offset + 1; c.className = day < 1 || day > info.length ? 'blank' : day < info.dayInSeason ? 'past' : day === info.dayInSeason ? 'today' : ''; });
+    this.cells.forEach((c, i) => {
+      const day = i - offset + 1, b = this.bdays[day];
+      c.className = (day < 1 || day > info.length ? 'blank' : day < info.dayInSeason ? 'past' : day === info.dayInSeason ? 'today' : '') + (b && day >= 1 ? ' bday' : '');
+      if (day >= 1 && day <= info.length) c.dataset.day = day; else delete c.dataset.day;
+      c.title = b ? '\u{1F382} ' + b.map(p => SeasonUI.petName(p)).join(', ') : '';
+    });
+  }
+  static petName(p) { return p.look ? PonyLook.describe(p.look).name : (AnimalDefs[p.type] || { name: 'Pony' }).name; }
+  /** Tap a day: what happens on it (the birthdays of your ponies: name and picture; how far off it is; a present to wrap at home). */
+  showDay(day) {
+    if (this.openDay === day) { this.closeEvent(); return; }
+    this.openDay = day; this._refreshEvent();
+  }
+  closeEvent() { this.openDay = 0; this.eventHtml = ''; const el = document.getElementById('calEvent'); if (el) el.hidden = true; }
+  _refreshEvent() {
+    const info = this.info, g = this.game, day = this.openDay;
+    if (!info || !day) return;
+    let el = document.getElementById('calEvent');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'calEvent'; document.body.appendChild(el);
+      el.addEventListener('click', e => {
+        if (e.target.closest('.ceClose')) { this.closeEvent(); return; }
+        const w = e.target.closest('button[data-wrap]'); if (w && g) g.wrapGift(+w.dataset.wrap);
+      });
+    }
+    const r = this.root.getBoundingClientRect();
+    el.style.left = Math.round(r.left) + 'px'; el.style.top = Math.round(r.bottom + 6) + 'px';
+    const pets = this.bdays[day] || [], esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const diff = day - info.dayInSeason, when = diff === 0 ? '<b class="ceToday">Today!</b>' : diff > 0 ? `in ${diff} day${diff === 1 ? '' : 's'}` : `${-diff} day${diff === -1 ? '' : 's'} ago`;
+    const title = `${info.season.icon} ${SeasonUI.dayName(day, (info.day + diff) % 7)}`;
+    let body = '';
+    if (!pets.length) body = `<p class="ceNone">Nothing planned${diff === 0 ? ' today' : ''}.</p>`;
+    else {
+      const towns = (g && g.map && g.worldMap && g.worldMap.townInfo) || (g && g.map && g.map.townInfo) || {};
+      body = pets.map((p, i) => `<div class="cePony"><canvas class="cePic" width="92" height="80" data-i="${i}"></canvas><div><div class="ceName">\u{1F382} ${esc(SeasonUI.petName(p))}'s birthday</div><div class="ceWhen">${when}</div>` +
+        `<div class="ceParty">${diff === 0 ? 'A party ' + (p.town && towns[p.town] ? 'in ' + esc(towns[p.town].name) + ' ' : 'in town ') + 'from 16:00 to 19:00: go and dance!' : 'A party in its town, from 16:00 to 19:00.'}</div></div></div>`).join('');
+      body += this._giftHtml(g);
+    }
+    const html = `<div class="ceHead"><b>${title}</b><button class="ceClose" aria-label="Close">\u00d7</button></div>${body}`;
+    if (html === this.eventHtml && !el.hidden) return;                          // (unchanged: never rebuild the buttons under a finger)
+    this.eventHtml = html; el.innerHTML = html;
+    el.querySelectorAll('canvas.cePic').forEach(c => { const p = pets[+c.dataset.i]; if (p && typeof renderAnimalPortrait === 'function') renderAnimalPortrait(c, p.type, p.look); });
+    el.hidden = false;
+  }
+  /** The present part: how many you have wrapped, and (at home, with paper) what in your bag you could wrap. */
+  _giftHtml(g) {
+    if (!g || !g.inventory) return '';
+    const inv = g.inventory, wrapped = inv.count('wrapped_gift'), paper = inv.count('wrapping_paper'), home = Gifts.isHome(g.map);
+    let out = `<div class="ceGift"><div class="ceGiftHead">\u{1F381} Presents</div>`;
+    if (wrapped) out += `<p>You have ${wrapped} wrapped present${wrapped === 1 ? '' : 's'}: on the day, drag one onto the birthday pony (or tap it with the present in hand).</p>`;
+    if (!home) out += `<p>Wrap a present <b>at home</b>: go inside your house with Wrapping Paper${paper ? ` (you have ${paper})` : ' (the General Store sells it)'}.</p>`;
+    else if (!paper) out += '<p>You need Wrapping Paper to wrap a present: the General Store sells it, or make it from string and pink dye.</p>';
+    else {
+      const seen = new Set(), btns = [];
+      for (let i = 0; i < inv.size; i++) { const id = inv.itemIdAt(i); if (!id || seen.has(id) || !Gifts.wrappable(id)) continue; seen.add(id); btns.push(`<button data-wrap="${i}" title="Wrap the ${ItemDefs[id].name}">${ItemDefs[id].name}</button>`); }
+      out += `<p>Wrap something from your bag (${paper} sheet${paper === 1 ? '' : 's'} of paper):</p><div class="ceWrap">${btns.join('') || '<i>Your bag is empty</i>'}</div>`;
+    }
+    return out + '</div>';
   }
 }
 

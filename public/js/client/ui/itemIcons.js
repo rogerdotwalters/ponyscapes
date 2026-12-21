@@ -583,6 +583,17 @@ const ItemIcons = (() => {
   painters.stockpile_clay = ctx => stockpileIcon(ctx, 'clay');
   painters.stockpile_food = ctx => stockpileIcon(ctx, 'produce');
   painters.stockpile_craft = ctx => stockpileIcon(ctx, 'craft');
+  painters.wrapping_paper = ctx => {                                                                        // a roll of pink paper with dots
+    ctx.fillStyle = '#ff8fc8'; ctx.fillRect(8, 16, 32, 18); ctx.fillStyle = '#e86aa8'; ctx.beginPath(); ctx.ellipse(40, 25, 4, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff3a0'; for (const [x, y] of [[13, 20], [21, 28], [29, 20], [35, 29], [15, 30]]) { ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#ffd0e8'; ctx.beginPath(); ctx.ellipse(8, 25, 4, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#b84a80'; ctx.beginPath(); ctx.ellipse(8, 25, 1.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+  };
+  painters.wrapped_gift = ctx => {                                                                          // a red box, a gold ribbon and a bow
+    ctx.fillStyle = '#e5483a'; ctx.fillRect(10, 20, 28, 22); ctx.fillStyle = '#c23628'; ctx.fillRect(8, 15, 32, 7);
+    ctx.fillStyle = '#ffd24a'; ctx.fillRect(21, 15, 6, 27); ctx.fillRect(8, 17, 32, 3);
+    ctx.beginPath(); ctx.ellipse(18, 11, 6, 4, -0.5, 0, Math.PI * 2); ctx.ellipse(30, 11, 6, 4, 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e0a820'; ctx.beginPath(); ctx.arc(24, 13, 2.6, 0, Math.PI * 2); ctx.fill();
+  };
   painters.balloon = ctx => {                                                                               // a party balloon on its string
     ctx.strokeStyle = '#7a5a5a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(24, 30); ctx.quadraticCurveTo(20, 37, 25, 45); ctx.stroke();
     ctx.fillStyle = '#ff6fa8'; ctx.beginPath(); ctx.ellipse(24, 18, 11, 13, 0, 0, Math.PI * 2); ctx.fill();

@@ -22,7 +22,7 @@ Object.assign(GameServer.prototype, {
     const def = AnimalDefs[a.type], reach = CONFIG.sim.friendship.petReach + def.radius + 0.3, held = p.held, inventory = this.inventories[id];
     if (Math.hypot(a.x - p.x, a.y - p.y) > reach) { this._notice(id, `Get closer to the ${def.name.toLowerCase()}`); return; }
     if (a.captor === id) { if (ItemDB.isApple(held)) this._feedPony(id, a); else this._notice(id, 'Hold an apple to feed it'); return; }
-    if (act === 'feed' && a.owner === id && def.pony && held && Wardrobe.slotFor(held) === 'outfit') { this._feedPonyItem(id, a.id, -1); return; }   // a dress in hand: your pony wears it
+    if (act === 'feed' && a.owner === id && def.pony && held && (Wardrobe.slotFor(held) === 'outfit' || held === 'wrapped_gift')) { this._feedPonyItem(id, a.id, -1); return; }   // a dress in hand: your pony wears it
     if (act === 'feed' && a.owner === id && def.pony && held && (ItemDB.isApple(held) || (ItemDefs[held] && ItemDefs[held].food))) { this._feedPonyItem(id, a.id, -1); return; }   // your own pony: the food in your hand (an apple heals it too)
     if (held && Wants.accepts(a, held) && InteractionHandlers.give) { InteractionHandlers.give(this, id, p, { animal: a }); return; }
     if (!canBefriendAnimal(a.type) || a.rider) return;
@@ -59,6 +59,10 @@ Object.assign(GameServer.prototype, {
     const item = Number.isInteger(slot) && slot >= 0 && slot < inventory.size ? inventory.itemIdAt(slot) : p.held;
     if (!item || !ItemDefs[item] || !inventory.has(item, 1)) return;
     const def = AnimalDefs[a.type], name = a.look ? Stable.nameOf(a) : def.name, apple = ItemDB.isApple(item), food = !!ItemDefs[item].food;
+    if (item === 'wrapped_gift') {                                                      // a present (giftSystem.js)
+      if (Math.hypot(a.x - p.x, a.y - p.y) > FEED_REACH + def.radius) { this._notice(id, `Get closer to ${name}`); return; }
+      this._giveGift(id, a); return;
+    }
     if (Wardrobe.slotFor(item) === 'outfit') {                                          // a dress (or a suit): your own pony puts it on
       if (Math.hypot(a.x - p.x, a.y - p.y) > FEED_REACH + def.radius) { this._notice(id, `Get closer to ${name}`); return; }
       if (a.owner !== id || !def.pony) { this._notice(id, 'Only your own ponies try on your clothes'); return; }

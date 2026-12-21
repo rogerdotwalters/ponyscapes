@@ -121,6 +121,7 @@ class ClientGame {
     try { return ItemBar.sanitize(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem(ItemBar.STORAGE_KEY) || 'null') : null); } catch (e) { return ItemBar.defaults(); }
   }
   /** Food from the Bag (its slot) for one of your ponies: dragged onto it, or from the item bar. The server checks the reach. */
+  wrapGift(slot) { this.net.sendCommand({ type: 'wrapGift', slot }); }
   feedPonyFrom(animalId, slot) { this.net.sendCommand({ type: 'feedPony', animal: animalId, slot }); }
   /** Take an item out of the Bag into your hand (seeds, food, building pieces, the shovel...): the next tool you select puts it away. */
   holdFromBag(index) {

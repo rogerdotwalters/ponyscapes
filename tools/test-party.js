@@ -99,4 +99,27 @@ test('the Balloon Maker and the Dressmaker work at the town Craft Stockpile: str
   assert.strictEqual(run(`JSON.stringify([Makers.talented(S.animals.release('pony_pinkie_pie', 10, 10, A, undefined, { level: 1 }), 'balloons'), Makers.talented(S.animals.release('pony_pinkie_pie', 10, 10, A, undefined, { level: 1 }), 'sew')])`), '[true,false]', 'Pinkie Pie is born to make balloons');
 });
 
+test('a present: wrapped only at home with wrapping paper, given to your pony on its birthday it shows what was inside (a dress goes on), and it is kept in a save', () => {
+  const out = run(`(() => {
+    const a = pony(P.x + 1, P.y); INV.add('wrapping_paper', 3); INV.add('dress_tutu', 1); INV.add('apple', 2);
+    S._wrapGift(A, { slot: slotOf('dress_tutu') }); const outside = INV.count('wrapped_gift');
+    const site = BuildingSites.list.find(s => s.def.instance === 'player'), grid = S.interiors.gridFor(A, site), map = S.grids.get(grid), e = map.plan.entryPoint();
+    S._moveToGrid(A, P, grid, e.x, e.y); const home = Gifts.isHome(S.mapOf(P));
+    S._wrapGift(A, { slot: slotOf('dress_tutu') }); S._wrapGift(A, { slot: slotOf('apple') });
+    const wrapped = INV.count('wrapped_gift'), paper = INV.count('wrapping_paper'), queue = JSON.stringify(P.gifts);
+    S.playerKeys[A] = S.playerKeys[A] || 'giftkey';
+    const clean = SaveData.sanitizeCharacter(JSON.parse(JSON.stringify(SaveData.exportCharacter(S, A)))), kept = JSON.stringify(clean.gifts);
+    S._moveToGrid(A, P, '', a.x - 1, a.y);
+    const L = Seasons.at(S.tick).length * 4, base = (Seasons.at(S.tick).day - Seasons.at(S.tick).day % L + L + Birthdays.dayOf(a)) * 24; GameSettings.setClock(S.tick, base + 12);
+    const before = Friendship.hearts ? JSON.stringify(a.friends[A] || null) : '';
+    S.pendingEvents = []; S._feedPonyItem(A, a.id, slotOf('wrapped_gift'));
+    const said = S.pendingEvents.filter(x => x.type === 'ponySay').map(x => x.text).join(' | ');
+    return { outside, home, wrapped, paper, queue, wears: a.outfit, said, left: INV.count('wrapped_gift'), next: JSON.stringify(P.gifts), kept, fonder: JSON.stringify(a.friends[A] || null) !== before };
+  })()`);
+  assert.strictEqual(out.outside, 0, 'not outside'); assert(out.home, 'in the home');
+  assert.strictEqual(out.wrapped, 2); assert.strictEqual(out.paper, 1); assert.strictEqual(out.queue, '["dress_tutu","apple"]');
+  assert.strictEqual(out.wears, 'dress_tutu', 'the dress went on'); assert(/birthday present.*Tutu/i.test(out.said), out.said);
+  assert.strictEqual(out.left, 1); assert.strictEqual(out.next, '["apple"]'); assert(out.fonder, 'fonder of you'); assert.strictEqual(out.kept, '["dress_tutu","apple"]', 'saved');
+});
+
 console.log(passed + ' passed');

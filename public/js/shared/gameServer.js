@@ -311,6 +311,7 @@ class GameServer {
       case 'dismount': if (this.players[id].mount) this._dismount(id, this.players[id]); break;
       case 'ponyCmd': this._ponyCmd(id, cmd); break;
       case 'ponyCall': this._ponyCall(id, cmd); break;                                                     // a known pony (away) comes back to you (serverOwned.js)
+      case 'wrapGift': this._wrapGift(id, cmd); break;                                                   // wrap a present at home (giftSystem.js)
       case 'ponyJob': this._ponyJob(id, cmd); break;                                                       // a job for one of your ponies (workSystem.js)
       case 'townBuild': this._townBuild(id, cmd); break;                                                   // a building project: lay a blueprint,
       case 'townDeliver': this._townDeliver(id, cmd); break;                                               // hand it what you carry,

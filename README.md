@@ -278,6 +278,13 @@ The craftable 3 x 2 shelter that used to be called the Stable is now the **Pony 
   * Afterwards everyone tidies up and goes back to work.
 
   The Towns tab shows a party planned for today.
+* **Calendar events and birthday presents** (`client/ui/vitalsUI.js`, `shared/giftSystem.js`, `npm run test:party`).
+  * Tap the season's name to fold the calendar away, leaving the season, the time and the weather; tap again to bring it back. It is remembered in this browser.
+  * Your ponies' birthdays show on the calendar as a pink day with a 🎂.
+  * Tap a day to see its event: each birthday pony's picture and name, how far off it is, and where its party is.
+  * **Wrap a present at home**: go inside your house with **Wrapping Paper** (2 silver at the General Store, or 3 from string and pink dye). Open the birthday in the calendar and pick something from your bag to wrap.
+  * Give the **Wrapped Gift** to the pony: drag it onto the pony, or tap the pony with the gift in hand. On its birthday it is much fonder of you for it, and it says what it found inside. A dress goes on at once.
+  * Presents you've wrapped are kept in your save.
 * **Builders build houses again** (`shared/workSystem.js`, `npm run test:work`). A builder walks to a stockpile's open side instead of its middle, and gives up on a target it gets no closer to. Stockpiles are laid out so none is walled in, and a Craft Stockpile that walls one in moves aside. When a project lacks planks, rope or bricks and the piles have none, the builder makes them: it saws logs into planks, twists string into rope and bakes clay into bricks. Rope and linen now go in the Craft Stockpile.
 * **Apple Pickers and Rock Gatherers** (`shared/workSystem.js`, `npm run test:work`). These are two new jobs beside the Gatherer. A **🍎 Apple Picker** picks only apple trees, the Apple Kingdom's orchards included, into the Granary. A **🪨 Rock Gatherer** gathers only stones and clay into their stockpiles. Assign them from the Town window or a pony's tap bar.
 * **Town ponies have their own list** (`client/ui/ponyBookUI.js`). A pony that lives in a town leaves your own list in the Pony Book. It shows under **Town ponies** instead, grouped by town, with its job. **Move out** brings it back to your list (away ponies too).

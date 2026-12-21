@@ -1411,3 +1411,27 @@ body.itemDragging #tbRow .slot[data-bar]{outline:1px dashed rgba(255,230,150,.55
 #tbRow .slot.dropover{outline:2px solid #ffe08a;outline-offset:-2px}
 #tbRow .slot.missing img{opacity:.35;filter:grayscale(1)}
 #tbRow .slot[data-bar]{touch-action:none}
+/* the calendar's birthdays and fold (SeasonUI in vitalsUI.js): tap the season's name to fold it away; tap a day for its event */
+#seasonBar .sbHead,#seasonBar .sbCal{pointer-events:auto}
+#seasonBar .sbHead{cursor:pointer}
+#seasonBar .sbFold{margin-left:auto;font-size:.85em;opacity:.8}
+#seasonBar .sbCal i[data-day]{cursor:pointer;position:relative}
+#seasonBar .sbCal i.bday{background:#ff9ccf;color:#3a1028}
+#seasonBar .sbCal i.bday::after{content:'\1F382';position:absolute;right:-.3em;top:-.45em;font-size:.85em;line-height:1;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
+#seasonBar.folded{height:auto!important;grid-template-rows:2em 2.3em}
+#seasonBar.folded .sbCal,#seasonBar.folded .sbDate{display:none}
+#calEvent{position:fixed;z-index:30;width:min(300px,calc(100vw - 20px));box-sizing:border-box;padding:8px 10px;border-radius:8px;background:rgba(14,22,32,.95);border:2px solid #e3c27a;color:#f6ecd6;font:13px Georgia,serif;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+#calEvent[hidden]{display:none}
+#calEvent .ceHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;color:#ffe9a8}
+#calEvent .ceClose{background:none;border:0;color:#f6ecd6;font-size:18px;cursor:pointer}
+#calEvent .cePony{display:flex;gap:8px;align-items:center;margin:4px 0;padding:4px;border-radius:6px;background:rgba(255,156,207,.12)}
+#calEvent .cePic{width:72px;height:62px;flex:none;image-rendering:pixelated}
+#calEvent .ceName{font-weight:bold;color:#ffc2e2}
+#calEvent .ceWhen{font-size:12px;color:#cdbb92}.ceToday{color:#ffe14a}
+#calEvent .ceParty{font-size:12px;margin-top:2px}
+#calEvent .ceNone{margin:4px 0;opacity:.8}
+#calEvent .ceGift{margin-top:6px;padding-top:6px;border-top:1px solid rgba(227,194,122,.3);font-size:12px}
+#calEvent .ceGiftHead{font-weight:bold;color:#ffd24a}
+#calEvent .ceGift p{margin:3px 0}
+#calEvent .ceWrap{display:flex;flex-wrap:wrap;gap:4px}
+#calEvent .ceWrap button{padding:3px 7px;border-radius:6px;border:1px solid #c79c52;background:#3a2a12;color:#ffe9b0;cursor:pointer;font:12px Georgia,serif}
