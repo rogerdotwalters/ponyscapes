@@ -129,6 +129,10 @@ class PonyBookUI {
   }
   /** Which lasso holds a kind of pony. */
   static lassoNeed(type) {
+    if (!CONFIG.sim.ponyLasso && typeof Arrivals !== 'undefined') {                  // (no lassoing ponies: they come to healthy towns by themselves)
+      const k = Arrivals.cfg().kinds.find(([, id]) => id === type), rare = Arrivals.cfg().rare;
+      return k ? `Comes to towns of health ${k[0]}% or more` : rare.kinds.includes(type) ? `Very rarely comes to a flourishing kingdom (health ${rare.from}% or more)` : `Does not come to towns by itself`;
+    }
     const tier = AnimalDefs[type].lassoTier || 1, lasso = Object.values(ItemDefs).filter(d => d.lasso && d.lasso.tier >= tier).sort((a, b) => a.lasso.tier - b.lasso.tier)[0];
     if (AnimalDefs[type].lassoNeeds) return `Needs a ${ItemDefs[AnimalDefs[type].lassoNeeds[0]].name} (or the Rainbow Lasso) to catch; base speed ${PonySpeed.base(type).toFixed(1)}`;
     return `Needs a ${lasso ? lasso.name : 'tier ' + tier + ' lasso'} (or better) to catch; base speed ${PonySpeed.base(type).toFixed(1)}`;

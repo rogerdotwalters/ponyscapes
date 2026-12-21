@@ -380,6 +380,7 @@ class AnimalSystem {
     let best = null;
     for (const id in this.animals) {
       const a = this.animals[id], def = AnimalDefs[a.type];
+      if (def.pony && !a.owner && !CONFIG.sim.ponyLasso) continue;                       // (wild ponies cannot be lassoed: they come to healthy towns by themselves, arrivalSystem.js)
       if (!canBefriendAnimal(a.type) || a.game || !sameGrid(a, p) || a.captor || a.rider || a.stall || (a.owner && (a.owner !== p.id || a.leashed || def.pony))) continue;   // (your own ponies have the Leash button)
       const gap = Math.hypot(a.x - p.x, a.y - p.y) - def.radius;
       if (gap > reach) continue;

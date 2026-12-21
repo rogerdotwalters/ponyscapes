@@ -4,6 +4,7 @@
 const assert = require('assert');
 const { run } = require('./headless')();
 let passed = 0;
+run('CONFIG.sim.ponyLasso = true');   // (these catch wild ponies the old way: by default new ponies arrive in towns instead, test-arrivals.js)
 const test = (name, fn) => { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { console.error('  FAIL ' + name + '\n       ' + (e.stack || e).split('\n').slice(0, 4).join('\n       ')); process.exitCode = 1; } };
 
 test('every live variety has a pony coin item', () => {

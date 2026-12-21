@@ -292,6 +292,7 @@ test('plant lists: each zone grows exactly the trees, berries and mushrooms its 
   const keys = o => Object.keys(o).sort().join();
   assert.strictEqual(keys(r.meadows.trees), 'apple,pine', 'meadow: apples and some pine, no oak: ' + JSON.stringify(r.meadows.trees));
   assert(r.meadows.trees.apple > r.meadows.trees.pine, 'meadow: more apples than pines'); assert.strictEqual(keys(r.meadows.berries), 'raspberry'); assert.strictEqual(keys(r.meadows.mush), '');
+  delete r.orchard.trees.bat_tree;   // (the Apple Kingdom's five fruit bat trees: fruitBatSystem.js)
   assert.strictEqual(keys(r.orchard.trees), 'apple,oak', 'orchard: oak and apples, no pine: ' + JSON.stringify(r.orchard.trees)); assert(r.orchard.drops.length >= 3, 'orchard: various apples: ' + r.orchard.drops);
   assert.strictEqual(keys(r.forest.trees), 'hard_pine,spruce', 'forest: hard pine and spruce: ' + JSON.stringify(r.forest.trees)); assert.strictEqual(keys(r.forest.berries), 'blackberry'); assert.strictEqual(keys(r.forest.mush), '');
   assert.strictEqual(keys(r.mushroom.trees), 'ash', 'mushroom kingdom: ash: ' + JSON.stringify(r.mushroom.trees)); assert(Object.keys(r.mushroom.mush).length >= 4, 'mushroom kingdom: various mushrooms: ' + JSON.stringify(r.mushroom.mush));

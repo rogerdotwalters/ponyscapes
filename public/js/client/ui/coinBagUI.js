@@ -134,7 +134,7 @@ class CoinBagUI {
   _reconcile() {
     const want = this._desired(), inv = this.game.inventory;
     const ponyHave = this._ponyHave(), ponyTotal = Object.values(ponyHave).reduce((a, b) => a + b, 0), ponyKinds = Object.keys(ponyHave).length;
-    this.countEl.textContent = this.kind === 'pony' ? (ponyTotal ? `${ponyTotal.toLocaleString()} pony coin${ponyTotal === 1 ? '' : 's'}, ${ponyKinds} of ${PonyCoins.ids.length} kinds` : 'No pony coins yet: lasso a wild pony') : Coins.format(inv.coins || Coins.empty());
+    this.countEl.textContent = this.kind === 'pony' ? (ponyTotal ? `${ponyTotal.toLocaleString()} pony coin${ponyTotal === 1 ? '' : 's'}, ${ponyKinds} of ${PonyCoins.ids.length} kinds` : 'No pony coins yet: each new pony that comes to your towns brings one') : Coins.format(inv.coins || Coins.empty());
     this.weight = 0; (this.kind === 'pony' ? [] : inv.coins || []).forEach((n, t) => { this.weight += Math.max(0, n - this.pendingOut[t] - this.offered[t]) * Math.pow(CoinBagUI.radiusOf(t) / 8, 2); });   // (every coin counts, shown or not)
     for (const id of PonyCoins.ids) this.weight += Math.max(0, (ponyHave[id] || 0) - (this.ponyOut[id] || 0)) * Math.pow(CoinBagUI.PONY_R / 8, 2);
     this._reconcilePony();

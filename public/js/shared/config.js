@@ -67,6 +67,11 @@ const CONFIG = {
     /** How many ponies one person may keep (stableSystem.js): `base`, plus `perLevel` for every stable upgrade (paid in pony coins at the stable desk; cost[n] = the price of level n). The pony vendor
      *  (ponyTrade.js) buys and sells ponies for GOLD coins: a pony's price = kind price + level x perLevel + rarity price; the vendor pays `sellFraction` of it and keeps `stock` ponies on offer, new ones each day. */
     ponyAway: { after: 90, near: 24 },                     // a pony of yours left alone (not following, no town / job / stall / pen) this many seconds with you farther than `near` tiles goes home: kept as a known pony (Town window)
+    ponyLasso: false,                                      // wild ponies cannot be lassoed: new ponies come to your towns by themselves when the kingdom is healthy (arrivals, below). true = the old lasso catching
+    /** New ponies arriving in the towns (arrivalSystem.js). Each hour from `from` to `to` o'clock every town rolls: a pony arrives with `perDay`[health band] / hours
+     *  chance (health = the town's happiness, see townSystem.js; the bands are `bands`). A town takes a newcomer only with a free bed, or while it has fewer
+     *  than `campers` residents. `kinds`: the pony kinds that can come, by the lowest health that brings each. */
+    arrivals: { from: 8, to: 18, bands: [40, 55, 70, 85], perDay: [0, 0.5, 1, 1.6, 2.4], campers: 2, kinds: [[0, 'pony_plain'], [0, 'pony_earth'], [70, 'pony_pegasus'], [80, 'pony_unicorn'], [92, 'pony_alicorn']], rare: { from: 90, chance: 0.08, kinds: ['pony_moon', 'pony_water', 'pony_sun', 'pony_lightning', 'pony_star'] } },
     ponyLeash: false,                                      // your own ponies are friends: they follow or stay when asked and are never put on a leash (the lasso is for wild ones)
     ponyCap: { base: Infinity, perLevel: 0, cost: [0] },  // (no limit on the ponies one person keeps; set `base` to a number to bring a cap back. Sent to clients as -1: JSON has no Infinity)
     ponyTrade: { price: { pony_plain: 4, pony_earth: 5, pony_unicorn: 12, pony_pegasus: 18, pony_alicorn: 60 }, perLevel: 1, rarity: [0, 4, 12, 30, 80], sellFraction: 0.5, stock: 4, maxStockLevel: 8, buyKinds: ['pony_plain', 'pony_earth', 'pony_unicorn', 'pony_pegasus'] },

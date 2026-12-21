@@ -666,6 +666,7 @@ class GameServer {
     this._townTick();
     this._raidTick();
     this._ponyChatterTick();
+    if (this._arrivalTick) this._arrivalTick();                                        // new ponies come to healthy towns (arrivalSystem.js)
     if (this._partyTick) this._partyTick();                                            // pony birthday parties (partySystem.js)                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)
     if (this.later.length) { const due = this.later.filter(l => l.at <= this.tick); if (due.length) { this.later = this.later.filter(l => l.at > this.tick); due.forEach(l => l.fn()); } }

@@ -10,6 +10,7 @@ const PonyChatter = Object.freeze({
   pet:      ['Hee hee!', 'That tickles!', 'Aww, thanks.', 'More, please!', '*happy whinny*'],
   called:   ['You called? Here I am!', 'I missed you!', 'Back again!'],
   main:     ['Best friends forever!', 'Wherever you go, I go!'],
+  arrive:   ['Hello! I heard this was a lovely place.', 'Is there room for one more?', 'What a happy town!', 'I came a long way to live here!'],
   town:     ['A new home!', 'I like it here.', 'Time to settle in!'],
   settled:  ['Okay... I trust you now.', 'Friends?', 'I\'ll come with you!'],
   job:      ['On it!', 'Leave it to me!', 'Time to get to work!'],

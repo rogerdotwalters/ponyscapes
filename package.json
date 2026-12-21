@@ -51,6 +51,7 @@
     "test:towns": "node tools/test-towns.js",
     "test:applekingdom": "node tools/test-apple-kingdom.js",
     "test:raids": "node tools/test-raids.js",
+    "test:arrivals": "node tools/test-arrivals.js",
     "test:friends": "node tools/test-friends.js",
     "test:party": "node tools/test-party.js"
   },

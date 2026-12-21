@@ -185,6 +185,7 @@ Object.assign(GameServer.prototype, {
       if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
       if (t.id === 'apple_kingdom' && this._batSummary) { const bats = this._batSummary(); if (bats) out[t.id].bats = bats; }       // the Fruit Bat Trough and a hungry night (fruitBatSystem.js)
     }
+    if (this._arrivalOdds) { const k = this._kingdomHealth(out); for (const t of Object.values(out)) { t.arrive = this._arrivalOdds(t, k); t.kingdom = k; } }   // how often new ponies come (arrivalSystem.js)
     return out;
   },
   /** Called every tick: the summary is rebuilt when something changed (and every few seconds, for the Granary's food). */
@@ -223,8 +224,8 @@ Object.assign(GameServer.prototype, {
     else if (!a.work) a.home = { x: town.x, y: town.y };
     if (a.awayBack || (!a.work && Math.hypot(a.x - a.home.x, a.y - a.home.y) > 60)) { a.x = a.home.x; a.y = a.home.y; a.vx = a.vy = 0; delete a.grid; }
     delete a.awayBack;      // (moved to a far town: it travels there)
-    this._notice(id, `${name} lives in ${town.name} now` + (h ? ` (${StructureDefs[h.type].name})` : ': it has no bed yet and camps (build a Pony Cottage)'));
-    this._ponySay(a, 'town', true);
+    if (!cmd.quiet) this._notice(id, `${name} lives in ${town.name} now` + (h ? ` (${StructureDefs[h.type].name})` : ': it has no bed yet and camps (build a Pony Cottage)'));
+    if (!cmd.quiet) this._ponySay(a, 'town', true);
     this._townsChanged(); this._petsMemo = null;
   },
   /** Town ponies nobody can see and with no job: in bed at night, out of the door in the morning. */

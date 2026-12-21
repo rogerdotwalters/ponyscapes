@@ -233,7 +233,11 @@ class LeashHandler {
   find(p, tool) {
     if (this.roundup().active(p)) return this.roundup().lassoFind(p, tool);                  // in a Round-Up arena the lasso works on the sheep there (roundupSystem.js)
     const hit = this.animals.nearestLassoable(p, tool.reach);
-    if (!hit) { this.emit({ type: 'notice', to: p.id, text: 'Nothing to lasso there (ponies come to apples)' }); return null; }
+    if (!hit) {
+      const wild = !CONFIG.sim.ponyLasso && Object.values(this.animals.animals).some(a => AnimalDefs[a.type].pony && !a.owner && sameGrid(a, p) && Math.hypot(a.x - p.x, a.y - p.y) <= tool.reach + 1.5);
+      this.emit({ type: 'notice', to: p.id, text: wild ? 'Wild ponies cannot be lassoed: keep your towns happy and new ponies come to them by themselves' : 'Nothing to lasso there' });
+      return null;
+    }
     const cap = Skills.leashCap(p.lv), mine = hit.animal.owner === p.id;
     if (!mine && this.animals.leashedCount(p.id) >= cap) { this.emit({ type: 'notice', to: p.id, text: `Your rope is full: ${cap} animals at most (it grows with Animal Friendship and Horsemanship). Untie one first` }); return null; }
     return { ref: hit.id, x: hit.animal.x, y: hit.animal.y };
@@ -253,6 +257,7 @@ class LeashHandler {
     const item = p.held, lasso = ItemDB.getLasso(item) || { tier: 1, chance: 0 }, fromSlot = p.gear.lasso === item;   // the lasso of the lasso slot (selected on the tool bar, or thrown with L), or one taken in hand from the Bag
     if (!fromSlot && !inventory.has(item, 1)) return;
     const mine = a.owner === id, need = def.pony ? (def.lassoTier || 1) : 1;
+    if (def.pony && !mine && !CONFIG.sim.ponyLasso) { this.emit({ type: 'notice', to: id, text: 'Wild ponies cannot be lassoed: keep your towns happy and new ponies come by themselves' }); return; }
     if (!mine && def.pony && !ItemDB.lassoHolds(item, def)) {                           // a rarer pony slips out of a plain loop (or the wrong themed one)
       const better = def.lassoNeeds ? ItemDefs[def.lassoNeeds[0]] : Object.values(ItemDefs).find(d => d.lasso && d.lasso.tier === need);
       this.emit({ type: 'lasso', x0: p.x, y0: p.y, x1: a.x, y1: a.y, hit: false, by: id, item });
