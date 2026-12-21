@@ -31,6 +31,14 @@ const StructureDefs = Object.freeze({
   farmhouse_part:    defineStructure('station', { name: 'Apple Farmhouse', refundItemId: 'family_house', partOf: 'farmhouse' }),
   family_house:      defineStructure('station', { name: 'Family House', refundItemId: 'family_house', size: [4, 3], door: 1, beds: 4, tier: 1 }),  // four beds: a town must be a Hamlet first
   family_house_part: defineStructure('station', { name: 'Family House', refundItemId: 'family_house', partOf: 'family_house' }),
+  sawmill:           defineStructure('station', { name: 'Sawmill', refundItemId: 'sawmill', size: [4, 3], door: 1, workshop: true }),                // town workshops: an Artisan works through the queue (workshopSystem.js)
+  sawmill_part:      defineStructure('station', { name: 'Sawmill', refundItemId: 'sawmill', partOf: 'sawmill' }),
+  bakery:            defineStructure('station', { name: 'Bakery', refundItemId: 'bakery', size: [3, 3], door: 1, workshop: true, tier: 1 }),
+  bakery_part:       defineStructure('station', { name: 'Bakery', refundItemId: 'bakery', partOf: 'bakery' }),
+  cider_mill:        defineStructure('station', { name: 'Cider Mill', refundItemId: 'cider_mill', size: [3, 3], door: 1, workshop: true, tier: 1 }),
+  cider_mill_part:   defineStructure('station', { name: 'Cider Mill', refundItemId: 'cider_mill', partOf: 'cider_mill' }),
+  workshop:          defineStructure('station', { name: 'Workshop', refundItemId: 'workshop', size: [3, 3], door: 1, workshop: true }),
+  workshop_part:     defineStructure('station', { name: 'Workshop', refundItemId: 'workshop', partOf: 'workshop' }),
   friendship_banner: defineStructure('station', { name: 'Friendship Banner', refundItemId: 'friendship_banner', founds: true }),               // founds a town round it                                          // a roofed stall: a wild pony you lead here will take apples and settle
   campfire:       defineStructure('station', { name: 'Campfire', refundItemId: 'campfire', light: true }),
   stockpile_wood:  defineStructure('station', { name: 'Wood Stockpile', refundItemId: 'stockpile_wood', stockpile: 'wood' }),      // town storage: see stockpiles.js

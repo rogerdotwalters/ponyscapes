@@ -30,7 +30,7 @@ const Mood = {
     const d = ItemDefs[item]; if (!d) return [];
     if (ItemDB.isApple(item)) return ['apples', 'food'];
     const r = ItemDB.resource(item);
-    if (r === 'produce') return d.seed ? [] : ['food'];
+    if (r === 'produce') return d.food ? ['food'] : [];                    // (not seeds, not flour)
     return ['wood', 'stone', 'clay'].includes(r) ? [r] : [];
   },
   /** A saved order, cleaned (or null). */
@@ -106,6 +106,7 @@ Object.assign(GameServer.prototype, {
       if (t.orders && t.orders.some(o => o.kind === 'deliver' && o.done >= o.count)) { t.orders = t.orders.filter(o => !(o.kind === 'deliver' && o.done >= o.count)); this._townsChanged(); }
       this._orderVolunteers(t);
     }
+    if (this.tick % secondsToTicks(5) === 0 && this._craftTidy) this._craftTidy();                                   // finished workshop jobs struck off (workshopSystem.js)
     if (hour >= MEALS.hour && hour < MEALS.hour + 6 && this.mealDay !== S.day) { this.mealDay = S.day; this._townMeals(); }
     if (hour >= REPORT.hour && hour < REPORT.hour + 6 && this.reportDay !== S.day) { const first = this.reportDay === undefined; this.reportDay = S.day; if (!first) this._morningReport(S.day); else this.townLogs = {}; }
   },
@@ -133,7 +134,7 @@ Object.assign(GameServer.prototype, {
       let ate = 0, missed = 0;
       for (const a of residents) {
         let fed = false;
-        for (const k of keys) { const items = this.map.stockpiles[k].items; const food = Object.keys(items).find(i => items[i] > 0 && ItemDefs[i] && !ItemDefs[i].seed); if (food) { if (!--items[food]) delete items[food]; fed = true; break; } }
+        for (const k of keys) { const items = this.map.stockpiles[k].items; const food = Object.keys(items).find(i => items[i] > 0 && ItemDefs[i] && ItemDefs[i].food); if (food) { if (!--items[food]) delete items[food]; fed = true; break; } }
         a.town.fed = fed; if (fed) ate++; else missed++;
       }
       this.stockRev++;

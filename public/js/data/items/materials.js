@@ -26,6 +26,7 @@ Materials.registerAll([
   { id: 'goo', name: 'Slime Goo', maxStack: 30, color: '#7fd37a', sell: 12 },                                                                          // what slimes leave behind (the Slime Warren)
   { id: 'clay', name: 'Clay', maxStack: 20, resource: 'clay' },
   { id: 'brick', name: 'Brick', maxStack: 40, resource: 'stone' },
+  { id: 'flour', name: 'Flour', maxStack: 40, resource: 'produce', color: '#f3ead2' },                    // wheat milled at a Bakery (workshopSystem.js); kept in the Granary
   { id: 'arrow', name: 'Arrow', maxStack: 30 },
   { id: 'string', name: 'String', maxStack: 40 },
   { id: 'balloon', name: 'Balloon', maxStack: 30, color: '#ff6fa8' },

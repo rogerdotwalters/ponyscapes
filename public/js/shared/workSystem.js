@@ -25,7 +25,8 @@ const WorkJobs = Object.freeze({
   guard:  Object.freeze({ id: 'guard',  name: 'Guard',      icon: '\u{1F6E1}\uFE0F', verb: 'On watch' }),               // keeps watch at its post all night and charges raiding bats (raidSystem.js)
   helper: Object.freeze({ id: 'helper', name: 'Helper',     icon: '\u{1F9ED}', verb: 'Helping out' }),                   // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
   balloons: Object.freeze({ id: 'balloons', name: 'Balloon Maker', icon: '\u{1F388}', verb: 'Making balloons' }),        // string and dye from the Craft Stockpile into balloons (a party puts them up: partySystem.js)
-  sew:    Object.freeze({ id: 'sew',    name: 'Dressmaker', icon: '\u{1F9F5}', verb: 'Sewing a dress' })                    // wool, string and a dye from the Craft Stockpile into a dress                    // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
+  sew:    Object.freeze({ id: 'sew',    name: 'Dressmaker', icon: '\u{1F9F5}', verb: 'Sewing a dress' }),
+  craft:  Object.freeze({ id: 'craft',  name: 'Artisan',    icon: '\u{1F6E0}\uFE0F', verb: 'Working at the workshop' })     // works the town's Sawmill, Bakery, Cider Mill and Workshop queues (workshopSystem.js)                    // wool, string and a dye from the Craft Stockpile into a dress                    // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
 });
 const GATHER_KINDS = ['bush', 'stone', 'clay', 'apple_tree'];
 /** What each gathering job picks: a Gatherer anything ripe, an Apple Picker apples, a Rock Gatherer stones and clay. */
@@ -166,6 +167,7 @@ Object.assign(GameServer.prototype, {
     let best = null, bestD = Infinity;
     const consider = (t, d) => { if (d < bestD && free(t.k)) { best = t; bestD = d; } };
     if (job === 'guard') return LightSources.isDark(this.tick) ? 'On watch for bats' : 'Standing guard';
+    if (job === 'craft') return this._craftFind ? this._craftFind(a, free) : 'Idle';                       // (workshopSystem.js)
     if (job === 'balloons' || job === 'sew') {                                                       // a maker works at the Craft Stockpile: what can it make from what is there?
       const piles = Stockpiles.keysNear(map, S.x, S.y, S.range).filter(k => Stockpiles.resourceAt(map, k) === 'craft');
       if (!piles.length) return 'No Craft Stockpile nearby';
@@ -275,6 +277,7 @@ Object.assign(GameServer.prototype, {
       this._farmChanged();
       return true;
     }
+    if (t.kind === 'workshop') return this._craftDo(a, t, offscreen);                                // an Artisan at a workshop (workshopSystem.js)
     if (t.kind === 'craft') {                                                                        // a few goes at the workbench, then it is made (all at once out of sight)
       const goes = Makers.talented(a, t.make) ? MAKER_GOES / 2 : MAKER_GOES;                       // (a pony born for it, by its cutie mark, works twice as fast)
       w.craft = (w.craft || 0) + (offscreen ? goes : 1);

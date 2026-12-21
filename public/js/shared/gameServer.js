@@ -316,6 +316,8 @@ class GameServer {
       case 'ponyCall': this._ponyCall(id, cmd); break;                                                     // a known pony (away) comes back to you (serverOwned.js)
       case 'wrapGift': this._wrapGift(id, cmd); break;                                                   // wrap a present at home (giftSystem.js)
       case 'townRoute': if (this._townRoute) this._townRoute(id, cmd); break;                             // trade routes, a town planning its own cottages (townTrade.js)
+      case 'townCraft': if (this._townCraft) this._townCraft(id, cmd); break;                             // workshop queues (workshopSystem.js)
+      case 'townShelf': if (this._townShelf) this._townShelf(id, cmd); break;
       case 'townOrder': if (this._townOrder) this._townOrder(id, cmd); break;                             // a town's standing orders and tasks (townOrders.js)                                                   // wrap a present at home (giftSystem.js)
       case 'ponyJob': this._ponyJob(id, cmd); break;                                                       // a job for one of your ponies (workSystem.js)
       case 'townBuild': this._townBuild(id, cmd); break;                                                   // a building project: lay a blueprint,

@@ -52,6 +52,8 @@ const Towns = {
     if (Array.isArray(q.orders) && typeof Mood !== 'undefined') { const o = q.orders.slice(0, ORDERS.max).map(Mood.sanitizeOrder).filter(Boolean); if (o.length) out.orders = o; }   // (its standing orders and tasks: townOrders.js)
     if (Array.isArray(q.routes) && typeof TradeRoutes !== 'undefined') { const r = q.routes.slice(0, TRADE.max).map(TradeRoutes.sanitize).filter(Boolean); if (r.length) out.routes = r; }   // (trade routes: townTrade.js)
     if (q.grow === false) out.grow = false;
+    if (Array.isArray(q.crafts) && typeof Workshops !== 'undefined') { const c = q.crafts.slice(0, CRAFTS.max).map(Workshops.sanitize).filter(Boolean); if (c.length) out.crafts = c; const s = Workshops.sanitizeShelf(q.shelf); if (s) out.shelf = s; }   // (workshop queues and shelf: workshopSystem.js)
+    else if (q.shelf && typeof Workshops !== 'undefined') { const s = Workshops.sanitizeShelf(q.shelf); if (s) out.shelf = s; }
     return out;
   }
 };
@@ -191,7 +193,8 @@ Object.assign(GameServer.prototype, {
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
       if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
       if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));
-      if (this._tradeSummary) Object.assign(out[t.id], this._tradeSummary(t));                                // trade routes, haulers on the road, planning cottages (townTrade.js)                        // orders, meals, yesterday's report, work speed (townOrders.js)
+      if (this._tradeSummary) Object.assign(out[t.id], this._tradeSummary(t));
+      if (this._craftSummary) Object.assign(out[t.id], this._craftSummary(t));                                // workshops, their queue, the shelf (workshopSystem.js)                                // trade routes, haulers on the road, planning cottages (townTrade.js)                        // orders, meals, yesterday's report, work speed (townOrders.js)
       const sh = this._shiftSummary && this._shiftSummary(t.id); if (sh) out[t.id].shift = sh;                   // a shapeshifter attack warned of or under way (shapeshifterSystem.js)
       if (t.id === 'apple_kingdom' && this._batSummary) { const bats = this._batSummary(); if (bats) out[t.id].bats = bats; }       // the Fruit Bat Trough and a hungry night (fruitBatSystem.js)
     }

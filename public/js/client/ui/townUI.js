@@ -29,6 +29,12 @@ class TownUI {
       else if (d.act === 'cancel') g.townCmd('townCancel', { key: d.key });
       else if (d.act === 'orderToggle' || d.act === 'orderRemove') g.townCmd('townOrder', { town: d.town, id: d.id, op: d.act === 'orderToggle' ? 'toggle' : 'remove' });     // a town's standing orders (townOrders.js)
       else if (d.act === 'routeToggle' || d.act === 'routeRemove') g.townCmd('townRoute', { town: d.town, id: d.id, op: d.act === 'routeToggle' ? 'toggle' : 'remove' });   // trade routes (townTrade.js)
+      else if (d.act === 'craftToggle' || d.act === 'craftRemove') g.townCmd('townCraft', { town: d.town, id: d.id, op: d.act === 'craftToggle' ? 'toggle' : 'remove' });   // workshop queues (workshopSystem.js)
+      else if (d.act === 'shelfTake') g.townCmd('townShelf', { town: d.town, item: d.item, count: Number(d.count) });
+      else if (d.act === 'craftAdd') {
+        const f = b.closest('.tcraftadd'), v = n => f.querySelector(`[name="${n}"]`).value;
+        g.townCmd('townCraft', { town: d.town, at: d.at, op: 'add', recipe: v('recipe'), n: Math.max(1, Math.round(+v('n')) || 1), keep: v('mode') === 'keep' });
+      }
       else if (d.act === 'townGrow') g.townCmd('townRoute', { town: d.town, op: 'grow' });
       else if (d.act === 'routeAdd') {
         const f = b.closest('.trouteadd'), v = n => f.querySelector(`[name="${n}"]`).value;
@@ -140,7 +146,7 @@ class TownUI {
         `<div class="tstats"><div class="tstat"><b>${t.residents}</b><small>Ponies</small></div><div class="tstat"><b>${t.beds}</b><small>Beds</small></div><div class="tstat"><b>${t.food}</b><small>Food</small></div><div class="tstat"><span class="tface">${face(t.happy)}</span><small>${t.happy}% happy</small></div></div>` +
         (t.shift ? `<div class="tsub tshift">\u26A0 ${t.shift.phase === 'live' ? 'Shapeshifters are attacking! They look like stranger ponies: walk up to them to unmask them' : 'Shapeshifters will attack tonight at ' + t.shift.at + ':00. Guard ponies see through their disguise'}</div>` : '') + arrive + party + bats + (t.next ? `<div class="tsub thelp">${t.next.name} at ${t.next.residents} ponies living here${t.next.name === 'Hamlet' ? ': unlocks the Family House' : ''}.</div>` : '') +
         (camping > 0 ? `<div class="tsub tcamp">${camping} ${camping === 1 ? 'pony has' : 'ponies have'} no bed and ${camping === 1 ? 'camps' : 'camp'} (slower work, less happy): plan a Pony Cottage.</div>` : '') +
-        this._orders(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
+        this._orders(t) + this._workshops(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
         (homes || '<div class="tsub">No homes yet: plan a Pony Cottage in the Build tab while you stand in town.</div>') + living + movein + '</div>';
     }).join('') + '<div class="tsub thelp">New ponies arrive by themselves in healthy towns with a free bed (wild ponies cannot be lassoed). Tap a pony under <b>Move in</b> to move it into that town (it takes a free bed, or camps), or tap a pony in the world and press \u{1F3E0} <b>Live here</b> while you stand in a town. A town pony with a job works all over its town. Ponies sleep in their homes at night. Found a new town with a <b>Friendship Banner</b> (Build tab), at least ' + FOUND_GAP + ' tiles from any other.</div>';
   }
@@ -168,6 +174,21 @@ class TownUI {
       `<span class="tsub">to</span><select name="to">${others.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select><button class="tup" data-act="routeAdd" data-town="${t.id}">Add</button></div>` : '';
     const grow = `<div class="tgrow"><button data-act="townGrow" data-town="${t.id}" class="${t.grow ? 'on' : ''}">\u{1F3E0} Plan own cottages: <b>${t.grow ? 'On' : 'Off'}</b></button><span class="tsub">${t.growing ? 'Building a ' + t.growing : t.grow ? 'When ponies camp and the town has a Builder' : 'You plan the homes'}</span></div>`;
     return `<div class="torders"><div class="ttitle">Trade</div>${rows}${road}${add}${grow}</div>`;
+  }
+  /** The town's workshops: what each is doing, its queue, a form to queue more, and the shelf of things no stockpile holds (workshopSystem.js). */
+  _workshops(t) {
+    if (typeof WORKSHOPS === 'undefined' || (!(t.shops || []).length && !t.shelf)) return '';
+    const name = id => (ItemDefs[id] || { name: id }).name, list = o => Object.entries(o).map(([i, n]) => `${n} ${name(i)}`).join(' + ');
+    const shops = (t.shops || []).map(s => {
+      const rows = (t.crafts || []).filter(q => q.at === s.key).map(q => `<div class="torder${q.on ? '' : ' off'}"><span>${q.keep ? 'Keep' : 'Make'} <b>${q.n}</b> ${q.name}</span>${this._bar(Math.min(1, q.have / q.n))}<small>${q.have}/${q.n}</small>` +
+        `<button data-act="craftToggle" data-town="${t.id}" data-id="${q.id}" title="${q.on ? 'Pause' : 'Resume'}">${q.on ? '\u23F8' : '\u25B6'}</button><button data-act="craftRemove" data-town="${t.id}" data-id="${q.id}" title="Remove">\u2715</button></div>`).join('');
+      const add = (t.crafts || []).length < CRAFTS.max && s.recipes.length ? `<div class="torderadd tcraftadd"><select name="mode"><option value="make">Make</option><option value="keep">Keep in store</option></select><input name="n" type="number" min="1" max="${CRAFTS.maxCount}" value="10">` +
+        `<select name="recipe">${s.recipes.map(r => `<option value="${r.id}" title="${list(r.use)} \u2192 ${list(r.make)}">${r.name} (${list(r.use)})</option>`).join('')}</select><button class="tup" data-act="craftAdd" data-town="${t.id}" data-at="${s.key}">Queue</button></div>` : '';
+      return `<div class="tshop"><div class="tshophead">${s.icon} <b>${s.name}</b> <span class="tsub">${s.now}</span></div>${rows}${add}</div>`;
+    }).join('');
+    const shelf = t.shelf ? `<div class="tshelf"><span class="tsub">On the shelf:</span>${Object.entries(t.shelf).map(([i, n]) => `<span class="ttake">${this._icon(i)}<b>${n}</b><button data-act="shelfTake" data-town="${t.id}" data-item="${i}" data-count="${n}" ${t.here ? '' : 'disabled title="Walk to the town"'}>Take</button></span>`).join('')}</div>` : '';
+    const hint = (t.shops || []).length && !t.artisans ? '<div class="tsub tcamp">Give a pony living here the \u{1F6E0}\uFE0F <b>Artisan</b> job to work the workshops.</div>' : '';
+    return `<div class="torders"><div class="ttitle">Workshops</div>${shops}${hint}${shelf}</div>`;
   }
   /** Yesterday in a town: made, eaten, arrived, what happened (townOrders.js _morningReport). */
   _yesterday(r) {

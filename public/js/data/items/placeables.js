@@ -12,6 +12,10 @@ Placeables.registerAll([
   { id: 'crafting_table', name: 'Crafting Table', maxStack: 5 },
   { id: 'stable', name: 'Pony Shelter', maxStack: 3 },
   { id: 'barn', name: 'Barn', maxStack: 2 },
+  { id: 'sawmill', name: 'Sawmill', maxStack: 2 },                         // town workshops: an Artisan pony works their queue (workshopSystem.js)
+  { id: 'bakery', name: 'Bakery', maxStack: 2 },
+  { id: 'cider_mill', name: 'Cider Mill', maxStack: 2 },
+  { id: 'workshop', name: 'Workshop', maxStack: 2 },
   { id: 'pony_cottage', name: 'Pony Cottage', maxStack: 2 },              // homes for town ponies (townSystem.js)
   { id: 'family_house', name: 'Family House', maxStack: 2 },
   { id: 'friendship_banner', name: 'Friendship Banner', maxStack: 3 },     // founds a town

@@ -500,6 +500,28 @@ const ItemIcons = (() => {
     ctx.fillStyle = '#d9b45a'; ctx.beginPath(); ctx.arc(8, 44, 3, 0, Math.PI * 2); ctx.fill();
   }
   /** A little house: walls, roof, door and windows (homes for town ponies). */
+  /** A little loaf, pie, flour sack or cider jug (workshopSystem.js goods). */
+  function loafIcon(ctx) {
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#5a3416'; ctx.fillStyle = '#c98a3e';
+    ctx.beginPath(); ctx.ellipse(24, 28, 17, 11, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#f3d79a'; for (const x of [15, 22, 29]) { ctx.beginPath(); ctx.moveTo(x, 22); ctx.lineTo(x + 5, 31); ctx.stroke(); }
+  }
+  function pieIcon(ctx) {
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#5a3416';
+    ctx.fillStyle = '#b8b8c4'; ctx.beginPath(); ctx.ellipse(24, 32, 19, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#d9a45a'; ctx.beginPath(); ctx.ellipse(24, 27, 17, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#a86a2a'; for (const x of [-8, 0, 8]) { ctx.beginPath(); ctx.moveTo(24 + x - 4, 21); ctx.lineTo(24 + x + 4, 33); ctx.stroke(); }
+    ctx.fillStyle = '#d6336c'; ctx.beginPath(); ctx.arc(24, 27, 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+  function sackIcon(ctx) {
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#6b5a3a'; ctx.fillStyle = '#f3ead2';
+    ctx.beginPath(); ctx.moveTo(16, 14); ctx.lineTo(32, 14); ctx.bezierCurveTo(42, 24, 42, 42, 24, 42); ctx.bezierCurveTo(6, 42, 6, 24, 16, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c9a86a'; ctx.fillRect(16, 12, 16, 4); ctx.fillStyle = '#8a7a5a'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('FLOUR', 24, 32);
+  }
+  function shopIcon(ctx, wall, roof, mark) {
+    houseIcon(ctx, wall, roof, 1);
+    ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(mark, 36, 12);
+  }
   function houseIcon(ctx, wall, roof, windows) {
     ctx.lineJoin = 'round'; ctx.lineWidth = 1.8; ctx.strokeStyle = '#2a170c';
     ctx.fillStyle = wall; ctx.fillRect(8, 21, 32, 20); ctx.strokeRect(8, 21, 32, 20);
@@ -583,6 +605,12 @@ const ItemIcons = (() => {
   painters.stockpile_stone = ctx => stockpileIcon(ctx, 'stone');
   painters.stockpile_clay = ctx => stockpileIcon(ctx, 'clay');
   painters.stockpile_food = ctx => stockpileIcon(ctx, 'produce');
+  painters.bread = loafIcon; painters.apple_pie = pieIcon; painters.flour = sackIcon;
+  painters.apple_cider = ctx => jugBody(ctx, '#e0a23a');
+  painters.sawmill = ctx => shopIcon(ctx, '#b98a52', '#5f6b4a', '\u{1FA9A}');
+  painters.bakery = ctx => shopIcon(ctx, '#f4dcb0', '#b0562e', '\u{1F35E}');
+  painters.cider_mill = ctx => shopIcon(ctx, '#d8b27a', '#8a2f2a', '\u{1F34E}');
+  painters.workshop = ctx => shopIcon(ctx, '#c9b79a', '#4c5f7a', '\u{1F6E0}');
   painters.stockpile_craft = ctx => stockpileIcon(ctx, 'craft');
   painters.stockpile_bat = ctx => stockpileIcon(ctx, 'bat');
   painters.wrapping_paper = ctx => {                                                                        // a roll of pink paper with dots

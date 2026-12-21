@@ -393,7 +393,7 @@ Each milestone can be played and tested on its own. Merge them in this order:
 | 6 | ✅ **Tasks and standing orders**, food and mood, the morning report (done: `townOrders.js`, `morningReportUI.js`) | `townSystem.js`, `sleepSystem.js`, `townUI.js` | M |
 | 7 | **The Apple Kingdom** (started: `shared/layers/appleKingdom.js` places the plot in the Orchard from the seed, with roads, orchard rows, the Farmhouse, Granary and cottages; the barn and two cottages start as repair projects; Applejack gives *Applebuck Season* and *Raise the Barn*. Still to do: the silo, cider mill and apple stand, the rest of the Apple family, the harvest festival). Was: the `townSites.js` layer, the town plan, ruined-then-restored buildings, the Apple family, the *Applebuck Season* quest | new layer, `data/towns/apple_kingdom.js`, `data/quests/*`, `grids.js` | L |
 | 8 | ✅ **Founding towns** (done: the Friendship Banner founds a named town 40+ tiles from another, ponies can be moved to it, trade routes and self-planned cottages in `townTrade.js`): the Friendship Banner, moving ponies between towns, trade routes, towns placing their own cottages | `townSystem.js`, `townCommands.js` | M |
-| 9 | **Crafting buildings**: sawmill, bakery, cider mill, workshop recipe queues | `craftingSystem.js`, `recipeDefs.js` | M |
+| 9 | ✅ **Crafting buildings** (done: `workshopSystem.js`, the Artisan job): sawmill, bakery, cider mill, workshop recipe queues | `craftingSystem.js`, `recipeDefs.js` | M |
 | 10 | **Flavour**: cutie mark quests, friendship pairs, the festival, Trixie's wagon, night raids, the weather team | various | M |
 
 ### Tests to add (`tools/test-*.js` + `package.json` scripts)

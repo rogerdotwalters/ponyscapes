@@ -281,8 +281,13 @@ const StructureSprites = (() => {
     pony_cottage: { wall: '#f3e6c4', roof: '#4f7fb8', trim: '#6a4a2e', stone: '#9a958c', glass: '#bfe3f2', infill: 'plaster', chimney: true, dormer: false, props: ['flowers', 'barrels', 'lantern'] },
     family_house: { wall: '#f2c6d6', roof: '#7a4fa0', trim: '#5a3a2a', stone: '#9a958c', glass: '#bfe3f2', infill: 'plaster', chimney: true, dormer: true, props: ['flowers', 'crates', 'flowers', 'lantern'] },
     farmhouse: { wall: '#c8463a', roof: '#6a5048', trim: '#f4ead6', stone: '#8d8a83', glass: '#f6e6a8', infill: 'planks', chimney: true, dormer: true, props: ['barrels', 'flowers', 'hay', 'lantern'] },
+    sawmill: { wall: '#b98a52', roof: '#5f6b4a', trim: '#4a3322', stone: '#8d8a83', glass: '#aab7e4', infill: 'planks', chimney: false, dormer: false, props: ['firewood', 'crates', 'firewood', 'lantern'] },
+    bakery: { wall: '#f4dcb0', roof: '#b0562e', trim: '#6a4a2e', stone: '#a49c90', glass: '#ffe7a8', infill: 'plaster', chimney: true, dormer: false, props: ['flowers', 'barrels', 'lantern'] },
+    cider_mill: { wall: '#d8b27a', roof: '#8a2f2a', trim: '#4a3322', stone: '#8d8a83', glass: '#f6e6a8', infill: 'planks', chimney: false, dormer: true, props: ['barrels', 'barrels', 'crates', 'lantern'] },
+    workshop: { wall: '#c9b79a', roof: '#4c5f7a', trim: '#4a3322', stone: '#8d8a83', glass: '#bfe3f2', infill: 'planks', chimney: true, dormer: false, props: ['crates', 'firewood', 'lantern'] },
     barn:   { wall: '#b4382c', roof: '#5d4c47', trim: '#efe3cc', stone: '#8d8a83', glass: '#aab7e4', infill: 'planks', chimney: false, dormer: true, props: ['hay', 'crates', 'hay', 'lantern'] }
   };
+  const WORKSHOP_SIGNS = { sawmill: '\u{1FA9A}', bakery: '\u{1F35E}', cider_mill: '\u{1F34E}', workshop: '\u{1F6E0}' };
   const farmSites = new Map();                                                                     // 'type@tx,ty' -> the house-like description PixelBuildings paints from
   function farmSite(a) {
     const id = `${a.type}@${a.tx},${a.ty}`;
@@ -303,7 +308,7 @@ const StructureSprites = (() => {
     if (tx === site.doorX && ty === site.y1) {                                                      // the picture on the hanging sign by the door
       const sg = PixelBuildings.signAt(site), ctx = g.ctx;
       ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#2a1c10';
-      ctx.fillText(a.type === 'barn' ? '\u{1F33E}' : a.type === 'farmhouse' ? '\u{1F34E}' : StructureDefs[a.type].beds ? '\u{1F3E0}' : '\u{1F40E}', sg.x + 5 * PixelBuildings.ART, sg.y + 8 * PixelBuildings.ART);
+      ctx.fillText(WORKSHOP_SIGNS[a.type] || (a.type === 'barn' ? '\u{1F33E}' : a.type === 'farmhouse' ? '\u{1F34E}' : StructureDefs[a.type].beds ? '\u{1F3E0}' : '\u{1F40E}'), sg.x + 5 * PixelBuildings.ART, sg.y + 8 * PixelBuildings.ART);
     }
   }
 

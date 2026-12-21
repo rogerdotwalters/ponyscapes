@@ -1447,3 +1447,4 @@ body.itemDragging #tbRow .slot[data-bar]{outline:1px dashed rgba(255,230,150,.55
 #calEvent .ceWrap{display:flex;flex-wrap:wrap;gap:4px}
 #calEvent .ceWrap button{padding:3px 7px;border-radius:6px;border:1px solid #c79c52;background:#3a2a12;color:#ffe9b0;cursor:pointer;font:12px Georgia,serif}
 .tgrow{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}.tgrow button{padding:2px 8px}.tgrow button.on{background:#3d6b3a;color:#e8ffe0}
+.tshop{margin:4px 0 6px;padding-bottom:4px;border-bottom:1px dashed rgba(255,255,255,.12)}.tshophead{margin:2px 0}.tshelf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}.tcraftadd select[name=recipe]{max-width:210px}
