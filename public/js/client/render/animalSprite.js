@@ -40,17 +40,23 @@ class AnimalSprite {
     const dir = SpriteRegistry.dirOf(animal.facing), seed = id.charCodeAt(id.length - 1);
     const def = AnimalDefs[animal.type], scale = (def.sprite && def.sprite.scale) || 1;
 
-    const drawn = !opts.procedural && SpriteRegistry.drawCreature(ctx, animal.type, animal.look, dir, sx, sy, speed > 0.2, now);
-    if (!drawn && PixelPony.covers(animal.type)) this._drawPixelPony(animal, st, dir, sx, sy, speed, now, seed);
+    const disguised = !!(def.shifter && animal.look);                                     // a shapeshifter in disguise: drawn as the stranger pony it pretends to be
+    const drawn = !disguised && !opts.procedural && SpriteRegistry.drawCreature(ctx, animal.type, animal.look, dir, sx, sy, speed > 0.2, now);
+    if (disguised) {
+      this._drawPixelPony(animal, st, dir, sx, sy, speed, now, seed);
+      const flick = Math.sin(now / 900 + seed * 1.7);                                     // ...but now and then its outline ripples: a tell for a sharp eye
+      if (flick > 0.93) { ctx.save(); ctx.globalAlpha = (flick - 0.93) * 6; this.g.ellipse(sx, sy - 26, 24, 22, '#6a3a9a'); ctx.restore(); }
+    }
+    else if (!drawn && PixelPony.covers(animal.type)) this._drawPixelPony(animal, st, dir, sx, sy, speed, now, seed);
     else if (!drawn && PixelCreatures.has((def.sprite && def.sprite.kind) || 'sheep')) {                // the retro pixel-art creatures (pixelCreatures.js)
       const spec = this._spec(def);
       PixelCreatures.draw(ctx, spec, sx, sy, st.flip, { moving: speed > 0.2, phase: st.phase, now, seed: (seed % 7) * 0.13, hunting: animal.state === 'chase',
         extra: spec.kind === 'deer' && seed % 2 === 0 ? 'stag' : animal.shorn ? 'shorn' : '' });
     }
     else if (!drawn) { ctx.save(); ctx.translate(sx, sy); this._drawFacing(dir, animal, st, speed, now, seed); ctx.restore(); }
-    const tagY = drawn ? drawn.h + 10 : def.pony ? 64 : 40 * Math.max(1, scale);
+    const tagY = drawn ? drawn.h + 10 : def.pony || disguised ? 64 : def.shifter ? 78 : 40 * Math.max(1, scale);
     if (!animal.rider && ((animal.owner || animal.captor) || (view && view.near))) this._nameTag(animal, sx, sy, view, tagY);   // your pets carry their name; every animal shows its level up close
-    const enemy = !animal.owner && !animal.captor && (def.hostile || def.boss), bar = enemy && view && (view.near || (def.boss && view.wantNear));
+    const enemy = !disguised && !animal.owner && !animal.captor && (def.hostile || def.boss), bar = enemy && view && (view.near || (def.boss && view.wantNear));
     if (bar) this._hpBar(animal, def, sx, sy - tagY - 13);                                  // an enemy's health, above its name
     const hearts = !animal.rider && view && (view.friend || view.invite);
     if (hearts) HeartMeter.draw(ctx, sx, sy - tagY - 16, view.friend || null, now);        // your hearts with it (or three faint empty ones, inviting you to make friends)
@@ -135,6 +141,7 @@ class AnimalSprite {
     const boss = def.boss ? '\u2605 ' : '';
     if (mine) label = animal.captor ? '\u2022 ' + look.name + ' ' + PonyLook.sexInfo(look.sex).symbol + ' (wild)' : (animal.main ? '\u2605 ' : animal.leashed ? '\u2665 ' : '') + (look ? look.name + ' ' + PonyLook.sexInfo(look.sex).symbol : def.name);
     else label = boss + (rarity.order ? rarity.name + ' ' : '') + (look ? `${look.variantName} ${def.name} ${PonyLook.sexInfo(look.sex).symbol}` : def.name);
+    if (def.shifter && animal.look) label = 'Stranger Pony';                                  // (a disguised shapeshifter: it does not give itself away)
     if (animal.foal > 0) label += ' (foal)';
     const tamed = def.pony && !!animal.owner && !animal.captor, tm = tamed ? 13 : 0;                              // a tamed pony wears a little heart badge on its tag
     const threat = AnimalLevels.threat(lv, view ? view.ref : 1), color = { easy: '#8be28b', even: '#ffe08a', hard: '#ffab6b', deadly: '#ff6b6b' }[threat];

@@ -5,6 +5,7 @@
  *   interest   things of interest: the X of a treasure map, a cave mouth a scroll marked, your stables, the village square when you are far from it
  *   home       your home
  *   kingdom    the Apple Kingdom (a crown on the Map, so it can always be found)
+ * A town warned of a SHAPESHIFTER attack, or under one (shapeshifterSystem.js), gets a quest waypoint: the arrow points there until it is over.
  * collect(game) reads a ClientGame (questLog, npcs, worldMap, treasureMaps, questMarks) and gives [{ id, group, x, y, label, sub, color, glyph }]. */
 const Waypoints = {
   GROUPS: Object.freeze(['quest', 'interest', 'home', 'kingdom']),
@@ -56,6 +57,10 @@ const Waypoints = {
       if (!cur) continue;
       const spot = Waypoints.questSpot(game, q, cur.step);
       if (spot) out.push({ id: 'q:' + q.id, group: 'quest', x: spot.x, y: spot.y, near: spot.near, label: q.title, sub: cur.step.text + QuestLog.countText(cur.step, cur.progress), color: C.quest, glyph: cur.step.type === 'talk' || cur.step.type === 'deliver' ? '?' : '!' });
+    }
+    for (const t of Object.values(game.worldMap.townInfo || {})) {                                   // a shapeshifter attack: an arrow to the town, like a quest's
+      if (!t.shift) continue;
+      out.push({ id: 'shift:' + t.id, group: 'quest', x: t.x, y: t.y, near: 8, label: '\u26A0 Shapeshifters: ' + t.name, sub: t.shift.phase === 'live' ? 'attacking now: unmask the stranger ponies' : 'they attack at ' + t.shift.at + ':00 tonight', color: '#c27bff', glyph: '\u26A0' });
     }
     for (const m of game.treasureMaps || []) out.push({ id: 'x:' + m.key, group: 'interest', x: m.tx + 0.5, y: m.ty + 0.5, label: m.kind === 'dungeon' ? 'Marked cave' : 'Treasure', sub: '', color: C.interest, glyph: m.kind === 'dungeon' ? '◓' : '✖' });
     const stables = [];

@@ -53,7 +53,9 @@ class GameServer {
     this.animals.onSettled = (ownerId, animal) => this._settled(ownerId, animal);
     this.animals.workThink = (a, def, dt) => this._workThink(a, def, dt);
     this.animals.defendThink = (a, def, dt) => this._raidDefend(a, def, dt);                     // ponies fighting off a bat raid (raidSystem.js)
-    this.animals.raidSteal = a => this._raidSteal(a);
+    this.animals.raidSteal = a => (a.raid && this.raids && (this.raids.live[a.raid.id] || {}).kind === 'shift' ? this._shiftSteal(a) : this._raidSteal(a));
+    this.animals.shiftSeen = (a, humans) => this._shiftSeen(a, humans);        // the weekly shapeshifter attack (shapeshifterSystem.js)
+    this.animals.shiftReveal = a => this._shiftReveal(a);
     this.animals.townThink = (a, def, dt) => this._townThink(a, def, dt);
     this.animals.partyThink = (a, def, dt) => this._partyThink(a, def, dt);                       // guests at a birthday party (partySystem.js)                         // town ponies (townSystem.js)                         // ponies with jobs (workSystem.js)                  // (a caught pony's taming bar is full: it becomes a pet)
     this.npcs = new NpcSystem({ map: this.map, rng: this.rng, server: this });                                    // the villagers (placed once the server is fully built, below)
@@ -665,6 +667,7 @@ class GameServer {
     this._workTick();                                                                 // ponies working where nobody can see them (workSystem.js)
     this._townTick();
     this._raidTick();
+    if (this._shiftTick) this._shiftTick();                                            // the weekly shapeshifter attack (shapeshifterSystem.js)
     this._ponyChatterTick();
     if (this._arrivalTick) this._arrivalTick();                                        // new ponies come to healthy towns (arrivalSystem.js)
     if (this._partyTick) this._partyTick();                                            // pony birthday parties (partySystem.js)                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)

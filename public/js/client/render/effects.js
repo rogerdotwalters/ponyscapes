@@ -77,6 +77,7 @@ class Effects {
     game.events.on('breath', e => { for (let i = 0; i < 4; i++) this._burst(e.x + (e.tx - e.x) * (0.25 + i * 0.22), e.y + (e.ty - e.y) * (0.25 + i * 0.22), 5, ['#ff9a2a', '#ffd24a', '#ff5a1a'], 10); });
     game.events.on('hit', e => this._burst(e.x, e.y, 7, FUR_COLORS, 14));
     game.events.on('kill', e => this._burst(e.x, e.y, 16, FUR_COLORS, 14));
+    game.events.on('shiftReveal', e => { this._burst(e.x, e.y, 26, ['#6a3a9a', '#3b2a5a', '#9dff6a', '#c9a6ff'], 30); this._float(e, 'Shapeshifter!'); });   // unmasked: a puff of violet smoke (shapeshifterSystem.js)
     game.events.on('tamed', e => { this._burst(e.x, e.y, 14, HEART_COLORS, 26); this._float(e, `Tamed ${this._petName(e)}!`); });
     game.events.on('legend', e => {                                                                                 // a legendary pony arrives (the host's Dev settings): fountains of sparkles in its colours
       const V = PonyVariantTable.get(e.id), c = (V && V.card) || {}, cols = [c.color || '#ffd54f', c.color2 || '#ffffff', '#ffffff', '#fff3b0'];

@@ -85,6 +85,7 @@ Object.assign(GameServer.prototype, {
 
   /** A live raid, every second: targets for the bats that need one, the ones that got away, and the end. */
   _raidUpdate(raid, dark) {
+    if (raid.kind === 'shift') return this._shiftUpdate(raid);                              // (a shapeshifter attack: shapeshifterSystem.js)
     const animals = this.animals.animals, town = this.map.towns[raid.town];
     let food = null;
     for (const id of raid.bats) {
@@ -175,7 +176,7 @@ Object.assign(GameServer.prototype, {
     if (!foe || !foe.raid || Math.hypot(foe.x - from.x, foe.y - from.y) > range + 4) {
       foe = null; let best = range;
       for (const raid of Object.values(R.live)) for (const id of raid.bats) {
-        const b = this.animals.animals[id]; if (!b) continue;
+        const b = this.animals.animals[id]; if (!b || b.look) continue;                      // (a disguised shapeshifter: nobody has seen through it yet)
         const d = Math.hypot(b.x - from.x, b.y - from.y);
         if (d < best) { best = d; foe = b; }
       }

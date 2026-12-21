@@ -52,6 +52,7 @@
     "test:applekingdom": "node tools/test-apple-kingdom.js",
     "test:raids": "node tools/test-raids.js",
     "test:arrivals": "node tools/test-arrivals.js",
+    "test:shapeshifters": "node tools/test-shapeshifters.js",
     "test:friends": "node tools/test-friends.js",
     "test:party": "node tools/test-party.js"
   },

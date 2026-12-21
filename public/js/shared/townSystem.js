@@ -183,6 +183,7 @@ Object.assign(GameServer.prototype, {
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [] })) };
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
       if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
+      const sh = this._shiftSummary && this._shiftSummary(t.id); if (sh) out[t.id].shift = sh;                   // a shapeshifter attack warned of or under way (shapeshifterSystem.js)
       if (t.id === 'apple_kingdom' && this._batSummary) { const bats = this._batSummary(); if (bats) out[t.id].bats = bats; }       // the Fruit Bat Trough and a hungry night (fruitBatSystem.js)
     }
     if (this._arrivalOdds) { const k = this._kingdomHealth(out); for (const t of Object.values(out)) { t.arrive = this._arrivalOdds(t, k); t.kingdom = k; } }   // how often new ponies come (arrivalSystem.js)

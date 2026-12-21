@@ -1,0 +1,4 @@
+'use strict';
+/* DATA - the Shapeshifter: never wild (weight 0). Once a week a band of them attacks a town (shared/shapeshifterSystem.js). They walk in disguised as stranger
+ * ponies, make for the town's stockpiles and steal; a player or a guard pony who comes close (or a blow) unmasks one, and then it fights (behaviour: shifter). */
+Creatures.register({ id: 'shapeshifter', name: 'Shapeshifter', ring: 1, weight: 0, group: [1, 1], levelBase: 5, hp: 16, radius: 0.3, wanderSpeed: 1.5, fleeSpeed: 3.6, fleeSeconds: 0.5, chaseSpeed: 3.4, behavior: 'shifter', hostile: true, shifter: true, hunt: 7, attack: { damage: 3, range: 0.9, cooldown: 1.1 }, detect: { idle: 3, sneak: 3, walk: 5, run: 7 }, drops: [{ item: 'gold_coin', min: 1, max: 3, chance: 1 }], sprite: { kind: 'shifter', color: '#3b2a5a', scale: 1.2 } });
