@@ -48,10 +48,12 @@ class GameServer {
     this.vitals = new VitalsSystem({ emit: e => this.pendingEvents.push(e), markInventoryChanged: id => { this.inventoryRev[id]++; } });
     this.lightCache = [];                                  // campfires + held torches, rebuilt every tick
     this.animals = new AnimalSystem({ map: this.map, mapOf: a => this.mapOf(a), rng: this.rng, getTick: () => this.tick, emit: e => this._emitFrom(this.animals.active, e),
-      damagePlayer: (id, amount) => this._damagePlayer(id, amount), getLights: () => this.lightCache, onKilled: (a, def) => this.dungeons.onKilled(a, def) });
+      damagePlayer: (id, amount) => this._damagePlayer(id, amount), getLights: () => this.lightCache, onKilled: (a, def) => { this.dungeons.onKilled(a, def); this._raidKilled(a); } });
     this.animals.onRopeSnapped = (ownerId, animal) => { this._notice(ownerId, 'The rope snapped! The pony bolted'); this.pendingEvents.push({ type: 'letGo', to: ownerId, x: animal.x, y: animal.y }); };
     this.animals.onSettled = (ownerId, animal) => this._settled(ownerId, animal);
     this.animals.workThink = (a, def, dt) => this._workThink(a, def, dt);
+    this.animals.defendThink = (a, def, dt) => this._raidDefend(a, def, dt);                     // ponies fighting off a bat raid (raidSystem.js)
+    this.animals.raidSteal = a => this._raidSteal(a);
     this.animals.townThink = (a, def, dt) => this._townThink(a, def, dt);                         // town ponies (townSystem.js)                         // ponies with jobs (workSystem.js)                  // (a caught pony's taming bar is full: it becomes a pet)
     this.npcs = new NpcSystem({ map: this.map, rng: this.rng, server: this });                                    // the villagers (placed once the server is fully built, below)
     this.friendship = new FriendshipSystem(this);                                                   // the heart meter, for people and animals alike
@@ -656,7 +658,8 @@ class GameServer {
     this.tick++;
     this._farmDays();                                                                 // a new day: crops grow (farming.js)
     this._workTick();                                                                 // ponies working where nobody can see them (workSystem.js)
-    this._townTick();                                                                 // the towns' summary for the Town window (townSystem.js)
+    this._townTick();
+    this._raidTick();                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)
     if (this.later.length) { const due = this.later.filter(l => l.at <= this.tick); if (due.length) { this.later = this.later.filter(l => l.at > this.tick); due.forEach(l => l.fn()); } }
     this.bots.update();                                                               // (the test bot writes its input first)

@@ -61,6 +61,7 @@ test('a foal born in the stable remembers both parents, five generations deep, a
     const out = { pair: menu.pair && { f: menu.pair.f, grade: menu.pair.grade, band: menu.pair.band }, tree: foal.ped, sireTree: sire.ped, damTree: dam.ped, foalName: Stable.nameOf(foal) };
     // a second generation: the foal grows up and is bred to a stranger, then the tree is two deep
     const stranger = { look: PonyLook.fromGene(99, 0), ped: null }; stranger.look[6] = 0;
+    foal.look[6] = 128;                                                                // (a mare, whatever the dice gave: she is the dam below)
     const next = Pedigree.foalNode(() => S.rng(), foal, stranger, 'Grandfoal', 'f');
     out.next = next; out.nextF = Pedigree.coefficient(next);
     const saved = JSON.parse(JSON.stringify(SaveData._pet({ type: foal.type, level: 1, look: foal.look, x: 1, y: 1, ped: foal.ped })));

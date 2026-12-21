@@ -16,7 +16,8 @@ const Waypoints = {
   npcSpot(game, type) {
     for (const id in game.npcs || {}) if (game.npcs[id].type === type) return { x: game.npcs[id].x, y: game.npcs[id].y };
     const def = Npcs.get(type);
-    return def ? { x: def.home.x, y: def.home.y } : null;
+    const h = def && npcHome(def, game.map && game.map.terrain);
+    return h ? { x: h.x, y: h.y } : null;
   },
   homeSpot() { const H = Village.home; return { x: (H.x0 + H.x1 + 1) / 2, y: (H.y0 + H.y1 + 1) / 2 }; },
 
@@ -63,6 +64,10 @@ const Waypoints = {
     for (const s of stables.slice(0, 2)) out.push({ id: `s:${s.x},${s.y}`, group: 'interest', x: s.x, y: s.y, label: 'Stable', sub: '', color: '#e0a868', glyph: '■' });
     const T = Waypoints.TOWN;
     if (Math.hypot(T.x - me.x, T.y - me.y) > 14) out.push({ id: 'town', group: 'interest', x: T.x, y: T.y, label: T.name, sub: 'the village square', color: '#e3a92b', glyph: '➤' });
+    for (const t of Object.values((game.worldMap.towns) || {})) {                                 // the other towns (townSystem.js): the Apple Kingdom, towns players founded
+      if (t.id === 'meadows' || Math.hypot(t.x - me.x, t.y - me.y) < 16) continue;
+      out.push({ id: 'town:' + t.id, group: 'interest', x: t.x, y: t.y, label: t.name, sub: t.id === 'apple_kingdom' ? 'the Apple family\'s farm town' : 'a town', color: t.id === 'apple_kingdom' ? '#e5483a' : '#e3a92b', glyph: t.id === 'apple_kingdom' ? '\u{1F34E}' : '\u2691' });
+    }
     const home = Waypoints.homeSpot();
     out.push({ id: 'home', group: 'home', x: home.x, y: home.y, label: 'Home', sub: '', color: C.home, glyph: '⌂' });
     return out;

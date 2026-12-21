@@ -163,6 +163,7 @@ test('a rival who walks across a rope cuts it; your own side can cross it', () =
 
 test('a lasso thrown at a sheep somebody else holds starts a tug of war: mashing Use decides it', () => {
   fresh(2); begin(); goLive(); hitAlways();
+  run(`(() => { const m = S.roundup.matchAt(S.players[ids[0]].grid), b = RoundupArena.box; S.roundup._sheep(m).slice(1).forEach(a => { a.x = a.rs.tx = b.x1 - 1.5; a.y = a.rs.ty = b.y1 - 1.5; a.vx = a.vy = 0; a.rs.wt = 99; }); })()`);   // (the other sheep out of reach, wherever the dice put them)
   place(0, 20, 17); stand(0, 17, 17); cast(0, 0); secs(4); assert.strictEqual(sheep(0).st, 'led');
   stand(1, 23, 19); assert.strictEqual(cast(1, 0), true);
   assert.strictEqual(sheep(0).by, run('ids[0]'), 'still the holder\'s while they pull');

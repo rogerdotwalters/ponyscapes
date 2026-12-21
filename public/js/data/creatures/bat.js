@@ -1,3 +1,6 @@
 'use strict';
 /* DATA - creature family: bat */
 Creatures.register({ id: 'bat', name: 'Bat', ring: 1, weight: 2.5, group: [2, 4], levelBase: 5, hp: 2, radius: 0.15, wanderSpeed: 1.6, fleeSpeed: 3.5, fleeSeconds: 1.5, chaseSpeed: 4.2, behavior: 'nocturnal', hostile: true, hunt: 9, attack: { damage: 3, range: 0.6, cooldown: 1 }, detect: { idle: 3, sneak: 3.5, walk: 6, run: 9 }, drops: [{ item: 'hide', min: 1, max: 1, chance: 0.3 }], sprite: { kind: 'bat', color: '#3a2f4a' } });
+/* the Vampire Fruit Bat: never wild (weight 0). Only a bat raid on a town brings them (shared/raidSystem.js): they fly over everything (`flies`) straight for the
+ * Granary or the apple trees, steal apples, bite whoever gets in the way, and drop what they stole when they fall (behaviour: raider). */
+Creatures.register({ id: 'fruit_bat', name: 'Vampire Fruit Bat', ring: 1, weight: 0, group: [1, 1], levelBase: 4, hp: 7, radius: 0.18, wanderSpeed: 2, fleeSpeed: 4.4, fleeSeconds: 0.6, chaseSpeed: 3.6, behavior: 'raider', hostile: true, hunt: 3.5, flies: true, attack: { damage: 2, range: 0.7, cooldown: 1.2 }, detect: { idle: 3, sneak: 3, walk: 5, run: 7 }, drops: [{ item: 'hide', min: 1, max: 1, chance: 0.25 }], sprite: { kind: 'bat', color: '#7b3f78', scale: 1.35 } });

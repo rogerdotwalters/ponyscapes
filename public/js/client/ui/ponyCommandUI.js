@@ -6,7 +6,7 @@ class PonyCommandUI {
     this.game = game; this.id = null; this.until = 0;
     const el = this.root = document.createElement('div');
     el.id = 'ponyCmd'; el.hidden = true;
-    el.innerHTML = '<span class="pcName"></span><button data-mode="follow" tabindex="-1">\u{1F43E} Follow</button><button data-mode="stay" tabindex="-1">\u{1F6D1} Stay</button><span class="pcJobs"><button data-job="wood" tabindex="-1" title="Woodcutter">\u{1FA93}</button><button data-job="gather" tabindex="-1" title="Gatherer">\u{1F9FA}</button><button data-job="farm" tabindex="-1" title="Farmer">\u{1F955}</button><button data-job="build" tabindex="-1" title="Builder">\u{1F528}</button></span><button data-mode="close" tabindex="-1" aria-label="Close">×</button>';
+    el.innerHTML = '<span class="pcName"></span><button data-mode="follow" tabindex="-1">\u{1F43E} Follow</button><button data-mode="stay" tabindex="-1">\u{1F6D1} Stay</button><span class="pcJobs"><button data-job="wood" tabindex="-1" title="Woodcutter">\u{1FA93}</button><button data-job="gather" tabindex="-1" title="Gatherer">\u{1F9FA}</button><button data-job="farm" tabindex="-1" title="Farmer">\u{1F955}</button><button data-job="build" tabindex="-1" title="Builder">\u{1F528}</button><button data-job="guard" tabindex="-1" title="Guard: keeps watch all night and fights off raiding bats">\u{1F6E1}\uFE0F</button></span><button data-mode="close" tabindex="-1" aria-label="Close">×</button>';
     document.body.appendChild(el);
     this.name = el.querySelector('.pcName');
     el.addEventListener('click', e => {

@@ -136,9 +136,9 @@ class TownUI {
   _build(m) {
     const active = m.projects.map(p => {
       const near = p.dist <= 6, missing = Object.keys(p.missing).length;
-      return `<div class="tcard"><div class="thead">${this._icon(StructureDefs[p.type].refundItemId)}<div><b>${p.name}</b><div class="tsub">${Math.round(p.dist)} tiles away · ${missing ? 'needs materials' : p.work < p.workNeed ? 'being built' : 'almost done'}</div></div></div>` +
+      return `<div class="tcard"><div class="thead">${this._icon(StructureDefs[p.type].refundItemId)}<div><b>${p.repair ? 'Repair the ' : ''}${p.name}</b><div class="tsub">${Math.round(p.dist)} tiles away · ${missing ? 'needs materials' : p.work < p.workNeed ? 'being built' : 'almost done'}</div></div></div>` +
         this._bar(p.progress) + `<div class="titems">${this._chips(p.need, p.have)}</div>` +
-        `<div class="tbtns"><button class="tup" data-act="deliver" data-key="${p.key}" ${near && p.carry ? '' : 'disabled'} title="${near ? '' : 'Walk up to it'}">Deliver from bag</button><button class="tup tno" data-act="cancel" data-key="${p.key}">Call off</button></div></div>`;
+        `<div class="tbtns"><button class="tup" data-act="deliver" data-key="${p.key}" ${near && p.carry ? '' : 'disabled'} title="${near ? '' : 'Walk up to it'}">Deliver from bag</button>${p.fixed ? '' : `<button class="tup tno" data-act="cancel" data-key="${p.key}">Call off</button>`}</div></div>`;
     }).join('');
     const plans = m.types.map(t => `<div class="tcard tplan"><div class="thead">${this._icon(StructureDefs[t.type].refundItemId)}<b>${t.name}</b><button class="tup" data-act="plan" data-type="${t.type}">Plan here</button></div><div class="titems">${this._chips(t.need)}</div></div>`).join('');
     return (active ? `<div class="ttitle">Projects</div>${active}` : '<div class="tempty">No projects yet. Plan one below: a blueprint appears next to you, and Builder ponies fetch what it needs from the stockpiles within ' + TOWN_RANGE + ' tiles.</div>') +

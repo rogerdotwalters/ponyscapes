@@ -6,8 +6,15 @@
  *   look     (older, optional) [body, hairStyle, hairColour, skin, outfit, trim]: a person drawn with the player sprite, used only by a villager with no `pony`
  *   gear     (older, optional) what a person-shaped villager wears: { crown, outfit, cape }
  *   home     where they live and wander about (tiles), radius = how far they roam
+ *   spot     optional: a named place of the Apple Kingdom instead (layers/appleKingdom.js: 'applejack' ...), whose position comes from the world seed;
+ *            `home` is then only a stand-in. Ask npcHome(def, terrain) for where a villager really lives
  *   tastes   { loves, likes, dislikes }: items they have an opinion about when you give them a gift
  *   quests   optional: [{ id, title, text }]: plain story text shown as choices in the dialogue window. The world's real quests (steps, rewards) are in js/data/quests/ and name their villager as `giver`
  *   works    optional: the building they keep a shop in (its `shop` list is what the dialogue's Shop choice opens)
  *   talk     what they say, by friendship level: the last band whose `min` you have reached is used */
 const Npcs = new Registry('npcs', { required: ['name', 'role', 'home', 'talk'], check: d => (d.pony || d.look ? null : `villager "${d.id}" needs a \`pony\` (or an older \`look\`)`) });
+/** Where a villager lives: their `home`, or the Apple Kingdom spot their data names (its place depends on the world's seed). */
+function npcHome(def, terrain) {
+  if (def && def.spot && terrain && terrain.apple) return terrain.apple.spot(def.spot);
+  return def ? def.home : null;
+}

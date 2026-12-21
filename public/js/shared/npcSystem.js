@@ -20,8 +20,9 @@ class NpcSystem {
   populate() {
     const hour = this._hour(this.server ? this.server.tick : 0);
     for (const def of Npcs.all()) {
-      this.map.ensureAround(def.home.x, def.home.y, 3);
-      const spot = findLanding(this.map, def.home.x, def.home.y, 0.3), npc = new Npc('n_' + def.id, def, spot.x, spot.y);
+      const home = npcHome(def, this.map.terrain);                                // (an Apple Kingdom villager: where the town landed on this world)
+      this.map.ensureAround(home.x, home.y, 3);
+      const spot = findLanding(this.map, home.x, home.y, 0.3), npc = new Npc('n_' + def.id, def, spot.x, spot.y);
       npc.home = { x: spot.x, y: spot.y }; npc.facing = this.rng() * Math.PI * 2; npc.timer = 1 + this.rng() * 4;
       npc.houseSite = BuildingSites.list.find(s => s.def.resident === def.id) || null;
       npc.workSite = def.works ? BuildingSites.list.find(s => s.id === def.works) || null : null;

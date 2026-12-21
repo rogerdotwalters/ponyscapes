@@ -19,7 +19,8 @@ const WorkJobs = Object.freeze({
   wood:   Object.freeze({ id: 'wood',   name: 'Woodcutter', icon: '\u{1FA93}', verb: 'Chopping wood' }),
   gather: Object.freeze({ id: 'gather', name: 'Gatherer',   icon: '\u{1F9FA}', verb: 'Gathering' }),
   farm:   Object.freeze({ id: 'farm',   name: 'Farmer',     icon: '\u{1F955}', verb: 'Farming' }),
-  build:  Object.freeze({ id: 'build',  name: 'Builder',    icon: '\u{1F528}', verb: 'Building' })
+  build:  Object.freeze({ id: 'build',  name: 'Builder',    icon: '\u{1F528}', verb: 'Building' }),
+  guard:  Object.freeze({ id: 'guard',  name: 'Guard',      icon: '\u{1F6E1}\uFE0F', verb: 'On watch' })                // keeps watch at its post all night and charges raiding bats (raidSystem.js)
 });
 const GATHER_KINDS = ['bush', 'stone', 'clay', 'apple_tree'];
 
@@ -56,6 +57,8 @@ const Projects = {
     const p = Projects.create(q.type, q.tx, q.ty);
     for (const item of Object.keys(p.need)) if (q.have && Number.isFinite(q.have[item])) p.have[item] = Math.max(0, Math.min(p.need[item], Math.round(q.have[item])));
     p.work = Number.isFinite(q.work) ? Math.max(0, Math.min(p.workNeed, q.work)) : 0;
+    if (q.fixed) p.fixed = true;                                                              // (the Apple Kingdom's repairs: townSystem.js)
+    if (q.repair) p.repair = true;
     return p;
   }
 };
@@ -97,6 +100,7 @@ Object.assign(GameServer.prototype, {
     const free = k => !res[k] || res[k] === a.id || !this.animals.animals[res[k]];
     let best = null, bestD = Infinity;
     const consider = (t, d) => { if (d < bestD && free(t.k)) { best = t; bestD = d; } };
+    if (w.job === 'guard') return LightSources.isDark(this.tick) ? 'On watch for bats' : 'Standing guard';
     if (w.job === 'wood' || w.job === 'gather') {
       for (let ty = cy - R; ty <= cy + R; ty++) for (let tx = cx - R; tx <= cx + R; tx++) {
         if ((tx - cx) ** 2 + (ty - cy) ** 2 > R * R) continue;
@@ -245,7 +249,7 @@ Object.assign(GameServer.prototype, {
   _workThink(a, def, dt) {
     const w = a.work, job = WorkJobs[w.job];
     w.seen = this.tick; a.hurt = false;
-    if (this._workNight()) {                                                   // bedtime: home to the site and sleep
+    if (this._workNight() && w.job !== 'guard') {                              // bedtime: home to the site and sleep (a guard keeps watch all night)
       this._workRelease(a);
       if (this._workWalk(a, def, w.x, w.y, 1, dt) !== false) { a.state = 'idle'; this._workSay(a, 'Sleeping'); }
       else this._workSay(a, 'Going to bed');
@@ -305,7 +309,7 @@ Object.assign(GameServer.prototype, {
       if (this.tick - (w.seen || 0) < secondsToTicks(2)) continue;            // (it is being walked about: _workThink)
       if (this.tick - (w.cycle || 0) < every) continue;
       w.cycle = this.tick;
-      if (this._workNight()) { this._workSay(a, 'Sleeping'); if (a.town && a.town.house && Towns.home(this.map, a.town.house)) a.inside = a.town.house; continue; }
+      if (this._workNight() && w.job !== 'guard') { this._workSay(a, 'Sleeping'); if (a.town && a.town.house && Towns.home(this.map, a.town.house)) a.inside = a.town.house; continue; }
       if (a.inside) { const h = Towns.home(this.map, a.inside); delete a.inside; if (h) { a.x = h.doorX; a.y = h.doorY; } }
       this._workRelease(a);
       const t = this._workFind(a);
@@ -351,6 +355,7 @@ Object.assign(GameServer.prototype, {
   _townCancel(id, cmd) {
     const proj = cmd && (this.map.projects || {})[cmd.key];
     if (!proj || !this.players[id]) return;
+    if (proj.fixed) { this._notice(id, `The ${StructureDefs[proj.type].name} is the town's own: it can only be repaired`); return; }
     const supply = new StockSupply(this.map, Stockpiles.keysNear(this.map, proj.tx + 0.5, proj.ty + 0.5, TOWN_RANGE));
     for (const [item, n] of Object.entries(proj.have)) { const left = supply.put(item, n); if (left) this._dropOnGround(item, left, proj.tx + 0.5, proj.ty + 0.5, ''); }
     delete this.map.projects[cmd.key];

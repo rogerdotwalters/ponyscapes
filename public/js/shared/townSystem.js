@@ -58,7 +58,30 @@ Object.assign(GameServer.prototype, {
     const map = this.map;
     if (!map.towns) map.towns = {};
     if (!map.towns.meadows) { const A = Village.area; map.towns.meadows = { id: 'meadows', name: 'Meadowbrook', x: (A.x0 + A.x1) / 2, y: (A.y0 + A.y1) / 2, r: 40, founder: null }; }
+    if (!map.towns.apple_kingdom && map.terrain && map.terrain.apple) this._ensureAppleKingdom();
     return map.towns;
+  },
+  /** The Apple Kingdom (layers/appleKingdom.js): a town from the start, its buildings put up once. It starts run-down: the barn and two cottages are
+   *  repair projects with half their materials already there (the town's own: they cannot be called off), for builder ponies to finish. */
+  _ensureAppleKingdom() {
+    const map = this.map, L = map.terrain.apple, c = L.spot('centre');
+    map.towns.apple_kingdom = { id: 'apple_kingdom', name: 'Apple Kingdom', x: c.x, y: c.y, r: TOWN_RADIUS, founder: null };
+    const free = b => footprintOf(b.type, b.tx, b.ty).every(([x, y]) => { const t = map.built[tileKey(x, y)]; return !t || !Object.keys(t).length; });
+    for (const b of L.plan) {
+      if (!StructureDefs[b.type] || !free(b)) continue;                                        // (an old world where somebody built here first)
+      if (b.repair) {
+        const proj = Projects.create(b.type, b.tx, b.ty);
+        for (const [item, n] of Object.entries(proj.need)) proj.have[item] = Math.floor(n / 2);
+        proj.fixed = true; proj.repair = true;
+        (map.projects || (map.projects = {}))[tileKey(b.tx, b.ty)] = proj;
+        continue;
+      }
+      BuildSystem.place(map, b.tx, b.ty, b.type, 'c');
+      if (StructureDefs[b.type].stockpile) Stockpiles.ensure(map, b.tx, b.ty);
+    }
+    const g = Stockpiles.list(map).find(q => q.resource === 'produce' && L.inside(q.tx, q.ty));
+    if (g) for (const [item, n] of Object.entries({ apple: 30, green_apple: 10, seed_carrot: 6 })) if (ItemDefs[item]) map.stockpiles[g.key].items[item] = (map.stockpiles[g.key].items[item] || 0) + n;
+    this.builtRev = (this.builtRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1; this.townsDirty = true;
   },
   /** Something was built (from the bag or a project): a banner founds a town. */
   _townOnBuilt(type, tx, ty, by) {
@@ -145,10 +168,10 @@ Object.assign(GameServer.prototype, {
     a.town.seen = this.tick;
     const night = this._workNight(), h = a.town.house && Towns.home(this.map, a.town.house);
     if (a.inside) {
-      if (night && h) { a.state = 'idle'; a.vx = a.vy = 0; return true; }
+      if (night && h && !(a.work && a.work.job === 'guard')) { a.state = 'idle'; a.vx = a.vy = 0; return true; }
       delete a.inside; if (h) { a.x = h.doorX; a.y = h.doorY; } a.vx = a.vy = 0; a.state = 'idle';
     }
-    if (night && h) {                                                                    // bedtime: home, and in through the door
+    if (night && h && !(a.work && a.work.job === 'guard')) {                             // bedtime: home, and in through the door (a guard keeps watch)
       if (a.work) { this._workRelease(a); this._workSay(a, 'Going home to bed'); }
       const got = this._workWalk(a, def, h.doorX, h.doorY, 0.4, dt);
       if (got !== false) { a.inside = h.key; a.state = 'idle'; this.animals._steerAlong(a, 0, 0, 0); if (a.work) this._workSay(a, 'Asleep at home'); }

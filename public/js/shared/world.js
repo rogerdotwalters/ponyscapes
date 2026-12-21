@@ -80,7 +80,7 @@ class World {
   pinHomes() {
     this.homesPinned = true;
     if (typeof BuildingSites !== 'undefined') for (const site of BuildingSites.list) this.pinRect(site.x0 - 2, site.y0 - 2, site.x1 + 3, site.y1 + 3);
-    if (typeof Npcs !== 'undefined') for (const def of Npcs.all()) this.pinRect(def.home.x - (def.radius || 0), def.home.y - (def.radius || 0), def.home.x + (def.radius || 0), def.home.y + (def.radius || 0));
+    if (typeof Npcs !== 'undefined') for (const def of Npcs.all()) { const h = npcHome(def, this.terrain), r = def.radius || 0; this.pinRect(h.x - r, h.y - r, h.x + r, h.y + r); }
   }
 
   /** Keep recently visited land in memory: do nothing until there are more than `maxChunks` chunks, then forget the least recently seen ones
@@ -181,7 +181,7 @@ function generateChunk(world, cx, cy) {
   }
   for (let ly = 0; ly < CHUNK_SIZE; ly++) for (let lx = 0; lx < CHUNK_SIZE; lx++) {
     const tx = x0 + lx, ty = y0 + ly, li = (ly << CHUNK_SHIFT) | lx;
-    const fixed = Village.propAtTile(tx, ty);
+    const fixed = Village.propAtTile(tx, ty) || (T.apple && T.apple.propAt(tx, ty));
     if (fixed) { addChunkProp(chunk, li, withSavedState(world, tx, ty, Object.assign({ hp: 0, alive: true }, fixed))); continue; }
     if (chunk.obj[li] !== OBJ.NONE) continue;
     if (special.has(li)) { addChunkProp(chunk, li, special.get(li)); continue; }

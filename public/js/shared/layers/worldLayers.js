@@ -9,5 +9,6 @@ class WorldLayers {
     this.biomes = new BiomeLayer(this.zones);
     this.zones.biomes = this.biomes;
     this.dungeons = new DungeonLayer(terrain, this.zones);
+    this.apple = new AppleKingdomLayer(this.zones);                    // the Apple Kingdom's plot in the Orchard (layers/appleKingdom.js)
   }
 }

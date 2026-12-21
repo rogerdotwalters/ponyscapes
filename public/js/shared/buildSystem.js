@@ -27,6 +27,8 @@ const StructureDefs = Object.freeze({
   stable_part:    defineStructure('station', { name: 'Pony Shelter', refundItemId: 'stable', partOf: 'stable' }),
   pony_cottage:      defineStructure('station', { name: 'Pony Cottage', refundItemId: 'pony_cottage', size: [3, 3], door: 1, beds: 2 }),          // a home for two town ponies (townSystem.js)
   pony_cottage_part: defineStructure('station', { name: 'Pony Cottage', refundItemId: 'pony_cottage', partOf: 'pony_cottage' }),
+  farmhouse:         defineStructure('station', { name: 'Apple Farmhouse', refundItemId: 'family_house', size: [4, 3], door: 1 }),                // the Apple family's home in the Apple Kingdom (only the town places one: layers/appleKingdom.js)
+  farmhouse_part:    defineStructure('station', { name: 'Apple Farmhouse', refundItemId: 'family_house', partOf: 'farmhouse' }),
   family_house:      defineStructure('station', { name: 'Family House', refundItemId: 'family_house', size: [4, 3], door: 1, beds: 4, tier: 1 }),  // four beds: a town must be a Hamlet first
   family_house_part: defineStructure('station', { name: 'Family House', refundItemId: 'family_house', partOf: 'family_house' }),
   friendship_banner: defineStructure('station', { name: 'Friendship Banner', refundItemId: 'friendship_banner', founds: true }),               // founds a town round it                                          // a roofed stall: a wild pony you lead here will take apples and settle
@@ -245,6 +247,7 @@ const BuildSystem = {
     let best = null, bestScore = Infinity;
     const consider = (tx, ty, slot, type, floorPenalty) => {
       if (stationsOnly && slot !== 'c') return;
+      if (slot === 'c' && map.terrain && map.terrain.apple) { const a = anchorOf(map, tx, ty); if (a && map.terrain.apple.isPlanned(a.tx, a.ty)) return; }   // (the Apple Kingdom's own buildings stay)
       const [x0, y0, x1, y1] = slabBox(tx, ty, slot), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const gap = Math.hypot(p.x - clamp(p.x, x0, x1), p.y - clamp(p.y, y0, y1));
       if (gap > reach) return;

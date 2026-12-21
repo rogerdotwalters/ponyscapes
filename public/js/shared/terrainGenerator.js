@@ -44,6 +44,7 @@ class TerrainGenerator {
     this.groveNoise = new PerlinNoise(this.seed + 909);
     this.layers = new WorldLayers(this, this.seed);                         // zones, biomes, dungeons: each its own class
     this.caveSites = new CaveSites(this, this.layers.rings);                // hand-made cliffs and cave mouths, stamped on top of the land (layers/caveSites.js)
+    this.apple = this.layers.apple;                                              // the Apple Kingdom, placed in the Orchard (layers/appleKingdom.js)
   }
 
   /** Natural terrain height in roughly [-1, 1]; below seaLevel is water. */
@@ -72,6 +73,8 @@ class TerrainGenerator {
     if (stamped !== OBJ.NONE) return stamped;
     return this.layers.zones.kindAt(tx, ty) === ZONE_KIND.WALL ? (hash3(this.seed, tx, ty, 95) < 0.45 ? OBJ.CLIFF2 : OBJ.CLIFF3) : OBJ.NONE;
   }
+  /** Nothing wild grows here: the village's yards and streets, the Apple Kingdom's plot. */
+  noGrowth(tx, ty) { return Village.blocksTrees(tx, ty) || this.apple.blocks(tx, ty); }
   /** Is this tile part of a gateway (kept clear: nothing grows, lives or is dropped there)? */
   isGate(tx, ty) { return this.layers.zones.kindAt(tx, ty) === ZONE_KIND.GATE; }
 
@@ -79,6 +82,8 @@ class TerrainGenerator {
   baseTile(tx, ty) {
     const forced = Village.tile(tx, ty);
     if (forced >= 0) return forced;
+    const farm = this.apple.tile(tx, ty);                                        // the Apple Kingdom's plot (layers/appleKingdom.js)
+    if (farm >= 0) return farm;
     const kind = this.layers.zones.kindAt(tx, ty);                              // the zones' own ground: cliff walls, gateways, the sea round the map
     if (kind !== ZONE_KIND.LAND) return kind === ZONE_KIND.WALL ? TILE.STONE : kind === ZONE_KIND.GATE ? TILE.DIRT : TILE.WATER;
     const T = TERRAIN, e = this.elevation(tx, ty);
@@ -96,7 +101,7 @@ class TerrainGenerator {
 
   /** Does a tree grow here? Forests cluster where it is moist and the forest layer is high. */
   hasTree(tx, ty, tileType) {
-    if (tileType !== TILE.GRASS || Village.blocksTrees(tx, ty)) return false;
+    if (tileType !== TILE.GRASS || this.noGrowth(tx, ty)) return false;
     const T = TERRAIN;
     const biome = this.layers.biomes.at(tx, ty);
     const flora = Flora.get(biome);
@@ -118,7 +123,7 @@ class TerrainGenerator {
   bushAt(tx, ty, tileType) {
     if (tileType === TILE.STONE || isWaterTile(tileType) || tileType === TILE.CLAY || tileType >= TILE.CAVE) return null;
     const h = hash3(this.seed, tx, ty, 11);
-    if (h >= MAX_BUSH_CHANCE || Village.blocksTrees(tx, ty)) return null;
+    if (h >= MAX_BUSH_CHANCE || this.noGrowth(tx, ty)) return null;
     const biome = this.biomeAt(tx, ty, tileType);
     if (h >= BushChance[biome]) return null;
     const table = Flora.bushesIn(biome) || BiomeBerries[biome], total = table.reduce((n, [, w]) => n + w, 0);       // (the biome's plant list: js/data/flora/)
@@ -136,7 +141,7 @@ class TerrainGenerator {
   mushroomAt(tx, ty, tileType) {
     if (tileType !== TILE.GRASS && tileType !== TILE.DIRT) return null;
     const h = hash3(this.seed, tx, ty, 98);
-    if (h >= MAX_MUSHROOM_CHANCE || Village.blocksTrees(tx, ty)) return null;
+    if (h >= MAX_MUSHROOM_CHANCE || this.noGrowth(tx, ty)) return null;
     const flora = Flora.get(this.layers.biomes.at(tx, ty));
     return flora && flora.mushrooms && h < flora.mushroomChance ? Flora.pick(flora.mushrooms, hash3(this.seed, tx, ty, 99)) : null;
   }
@@ -145,7 +150,7 @@ class TerrainGenerator {
   stoneAt(tx, ty, tileType) {
     if (isWaterTile(tileType) || tileType >= TILE.CAVE) return false;
     const h = hash3(this.seed, tx, ty, 16);
-    if (h >= MAX_STONE_CHANCE || Village.blocksTrees(tx, ty)) return false;
+    if (h >= MAX_STONE_CHANCE || this.noGrowth(tx, ty)) return false;
     return h < (tileType === TILE.STONE ? ROCKY_STONE_CHANCE : StoneChance[this.biomeAt(tx, ty, tileType)]);
   }
 
@@ -153,7 +158,7 @@ class TerrainGenerator {
   flaxAt(tx, ty, tileType) {
     if (tileType !== TILE.GRASS && tileType !== TILE.DIRT) return false;
     const h = hash3(this.seed, tx, ty, 42);
-    if (h >= MAX_FLAX_CHANCE || Village.blocksTrees(tx, ty)) return false;
+    if (h >= MAX_FLAX_CHANCE || this.noGrowth(tx, ty)) return false;
     return h < FlaxChance[this.biomeAt(tx, ty, tileType)];
   }
 
@@ -177,12 +182,12 @@ class TerrainGenerator {
     return table[0][0];
   }
   /** A mound of sand hiding a bottle (sand only), and a bottle floating in the shallows. */
-  moundAt(tx, ty, tileType) { return tileType === TILE.SAND && hash3(this.seed, tx, ty, 61) < BURIED_BOTTLE_CHANCE && !Village.blocksTrees(tx, ty); }
+  moundAt(tx, ty, tileType) { return tileType === TILE.SAND && hash3(this.seed, tx, ty, 61) < BURIED_BOTTLE_CHANCE && !this.noGrowth(tx, ty); }
   floatingBottleAt(tx, ty, tileType) { return tileType === TILE.SHALLOW && hash3(this.seed, tx, ty, 62) < FLOATING_BOTTLE_CHANCE; }
 
   /** An item lying on this tile (from ItemSpawnTable: each item's rate per 1000 open tiles of its biome), or null. */
   lootAt(tx, ty, tileType) {
-    if (isWaterTile(tileType) || Village.blocksTrees(tx, ty)) return null;
+    if (isWaterTile(tileType) || this.noGrowth(tx, ty)) return null;
     const h = hash3(this.seed, tx, ty, 70);
     if (h >= MAX_LOOT_CHANCE) return null;
     const table = ItemSpawnTable[this.biomeAt(tx, ty, tileType)];
@@ -205,7 +210,7 @@ class TerrainGenerator {
       const tx = cx * CHUNK_SIZE + Math.floor(hash3(this.seed, cx, cy, 30 + attempt) * CHUNK_SIZE);
       const ty = cy * CHUNK_SIZE + Math.floor(hash3(this.seed, cx, cy, 50 + attempt) * CHUNK_SIZE);
       const tile = tileOf(tx, ty);
-      if ((tile !== TILE.GRASS && tile !== TILE.DIRT) || Village.influence(tx, ty) >= 1 || this.isGate(tx, ty) || (free && !free(tx, ty))) continue;   // not in the village, not on rock / water, not in a gateway
+      if ((tile !== TILE.GRASS && tile !== TILE.DIRT) || Village.influence(tx, ty) >= 1 || this.apple.blocks(tx, ty) || this.isGate(tx, ty) || (free && !free(tx, ty))) continue;   // not in the village, not on rock / water, not in a gateway
       const biome = this.biomeAt(tx, ty, tile), fauna = Fauna.poolAt(this.layers.zones.faunaAt(tx + 0.5, ty + 0.5), biome);
       if (!fauna.length) continue;
       const total = fauna.reduce((n, f) => n + f.weight, 0);

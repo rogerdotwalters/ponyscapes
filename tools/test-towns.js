@@ -82,12 +82,12 @@ test('town ponies nobody can see sleep at home too', () => {
 
 test('a Friendship Banner founds a town, but not next to another one', () => {
   const out = run(`(() => {
-    const before = Object.keys(S.map.towns).length;
+    const before = Object.keys(S.map.towns).length, had = new Set(Object.keys(S.map.towns));
     const close = spotNear(MB.x, MB.y, 'friendship_banner'); build('friendship_banner', close);
     const mid = Object.keys(S.map.towns).length;
     let far = null; for (let d = 60; d < 200 && !far; d += 10) { S.map.ensureAround(MB.x + d, MB.y, 2); far = spotNear(MB.x + d, MB.y, 'friendship_banner', 0); if (far && Math.hypot(far[0] - MB.x, far[1] - MB.y) < FOUND_GAP) far = null; }
     build('friendship_banner', far);
-    const towns = Object.values(S.map.towns), nu = towns.find(t => t.id !== 'meadows');
+    const towns = Object.values(S.map.towns), nu = towns.find(t => !had.has(t.id));
     return { before, mid, after: towns.length, name: nu && nu.name, at: Towns.at(S.map, far[0] + 0.5, far[1] + 0.5).id === (nu && nu.id), summary: !!info(nu.id) };
   })()`);
   assert.strictEqual(out.mid, out.before, 'too close: no new town');

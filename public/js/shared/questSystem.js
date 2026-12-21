@@ -188,6 +188,7 @@ class QuestSystem {
   }
   /** "event" steps wait on something the world does, read from the other systems (the Cave Bear's cubs: wantSystem.js):
    *    tracks  somebody studied the paw prints in the lair of this zone      cubs  this many lost young are home (progress follows it)
+ *    town    this many ponies live in a town ({ town, count })               built  a building of this kind stands in a town ({ structure, town })
    *  Whatever ends the guardian's trouble another way (she was beaten, or is calm) ends the step too. */
   _checkEvents() {
     const W = this.s.wants;
@@ -195,6 +196,17 @@ class QuestSystem {
       const cur = QuestLog.current(this.log, q);
       if (!cur || cur.step.type !== 'event') continue;
       const st = cur.step, ring = st.ring | 0, over = !!W.appeased[ring] || this.s.worldProgress.isDefeated(ring);
+      if (st.event === 'town') {                                                          // ponies living in a town (townSystem.js)
+        const town = (this.s.map.townInfo || {})[st.town], have = Math.min(st.count || 1, town ? town.residents : 0);
+        if (have >= (st.count || 1)) this._advance(q);
+        else if (have !== cur.progress) { this.log.active[q.id].progress = have; this._changed(); if (have > cur.progress) this._tell(`${q.title}: ${have}/${st.count} ${st.what || ''}`); }
+        continue;
+      }
+      if (st.event === 'built') {                                                         // a building of this kind stands in that town (and is not a project any more)
+        const town = (this.s.map.towns || {})[st.town], map = this.s.map;
+        if (town && Object.keys(map.built).some(k => map.built[k].c === st.structure && Math.hypot(keyTileX(k) - town.x, keyTileY(k) - town.y) <= town.r)) this._advance(q);
+        continue;
+      }
       if (st.event === 'tracks') { if (over || Object.keys(W.trackers[ring] || {}).length) this._advance(q); }
       else if (st.event === 'cubs') {
         const have = Math.min(st.count || 1, W.progress[ring] || 0);

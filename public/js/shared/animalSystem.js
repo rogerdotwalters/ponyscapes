@@ -149,6 +149,7 @@ class AnimalSystem {
     if (a.roam) { a.hurt = false; this._wander(a, def, dt); return; }                  // let out to roam the village (stableSystem.js)
     const leaderId = a.owner || a.captor, owner = humans.find(h => h.id === leaderId);
     if (!a.leashed) {
+      if (this.defendThink && this.defendThink(a, def, dt)) return;                                                         // a bat raid nearby: it fights, your main pony too (raidSystem.js)
       if (a.town && this.townThink && !gridOf(a) && this.townThink(a, def, dt)) return;                                          // a town pony: home to bed at night (townSystem.js)
       if (a.work && this.workThink && !gridOf(a)) { this.workThink(a, def, dt); return; }                                       // a pony with a job (workSystem.js)
       if (ponyFollows(a) && owner && !owner.boat) { this._follow(a, def, owner, dt, MAIN_PONY_FOLLOW_DISTANCE); a.home = { x: a.x, y: a.y }; return; }   // your main pony (and any pony told to follow) goes where you go
@@ -275,13 +276,13 @@ class AnimalSystem {
     const wx = (a.tvx || 0) * pace, wy = (a.tvy || 0) * pace;
     if (wx === 0 && wy === 0 && a.vx === 0 && a.vy === 0) {              // standing still (most animals, most of the time): nothing to integrate; look at the ground again twice a second, in case something was built on it
       if (a._still === undefined) a._still = (this._stillN = (this._stillN || 0) + 1) % 15;
-      if (++a._still >= 15) { a._still = 0; resolveCollisions(this.mapOf(a), a, def.radius); }
+      if (++a._still >= 15) { a._still = 0; if (!def.flies) resolveCollisions(this.mapOf(a), a, def.radius); }
       if (a.stall && a.stallBox) { const b = a.stallBox; a.x = clamp(a.x, b.x0 + def.radius, b.x1 - def.radius); a.y = clamp(a.y, b.y0 + def.radius, b.y1 - def.radius); }
       return;
     }
     accelerateToward(a, wx, wy, ANIMAL_ACCEL * dt);
     a.x += a.vx * dt; a.y += a.vy * dt;
-    resolveCollisions(this.mapOf(a), a, def.radius);                    // water, trees, walls (of its own grid): animals stay out of them too
+    if (!def.flies) resolveCollisions(this.mapOf(a), a, def.radius);    // water, trees, walls (of its own grid): animals stay out of them too
     if (a.stall && a.stallBox) { const b = a.stallBox; a.x = clamp(a.x, b.x0 + def.radius, b.x1 - def.radius); a.y = clamp(a.y, b.y0 + def.radius, b.y1 - def.radius); }   // (never out of its pen)
     else if (a.roam && !gridOf(a)) { const v = Village.area; a.x = clamp(a.x, v.x0 + 1, v.x1 - 1); a.y = clamp(a.y, v.y0 + 1, v.y1 - 1); }
     if (Math.hypot(a.vx, a.vy) > 0.05) turnToward(a, Math.atan2(a.vy, a.vx), ANIMAL_TURN_RATE * dt);
@@ -513,6 +514,7 @@ class AnimalSystem {
     if (home) this._vacate(a);                                                         // an animal of a home comes back to that home
     else if (!def.boss && !gridOf(a)) this.respawns.push({ type: a.type, cx: Math.floor(a.x) >> CHUNK_SHIFT, cy: Math.floor(a.y) >> CHUNK_SHIFT, atTick: this.getTick() + secondsToTicks(ANIMAL_RESPAWN_SECONDS) });
     const drops = [];
+    if (a.raid) for (const [item, n] of Object.entries(a.raid.loot || {})) if (n > 0) drops.push({ item, count: n });     // a raiding bat drops the apples it stole (raidSystem.js)
     for (const d of LootTables.dropsOf(def)) {                                       // (the editor's loot tables, else the creature's own: lootTables.js)
       if (d.chance !== undefined && this.rng() >= d.chance) continue;
       const count = d.min + Math.floor(this.rng() * (d.max - d.min + 1));
