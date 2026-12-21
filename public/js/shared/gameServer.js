@@ -314,6 +314,7 @@ class GameServer {
       case 'ponyCmd': this._ponyCmd(id, cmd); break;
       case 'ponyCall': this._ponyCall(id, cmd); break;                                                     // a known pony (away) comes back to you (serverOwned.js)
       case 'wrapGift': this._wrapGift(id, cmd); break;                                                   // wrap a present at home (giftSystem.js)
+      case 'townOrder': if (this._townOrder) this._townOrder(id, cmd); break;                             // a town's standing orders and tasks (townOrders.js)                                                   // wrap a present at home (giftSystem.js)
       case 'ponyJob': this._ponyJob(id, cmd); break;                                                       // a job for one of your ponies (workSystem.js)
       case 'townBuild': this._townBuild(id, cmd); break;                                                   // a building project: lay a blueprint,
       case 'townDeliver': this._townDeliver(id, cmd); break;                                               // hand it what you carry,
@@ -669,6 +670,7 @@ class GameServer {
     this._raidTick();
     if (this._shiftTick) this._shiftTick();                                            // the weekly shapeshifter attack (shapeshifterSystem.js)
     this._ponyChatterTick();
+    if (this._orderTick) this._orderTick();                                            // town orders, meals, the morning report (townOrders.js)
     if (this._arrivalTick) this._arrivalTick();                                        // new ponies come to healthy towns (arrivalSystem.js)
     if (this._partyTick) this._partyTick();                                            // pony birthday parties (partySystem.js)                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)

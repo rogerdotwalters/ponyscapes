@@ -48,7 +48,9 @@ const Towns = {
   sanitize(id, q) {
     if (!q || typeof q !== 'object' || !/^[a-z0-9_]{1,24}$/.test(id) || !Number.isFinite(q.x) || !Number.isFinite(q.y)) return null;
     const name = typeof q.name === 'string' ? q.name.replace(/[^\w '\-]/g, '').slice(0, 32) : '';
-    return { id, name: name || 'Town', x: q.x, y: q.y, r: Number.isFinite(q.r) ? Math.max(10, Math.min(60, q.r)) : TOWN_RADIUS, founder: typeof q.founder === 'string' ? q.founder.slice(0, 32) : null };
+    const out = { id, name: name || 'Town', x: q.x, y: q.y, r: Number.isFinite(q.r) ? Math.max(10, Math.min(60, q.r)) : TOWN_RADIUS, founder: typeof q.founder === 'string' ? q.founder.slice(0, 32) : null };
+    if (Array.isArray(q.orders) && typeof Mood !== 'undefined') { const o = q.orders.slice(0, ORDERS.max).map(Mood.sanitizeOrder).filter(Boolean); if (o.length) out.orders = o; }   // (its standing orders and tasks: townOrders.js)
+    return out;
   }
 };
 
@@ -177,12 +179,16 @@ Object.assign(GameServer.prototype, {
       const beds = homes.reduce((n, h) => n + h.beds, 0), bedded = list.filter(a => a.town.house).length;
       const granary = Stockpiles.keysNear(map, t.x, t.y, t.r).filter(k => Stockpiles.resourceAt(map, k) === 'produce');
       const food = granary.reduce((n, k) => n + Object.entries(map.stockpiles[k].items).filter(([i]) => !ItemDefs[i].seed).reduce((m, [, c]) => m + c, 0), 0);
-      const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + (food > 0 ? 15 : granary.length ? 0 : -10) + Math.min(10, homes.length * 2))));
+      const meal = this.townMeals && this.townMeals[t.id], jobs = list.filter(a => a.work).length;     // (after the first midday meal, what the ponies ate counts, not what is in store: townOrders.js)
+      const fed = meal && meal.ate + meal.missed ? 15 * meal.ate / (meal.ate + meal.missed) - (meal.missed ? 10 : 0) : (food > 0 ? 15 : granary.length ? 0 : -10);
+      const busy = list.length >= 3 ? (jobs >= list.length * 0.5 ? 5 : -5) : 0;                         // (ponies like having something to do)
+      const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + fed + busy + Math.min(10, homes.length * 2))));
       const tier = Towns.tierOf(list.length), next = TownTiers[tier + 1];
       out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [] })) };
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
       if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
+      if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));                        // orders, meals, yesterday's report, work speed (townOrders.js)
       const sh = this._shiftSummary && this._shiftSummary(t.id); if (sh) out[t.id].shift = sh;                   // a shapeshifter attack warned of or under way (shapeshifterSystem.js)
       if (t.id === 'apple_kingdom' && this._batSummary) { const bats = this._batSummary(); if (bats) out[t.id].bats = bats; }       // the Fruit Bat Trough and a hungry night (fruitBatSystem.js)
     }

@@ -110,6 +110,7 @@ Object.assign(GameServer.prototype, {
     for (const id of this.humanIds()) {
       const p = this.players[id], here = town && p && !gridOf(p) && Math.hypot(p.x - town.x, p.y - town.y) < RAID.liveRange;
       if (here && coins && this.inventories[id]) { this.inventories[id].add('gold_coin', coins); this.inventoryRev[id]++; }
+      if (id === this.humanIds()[0] && this._townNote) this._townNote(raid.town, `Shapeshifters attacked: ${raid.slain} of ${raid.n} unmasked and beaten, ${lost}`);
       this._notice(id, `The shapeshifters are gone from ${raid.name}: ${raid.slain} of ${raid.n} unmasked and beaten, ${lost}.${helped}` + (here && coins ? ` The town thanks you with ${coins} coins.` : ''));
     }
     this._shiftState().warned = null; this._townsChanged();

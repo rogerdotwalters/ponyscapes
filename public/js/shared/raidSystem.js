@@ -115,6 +115,7 @@ Object.assign(GameServer.prototype, {
     for (const id of this.humanIds()) {
       const p = this.players[id], here = town && p && !gridOf(p) && Math.hypot(p.x - town.x, p.y - town.y) < RAID.liveRange;
       if (here && coins && this.inventories[id]) { this.inventories[id].add('gold_coin', coins); this.inventoryRev[id]++; }          // a bounty for everyone who stood by the town
+      if (id === this.humanIds()[0] && this._townNote) this._townNote(raid.town, `Bats raided at night: ${raid.slain} of ${raid.n} driven down, ${lost}`);
       this._notice(id, `The bats are gone from ${raid.name}: ${raid.slain} of ${raid.n} driven down, ${lost}.${helped}` + (here && coins ? ` The town thanks you with ${coins} coins.` : ''));
     }
     this.pendingEvents.push({ type: 'raidOver', town: raid.town, name: raid.name, slain: raid.slain, stolen: raid.stolen });
@@ -143,6 +144,7 @@ Object.assign(GameServer.prototype, {
     this._raidTell(town, raid.stolen ? `Fruit bats raided ${town.name} in the night and stole ${raid.stolen} apples. Guard ponies (the Guard job) keep them away` : `Fruit bats raided ${town.name} in the night but found nothing to steal`);
   },
   _raidTell(town, text) {
+    if (this._townNote && !/went without lunch/.test(text)) this._townNote(town.id, text);         // (the morning report: townOrders.js)
     const owners = new Set(Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === town.id).map(a => a.owner));
     for (const id of this.humanIds()) if (owners.has(id) || town.id === 'meadows') this._notice(id, text);
   },

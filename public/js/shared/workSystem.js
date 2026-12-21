@@ -121,6 +121,11 @@ Object.assign(GameServer.prototype, {
     this._petsMemo = null;
   },
   _workRes() { return this.workRes || (this.workRes = {}); },
+  /** Seconds for one piece of work: slower camping without a bed, faster or slower with the town's happiness (townOrders.js Mood.speed). */
+  _workPace(a) {
+    const info = a.town && this.map.townInfo && this.map.townInfo[a.town.id], speed = info && typeof Mood !== 'undefined' ? Mood.speed(info.happy) : 1;
+    return WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1) / speed;
+  },
   _workRelease(a) { const w = a.work; if (w && w.tgt && this._workRes()[w.tgt.k] === a.id) delete this._workRes()[w.tgt.k]; if (w) w.tgt = null; },
   _workSay(a, st) { if (a.work.st !== st) { a.work.st = st; this._petsMemo = null; } },
   _workNight() { const h = DayCycle.hourAt(this.tick); return h >= 21 || h < 6.5; },
@@ -152,7 +157,8 @@ Object.assign(GameServer.prototype, {
   /** What a Helper does first: building when a project can go on, then the fields, then whichever of food and wood the town has less of in store. */
   _helperOrder(S) {
     const stored = r => Stockpiles.keysNear(this.map, S.x, S.y, S.range).filter(k => Stockpiles.resourceAt(this.map, k) === r).reduce((n, k) => n + Stockpiles.total(this.map.stockpiles[k]), 0);
-    return ['build', 'farm'].concat(stored('produce') <= stored('wood') ? ['gather', 'wood'] : ['wood', 'gather']);
+    const first = this._orderJobs && S.town ? this._orderJobs(S.town) : [];                    // (what the town's orders still want comes first: townOrders.js)
+    return first.concat(['build', 'farm'].concat(stored('produce') <= stored('wood') ? ['gather', 'wood'] : ['wood', 'gather']).filter(j => !first.includes(j)));
   },
   _workFindAs(a, job, S) {
     const w = a.work, res = this._workRes(), map = this.map, R = S.r, cx = Math.floor(S.x), cy = Math.floor(S.y);
@@ -313,7 +319,7 @@ Object.assign(GameServer.prototype, {
     for (const [item, n] of Object.entries(w.bag)) {
       if (n <= 0) { delete w.bag[item]; continue; }
       const left = new StockSupply(map, this._workPilesFor(this._workSite(a), item)).put(item, n);
-      if (left < n) this.stockRev++;
+      if (left < n) { this.stockRev++; if (this._townDelivered) this._townDelivered(a, item, n - left); }     // (the day's report and the town's tasks: townOrders.js)
       if (left) w.bag[item] = left; else delete w.bag[item];
     }
     return this._bagCount(w);
@@ -394,7 +400,7 @@ Object.assign(GameServer.prototype, {
       const got = this._workWalk(a, def, t.x, t.y, t.r, dt);
       this._workSay(a, t.kind === 'fetch' ? 'Fetching ' + (ItemDefs[t.item] || {}).name : t.kind === 'plot' ? 'Off to the field' : job.verb);
       if (got === null) { (w.bad || (w.bad = {}))[t.k] = this.tick + secondsToTicks(WORK_BAD_SECONDS); this._workRelease(a); w.phase = 'seek'; w.t = 0.5; return; }   // (it cannot get there: try something else for a while)
-      if (got) { w.phase = 'act'; w.t = WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1); }
+      if (got) { w.phase = 'act'; w.t = this._workPace(a); }
       return;
     }
     if (w.phase === 'act') {
@@ -402,7 +408,7 @@ Object.assign(GameServer.prototype, {
       this._workSay(a, t.kind === 'plot' ? { harvest: 'Harvesting', water: 'Watering', clear: 'Clearing a plot', cover: 'Covering seeds', till: 'Loosening soil', dig: 'Digging', plant: 'Planting' }[t.op] : t.kind === 'build' ? 'Building ' + StructureDefs[(this.map.projects[t.project] || { type: 'barn' }).type].name : job.verb);
       w.t -= dt;
       if (w.t > 0) return;
-      w.t = WORK_ACT * (a.town && !a.town.house ? CAMP_SLOW : 1);                // (a pony with no bed is tired: townSystem.js)
+      w.t = this._workPace(a);                                                   // (a pony with no bed is tired: townSystem.js; a happy town works faster: townOrders.js)
       const finished = this._workDo(a, t, false);
       if (!finished) return;
       this._workRelease(a); w.phase = 'seek'; w.t = 0.3;
@@ -419,7 +425,7 @@ Object.assign(GameServer.prototype, {
       const w = a.work;
       if (!w || !a.owner || a.stall || a.rider || a.leashed || a.party) continue;
       if (this.tick - (w.seen || 0) < secondsToTicks(2)) continue;            // (it is being walked about: _workThink)
-      if (this.tick - (w.cycle || 0) < every) continue;
+      if (this.tick - (w.cycle || 0) < every * this._workPace(a) / WORK_ACT) continue;
       w.cycle = this.tick;
       if (this._workNight() && w.job !== 'guard') { this._workSay(a, 'Sleeping'); if (a.town && a.town.house && Towns.home(this.map, a.town.house)) a.inside = a.town.house; continue; }
       if (a.inside) { const h = Towns.home(this.map, a.inside); delete a.inside; if (h) { a.x = h.doorX; a.y = h.doorY; } }
@@ -486,6 +492,7 @@ Object.assign(GameServer.prototype, {
     this.builtRev++; this.stockRev++;
     this.pendingEvents.push({ type: 'built', tx: proj.tx, ty: proj.ty, side: 'c' });
     for (const id of this.humanIds()) this._notice(id, `${StructureDefs[proj.type].name} built!`);
+    const bt = Towns.at(this.map, proj.tx, proj.ty); if (bt && this._townNote) this._townNote(bt.id, `${StructureDefs[proj.type].name} built`);
     this._townOnBuilt(proj.type, proj.tx, proj.ty, proj.by || null);
   }
 });

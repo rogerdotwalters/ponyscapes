@@ -27,6 +27,11 @@ class TownUI {
       else if (d.act === 'plan') this._plan(d.type);
       else if (d.act === 'deliver') g.townCmd('townDeliver', { key: d.key });
       else if (d.act === 'cancel') g.townCmd('townCancel', { key: d.key });
+      else if (d.act === 'orderToggle' || d.act === 'orderRemove') g.townCmd('townOrder', { town: d.town, id: d.id, op: d.act === 'orderToggle' ? 'toggle' : 'remove' });     // a town's standing orders (townOrders.js)
+      else if (d.act === 'orderAdd') {
+        const f = b.closest('.torderadd'), v = n => f.querySelector(`[name="${n}"]`).value;
+        g.townCmd('townOrder', { town: d.town, op: 'add', kind: v('kind'), goods: v('goods'), count: Math.max(1, Math.round(+v('count')) || 1) });
+      }
     });
     body.addEventListener('pointerdown', () => { this.pressed = performance.now(); });         // (a finger or mouse is down: do not rebuild under it, or the tap is lost)
     for (const ev of ['pointerup', 'pointercancel']) body.addEventListener(ev, () => { this.pressed = performance.now() - 1200; });
@@ -129,8 +134,26 @@ class TownUI {
         `<div class="tstats"><div class="tstat"><b>${t.residents}</b><small>Ponies</small></div><div class="tstat"><b>${t.beds}</b><small>Beds</small></div><div class="tstat"><b>${t.food}</b><small>Food</small></div><div class="tstat"><span class="tface">${face(t.happy)}</span><small>${t.happy}% happy</small></div></div>` +
         (t.shift ? `<div class="tsub tshift">\u26A0 ${t.shift.phase === 'live' ? 'Shapeshifters are attacking! They look like stranger ponies: walk up to them to unmask them' : 'Shapeshifters will attack tonight at ' + t.shift.at + ':00. Guard ponies see through their disguise'}</div>` : '') + arrive + party + bats + (t.next ? `<div class="tsub thelp">${t.next.name} at ${t.next.residents} ponies living here${t.next.name === 'Hamlet' ? ': unlocks the Family House' : ''}.</div>` : '') +
         (camping > 0 ? `<div class="tsub tcamp">${camping} ${camping === 1 ? 'pony has' : 'ponies have'} no bed and ${camping === 1 ? 'camps' : 'camp'} (slower work, less happy): plan a Pony Cottage.</div>` : '') +
+        this._orders(t) + this._yesterday(t.report) +
         (homes || '<div class="tsub">No homes yet: plan a Pony Cottage in the Build tab while you stand in town.</div>') + living + movein + '</div>';
     }).join('') + '<div class="tsub thelp">New ponies arrive by themselves in healthy towns with a free bed (wild ponies cannot be lassoed). Tap a pony under <b>Move in</b> to move it into that town (it takes a free bed, or camps), or tap a pony in the world and press \u{1F3E0} <b>Live here</b> while you stand in a town. A town pony with a job works all over its town. Ponies sleep in their homes at night. Found a new town with a <b>Friendship Banner</b> (Build tab), at least ' + FOUND_GAP + ' tiles from any other.</div>';
+  }
+  /** A town's standing orders ("keep 20 food in the Granary") and tasks ("deliver 30 wood"): idle residents volunteer for them (townOrders.js). */
+  _orders(t) {
+    if (typeof TownGoods === 'undefined') return '';
+    const g = id => TownGoods[id] || { icon: '?', name: id };
+    const rows = (t.orders || []).map(o => `<div class="torder${o.on ? '' : ' off'}${o.open ? '' : ' met'}"><span>${g(o.goods).icon} ${o.kind === 'deliver' ? 'Deliver' : 'Keep'} <b>${o.count}</b> ${g(o.goods).name}</span>${this._bar(Math.min(1, o.have / o.count))}<small>${o.have}/${o.count}${o.open ? '' : ' \u2713'}</small>` +
+      `<button data-act="orderToggle" data-town="${t.id}" data-id="${o.id}" title="${o.on ? 'Pause' : 'Resume'}">${o.on ? '\u23F8' : '\u25B6'}</button><button data-act="orderRemove" data-town="${t.id}" data-id="${o.id}" title="Remove">\u2715</button></div>`).join('');
+    const add = (t.orders || []).length < ORDERS.max ? `<div class="torderadd"><select name="kind"><option value="keep">Keep in store</option><option value="deliver">Deliver once</option></select>` +
+      `<input name="count" type="number" min="1" max="${ORDERS.maxCount}" value="20"><select name="goods">${Object.values(TownGoods).map(x => `<option value="${x.id}">${x.icon} ${x.name}</option>`).join('')}</select><button class="tup" data-act="orderAdd" data-town="${t.id}">Add</button></div>` : '';
+    const speed = t.speed ? `<span class="tsub">Work speed <b>${Math.round(t.speed * 100)}%</b> (happier ponies work faster)</span>` : '';
+    const meal = t.meals ? `<span class="tsub">Lunch today: ${t.meals.ate} ate${t.meals.missed ? `, <b class="tbad">${t.meals.missed} went hungry</b>` : ''}</span>` : `<span class="tsub">Lunch at ${MEALS.hour}:00 (1 food each from the Granary)</span>`;
+    return `<div class="torders"><div class="ttitle">Orders</div>${rows || '<div class="tsub">No orders. Idle ponies volunteer to fill them.</div>'}${add}<div class="tordermeta">${speed}${meal}</div></div>`;
+  }
+  /** Yesterday in a town: made, eaten, arrived, what happened (townOrders.js _morningReport). */
+  _yesterday(r) {
+    if (!r) return '';
+    return `<details class="tyesterday"><summary>\u{1F4DC} Yesterday's report</summary>${TownReport.html(r)}</details>`;
   }
   _homePicker(p, m) {
     const opt = (v, label, on) => `<option value="${v}" ${on ? 'selected' : ''}>${label}</option>`;
