@@ -83,4 +83,12 @@ test('players cannot sell for coins (the General Store and the pony vendor)', ()
   assert(r.off && r.kept && r.purse);
 });
 
+test('coins are simple: one coin is a gold coin, small coins left over, prices in whole coins', () => {
+  const r = JSON.parse(run(`JSON.stringify({ a: Coins.format(2500), b: Coins.format(130), c: Coins.format(40), d: Coins.format(0), e: Coins.format(100), k: Coins.kid(2537),
+    whole: Object.keys(ItemDefs).every(id => Shops.coinPrice(Shops.price(id)) % 100 === 0), paper: Shops.coinPrice(Shops.price('wrapping_paper')) })`));
+  assert.strictEqual(r.a, '25 coins'); assert.strictEqual(r.b, '1 coin and 3 small coins'); assert.strictEqual(r.c, '4 small coins');
+  assert.strictEqual(r.d, 'no coins'); assert.strictEqual(r.e, '1 coin'); assert.deepStrictEqual(r.k, { coins: 25, small: 4 });
+  assert(r.whole, 'every price is whole coins'); assert.strictEqual(r.paper, 100, 'a cheap thing costs 1 coin');
+});
+
 console.log(`${passed} passed`);

@@ -161,6 +161,10 @@ answer pays 5 coins and all four pay 10 more; a wrong answer just wiggles. Once 
 with fewer hints (no faint letters and two extra tiles, no tap-to-count numbers, no numbers under the pictures or number words on the buttons,
 counting down) for 5 more coins. After 30 puzzles four-letter words and sums to 10 come in.
 
+**Simple coins**: one "coin" is one gold coin. The purse shows one big number with its word ("25 twenty-five"), and the small coins left over
+(silver, from creatures) as ten dots that fill up: ten small coins make one more coin. Every price is a whole number of coins (rounded up), and
+messages say "5 coins" or "1 coin and 3 small coins" (`Coins.kid`, `Coins.format`).
+
 **No selling**: players no longer sell things or ponies for coins (`CONFIG.playerSelling`, off). Coins come from adventures, quests and the daily
 challenges.
 

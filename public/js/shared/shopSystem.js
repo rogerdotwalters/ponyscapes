@@ -26,7 +26,8 @@ const Shops = {
   /** An item's price: [[item, count]...]. */
   price: id => (ItemDefs[id] && ItemDefs[id].price) || [],
   /** What a price asks for in coins, in COPPER (the coin entries of the price, any kind of coin, added up). */
-  coinPrice: price => price.reduce((sum, [item, n]) => sum + (Coins.isCoin(item) ? n * Coins.value(item) : 0), 0),
+  /** In copper, rounded UP to whole coins (gold, 100 copper): a young player only ever sees and pays whole coins. */
+  coinPrice: price => { const c = price.reduce((sum, [item, n]) => sum + (Coins.isCoin(item) ? n * Coins.value(item) : 0), 0), u = Coins.value('gold_coin'); return c > 0 ? Math.ceil(c / u) * u : 0; },
   /** A cart from the client, cleaned: [[item id, count]...] of things this shop sells (whole counts of 1 to 99, at most 24 kinds, repeats merged). */
   cleanCart(lines, site, map) {
     const stock = Shops.stock(site, map), merged = new Map();

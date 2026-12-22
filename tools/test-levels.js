@@ -90,10 +90,10 @@ test('a village shop grows with what you buy, gifts for its keeper and friendshi
     inv.add(loved, 1); const x0 = Levels.hallXp(S.map, 's:village_bakery'); S.friendship.act(A, n, 'gift', loved);
     const gift = Levels.hallXp(S.map, 's:village_bakery') - x0;
     S.map.craftXp['s:village_bakery'] = LEVELS.hall[1];
-    return { before, bought, friendly, gift, after: Shops.stock(SITE, S.map).includes('cupcake'), title: Shops.title(SITE, S.map), locked: Object.keys(Shops.locked(SITE, S.map)).join() };
+    return { want: 5 * Shops.coinPrice(Shops.price('bread')) / Coins.value('silver_coin'), before, bought, friendly, gift, after: Shops.stock(SITE, S.map).includes('cupcake'), title: Shops.title(SITE, S.map), locked: Object.keys(Shops.locked(SITE, S.map)).join() };
   })()`);
-  assert.strictEqual(out.before, false, 'a new bakery has no cupcakes'); assert.strictEqual(out.bought, 20, '20 silver spent');
-  assert.strictEqual(out.friendly, 40, 'a best friend purchases count double'); assert(out.gift >= 2, 'a gift for Bramble counts: ' + out.gift);
+  assert.strictEqual(out.before, false, 'a new bakery has no cupcakes'); assert.strictEqual(out.bought, out.want, 'what 5 breads cost, in silver');
+  assert.strictEqual(out.friendly, 2 * out.want, 'a best friend purchases count double'); assert(out.gift >= 2, 'a gift for Bramble counts: ' + out.gift);
   assert.strictEqual(out.after, true); assert(/Level 2 \(Apprentice\)/.test(out.title), out.title); assert.strictEqual(out.locked, '3');
 });
 

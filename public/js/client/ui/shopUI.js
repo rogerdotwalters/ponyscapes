@@ -44,11 +44,11 @@ class ShopUI {
   }
 
   /** "x2 [coin]" for each kind of coin a price asks for (a price in gold is shown in the biggest coins that make it: 25 gold is x2 platinum and x5 gold). */
-  static askChips(copper, offered = null) {
-    const ask = Coins.fromTotal(copper), out = [];
-    for (let t = Coins.N - 1; t >= 0; t--) if (ask[t]) out.push(`<span class="coinChip${offered && offered[t] >= ask[t] ? ' met' : ''}" title="${Coins.TIERS[t].name}">x${ask[t]}<img alt="${Coins.TIERS[t].name}" src="${ItemIcons.url(Coins.TIERS[t].id)}"></span>`);
-    return out.join(' ');
+  static askChips(copper, offered = null) {                                          // a price: a coin and how many (whole coins: Shops.coinPrice)
+    const n = Coins.kid(copper).coins, met = offered && Coins.total(offered) >= copper;
+    return `<span class="coinChip kid${met ? ' met' : ''}" title="${n} coin${n === 1 ? '' : 's'}"><img alt="" src="${ItemIcons.url('gold_coin')}"><b style="color:${n <= 10 ? Numbers.color(n) : '#b8860b'}">${n.toLocaleString()}</b></span>`;
   }
+
 
   /* ---- the cart ---- */
   _cartAdd(id, by) {
@@ -144,7 +144,7 @@ class ShopUI {
     const { copper, others } = this._total(lines), ok = this._canPay(lines);
     const list = lines.map(([id, n]) => `<div class="cartLine"><img alt="" src="${ItemIcons.url(id)}"><span class="cartName">${NameArt.word(ItemDefs[id].name)}</span><button class="cartBtn" data-inc="${id}" data-by="-1" title="One fewer">-</button><b class="cartQty" style="color:${Numbers.color(n)}">${n}</b><button class="cartBtn" data-inc="${id}" data-by="1" title="One more">+</button></div>`).join('');
     const cost = (copper ? ShopUI.askChips(copper) : '') + others.map(([item, n]) => `<span class="need${this._have(item) < n ? ' missing' : ''}">x${n}<img alt="" src="${ItemIcons.url(item)}"></span>`).join(' ');
-    return `<div class="shopCart"><div class="cartHead">\u{1F6D2} Cart</div>${list}<div class="cartTotal"><span>\u{1FA99}</span> ${cost}</div>` +
+    return `<div class="shopCart"><div class="cartHead">\u{1F6D2} Cart</div>${list}<div class="cartTotal">${cost}</div>` +
       `<div class="cartBtns"><button class="shopbuy" data-checkout${ok ? '' : ' disabled'}>\u2705 Buy it!</button><button class="shopbuy alt" data-clear>\u{1F5D1}\uFE0F</button></div>${ok ? '' : '<small class="cartWarn">\u{1FA99} Not enough coins</small>'}</div>`;
   }
 

@@ -1729,3 +1729,13 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 #chWin .chBonusBtn img{width:20px;height:20px;image-rendering:pixelated}
 #chWin .chNext.alt{background:#fff;color:#7a5a2a;border-color:#e0c090}
 #chWin .chBonusNote{color:#c08a00;margin-top:-4px;margin-bottom:6px}
+/* the purse made simple (Coins.kid): one big number of coins, small coins as ten dots that fill up */
+.coinKid{display:inline-flex;align-items:center;gap:5px}
+.coinKid img{width:26px;height:26px;image-rendering:pixelated}
+.coinKid .nbig{color:#ffd24a;font-size:26px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.coinKid .nword{color:var(--brass,#f2cf7a)}
+.coinSmall{display:inline-flex;gap:2px;margin-left:8px;vertical-align:middle}
+.coinSmall i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35)}
+.coinSmall i.on{background:#cfd8e0;border-color:#fff}
+.coinChip.kid{display:inline-flex;align-items:center;gap:3px;font:600 18px Fredoka,Nunito,sans-serif}
+.coinChip.kid img{width:22px;height:22px;image-rendering:pixelated}

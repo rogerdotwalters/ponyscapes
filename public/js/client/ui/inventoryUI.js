@@ -15,12 +15,15 @@ class InventoryUI {
     const num = count > 1 ? `<b class="nbig" style="color:${Numbers.color(count)}">${count}</b> ` : '';
     return `<span class="cntLabel">${num}${NameArt.word(name)}${count > 1 ? ` <span class="nword">${Numbers.word(count)}</span>` : ''}</span>`;
   }
-  /** The purse as "3 x [gold coin]  2 x [silver coin]" (biggest first), then its worth in copper: icons instead of letters, so no one has to decode "1 T, 1 P". */
+  /** The purse, made simple: the number of coins (gold coins) big, with its word, and the small coins left over as ten dots that fill up:
+   *  ten small coins make one more coin (Coins.kid). */
   static coinHtml(coins) {
-    const arr = coins || Coins.empty(), chips = [];
-    for (let t = Coins.N - 1; t >= 0; t--) if (arr[t]) chips.push(`<i class="coinChip" title="${Coins.TIERS[t].name}: ${Coins.TIERS[t].value.toLocaleString()} copper each"><b>${arr[t].toLocaleString()}</b>&times;<img alt="${Coins.TIERS[t].name}" src="${ItemIcons.url(Coins.TIERS[t].id)}"></i>`);
-    return (chips.length ? chips.join('') : '<i class="coinChip none">0</i>') + `<small class="coinWorth">Total ${Coins.total(arr).toLocaleString()}c</small>`;
+    const { coins: n, small } = Coins.kid(coins || Coins.empty());
+    const word = n <= 99 ? ` <span class="nword">${Numbers.word(n)}</span>` : '';
+    const dots = small ? `<span class="coinSmall" title="${small} small coin${small === 1 ? '' : 's'}: ten make one more coin">${Array.from({ length: 10 }, (_, i) => `<i class="${i < small ? 'on' : ''}"></i>`).join('')}</span>` : '';
+    return `<span class="coinKid"><img alt="" src="${ItemIcons.url('gold_coin')}"><b class="nbig">${n.toLocaleString()}</b>${word}</span>${dots}`;
   }
+
   constructor({ panel, body, closeButton, game, actions }) {
     this.panel = panel; this.body = body; this.game = game; this.picked = null; this.actions = actions || null; this.destroyArmed = false;
     this.shape = ''; this.slotEls = { me: [], pack: [], chest: [] };

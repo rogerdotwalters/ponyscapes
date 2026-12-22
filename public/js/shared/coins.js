@@ -55,11 +55,19 @@ const Coins = (() => {
       }
       return true;
     },
-    /** "3 Gold, 4 Silver" (the biggest kinds first) for an array of counts, or a total in copper. */
+    /** What a young player sees: ONE "coin" is one gold coin (100 copper); what is left over is "small coins" (silver, 10 copper: ten make a
+     *  coin; a few copper count as one more small coin). { coins, small } for an array of counts or a total in copper. */
+    kid(arrOrTotal) {
+      const total = Array.isArray(arrOrTotal) ? api.total(arrOrTotal) : Math.max(0, Math.floor(+arrOrTotal || 0)), unit = TIERS[index.gold_coin].value, bit = TIERS[index.silver_coin].value;
+      const coins = Math.floor(total / unit), small = Math.min(9, Math.ceil((total % unit) / bit));
+      return { coins, small };
+    },
+    /** "5 coins", "5 coins and 3 small coins", "no coins" (or "5" / "5 +3" short). */
     format(arrOrTotal, short = false) {
-      const arr = Array.isArray(arrOrTotal) ? arrOrTotal : api.fromTotal(arrOrTotal), out = [];
-      for (let i = N - 1; i >= 0; i--) if (arr[i]) out.push(arr[i].toLocaleString() + (short ? ' ' + (TIERS[i].letter || TIERS[i].name.slice(0, 3)) : ' ' + TIERS[i].name));
-      return out.length ? out.join(short ? ' \u00b7 ' : ', ') : (short ? '0' : 'no coins');
+      const { coins, small } = api.kid(arrOrTotal);
+      if (short) return small ? `${coins.toLocaleString()} +${small}` : coins.toLocaleString();
+      const c = coins ? `${coins.toLocaleString()} coin${coins === 1 ? '' : 's'}` : '', s = small ? `${small} small coin${small === 1 ? '' : 's'}` : '';
+      return c && s ? `${c} and ${s}` : c || s || 'no coins';
     },
   };
   return api;
