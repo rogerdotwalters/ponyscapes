@@ -183,6 +183,7 @@
     if (cooked) for (const [x, y] of [[12, 8], [16, 11], [14, 13]]) g.px(x, y, shade(meat, 0.6)); else g.px(12, 7, '#ffffff');
   });
   add('chicken_meat', drumstick('#f0b8a8')); add('cooked_chicken', drumstick('#c8843a', true));
+  add('milk', jug('#f6f2e6'));
   I('egg', g => { g.fill(ell(12, 13, 6.4, 8), T('#f2ead6', 0.5, 0.75)); g.px(9, 8, '#ffffff'); g.px(9, 9, '#ffffff'); });
   I('fried_egg', g => {
     g.fill(or(ell(12, 13, 9, 7), ell(8, 10, 5, 4), ell(16, 16, 5, 4)), T('#fafaf4', 0.4, 0.84));

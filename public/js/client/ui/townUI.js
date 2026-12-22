@@ -39,6 +39,7 @@ class TownUI {
         const f = b.closest('.tbankadd'), gold = Math.max(0, +f.querySelector('[name="gold"]').value || 0);
         if (gold > 0) g.townCmd('townBank', { town: d.town, op: d.act === 'bankIn' ? 'deposit' : 'withdraw', copper: Math.round(gold * 100) });
       }
+      else if (d.act === 'ranchBuy') g.townCmd('townRanch', { town: d.town, op: 'buy', kind: d.kind });   // livestock for the pasture (townRanch.js)
       else if (d.act === 'townGrow') g.townCmd('townRoute', { town: d.town, op: 'grow' });
       else if (d.act === 'routeAdd') {
         const f = b.closest('.trouteadd'), v = n => f.querySelector(`[name="${n}"]`).value;
@@ -150,9 +151,22 @@ class TownUI {
         `<div class="tstats"><div class="tstat"><b>${t.residents}</b><small>Ponies</small></div><div class="tstat"><b>${t.beds}</b><small>Beds</small></div><div class="tstat"><b>${t.food}</b><small>Food</small></div><div class="tstat"><span class="tface">${face(t.happy)}</span><small>${t.happy}% happy</small></div></div>` +
         (t.shift ? `<div class="tsub tshift">\u26A0 ${t.shift.phase === 'live' ? 'Shapeshifters are attacking! They look like stranger ponies: walk up to them to unmask them' : 'Shapeshifters will attack tonight at ' + t.shift.at + ':00. Guard ponies see through their disguise'}</div>` : '') + arrive + party + (t.harvest && !t.harvest.past && !t.party ? `<div class="tsub">\u{1F34E} Apple Silo: ${t.harvest.have}/${t.harvest.need} apples for the Apple Harvest Festival${t.harvest.today ? ' (today!)' : ` (the last day of autumn)`}</div>` : '') + bats + (t.next ? `<div class="tsub thelp">${t.next.name} at ${t.next.residents} ponies living here${t.next.name === 'Hamlet' ? ': unlocks the Family House' : ''}.</div>` : '') +
         (camping > 0 ? `<div class="tsub tcamp">${camping} ${camping === 1 ? 'pony has' : 'ponies have'} no bed and ${camping === 1 ? 'camps' : 'camp'} (slower work, less happy): plan a Pony Cottage.</div>` : '') +
-        this._orders(t) + this._money(t) + this._workshops(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
+        this._orders(t) + this._money(t) + this._ranch(t) + this._workshops(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
         (homes || '<div class="tsub">No homes yet: plan a Pony Cottage in the Build tab while you stand in town.</div>') + living + movein + '</div>';
     }).join('') + '<div class="tsub thelp">New ponies arrive by themselves in healthy towns with a free bed (wild ponies cannot be lassoed). Tap a pony under <b>Move in</b> to move it into that town (it takes a free bed, or camps), or tap a pony in the world and press \u{1F3E0} <b>Live here</b> while you stand in a town. A town pony with a job works all over its town. Ponies sleep in their homes at night. Found a new town with a <b>Friendship Banner</b> (Build tab), at least ' + FOUND_GAP + ' tiles from any other.</div>';
+  }
+  /** A town's pastures and livestock (townRanch.js): what lives there, produce waiting, strays, and Buy buttons. */
+  _ranch(t) {
+    const R = t.ranch;
+    if (!R || typeof RANCH === 'undefined') return '';
+    if (!R.pens) return `<div class="torders"><div class="ttitle">\u{1F411} Ranch</div><div class="tsub">No pasture yet. Fence in an area in town (fences and a shut gate) with tame sheep, goats or hens inside, and it becomes a pasture. A Rancher feeds them and collects eggs, wool and milk.</div></div>`;
+    const day = (k, n) => `${n} ${n === 1 ? k.name.toLowerCase() : k.name.toLowerCase() + (/s$|ep$/.test(k.name.toLowerCase()) ? '' : 's')}`;
+    const rows = Object.entries(R.kinds).map(([type, x]) => { const k = RANCH.kinds[type]; return `<span class="tsub">${day(k, x.n)}${x.young ? ` (${x.young} ${k.young.toLowerCase()}${x.young === 1 ? '' : 's'})` : ''}${x.carrying ? `, ${x.carrying} expecting` : ''}${x.ready ? `, ${x.ready} ${ItemDefs[k.item].name.toLowerCase()} to collect` : ''}${x.hungry ? `, <b class="tbad">${x.hungry} unfed today</b>` : ''}</span>`; }).join('');
+    const room = R.area - R.units;
+    const buy = Object.entries(RANCH.kinds).map(([type, k]) => `<button class="tup" data-act="ranchBuy" data-town="${t.id}" data-kind="${type}" ${room < k.space ? 'disabled title="No room in the pastures"' : `title="Paid from the treasury"`}>Buy a ${k.name.toLowerCase()} (${TownBank.money(k.buy)})</button>`).join('');
+    const notes = [`${R.pens} pasture${R.pens === 1 ? '' : 's'}, room for ${Math.max(0, room)} more tiles of animals`, R.grazing ? `${R.grazing} with grass enough to graze` : '', R.sheltered ? `${R.sheltered} sheltered by a Barn or stable` : 'no shelter (no produce in winter without a Barn beside the pasture)',
+      R.ranchers ? `${R.ranchers} Rancher${R.ranchers === 1 ? '' : 's'}` : '<b class="tbad">no Rancher: give a pony the Rancher job</b>', R.strays ? `<b class="tbad">${R.strays} strayed out</b>` : ''].filter(Boolean).join(' \u00B7 ');
+    return `<div class="torders"><div class="ttitle">\u{1F411} Ranch</div><div class="tordermeta">${rows || '<span class="tsub">The pastures are empty.</span>'}<span class="tsub">${notes}</span></div><div class="tbankadd">${buy}</div></div>`;
   }
   /** A town's money (townBank.js): the treasury that pays wages, the Bank and the ponies' savings, today and the week. */
   _money(t) {
@@ -166,7 +180,7 @@ class TownUI {
       `<button class="tup" data-act="bankOut" data-town="${t.id}" ${M.bank ? '' : 'disabled title="Needs a Bank"'}>Withdraw</button></div>`;
     const K = t.market, mk = K && K.prices.length ? `<span class="tsub">\u{1F6D2} Market${K.factor >= 1.5 ? ' <b class="tbad">(food is dear: the Granary is low)</b>' : K.factor <= 0.8 ? ' (food is cheap: plenty in store)' : ''}: ${K.prices.map(([i, p]) => `${ItemDefs[i] ? ItemDefs[i].name : i} ${c(p)}`).join(', ')}</span>` : '';
     return `<div class="torders"><div class="ttitle">\u{1F4B0} Treasury <b>${c(M.treasury)}</b></div>` +
-      `<div class="tordermeta"><span class="tsub">Today: wages ${c(d.wages)}, income ${c(d.income)} (market ${c(d.sales)})${d.interest ? `, interest ${c(d.interest)}` : ''}${d.seeds ? `, seeds ${c(d.seeds)}` : ''}${d.free ? `, ${d.free} free meal${d.free === 1 ? '' : 's'} for ponies with no money` : ''}</span><span class="tsub">This week: wages ${c(w.wages)}, income ${c(w.income)}</span>${bank}${mk}</div>` +
+      `<div class="tordermeta"><span class="tsub">Today: wages ${c(d.wages)}, income ${c(d.income)} (market ${c(d.sales)})${d.interest ? `, interest ${c(d.interest)}` : ''}${d.seeds ? `, seeds ${c(d.seeds)}` : ''}${d.livestock ? `, animals sold ${c(d.livestock)}` : ''}${d.animals ? `, animals bought ${c(d.animals)}` : ''}${d.free ? `, ${d.free} free meal${d.free === 1 ? '' : 's'} for ponies with no money` : ''}</span><span class="tsub">This week: wages ${c(w.wages)}, income ${c(w.income)}</span>${bank}${mk}</div>` +
       unpaid + add + '</div>';
   }
   /** A town's standing orders ("keep 20 food in the Granary") and tasks ("deliver 30 wood"): idle residents volunteer for them (townOrders.js). */

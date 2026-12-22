@@ -112,7 +112,10 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
   treasury, keep seed in the Granary for next season, and rotate fields.
 - Winter: farmers tend greenhouses, if built, or do other work.
 
-### M7 — Livestock and ranching
+### M7 — Livestock and ranching (done: `townRanch.js`, `tools/test-ranch.js`)
+- As built: hens (eggs), sheep (wool) and goats (milk, a new food). There is no cow yet: it needs its own sprite. The existing Barn (or a
+  stable) beside a pasture is its shelter: sheltered animals keep producing in winter. There is no separate Coop building. Water is not
+  tracked; food is hay, grain or vegetables from the town's stockpiles, or grass in a roomy pasture.
 - New **Pasture** (a fenced area recognised by `penSystem.js`) and a **Coop** / **Barn** link.
 - Livestock (chickens, sheep, goats, cows) is bought from the wagon or tamed:
   - It needs food and water from the Granary.

@@ -24,6 +24,7 @@ const KITCHEN_DISHES = Object.freeze([
   { id: 'omelette', name: 'Omelette', use: { egg: 2 } },
   { id: 'veggie_stew', name: 'Veggie Stew', use: { veg: 2 } },
   { id: 'fruit_salad', name: 'Fruit Salad', use: { fruit: 2 } },
+  { id: 'milk_porridge', name: 'Milk Porridge', use: { wheat: 1, milk: 1 } },
   { id: 'porridge', name: 'Porridge', use: { wheat: 2 } }
 ].map(d => Object.freeze(d)));
 

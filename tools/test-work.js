@@ -12,7 +12,7 @@ run(`globalThis.S = new GameServer(777); globalThis.A = S.addPlayer(); globalThi
   globalThis.near = (tx, ty, r) => { for (let d = 1; d < r; d++) for (let y = ty - d; y <= ty + d; y++) for (let x = tx - d; x <= tx + d; x++) { const pr = S.map.propAt(x, y); if (pr && pr.t === 'tree' && pr.alive && !pr.forage) return { x, y }; } return null; };
   globalThis.pony = (x, y) => { const a = S.animals.release('pony_earth', x, y, A, undefined, { level: 1 }); a.leashed = false; a.main = false; return a; };
   globalThis.steps = (n, keep) => { for (let i = 0; i < n; i++) { if (keep) { P.x = keep.x; P.y = keep.y; } S.step(); } };
-  globalThis.pile = res => Stockpiles.list(S.map).find(s => s.resource === res);
+  globalThis.pile = res => { const M = S._ensureTowns().meadows; return Stockpiles.list(S.map).filter(s => s.resource === res).sort((p, q) => Math.hypot(p.tx - M.x, p.ty - M.y) - Math.hypot(q.tx - M.x, q.ty - M.y))[0]; };   // (Meadowbrook's own)
 `);
 
 test('the Granary holds food and seeds; the starter one has seeds for every season', () => {

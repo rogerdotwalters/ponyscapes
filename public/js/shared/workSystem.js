@@ -27,6 +27,7 @@ const WorkJobs = Object.freeze({
   balloons: Object.freeze({ id: 'balloons', name: 'Balloon Maker', icon: '\u{1F388}', verb: 'Making balloons' }),        // string and dye from the Craft Stockpile into balloons (a party puts them up: partySystem.js)
   sew:    Object.freeze({ id: 'sew',    name: 'Dressmaker', icon: '\u{1F9F5}', verb: 'Sewing a dress' }),
   weather: Object.freeze({ id: 'weather', name: 'Weather Pony', icon: '\u{1F327}\uFE0F', verb: 'Bringing rain', wings: true }),     // pegasi only: rain clouds over the town's fields (ponyFlavour.js)
+  ranch:  Object.freeze({ id: 'ranch',  name: 'Rancher',    icon: '\u{1F411}', verb: 'Tending the animals' }),               // feeds the town's livestock, collects eggs, wool and milk, herds strays home (townRanch.js)
   craft:  Object.freeze({ id: 'craft',  name: 'Artisan',    icon: '\u{1F6E0}\uFE0F', verb: 'Working at the workshop' })     // works the town's Sawmill, Bakery, Cider Mill and Workshop queues (workshopSystem.js)                    // wool, string and a dye from the Craft Stockpile into a dress                    // does whatever the town needs most (_helperOrder): building, the fields, then food or wood
 });
 const GATHER_KINDS = ['bush', 'stone', 'clay', 'apple_tree'];
@@ -179,6 +180,7 @@ Object.assign(GameServer.prototype, {
     const consider = (t, d) => { if (d < bestD && free(t.k)) { best = t; bestD = d; } };
     if (job === 'guard') return LightSources.isDark(this.tick) ? 'On watch for bats' : 'Standing guard';
     if (job === 'craft') return this._craftFind ? this._craftFind(a, free) : 'Idle';
+    if (job === 'ranch') return this._ranchFind ? this._ranchFind(a, S, free) : 'Idle';                    // (townRanch.js)
     if (job === 'weather') return this._weatherFind ? this._weatherFind(a, S, free) : 'Idle';                 // (ponyFlavour.js)                       // (workshopSystem.js)
     if (job === 'balloons' || job === 'sew') {                                                       // a maker works at the Craft Stockpile: what can it make from what is there?
       const piles = Stockpiles.keysNear(map, S.x, S.y, S.range).filter(k => Stockpiles.resourceAt(map, k) === 'craft');
@@ -295,7 +297,8 @@ Object.assign(GameServer.prototype, {
       return true;
     }
     if (t.kind === 'workshop') return this._craftDo(a, t, offscreen);
-    if (t.kind === 'rain') return this._weatherDo(a, t, offscreen);                                    // a Weather pony's rain cloud (ponyFlavour.js)                                // an Artisan at a workshop (workshopSystem.js)
+    if (t.kind === 'rain') return this._weatherDo(a, t, offscreen);
+    if (t.kind === 'ranch') return this._ranchDo(a, t, offscreen);                                    // a Rancher at an animal (townRanch.js)                                    // a Weather pony's rain cloud (ponyFlavour.js)                                // an Artisan at a workshop (workshopSystem.js)
     if (t.kind === 'craft') {                                                                        // a few goes at the workbench, then it is made (all at once out of sight)
       const goes = Makers.talented(a, t.make) ? MAKER_GOES / 2 : MAKER_GOES;                       // (a pony born for it, by its cutie mark, works twice as fast)
       w.craft = (w.craft || 0) + (offscreen ? goes : 1);
@@ -419,7 +422,7 @@ Object.assign(GameServer.prototype, {
     const t = w.tgt;
     if (w.phase === 'go') {
       const got = this._workWalk(a, def, t.x, t.y, t.r, dt);
-      this._workSay(a, t.kind === 'fetch' ? 'Fetching ' + (ItemDefs[t.item] || {}).name : t.kind === 'plot' ? 'Off to the field' : job.verb);
+      this._workSay(a, t.kind === 'fetch' ? 'Fetching ' + (ItemDefs[t.item] || {}).name : t.kind === 'plot' ? 'Off to the field' : t.kind === 'ranch' ? { herd: 'Herding a stray home', collect: 'Collecting produce', feed: 'Feeding the animals' }[t.op] : job.verb);
       if (got === null) { (w.bad || (w.bad = {}))[t.k] = this.tick + secondsToTicks(WORK_BAD_SECONDS); this._workRelease(a); w.phase = 'seek'; w.t = 0.5; return; }   // (it cannot get there: try something else for a while)
       if (got) { w.phase = 'act'; w.t = this._workPace(a); }
       return;
@@ -433,7 +436,7 @@ Object.assign(GameServer.prototype, {
       const finished = this._workDo(a, t, false);
       if (!finished) return;
       this._workRelease(a); w.phase = 'seek'; w.t = 0.3;
-      if (this._bagCount(w) >= WORK_BAG || w.carryTo || (this._bagCount(w) && this._jobNow(w) === 'farm')) w.phase = 'haul';
+      if (this._bagCount(w) >= WORK_BAG || w.carryTo || (this._bagCount(w) && (this._jobNow(w) === 'farm' || this._jobNow(w) === 'ranch'))) w.phase = 'haul';
       a.xp = (a.xp || 0) + 1;
     }
   },

@@ -1,7 +1,7 @@
 'use strict';
 /* (APPLES carry a `pony` block: what the Apple button does when you give one to your pony, see shared/appleSystem.js. heal: the share of its health restored at once; regen: [hp a second, seconds] health regeneration for YOU, the only thing an apple does for the player; speed: [% faster, seconds] for its rider; cooldowns: the share of the rider's power cooldowns taken off; xp: pony experience.) */
 /* DATA - foods. One line per entry. EVERY food and drink lives here and only here. hunger/thirst are what it restores; category decides how it behaves (berry, fruit, meat, drink). A raw food names what it cooks into. */
-const Foods = new Registry('foods', { required: ['name', 'category', 'maxStack'], check: f => (['berry', 'fruit', 'meat', 'drink', 'mushroom'].includes(f.category) ? null : 'has an unknown category') });
+const Foods = new Registry('foods', { required: ['name', 'category', 'maxStack'], check: f => (['berry', 'fruit', 'meat', 'drink', 'mushroom', 'dairy'].includes(f.category) ? null : 'has an unknown category') });
 Foods.registerAll([
   { id: 'jug_water', name: 'Jug of Water', category: 'drink', maxStack: 5, hunger: 0, thirst: 35, returns: 'jug' },
   { id: 'rabbit_meat', name: 'Raw Rabbit', category: 'meat', maxStack: 10, hunger: 9, thirst: 0, cooksInto: 'cooked_rabbit', recipe: { id: 'cook_rabbit', name: 'Roast Rabbit' } },
@@ -22,6 +22,7 @@ Foods.registerAll([
   { id: 'chicken_meat', name: 'Raw Chicken', category: 'meat', maxStack: 10, hunger: 8, thirst: 0, cooksInto: 'cooked_chicken', recipe: { id: 'cook_chicken', name: 'Roast Chicken' } },
   { id: 'cooked_chicken', name: 'Roast Chicken', category: 'meat', maxStack: 10, hunger: 16, thirst: 0 },
   { id: 'egg', name: 'Egg', category: 'meat', maxStack: 12, hunger: 5, thirst: 0, cooksInto: 'fried_egg', recipe: { id: 'cook_egg', name: 'Fry Egg' } },
+  { id: 'milk', name: 'Goat Milk', category: 'dairy', maxStack: 12, hunger: 8, thirst: 12, color: '#f6f2e6' },                                      // from a town's goats (townRanch.js)
   { id: 'fried_egg', name: 'Fried Egg', category: 'meat', maxStack: 12, hunger: 11, thirst: 0 },
   { id: 'bread', name: 'Loaf of Bread', category: 'fruit', maxStack: 20, hunger: 22, thirst: 0, color: '#c98a3e', price: [['silver_coin', 4]] },            // baked at a Bakery (workshopSystem.js)
   { id: 'apple_pie', name: 'Apple Pie', category: 'fruit', maxStack: 10, hunger: 34, thirst: 4, color: '#d9a45a', price: [['silver_coin', 9]] },             // baked at a Bakery

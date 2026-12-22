@@ -325,7 +325,8 @@ class GameServer {
       case 'townBuild': this._townBuild(id, cmd); break;                                                   // a building project: lay a blueprint,
       case 'townDeliver': this._townDeliver(id, cmd); break;                                               // hand it what you carry,
       case 'townCancel': this._townCancel(id, cmd); break;                                                 // call it off
-      case 'townBank': if (this._townBank) this._townBank(id, cmd); break;                                 // a player's deposit to / withdrawal from a town's treasury (townBank.js)
+      case 'townBank': if (this._townBank) this._townBank(id, cmd); break;
+      case 'townRanch': if (this._townRanch) this._townRanch(id, cmd); break;                               // the town buys livestock for its pasture (townRanch.js)                                 // a player's deposit to / withdrawal from a town's treasury (townBank.js)
       case 'townJoin': this._townJoin(id, cmd); break;                                                     // a pony moves into a town / a home (townSystem.js)                                                       // follow / stay, for one of your ponies (the Pony Book, a tap on the pony)
       case 'mainPony': this._makeMainPony(id, cmd); break;                                                       // riding one of your ponies: it becomes the one that follows you                // the dedicated way off a pony (Z)
       case 'c4Drop': this.connect4.drop(id, cmd.col); break;                                                 // Connect Four (connectFour.js): a coin into a column,
@@ -677,7 +678,8 @@ class GameServer {
     if (this._lifeTick) this._lifeTick();                                              // ages and daily schedules of town ponies (townLife.js)
     if (this._needsTick) this._needsTick();
     if (this._bankTick) this._bankTick();
-    if (this._farmTick) this._farmTick();                                              // the fields' plan and seeds (townFarm.js)                                              // the bank: evening deposits, morning interest (townBank.js)                                            // bellies, the three meals, pantries (townNeeds.js)
+    if (this._farmTick) this._farmTick();
+    if (this._ranchTick) this._ranchTick();                                            // pastures: produce, young, surplus (townRanch.js)                                              // the fields' plan and seeds (townFarm.js)                                              // the bank: evening deposits, morning interest (townBank.js)                                            // bellies, the three meals, pantries (townNeeds.js)
     this._raidTick();
     if (this._shiftTick) this._shiftTick();                                            // the weekly shapeshifter attack (shapeshifterSystem.js)
     this._ponyChatterTick();

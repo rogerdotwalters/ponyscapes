@@ -62,6 +62,26 @@ const Towns = {
   }
 };
 
+/** Meadowbrook's town yard: where its stockpiles stand, in a row on open grass away from the buildings (one free tile between them). */
+const TOWN_YARD = Object.freeze({ old: Object.freeze([12, 27, 21, 33]), margin: 2, gap: 2, reach: 34 });
+const TownYard = {
+  /** `n` spots for stockpiles: the open grass nearest the town's middle with room for a row of them and a clear border. Or null. */
+  find(map, t, n) {
+    const W = n * TOWN_YARD.gap + 1, H = 3, M = TOWN_YARD.margin;
+    const nearSite = (x, y) => typeof BuildingSites !== 'undefined' && BuildingSites.list.some(s => x >= s.x0 - M && x <= s.x1 + M && y >= s.y0 - M && y <= s.y1 + M);
+    const ok = (x, y) => map.tile(x, y) === TILE.GRASS && PileSpots.clear(map, x, y) && !nearSite(x, y) && !(map.stockpiles && map.stockpiles[tileKey(x, y)]);
+    let best = null, bestD = Infinity;
+    for (let y0 = Math.floor(t.y) - TOWN_YARD.reach; y0 <= t.y + TOWN_YARD.reach; y0++) for (let x0 = Math.floor(t.x) - TOWN_YARD.reach; x0 <= t.x + TOWN_YARD.reach; x0++) {
+      const d = Math.hypot(x0 + W / 2 - t.x, y0 + H / 2 - t.y);
+      if (d >= bestD || d > t.r - 4) continue;
+      let good = true;
+      for (let y = y0; y < y0 + H && good; y++) for (let x = x0; x < x0 + W && good; x++) if (!ok(x, y)) good = false;
+      if (good) { best = [x0, y0]; bestD = d; }
+    }
+    return best ? Array.from({ length: n }, (_, i) => [best[0] + 1 + i * TOWN_YARD.gap, best[1] + 1]) : null;
+  }
+};
+
 /** Where a stockpile can go without walling a pony out: a clear tile that keeps an open side for itself and for every stockpile beside it. */
 const PileSpots = {
   SIDES: [[1, 0], [-1, 0], [0, 1], [0, -1]],
@@ -85,7 +105,7 @@ Object.assign(GameServer.prototype, {
     if (!map.towns) map.towns = {};
     if (!map.towns.meadows) { const A = Village.area; map.towns.meadows = { id: 'meadows', name: 'Meadowbrook', x: (A.x0 + A.x1) / 2, y: (A.y0 + A.y1) / 2, r: 40, founder: null }; }
     if (!map.towns.apple_kingdom && map.terrain && map.terrain.apple) this._ensureAppleKingdom();
-    if (!this.craftPilesChecked) { this.craftPilesChecked = true; this._ensureCraftPiles(); if (map.towns.apple_kingdom) this._ensureBatTrough(false); }
+    if (!this.craftPilesChecked) { this.craftPilesChecked = true; this._ensureCraftPiles(); this._spreadMeadowYard(); if (map.towns.apple_kingdom) this._ensureBatTrough(false); }
     return map.towns;
   },
   /** The Apple Kingdom (layers/appleKingdom.js): a town from the start, its buildings put up once. It starts run-down: the barn and two cottages are
@@ -143,6 +163,26 @@ Object.assign(GameServer.prototype, {
       this.builtRev = (this.builtRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1;
     }
     this._unboxCraftPiles();
+  },
+  /** Meadowbrook's starting stockpiles were crammed into the small yard of the player's home, wall to wall. They move (with what they hold and
+   *  their upgrades) to the TOWN YARD: an open stretch of grass in town, in a row with a free tile between each, so ponies reach every one. */
+  _spreadMeadowYard() {
+    const map = this.map, t = map.towns && map.towns.meadows;
+    if (!t || !map.stockpiles) return 0;
+    const OLD = TOWN_YARD.old, inOld = k => { const x = keyTileX(k), y = keyTileY(k); return x >= OLD[0] && x <= OLD[2] && y >= OLD[1] && y <= OLD[3]; };
+    const ORDER = ['produce', 'wood', 'stone', 'clay', 'craft'], rank = k => { const i = ORDER.indexOf(Stockpiles.resourceAt(map, k)); return i < 0 ? 9 : i; };
+    const piles = Object.keys(map.stockpiles).map(Number).filter(k => inOld(k) && map.built[k] && map.built[k].c).sort((p, q) => rank(p) - rank(q));
+    if (piles.length < 2) return 0;
+    const spots = TownYard.find(map, t, piles.length);
+    if (!spots) return 0;
+    piles.forEach((k, i) => {
+      const type = map.built[k].c, items = Object.assign({}, map.stockpiles[k].items), level = map.buildingLevels && map.buildingLevels[k];
+      BuildSystem.remove(map, keyTileX(k), keyTileY(k), 'c'); Stockpiles.forget(map, keyTileX(k), keyTileY(k));
+      const [x, y] = spots[i]; BuildSystem.place(map, x, y, type, 'c'); Stockpiles.ensure(map, x, y);
+      const nk = tileKey(x, y); Object.assign(map.stockpiles[nk].items, items); if (level) map.buildingLevels[nk] = level;
+    });
+    this.builtRev = (this.builtRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1;
+    return piles.length;
   },
   /** A Craft Stockpile that walls another stockpile in (no open side for a pony to fetch from) moves, with what it holds, to a spot nearby that walls nothing in. */
   _unboxCraftPiles() {
@@ -206,6 +246,7 @@ Object.assign(GameServer.prototype, {
       if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));
       if (this._bankSummary) out[t.id].money = this._bankSummary(t, list);
       if (din) out[t.id].dinner = { ate: din.ate, cooked: din.cooked, loved: din.loved, desserts: din.desserts, dishes: Object.entries(din.dishes || {}).sort((p, q) => q[1] - p[1]).slice(0, 4) };   // (townKitchen.js)
+      if (this._ranchSummary) out[t.id].ranch = this._ranchSummary(t);                                          // pastures and livestock (townRanch.js)
       if (this._farmSummary) out[t.id].farm = this._farmSummary(t);                                              // the fields' plan (townFarm.js)
       if (this._marketSummary) out[t.id].market = this._marketSummary(t);                                      // food prices (townMarket.js)                                     // the treasury, the bank, wages (townBank.js)
       if (this._tradeSummary) Object.assign(out[t.id], this._tradeSummary(t));

@@ -104,7 +104,7 @@ test('cooking skill levels up, makes dinners fill more, and is saved', () => {
 test('at the market a pony buys what its favourite dish needs first', () => {
   const out = run(`(() => {
     fresh(); PA.purse = 500; PB.purse = 0;
-    for (const i of ['carrot', 'potato', 'pumpkin', 'corn', 'wheat', 'apple', 'blueberry', 'button_mushroom', 'egg']) granary()[i] = 20;
+    for (const i of ['carrot', 'potato', 'pumpkin', 'corn', 'wheat', 'apple', 'blueberry', 'button_mushroom', 'egg', 'milk']) granary()[i] = 20;
     const fav = Kitchen.favourite(PA);
     at(14, 17.2); MB.stockDay = undefined; secs(1.1);
     const pantry = MB.pantry[COT] || {};

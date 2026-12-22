@@ -18,7 +18,7 @@ const FRIENDS = Object.freeze({ best: 12, max: 30, bonus: 1.1 });
 const JOB_MARKS = Object.freeze({
   wood: ['saw', 'leaf'], gather: ['flower', 'butterflies', 'leaf'], apples: ['apples', 'apple'], rocks: ['gem', 'anvil'],
   farm: ['wheat', 'leaf', 'flower'], build: ['anvil', 'saw'], guard: ['shield', 'star'], helper: ['heart', 'star'],
-  balloons: ['balloons', 'sprinkles', 'note'], sew: ['gems', 'sparkle', 'flower'], craft: ['bread', 'saw', 'anvil'], weather: ['cloud', 'bolt', 'drop', 'sun']
+  balloons: ['balloons', 'sprinkles', 'note'], sew: ['gems', 'sparkle', 'flower'], craft: ['bread', 'saw', 'anvil'], ranch: ['heart', 'leaf', 'flower'], weather: ['cloud', 'bolt', 'drop', 'sun']
 });
 
 const CutieMarks = {

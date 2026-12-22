@@ -165,7 +165,7 @@ class AnimalSprite {
     if (mine) label = animal.captor ? '\u2022 ' + look.name + ' ' + PonyLook.sexInfo(look.sex).symbol + ' (wild)' : (animal.main ? '\u2605 ' : animal.leashed ? '\u2665 ' : '') + (look ? look.name + ' ' + PonyLook.sexInfo(look.sex).symbol : def.name);
     else label = boss + (rarity.order ? rarity.name + ' ' : '') + (look ? `${look.variantName} ${def.name} ${PonyLook.sexInfo(look.sex).symbol}` : def.name);
     if (def.shifter && animal.look) label = 'Stranger Pony';                                  // (a disguised shapeshifter: it does not give itself away)
-    if (animal.foal > 0) label += ' (foal)';
+    if (animal.foal > 0) label += typeof RANCH !== 'undefined' && RANCH.kinds[animal.type] ? ` (${RANCH.kinds[animal.type].young.toLowerCase()})` : ' (foal)';   // (young livestock: a chick, lamb or kid, townRanch.js)
     const tamed = def.pony && !!animal.owner && !animal.captor, tm = tamed ? 13 : 0;                              // a tamed pony wears a little heart badge on its tag
     const threat = AnimalLevels.threat(lv, view ? view.ref : 1), color = { easy: '#8be28b', even: '#ffe08a', hard: '#ffab6b', deadly: '#ff6b6b' }[threat];
     const marker = !mine && (def.hostile || def.boss) && view ? AnimalLevels.marker(lv, view.ref) : null, mw = marker ? 15 : 0;          // enemies: how its level compares with yours

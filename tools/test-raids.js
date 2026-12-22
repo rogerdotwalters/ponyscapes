@@ -21,7 +21,8 @@ run(`globalThis.S = new GameServer(777); globalThis.A = S.addPlayer(); globalThi
 test('undefended, the bats steal apples from the Granary and fly off with them', () => {
   const out = run(`(() => {
     clearPonies(); stock(); night();
-    const stand = { x: G.tx + 30.5, y: G.ty + 0.5 };                               // close enough to see it, too far to be bitten
+    const T = S.map.towns.meadows, stand = [[30.5, 0.5], [-29.5, 0.5], [0.5, 30.5], [0.5, -29.5]].map(([dx, dy]) => ({ x: G.tx + dx, y: G.ty + dy }))
+      .sort((p, q) => Math.hypot(p.x - T.x, p.y - T.y) - Math.hypot(q.x - T.x, q.y - T.y))[0];   // close enough to see it, too far to be bitten (and in town)
     S.map.ensureAround(stand.x, stand.y, 2); P.x = stand.x; P.y = stand.y;
     const before = apples(), raid = S._raidStart(S.map.towns.meadows);
     runRaid(raid, stand);

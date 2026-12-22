@@ -26,7 +26,7 @@ const TownBank = {
   sanitizeLedger(q) {
     if (!Array.isArray(q)) return null;
     const I = v => (Number.isFinite(v) ? Math.max(0, Math.min(1e12, Math.round(v))) : 0);
-    const out = q.slice(-BANK.days).filter(r => r && typeof r === 'object' && Number.isFinite(r.day)).map(r => ({ day: Math.round(r.day), wages: I(r.wages), income: I(r.income), interest: I(r.interest), unpaid: I(r.unpaid), sales: I(r.sales), free: I(r.free), seeds: I(r.seeds) }));
+    const out = q.slice(-BANK.days).filter(r => r && typeof r === 'object' && Number.isFinite(r.day)).map(r => ({ day: Math.round(r.day), wages: I(r.wages), income: I(r.income), interest: I(r.interest), unpaid: I(r.unpaid), sales: I(r.sales), free: I(r.free), seeds: I(r.seeds), livestock: I(r.livestock), animals: I(r.animals) }));
     return out.length ? out : null;
   },
   money: c => (!(c >= 1) ? '0 copper' : typeof Coins !== 'undefined' ? Coins.format(Math.round(c)) : Math.round(c) + 'c')
@@ -39,7 +39,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _ledgerToday(t) {
     const day = Seasons.at(this.tick).day, L = t.ledger || (t.ledger = []);
     let row = L[L.length - 1];
-    if (!row || row.day !== day) { row = { day, wages: 0, income: 0, interest: 0, unpaid: 0, sales: 0, free: 0, seeds: 0 }; L.push(row); while (L.length > BANK.days) L.shift(); }
+    if (!row || row.day !== day) { row = { day, wages: 0, income: 0, interest: 0, unpaid: 0, sales: 0, free: 0, seeds: 0, livestock: 0, animals: 0 }; L.push(row); while (L.length > BANK.days) L.shift(); }
     return row;
   },
   /** Pay a town pony for `n` pieces of work (craftLevels.js _proGain calls this). */
