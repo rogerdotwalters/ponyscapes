@@ -166,7 +166,8 @@ counting down, the letter match going small to BIG against look-alikes like b d 
 messages say "5 coins" or "1 coin and 3 small coins" (`Coins.kid`, `Coins.format`).
 
 **Phones on their side**: on a short, wide screen the daily puzzles and the Memory and Connect Four tables fill the whole screen (and ask the
-phone to go full screen when they open), and the adventure card is a strip at the top that scrolls.
+phone to go full screen when they open), and the adventure card is a strip at the top that scrolls. The other windows (bag, shop, Town, crafting, journal, map...) use the whole height there, over
+the calendar, and their insides scroll so nothing falls off the bottom.
 
 **No selling**: players no longer sell things or ponies for coins (`CONFIG.playerSelling`, off). Coins come from adventures, quests and the daily
 challenges.

@@ -123,6 +123,7 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
   let region;
   if (touch) {
     region = makeRect(left, topUsed, right - left, bottom - topUsed);     // the panels are modal, so they take the full height under the top row (over the thumb controls)
+    if (h < 520 && w > h) region = makeRect(left, top, right - left, h - top - m);   // a phone on its side: the whole height (over the calendar and the tool bar too: they are modal)
   } else {
     region = makeRect(left, topUsed, right - left, abilityBar.y - m - topUsed);
   }

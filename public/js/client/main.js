@@ -12,7 +12,7 @@ function applyUrlOverrides() {                       // ?lag=120&jitter=30&debug
 }
 
 function preventBrowserGestures() {                  // no scroll / zoom / selection / pull-to-refresh
-  document.addEventListener('touchmove', e => { if (!e.target.closest('.scrollable, #lobby')) e.preventDefault(); }, { passive: false });      // (the lobby's character screen is taller than a phone: it must be scrollable with a finger)
+  document.addEventListener('touchmove', e => { if (!e.target.closest('.scrollable, #lobby, #craftPanel, #mapPanel')) e.preventDefault(); }, { passive: false });      // (the lobby's character screen is taller than a phone: it must be scrollable with a finger)
   ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
 }
 

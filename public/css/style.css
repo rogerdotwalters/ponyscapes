@@ -1791,3 +1791,12 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
   #chWin .chPic{font-size:40px}
 }
 #advCard,#advDone,#chWin .chCard{touch-action:pan-y}
+
+/* a phone on its side: every window fits the screen's height, its inside scrolls (uiLayout.js gives them the whole height there) */
+@media (max-height:520px) and (orientation:landscape){
+  #townPanel:not([hidden]),#shopPanel:not([hidden]),#gearPanel:not([hidden]),#ponyPanel:not([hidden]),#posterPanel:not([hidden]),#tradePanel:not([hidden]),#stablePanel:not([hidden]),#settingsPanel:not([hidden]),#journalPanel:not([hidden]),#controlsPanel:not([hidden]),#sessionPanel:not([hidden]),#menuPanel:not([hidden]),#dialoguePanel:not([hidden]),#puzzlePanel:not([hidden]),#inventoryPanel:not([hidden]){display:flex;flex-direction:column;box-sizing:border-box;max-height:calc(100dvh - 16px)}
+  #townBody,#shopBody,#gearBody,#ponyBody,#posterBody,#tradeBody,#stableBody,#settingsList,#journalBody,#controlsBody,#sessionBody,#menuBody,#dialogueBody,#puzzleBody,#invBody{flex:1 1 auto;min-height:0;overflow-y:auto}
+}
+@media (max-height:520px) and (orientation:landscape){
+  #craftPanel:not([hidden]),#mapPanel:not([hidden]){max-height:calc(100dvh - 16px);box-sizing:border-box;overflow-y:auto}
+}
