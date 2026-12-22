@@ -15,7 +15,10 @@ const SlotView = {
     el.style.setProperty('--rarity', rarity && rarity.order ? rarity.color : 'transparent');
     el.classList.toggle('rare', !!(rarity && rarity.order));
     el.title = slot ? `${ItemDefs[slot.id] ? ItemDefs[slot.id].name : slot.id}${rarity && rarity.order ? ' (' + rarity.name + ')' : ''}` : '';
-    qty.textContent = slot && slot.count > 1 ? slot.count : '';
+    const n = slot && slot.count > 1 ? slot.count : 0;
+    qty.textContent = n || '';
+    qty.style.color = n && n <= 10 && typeof Numbers !== 'undefined' ? Numbers.color(n) : '';      // (1 to 10 in their own colours: numbers.js)
+    qty.classList.toggle('small', n > 0 && n <= 10);
   },
   onPress(el, handler) {
     el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); handler(); });

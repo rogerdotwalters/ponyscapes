@@ -98,7 +98,7 @@ test('the General Store buys everything in your bag except coins, for coins in y
     const f = world.plan.layout.furniture.find(g => FurnitureDefs.get(g.id) && FurnitureDefs.get(g.id).shop);
     s._moveToGrid(id, p, grid, f.x + f.w / 2, f.y + f.h + 0.4);
     const inv = s.inventories[id]; for (const sl of inv.toJSON()) if (sl) inv.remove(sl.id, sl.count); const before = inv.purse; inv.add('goo', 7); inv.add('bone', 3);
-    s._sell(id, 'goo', 3); const afterOne = inv.purse - before, gooLeft = inv.count('goo');
+    CONFIG.playerSelling = true; s._sell(id, 'goo', 3); const afterOne = inv.purse - before, gooLeft = inv.count('goo');
     s._sell(id, 'goo', 9999); s._sell(id, 'bone', 1); s._sell(id, 'gold_coin', 5);
     const notice = s.pendingEvents.filter(e => e.type === 'sold').length;
     p.x += 40; s._sell(id, 'bone', 1);

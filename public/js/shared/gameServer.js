@@ -87,6 +87,7 @@ class GameServer {
     this.nightEvents = new NightEvents(this);                                // moon ponies, only after dark (nightEvents.js)
     this.skyEvents = new SkyEvents(this);                                    // sky ponies: water in the rain, lightning in storms, sun at noon, stars at midnight (skyEvents.js)
     this.wildPonies = new WildPonies(this);                                  // ponies come and go with the mornings (wildPonies.js)
+    this.challenges = new ChallengeSystem(this);                             // the daily spelling and counting puzzles (challengeSystem.js)
     this.adventures = new AdventureSystem(this);                             // pony adventures with the main characters (adventureSystem.js)
     this.quests = new QuestSystem(this);                                     // the world's quests and puzzle nodes (questSystem.js)
     this.wants = new WantSystem(this);                                       // what creatures ask for, and the bosses you can appease (wantSystem.js)
@@ -238,7 +239,7 @@ class GameServer {
   removePlayer(id) {
     this._dismount(id, this.players[id]);
     this._parkPets(id);                                                  // their ponies stay in the world, waiting for them (serverOwned.js)
-    this.friendship.forget(id); this.quests.forget(id); this.adventures.forget(id); this.roundup.forget(id); this.connect4.forget(id); this.memory.forget(id);                                          // the next person to sit here must not inherit these friendships
+    this.friendship.forget(id); this.quests.forget(id); this.adventures.forget(id); this.challenges.forget(id); this.roundup.forget(id); this.connect4.forget(id); this.memory.forget(id);                                          // the next person to sit here must not inherit these friendships
     this.trade.cancel(id, 'Trade cancelled: player left');
     this.interiors.leave_(id); this.interiors.releaseSeat(id); delete this.playerKeys[id]; delete this.petsClaimed[id]; delete this.charIds[id];
     const boat = this.boats[this.players[id] && this.players[id].boat];
@@ -345,6 +346,7 @@ class GameServer {
       case 'advStart': if (typeof cmd.npc === 'string') this.adventures.start(id, cmd.npc); break;          // "Let's go!" in a main character's window (adventureSystem.js)
       case 'advChoose': this.adventures.choose(id, cmd.k); break;                                            // an answer on the adventure card
       case 'advStop': this.adventures.stop(id); break;
+      case 'chAnswer': this.challenges.answer(id, cmd.k, cmd.answer, !!cmd.bonus); break;                                 // an answer to a daily puzzle (challengeSystem.js)
       case 'questAccept': if (typeof cmd.quest === 'string') this.quests.accept(id, cmd.quest); break;       // at a villager's dialogue window (questSystem.js)
       case 'questDeliver': if (typeof cmd.quest === 'string') this.quests.deliver(id, cmd.quest); break;
       case 'puzzleSolve': if (typeof cmd.node === 'string') this.quests.solve(id, cmd.node, cmd.moves); break;   // the client played a puzzle: replay its moves
@@ -728,7 +730,7 @@ class GameServer {
     this.forage.update(this.tick);
     this.sleep.update(this.tick);
     this.animals.update(this.tick, this._humans()); this.wildPonies.update(this.tick); this.nightEvents.update(this.tick); this.skyEvents.update(this.tick); this._breedTick(TICK_DT); this._gateTick(); this._careTick(TICK_DT);
-    this.npcs.update(this.tick, this._humans()); this.friendship.update(this.tick); this.wants.update(this.tick); this.quests.update(this.tick); this.adventures.update(this.tick);
+    this.npcs.update(this.tick, this._humans()); this.friendship.update(this.tick); this.wants.update(this.tick); this.quests.update(this.tick); this.challenges.update(this.tick); this.adventures.update(this.tick);
     if (this.tick % 4 === 0) this._gatherCoins();                                     // coins on the ground jump into purses nearby
     if (this.tick % 15 === 0) { this._keepMainPoniesClose(); this._ponyAwayTick(15 * TICK_DT); }      // (the villagers live in the overworld)
     this._streamWorld();

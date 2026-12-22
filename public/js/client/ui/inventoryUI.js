@@ -10,6 +10,11 @@
  * Riding one of your ponies, its section has the button that makes it your MAIN pony (the one that follows you everywhere). It lives here
  * rather than on the screen so it is never hit by accident. */
 class InventoryUI {
+  /** "12 twelve Apples": the number big in its colour, its word, the name with a big round capital (numbers.js, nameArt.js). */
+  static countLabel(name, count) {
+    const num = count > 1 ? `<b class="nbig" style="color:${Numbers.color(count)}">${count}</b> ` : '';
+    return `<span class="cntLabel">${num}${NameArt.word(name)}${count > 1 ? ` <span class="nword">${Numbers.word(count)}</span>` : ''}</span>`;
+  }
   /** The purse as "3 x [gold coin]  2 x [silver coin]" (biggest first), then its worth in copper: icons instead of letters, so no one has to decode "1 T, 1 P". */
   static coinHtml(coins) {
     const arr = coins || Coins.empty(), chips = [];
@@ -199,7 +204,8 @@ class InventoryUI {
     if (pack) {                                                                                  // the pony's pack is part of the same grid: its slots follow yours, tinted
       const star = pack.main ? ' <span title="Your main pony: it follows you everywhere">&#x2605;</span>' : '';
       const mainBtn = canMain ? '<button id="invMainPony" tabindex="-1" title="Make it the pony that follows you everywhere">&#x2605; Make main</button>' : '';
-      html.push(`<div class="invsec pony"><span>${pack.riding ? 'Riding' : 'Beside you'}: ${pack.name}${star}</span>${mainBtn}<small>${pack.inventory.size} pack slots</small></div>`);
+      const packLook = this.game.animals && this.game.animals[pack.id] && this.game.animals[pack.id].look;
+      html.push(`<div class="invsec pony"><span>${pack.riding ? 'Riding' : 'Beside you'}: ${packLook ? NameArt.htmlLook(pack.name, packLook) : NameArt.word(pack.name)}${star}</span>${mainBtn}<small>${pack.inventory.size} pack slots</small></div>`);
       html.push(`<div class="invbags">${pack.bags.map((b, k) => b
         ? `<button class="invbag filled" data-bag="${k}" tabindex="-1" title="Take the ${ItemDefs[b].name} off (into your bag)"><img alt="" src="${ItemIcons.url(b)}">${ItemDefs[b].name} &#x2715;</button>`
         : `<button class="invbag" data-bag="${k}" tabindex="-1" title="An empty bag slot: pick a pony bag from your bag, then tap here">empty bag slot</button>`).join('')}</div>`);
@@ -243,7 +249,7 @@ class InventoryUI {
     this._syncScrollHandle();
     if (!this.actions) return;
     const A = this.actions, def = s && ItemDefs[s.id], use = this._useAction();
-    A.label.textContent = s ? `${def ? def.name : s.id}${s.count > 1 ? ' x' + s.count : ''}${P.sec === 'pack' ? ' (pony pack)' : P.sec === 'chest' ? ' (chest)' : ''}` : '\u{1F446} Tap an item';
+    A.label.innerHTML = s ? InventoryUI.countLabel(def ? def.name : s.id, s.count) + (P.sec === 'pack' ? ' <small>(pony pack)</small>' : P.sec === 'chest' ? ' <small>(chest)</small>' : '') : '\u{1F446} Tap an item';
     A.use.hidden = !use; if (use) A.use.textContent = use.label;
     if (A.hold) A.hold.hidden = !this._holdAction();
     A.drop1.disabled = A.destroy.disabled = !s; A.dropAll.disabled = !s || s.count < 2;

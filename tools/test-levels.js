@@ -101,7 +101,7 @@ test('a better General Store pays more for what you sell', () => {
   const out = run(`(() => {
     const SITE = BuildingSites.list.find(s => s.id === 'general_store'), inv = S.inventories[A];
     S.interiors.enter(A, P, SITE.index); const f = S.mapOf(P).plan.layout.furniture.find(g => g.id === 'counter' || FurnitureDefs.get(g.id).shop); Object.assign(P, { x: f.x + f.w / 2, y: f.y + 1.2 });
-    const sell = () => { inv.add('log', 1); const p0 = inv.purse; S._sell(A, 'log', 1); return inv.purse - p0; };
+    CONFIG.playerSelling = true; const sell = () => { inv.add('log', 1); const p0 = inv.purse; S._sell(A, 'log', 1); return inv.purse - p0; };
     const plain = sell(); S.map.craftXp['s:general_store'] = LEVELS.hall[4]; const master = sell();
     return { plain, master, each: Shops.sellPrice('log') };
   })()`);

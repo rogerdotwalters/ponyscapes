@@ -106,7 +106,7 @@ class StableUI {
     const buy = v.buy.map(o => card(o, o.sold ? '<button disabled>Sold</button>' : `<button class="stFill" data-buy="${o.i}"${v.gold >= o.price && (v.cap < 0 || v.have < v.cap) ? '' : ' disabled'}>Buy &middot; ${o.price} gold</button>`)).join('');
     const sell = v.sell.map(o => card(o, o.main ? '<button disabled>Main pony</button>' : o.locked ? '<button disabled>Breeding</button>' : o.ridden ? '<button disabled>Being ridden</button>' : `<button class="stUp" data-sell="${esc(o.id)}">Sell &middot; ${o.price} gold</button>`)).join('');
     this.body.innerHTML = `<p class="stHint">You have ${v.gold} gold &middot; ${v.cap < 0 ? v.have + ' ponies kept' : v.have + ' / ' + v.cap + ' ponies kept'}${v.cap >= 0 && v.have >= v.cap ? ' (stable full: upgrade it at the desk)' : ''}</p>` +
-      `<h4 class="stHead">For sale today</h4>${buy || '<p class="stHint">Nothing for sale.</p>'}<h4 class="stHead">Sell your ponies</h4>${sell || '<p class="stHint">You have no ponies.</p>'}`;
+      `<h4 class="stHead">For sale today</h4>${buy || '<p class="stHint">Nothing for sale.</p>'}${!CONFIG.playerSelling ? '' : `<h4 class="stHead">Sell your ponies</h4>`}${sell || (!CONFIG.playerSelling ? '' : '<p class="stHint">You have no ponies.</p>')}`;
     this.body.querySelectorAll('button[data-buy]').forEach(b => b.addEventListener('click', () => this.game.vendorPick({ act: 'buy', index: +b.dataset.buy, fx: v.fx, fy: v.fy })));
     this.body.querySelectorAll('button[data-sell]').forEach(b => b.addEventListener('click', () => {
       if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Sure?'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = b.dataset.label; } }, 3000); return; }

@@ -154,6 +154,20 @@ the window shows the story's name, a star for each part you have done, and what 
 * **The card** at the top of the screen: the adventure's name and part, a dot for each step, one short line with a picture saying what to do now,
   stars or pictures for the things found, the answer buttons when it is your choice, and a small ✖ to stop (tap twice).
 
+**Daily challenges** (the pink 🌟 ABC button at the top; `data/challenges.js`, `shared/challengeSystem.js`, `client/ui/challengeUI.js`): four
+little puzzles each game day, made for a 4 year old and read out loud: **spell** a word from its picture (letter tiles into boxes, the letters shown
+faintly to match), **count** the pictures (tap each to number it), **add** pictures plus pictures, and **what comes next** (1 2 3 ?). Each right
+answer pays 5 coins and all four pay 10 more; a wrong answer just wiggles. Once a puzzle is solved its **🌟 bonus round** opens: the same kind
+with fewer hints (no faint letters and two extra tiles, no tap-to-count numbers, no numbers under the pictures or number words on the buttons,
+counting down) for 5 more coins. After 30 puzzles four-letter words and sums to 10 come in.
+
+**No selling**: players no longer sell things or ponies for coins (`CONFIG.playerSelling`, off). Coins come from adventures, quests and the daily
+challenges.
+
+**Your colours**: the windows, buttons and the adventure and puzzle cards take the colour of your pony (its coat, or its mane when that is more
+colourful), and change when you restyle it (`client/ui/playerTheme.js`). Item and town names in the bag, the shop and the Town window have big
+round capitals in alphabet colours, your ponies' names in their own colours, and small counts are drawn in their number's colour.
+
 **Learning while you play** (for players from about 4):
 * **numbers**: every number has its own colour and its word (`client/ui/numbers.js`: 1 red, 2 orange, 3 yellow, 4 green, 5 blue...). The things
   to find are counting circles with their numbers, lit in that colour as you find them, and the count is written big with its word ("2 two of 5").

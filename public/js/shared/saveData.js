@@ -99,6 +99,7 @@ const SaveData = {
       weather: server.weather.exportState(),                                   // the sky (weather.js)
       interiors: server.interiors.exportState(),                               // whose home is which room
       quests: server.quests.exportState(),
+      challenges: server.challenges.exportState(),                             // the daily spelling and counting puzzles done (challengeSystem.js)
       adventures: server.adventures.exportState(),                             // which pony adventures were done (adventureSystem.js)                                     // the world's quest log (questSystem.js)
       wants: server.wants.exportState(),                                       // bosses being appeased (lost cubs brought home)
       pets: server._exportOwnedPets(),                                         // every player's ponies and pets, by owner key (they wait in the world for them)
@@ -112,7 +113,7 @@ const SaveData = {
   /** Validate a saved world. Returns a clean copy, or null if it is not a world at all. */
   sanitizeWorld(data) {
     if (!SaveData._plain(data) || data.v !== SaveData.VERSION || !Number.isInteger(data.seed)) return null;
-    const out = { v: data.v, seed: data.seed, tick: SaveData._int(data.tick, 0, 2 ** 40, 0), clockHours: Number.isFinite(data.clockHours) && data.clockHours >= 0 ? data.clockHours : null, built: {}, floors: {}, treasureDug: {}, treeStates: {}, forageStates: {}, treeRespawns: [], forageRegrows: [], bossesDefeated: [], stockpiles: { piles: {}, levels: {}, rooms: {}, craftXp: {} }, farm: {}, farmDay: Number.isInteger(data.farmDay) && data.farmDay >= 0 ? data.farmDay : undefined, pets: [], drops: [], interiors: data.interiors && typeof data.interiors === 'object' ? JSON.parse(JSON.stringify(data.interiors)) : null, wants: data.wants && typeof data.wants === 'object' ? JSON.parse(JSON.stringify(data.wants)) : null, quests: QuestSystem.sanitize(data.quests), adventures: data.adventures && typeof data.adventures === 'object' ? { done: Object.assign({}, data.adventures.done || {}) } : null, weather: WeatherSystem.sanitize(data.weather) };
+    const out = { v: data.v, seed: data.seed, tick: SaveData._int(data.tick, 0, 2 ** 40, 0), clockHours: Number.isFinite(data.clockHours) && data.clockHours >= 0 ? data.clockHours : null, built: {}, floors: {}, treasureDug: {}, treeStates: {}, forageStates: {}, treeRespawns: [], forageRegrows: [], bossesDefeated: [], stockpiles: { piles: {}, levels: {}, rooms: {}, craftXp: {} }, farm: {}, farmDay: Number.isInteger(data.farmDay) && data.farmDay >= 0 ? data.farmDay : undefined, pets: [], drops: [], interiors: data.interiors && typeof data.interiors === 'object' ? JSON.parse(JSON.stringify(data.interiors)) : null, wants: data.wants && typeof data.wants === 'object' ? JSON.parse(JSON.stringify(data.wants)) : null, quests: QuestSystem.sanitize(data.quests), challenges: data.challenges && typeof data.challenges === 'object' ? JSON.parse(JSON.stringify(data.challenges)) : null, adventures: data.adventures && typeof data.adventures === 'object' ? { done: Object.assign({}, data.adventures.done || {}) } : null, weather: WeatherSystem.sanitize(data.weather) };
     const keyOk = k => /^-?\d+$/.test(k);
     let n = 0;
     for (const [k, tile] of Object.entries(SaveData._plain(data.built) ? data.built : {})) {
@@ -242,6 +243,7 @@ const SaveData = {
     if (world.wants) server.wants.restore(world.wants);
     if (world.quests) server.quests.restore(world.quests);
     if (world.adventures) server.adventures.restore(world.adventures);
+    if (world.challenges) server.challenges.restore(world.challenges);
     if (world.weather) server.weather.restore(world.weather);
     server.trees.respawns = world.treeRespawns.map(r => Object.assign({}, r));
     server.forage.regrows = world.forageRegrows.map(r => Object.assign({}, r));

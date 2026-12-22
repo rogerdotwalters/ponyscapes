@@ -100,6 +100,7 @@ Object.assign(GameServer.prototype, {
   /** Sell `count` of an item from the bag at a shop counter (the General Store buys EVERYTHING but coins). The coins go straight into the purse. */
   _sell(id, itemId, count) {
     const p = this.players[id], inventory = this.inventories[id], near = p && Shops.counterNear(this.mapOf(p), p);
+    if (!CONFIG.playerSelling) return;                                                     // (selling is switched off: config.js)
     if (!near) { this._notice(id, 'Walk up to the shop counter to sell'); return; }
     if (!near.site.def.buys) { this._notice(id, 'This shop does not buy things: the General Store does'); return; }
     const each = Math.round(Shops.sellPrice(itemId) * (1 + (typeof LEVELS !== 'undefined' ? LEVELS.sell * (Shops.level(near.site, this.map) - 1) : 0)));   // (a better General Store pays more)

@@ -50,7 +50,7 @@ test('the vendor sells ponies for gold (the same stock for the day) and buys you
     S._vendorPick(A, { act: 'buy', index: 0, fx: vend.x, fy: vend.y }); const bought = Object.values(S.animals.animals).find(a => a.owner === A);
     S._vendorPick(A, { act: 'buy', index: 0, fx: vend.x, fy: vend.y }); const count = S._ponyCount(A);
     const spent = g0 - gold(), look = bought && bought.look, same = look && PonyLook.fromGene(PonyTrade.stock(gridOf(P), S._vendorDay())[0].gene, 0, AnimalDefs[bought.type].rarity).join() === look.join();
-    const g1 = gold(); bought.main = true; S._vendorPick(A, { act: 'sell', animal: bought.id, fx: vend.x, fy: vend.y }); const mainKept = !!S.animals.animals[bought.id];
+    CONFIG.playerSelling = true; const g1 = gold(); bought.main = true; S._vendorPick(A, { act: 'sell', animal: bought.id, fx: vend.x, fy: vend.y }); const mainKept = !!S.animals.animals[bought.id];
     bought.main = false; S._vendorPick(A, { act: 'sell', animal: bought.id, fx: vend.x, fy: vend.y });
     return JSON.stringify({ n: menu.buy.length, price: item.price, again, spent, count, same, mainKept, sold: !S.animals.animals[bought.id], got: gold() - g1, sellPrice: PonyTrade.sellPrice(bought.type, bought.level, bought.look) }); })()`));
   assert.strictEqual(r.n, 4); assert(r.again, 'the same stock for the day'); assert.strictEqual(r.spent, r.price, 'paid the price'); assert.strictEqual(r.count, 1, 'a pony is sold once'); assert(r.same, 'you get the pony you saw');

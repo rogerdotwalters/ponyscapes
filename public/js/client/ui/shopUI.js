@@ -124,13 +124,13 @@ class ShopUI {
         `<div class="gempty">Hold a coin in your coin bag and drag it onto the slot of its own kind. Double-tap a coin to break it into smaller ones; Merge coins makes bigger ones.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
       this._drawPay(); return;
     }
-    if (this.tab === 'sell' && !(site && site.def.buys)) this.tab = 'buy';
-    const tabs = !(site && site.def.buys) ? '' : `<div class="shopTabs"><button data-tab="buy" class="${this.tab === 'buy' ? 'on' : ''}">\u{1F6CD}\uFE0F Buy</button><button data-tab="sell" class="${this.tab === 'sell' ? 'on' : ''}">\u{1F4B0} Sell</button></div>`;
+    if (this.tab === 'sell' && !(site && site.def.buys && CONFIG.playerSelling)) this.tab = 'buy';
+    const tabs = !(site && site.def.buys && CONFIG.playerSelling) ? '' : `<div class="shopTabs"><button data-tab="buy" class="${this.tab === 'buy' ? 'on' : ''}">\u{1F6CD}\uFE0F Buy</button><button data-tab="sell" class="${this.tab === 'sell' ? 'on' : ''}">\u{1F4B0} Sell</button></div>`;
     if (this.tab === 'sell') { this._drawSell(site, purse, tabs); return; }
     const rows = this.items.map(id => {
       const def = ItemDefs[id], price = Shops.price(id), copper = Shops.coinPrice(price), others = price.filter(([item]) => !Coins.isCoin(item)), inCart = this.cart.get(id) || 0;
       const cost = (copper ? ShopUI.askChips(copper) : '') + others.map(([item, n]) => `<span class="need${this._have(item) < n ? ' missing' : ''}">x${n}<img alt="" src="${ItemIcons.url(item)}"></span>`).join(' ');
-      return `<div class="recipe"><div class="out"><img alt="" src="${ItemIcons.url(id)}">${inCart ? `<span class="qty">${inCart}</span>` : ''}</div><div class="info"><div class="name">${def.name}</div><small class="gwho">${ShopUI.what(id, g.gear)}</small><div class="needs">${cost}</div></div><button class="shopbuy" data-add="${id}" title="Add to the cart">\u2795</button></div>`;
+      return `<div class="recipe"><div class="out"><img alt="" src="${ItemIcons.url(id)}">${inCart ? `<span class="qty">${inCart}</span>` : ''}</div><div class="info"><div class="name">${NameArt.word(def.name)}</div><small class="gwho">${ShopUI.what(id, g.gear)}</small><div class="needs">${cost}</div></div><button class="shopbuy" data-add="${id}" title="Add to the cart">\u2795</button></div>`;
     });
     this.body.innerHTML = `<div class="shophead">\u{1F3EA} ${ShopUI.shortName(this.name || (site ? site.def.name : 'Shop'))} <span class="shopPurse">${purse}</span></div>` + tabs + this._cartHtml() + (rows.join('') || '<div class="gnone">Nothing for sale.</div>') + Object.entries(this.locked || {}).filter(([, ids]) => ids.length).map(([lv, ids]) => `<div class="gnone shoplock">\u{1F512} Level ${lv}: ${ids.map(id => `<img alt="" title="${(ItemDefs[id] || { name: id }).name}" src="${ItemIcons.url(id)}">`).join('')}</div>`).join('');
   }
@@ -142,7 +142,7 @@ class ShopUI {
     const lines = this._lines();
     if (!lines.length) return '<div class="shopCart empty">\u{1F6D2} Tap \u2795 to pick things</div>';
     const { copper, others } = this._total(lines), ok = this._canPay(lines);
-    const list = lines.map(([id, n]) => `<div class="cartLine"><img alt="" src="${ItemIcons.url(id)}"><span class="cartName">${ItemDefs[id].name}</span><button class="cartBtn" data-inc="${id}" data-by="-1" title="One fewer">-</button><b class="cartQty">${n}</b><button class="cartBtn" data-inc="${id}" data-by="1" title="One more">+</button></div>`).join('');
+    const list = lines.map(([id, n]) => `<div class="cartLine"><img alt="" src="${ItemIcons.url(id)}"><span class="cartName">${NameArt.word(ItemDefs[id].name)}</span><button class="cartBtn" data-inc="${id}" data-by="-1" title="One fewer">-</button><b class="cartQty" style="color:${Numbers.color(n)}">${n}</b><button class="cartBtn" data-inc="${id}" data-by="1" title="One more">+</button></div>`).join('');
     const cost = (copper ? ShopUI.askChips(copper) : '') + others.map(([item, n]) => `<span class="need${this._have(item) < n ? ' missing' : ''}">x${n}<img alt="" src="${ItemIcons.url(item)}"></span>`).join(' ');
     return `<div class="shopCart"><div class="cartHead">\u{1F6D2} Cart</div>${list}<div class="cartTotal"><span>\u{1FA99}</span> ${cost}</div>` +
       `<div class="cartBtns"><button class="shopbuy" data-checkout${ok ? '' : ' disabled'}>\u2705 Buy it!</button><button class="shopbuy alt" data-clear>\u{1F5D1}\uFE0F</button></div>${ok ? '' : '<small class="cartWarn">\u{1FA99} Not enough coins</small>'}</div>`;
