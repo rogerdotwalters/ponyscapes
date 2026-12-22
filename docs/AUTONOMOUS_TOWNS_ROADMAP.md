@@ -124,11 +124,16 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
 - New job: **Rancher**, which feeds, collects, shears and herds animals back in at night. A pasture has a capacity; the surplus is sold
   to the market.
 
-### M8 — Friendships and courtship
+### M8 — Friendships and courtship ✅ done
 - Daily interactions in free time and at work (sharing a job, sitting together at meals) build `bond` between pairs (`a.pals` is extended).
 - Bond levels: Acquaintance → Friend → Best friend → Sweetheart (for compatible adults: neither married, both adults). Speech bubbles and
   calendar notes show the milestones.
 - Sweethearts go on dates in free time: a picnic, the fountain, a walk.
+- *As built (`townFriends.js`, `tools/test-friends.js`):* bonds grow an hour at a time from work, free-time chats (old friends picked more
+  often), play, and dinner with housemates. Friend at 6, best friend at 12, sweetheart at 20 for two grown, single ponies of one town who are
+  not close family (pedigree kinship under 1/16); any two ponies can court, and M9 decides what marriage needs. Dates are every rest day and
+  some weekday evenings: a picnic on open grass, a walk round town, or the sunset in the square (there is no fountain yet). Milestones show
+  as bubbles, notices (best friends and sweethearts), town log lines and 💕 marks on the calendar. Bonds now survive a save, by pedigree id.
 
 ### M9 — Weddings and households
 - Sweethearts with high bond plan a **wedding**:

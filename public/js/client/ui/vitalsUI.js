@@ -54,9 +54,22 @@ class SeasonUI {
     for (const p of pets) if (p.birthday && !p.gentling && p.birthday.season === info.index) (out[p.birthday.day] = out[p.birthday.day] || []).push(p);
     return out;
   }
+  /** Friendship milestones of your ponies this season (townFriends.js): { day: [{ k, a, b }] }, each pair once. */
+  _miles(info) {
+    const out = {}, seen = new Set(), pets = this.game ? this.game.pets || [] : [];
+    for (const p of pets) for (const m of (p.bonds && p.bonds.miles) || []) {
+      if (m.s !== info.index || m.y !== info.year) continue;
+      const a = SeasonUI.petName(p), key = m.d + ':' + m.k + ':' + [a, m.w].sort().join('|');
+      if (seen.has(key)) continue;
+      seen.add(key); (out[m.d] = out[m.d] || []).push({ k: m.k, a, b: m.w });
+    }
+    return out;
+  }
+  static mileText(m) { return m.k === 'sweetheart' ? `\u{1F495} ${m.a} and ${m.b} became sweethearts` : m.k === 'best' ? `\u{1F91D} ${m.a} and ${m.b} became best friends` : `\u{1F60A} ${m.a} and ${m.b} became friends`; }
   update(info, weather) {
     this.info = info;
-    const bdays = this._birthdays(info), bkey = Object.keys(bdays).map(d => d + ':' + bdays[d].length).join(',');
+    this.miles = this._miles(info);
+    const bdays = this._birthdays(info), bkey = Object.keys(bdays).map(d => d + ':' + bdays[d].length).join(',') + '|' + Object.keys(this.miles).map(d => d + ':' + this.miles[d].length).join(',');
     const s = info.season, text = `${s.id}|${info.day}|${info.dayInSeason}|${info.length}|${info.year}|${weather ? weather.t : ''}|${bkey}`;
     this.bdays = bdays;
     if (text === this.shown) return;
@@ -93,10 +106,10 @@ class SeasonUI {
       this.cellsFor = key;
     }
     this.cells.forEach((c, i) => {
-      const day = i - offset + 1, b = this.bdays[day];
-      c.className = (day < 1 || day > info.length ? 'blank' : day < info.dayInSeason ? 'past' : day === info.dayInSeason ? 'today' : '') + (b && day >= 1 ? ' bday' : '');
+      const day = i - offset + 1, b = this.bdays[day], m = (this.miles || {})[day];
+      c.className = (day < 1 || day > info.length ? 'blank' : day < info.dayInSeason ? 'past' : day === info.dayInSeason ? 'today' : '') + (b && day >= 1 ? ' bday' : '') + (m && !b && day >= 1 ? ' mile' : '');
       if (day >= 1 && day <= info.length) c.dataset.day = day; else delete c.dataset.day;
-      c.title = b ? '\u{1F382} ' + b.map(p => SeasonUI.petName(p)).join(', ') : '';
+      c.title = [b ? '\u{1F382} ' + b.map(p => SeasonUI.petName(p)).join(', ') : '', ...(m || []).map(SeasonUI.mileText)].filter(Boolean).join('\n');
     });
   }
   static petName(p) { return p.look ? PonyLook.describe(p.look).name : (AnimalDefs[p.type] || { name: 'Pony' }).name; }
@@ -123,12 +136,13 @@ class SeasonUI {
     const diff = day - info.dayInSeason, when = diff === 0 ? '<b class="ceToday">Today!</b>' : diff > 0 ? `in ${diff} day${diff === 1 ? '' : 's'}` : `${-diff} day${diff === -1 ? '' : 's'} ago`;
     const title = `${info.season.icon} ${SeasonUI.dayName(day, (info.day + diff) % 7)}`;
     let body = '';
-    if (!pets.length) body = `<p class="ceNone">Nothing planned${diff === 0 ? ' today' : ''}.</p>`;
+    const miles = (this.miles || {})[day] || [], mileHtml = miles.map(m => `<p class="ceMile">${esc(SeasonUI.mileText(m))}</p>`).join('');
+    if (!pets.length) body = mileHtml || `<p class="ceNone">Nothing planned${diff === 0 ? ' today' : ''}.</p>`;
     else {
       const towns = (g && g.map && g.worldMap && g.worldMap.townInfo) || (g && g.map && g.map.townInfo) || {};
       body = pets.map((p, i) => `<div class="cePony"><canvas class="cePic" width="92" height="80" data-i="${i}"></canvas><div><div class="ceName">\u{1F382} ${esc(SeasonUI.petName(p))}'s birthday</div><div class="ceWhen">${when}</div>` +
         `<div class="ceParty">${diff === 0 ? 'A party ' + (p.town && towns[p.town] ? 'in ' + esc(towns[p.town].name) + ' ' : 'in town ') + 'from 16:00 to 19:00: go and dance!' : 'A party in its town, from 16:00 to 19:00.'}</div></div></div>`).join('');
-      body += this._giftHtml(g);
+      body += mileHtml + this._giftHtml(g);
     }
     const html = `<div class="ceHead"><b>${title}</b><button class="ceClose" aria-label="Close">\u00d7</button></div>${body}`;
     if (html === this.eventHtml && !el.hidden) return;                          // (unchanged: never rebuild the buttons under a finger)

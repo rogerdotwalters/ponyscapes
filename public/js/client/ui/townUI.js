@@ -85,7 +85,7 @@ class TownUI {
     const buildings = Buildings.list(map, me).map(b => Object.assign(b, { afford: b.next ? Buildings.afford(map, b.key, g.inventory, b.next.cost) : [] }));
     const usage = Carry.usage(g.inventory, me.carryStacks);
     const ponies = g.pets.filter(p => !p.gentling && AnimalDefs[p.type] && AnimalDefs[p.type].pony)
-      .map(p => ({ id: p.id, name: p.look ? PonyLook.describe(p.look).name : AnimalDefs[p.type].name, job: p.job || '', st: p.jobSt || '', main: !!p.main, birthday: p.birthday ? p.birthday.name : '', bdToday: !!(p.birthday && p.birthday.today), stalled: !!p.stalled, away: !!p.away, follow: !!p.follow, stay: !!p.stay, town: p.town || '', house: p.house || '', inside: !!p.inside, type: p.type, mk: p.mk || '', mkH: p.mkH || 0, pro: p.pro || null, pals: p.pals || [], life: p.life || null, dist: TownUI.roughDist(Math.hypot(p.x - me.x, p.y - me.y)) }));
+      .map(p => ({ id: p.id, name: p.look ? PonyLook.describe(p.look).name : AnimalDefs[p.type].name, job: p.job || '', st: p.jobSt || '', main: !!p.main, birthday: p.birthday ? p.birthday.name : '', bdToday: !!(p.birthday && p.birthday.today), stalled: !!p.stalled, away: !!p.away, follow: !!p.follow, stay: !!p.stay, town: p.town || '', house: p.house || '', inside: !!p.inside, type: p.type, mk: p.mk || '', mkH: p.mkH || 0, pro: p.pro || null, pals: p.pals || [], bonds: p.bonds || null, life: p.life || null, dist: TownUI.roughDist(Math.hypot(p.x - me.x, p.y - me.y)) }));
     const projects = Projects.list(map, me).map(p => Object.assign(p, { progress: Math.round(p.progress * 100) / 100, carry: Object.keys(p.missing).some(i => g.inventory.count(i) > 0) }));
     const types = Projects.types().map(t => ({ type: t, name: StructureDefs[t].name, need: Projects.needOf(t) }));
     const here = Towns.at(map, me.x, me.y), towns = Object.values(map.townInfo || {}).map(t => Object.assign({}, t, { dist: Math.round(Math.hypot(t.x - me.x, t.y - me.y)), here: !!here && here.id === t.id })).sort((a, b) => a.dist - b.dist);
@@ -151,9 +151,19 @@ class TownUI {
         `<div class="tstats"><div class="tstat"><b>${t.residents}</b><small>Ponies</small></div><div class="tstat"><b>${t.beds}</b><small>Beds</small></div><div class="tstat"><b>${t.food}</b><small>Food</small></div><div class="tstat"><span class="tface">${face(t.happy)}</span><small>${t.happy}% happy</small></div></div>` +
         (t.shift ? `<div class="tsub tshift">\u26A0 ${t.shift.phase === 'live' ? 'Shapeshifters are attacking! They look like stranger ponies: walk up to them to unmask them' : 'Shapeshifters will attack tonight at ' + t.shift.at + ':00. Guard ponies see through their disguise'}</div>` : '') + arrive + party + (t.harvest && !t.harvest.past && !t.party ? `<div class="tsub">\u{1F34E} Apple Silo: ${t.harvest.have}/${t.harvest.need} apples for the Apple Harvest Festival${t.harvest.today ? ' (today!)' : ` (the last day of autumn)`}</div>` : '') + bats + (t.next ? `<div class="tsub thelp">${t.next.name} at ${t.next.residents} ponies living here${t.next.name === 'Hamlet' ? ': unlocks the Family House' : ''}.</div>` : '') +
         (camping > 0 ? `<div class="tsub tcamp">${camping} ${camping === 1 ? 'pony has' : 'ponies have'} no bed and ${camping === 1 ? 'camps' : 'camp'} (slower work, less happy): plan a Pony Cottage.</div>` : '') +
-        this._orders(t) + this._money(t) + this._ranch(t) + this._workshops(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
+        this._orders(t) + this._money(t) + this._ranch(t) + this._friends(t) + this._workshops(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
         (homes || '<div class="tsub">No homes yet: plan a Pony Cottage in the Build tab while you stand in town.</div>') + living + movein + '</div>';
     }).join('') + '<div class="tsub thelp">New ponies arrive by themselves in healthy towns with a free bed (wild ponies cannot be lassoed). Tap a pony under <b>Move in</b> to move it into that town (it takes a free bed, or camps), or tap a pony in the world and press \u{1F3E0} <b>Live here</b> while you stand in a town. A town pony with a job works all over its town. Ponies sleep in their homes at night. Found a new town with a <b>Friendship Banner</b> (Build tab), at least ' + FOUND_GAP + ' tiles from any other.</div>';
+  }
+  /** Friendships in town (townFriends.js): pairs of friends and best friends, and the sweethearts (and their date, if they are on one). */
+  _friends(t) {
+    const F = t.friends;
+    if (!F || typeof BOND === 'undefined' || !(F.friends || F.best || F.couples.length)) return '';
+    const date = k => (k && BOND.dates[k] ? ` <span class="tsub">(${BOND.dates[k].icon} on ${BOND.dates[k].name})</span>` : '');
+    const couples = F.couples.map(c => `<span class="tsub">\u{1F495} ${c.a} &amp; ${c.b}${date(c.date)}</span>`).join('');
+    const pairs = [F.best ? `${F.best} pair${F.best === 1 ? '' : 's'} of best friends` : '', F.friends ? `${F.friends} pair${F.friends === 1 ? '' : 's'} of friends` : ''].filter(Boolean).join(' · ');
+    return `<div class="torders"><div class="ttitle">\u{1F91D} Friends</div><div class="tordermeta">${couples}${pairs ? `<span class="tsub">${pairs}</span>` : ''}` +
+      `<span class="tsub thelp">Ponies grow closer working together, chatting in their free time and eating dinner at home. Two grown, single friends who are close enough become sweethearts and go on dates.</span></div></div>`;
   }
   /** A town's pastures and livestock (townRanch.js): what lives there, produce waiting, strays, and Buy buttons. */
   _ranch(t) {
@@ -282,7 +292,9 @@ class TownUI {
       const L0 = p.life, noWork = L0 && L0.stage !== 'adult';                                                          // (foals, young ponies and elders do not work: townLife.js)
       const btn = (job, label, title) => `<button data-act="job" data-animal="${p.id}" data-job="${job}" class="${p.job === job ? 'on' : ''}" title="${noWork && job ? (L0.stage === 'elder' ? 'Retired' : 'Too young to work') : job && WorkJobs[job].wings && wingless ? 'Only a pegasus can bring rain' : title}" ${p.main || p.stalled || (job && noWork) || (job && WorkJobs[job].wings && wingless) ? 'disabled' : ''}>${label}</button>`;
       const story = (p.mk === 'blank' ? `<div class="tsub tmark">\u2728 Blank flank: ${p.job ? `${p.mkH}/${MARKS.hours} hours as a ${WorkJobs[p.job].name}, then it may find its cutie mark` : 'give it a job to find its cutie mark'}</div>` : p.mk && typeof CutieMarks !== 'undefined' ? `<div class="tsub tmark">\u{1F31F} Earned its cutie mark: ${CutieMarks.word[p.mk] || p.mk}</div>` : '') +
-        (p.pals.length ? `<div class="tsub tmark">\u{1F91D} Best friends: ${p.pals.join(', ')}</div>` : '') + this._proLine(p) + (p.life && p.life.stage === 'adult' ? this._cookLine(p.life) : '');
+        (p.bonds && p.bonds.heart ? `<div class="tsub tmark">\u{1F495} Sweetheart: ${p.bonds.heart}${p.bonds.date && typeof BOND !== 'undefined' && BOND.dates[p.bonds.date] ? ` · ${BOND.dates[p.bonds.date].icon} on ${BOND.dates[p.bonds.date].name} now` : ''}</div>` : '') +
+        (p.pals.length ? `<div class="tsub tmark">\u{1F91D} Best friends: ${p.pals.join(', ')}</div>` : '') +
+        (p.bonds && p.bonds.friends.length ? `<div class="tsub tmark">\u{1F60A} Friends: ${p.bonds.friends.join(', ')}</div>` : '') + this._proLine(p) + (p.life && p.life.stage === 'adult' ? this._cookLine(p.life) : '');
       const L = p.life;
       const st = p.main ? 'Your main pony: it goes where you go' : p.stalled ? 'In the stable' : p.job ? WorkJobs[p.job].name + ' · ' + (p.st || '…') : p.follow ? 'Following you' : p.stay ? 'Staying put' : L && L.act ? L.act : 'Free';
       const age = L ? ` · ${L.stageName}, ${Math.floor(L.age)} yr${Math.floor(L.age) === 1 ? '' : 's'}` : '';

@@ -88,6 +88,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       const k = Stockpiles.keysNear(this.map, t.x, t.y, t.r).find(q => Stockpiles.resourceAt(this.map, q) === 'produce');
       if (k) return { x: keyTileX(k) + 0.5, y: keyTileY(k) + 1.6, r: 1.6 };
     }
+    if (b === 'free' && this._friendsDate) { const d = this._friendsDate(a); if (d) return d.spot; }   // (sweethearts on a date: townFriends.js)
     const s = Life.seed(a.id + ':' + Math.floor(this.tick / secondsToTicks(25))), ang = (s % 628) / 100, d = 1.5 + (s >> 10) % 5;   // (a new spot in the square now and then)
     return { x: t.x + Math.cos(ang) * d, y: t.y + Math.sin(ang) * d, r: 1 };
   },
@@ -101,7 +102,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _lifeThink(a, def, dt) {
     const b = this._lifeOff(a);
     if (!b) return false;
-    if (a.work) { this._workRelease(a); a.work.tgt = null; a.work.phase = 'seek'; this._workSay(a, this._lifeShopping(a, b) ? 'Shopping at the market' : Life.label(b)); }
+    if (a.work) { this._workRelease(a); a.work.tgt = null; a.work.phase = 'seek'; this._workSay(a, this._lifeShopping(a, b) ? 'Shopping at the market' : (b === 'free' && this._friendsDateLabel && this._friendsDateLabel(a)) || Life.label(b)); }
     const at = this._lifeSpot(a, b);
     if (!at) return false;
     const got = this._workWalk(a, def, at.x, at.y, at.r, dt);
@@ -114,6 +115,6 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     if (years === null) return undefined;
     const stage = Life.stageOf(a, this.tick), b = this._lifeBlock(a);
     const off = this._lifeOff(a);
-    return { age: Math.floor(years * 10) / 10, stage: stage.id, stageName: stage.name, act: off === 'hungry' ? Life.label(off) : this._lifeShopping(a, b) ? 'Shopping at the market' : b === 'work' && !a.work ? '' : b === 'dinner' && stage.id === 'adult' && a.town && a.town.house ? 'Cooking dinner at home' : Life.label(b), belly: a.belly === undefined ? undefined : Math.round(a.belly), purse: Math.round(a.purse || 0), savings: Math.round(a.savings || 0), cook: this._kitchenSummary ? this._kitchenSummary(a) : undefined };
+    return { age: Math.floor(years * 10) / 10, stage: stage.id, stageName: stage.name, act: off === 'hungry' ? Life.label(off) : this._lifeShopping(a, b) ? 'Shopping at the market' : b === 'free' && this._friendsDateLabel && this._friendsDateLabel(a) ? this._friendsDateLabel(a) : b === 'work' && !a.work ? '' : b === 'dinner' && stage.id === 'adult' && a.town && a.town.house ? 'Cooking dinner at home' : Life.label(b), belly: a.belly === undefined ? undefined : Math.round(a.belly), purse: Math.round(a.purse || 0), savings: Math.round(a.savings || 0), cook: this._kitchenSummary ? this._kitchenSummary(a) : undefined };
   }
 });

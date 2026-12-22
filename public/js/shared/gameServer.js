@@ -53,6 +53,7 @@ class GameServer {
     this.animals.onSettled = (ownerId, animal) => this._settled(ownerId, animal);
     this.animals.workThink = (a, def, dt) => this._workThink(a, def, dt);
     this.animals.bestFriends = a => this._bestFriends ? this._bestFriends(a) : [];
+    this.animals.friendsOf = a => (this._friendsOf ? this._friendsOf(a) : undefined);              // sweetheart, friends, calendar milestones (townFriends.js)
     this.animals.tradeThink = (a, def, dt) => this._tradeThink ? this._tradeThink(a, def, dt) : false;
     this.animals.defendThink = (a, def, dt) => this._raidDefend(a, def, dt);                     // ponies fighting off a bat raid (raidSystem.js)
     this.animals.raidSteal = a => (a.raid && this.raids && (this.raids.live[a.raid.id] || {}).kind === 'shift' ? this._shiftSteal(a) : this._raidSteal(a));

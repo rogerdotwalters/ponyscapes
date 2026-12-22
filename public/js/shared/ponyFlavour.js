@@ -63,6 +63,7 @@ Object.assign(GameServer.prototype, {
     const byJob = {};
     for (const a of workers) (byJob[a.town.id + '|' + a.work.job] || (byJob[a.town.id + '|' + a.work.job] = [])).push(a);
     for (const list of Object.values(byJob)) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) this._palUp(list[i], list[j]);
+    if (this._friendsHour) this._friendsHour(hour);                                                     // free time, dinner and dates together (townFriends.js)
   },
   /** An hour's work for a blank flank. */
   _markHour(a) {
@@ -85,14 +86,10 @@ Object.assign(GameServer.prototype, {
   },
   /** Two ponies worked an hour side by side. */
   _palUp(a, b) {
+    if (this._bondUp) return this._bondUp(a, b, 'work');                                               // (bond levels, milestones and sweethearts: townFriends.js)
     const pa = a.pals || (a.pals = {}), pb = b.pals || (b.pals = {}), n = Math.min(FRIENDS.max, (pa[b.id] || 0) + 1);
     pa[b.id] = n; pb[a.id] = n;
-    if (n === FRIENDS.best) {
-      const text = `\u{1F91D} ${Stable.nameOf(a)} and ${Stable.nameOf(b)} are best friends now! They work faster together`;
-      for (const id of new Set([a.owner, b.owner])) if (id && this.players[id]) this._notice(id, text);
-      if (a.town && this._townNote) this._townNote(a.town.id, `${Stable.nameOf(a)} and ${Stable.nameOf(b)} became best friends`);
-      this._ponySay(a, `${Stable.nameOf(b)} is my best friend!`, true);
-    }
+    return n;
   },
   /** A pony's best friends' names (for its card). */
   _bestFriends(a) {

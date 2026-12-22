@@ -1427,6 +1427,9 @@ body.itemDragging #tbRow .slot[data-bar]{outline:1px dashed rgba(255,230,150,.55
 #seasonBar .sbCal i[data-day]{cursor:pointer;position:relative}
 #seasonBar .sbCal i.bday{background:#ff9ccf;color:#3a1028}
 #seasonBar .sbCal i.bday::after{content:'\1F382';position:absolute;right:-.3em;top:-.45em;font-size:.85em;line-height:1;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
+#seasonBar .sbCal i.mile{background:#ffd3e6;color:#3a1028}
+#seasonBar .sbCal i.mile::after{content:'\1F495';position:absolute;right:-.3em;top:-.45em;font-size:.75em;line-height:1;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
+#calEvent .ceMile{margin:.3em 0;font-weight:600}
 #seasonBar.folded{height:auto!important;grid-template-rows:2em 2.3em}
 #seasonBar.folded .sbCal,#seasonBar.folded .sbDate{display:none}
 #calEvent{position:fixed;z-index:30;width:min(300px,calc(100vw - 20px));box-sizing:border-box;padding:8px 10px;border-radius:8px;background:rgba(14,22,32,.95);border:2px solid #e3c27a;color:#f6ecd6;font:13px Georgia,serif;box-shadow:0 4px 12px rgba(0,0,0,.5)}

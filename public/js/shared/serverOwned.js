@@ -47,17 +47,19 @@ Object.assign(GameServer.prototype, {
   /** Every pet with a known owner, for the world save: [{ key, type, level, xp, look, hpFraction, x, y, hx, hy, friend }]. */
   _exportOwnedPets() {
     const out = [];
+    if (this._friendsPrepSave) this._friendsPrepSave();                                                 // (friendships are saved by pedigree id: townFriends.js)
     for (const a of this.animals.allOwned()) {
       const key = this._ownerKeyOf(a);
       if (!key || a.trial) continue;
       const friend = a.friends[a.owner] || a.parkedFriend;
       out.push(Object.assign({ key, away: this.animals.away[a.id] ? true : undefined, grid: gridOf(a) || undefined, main: a.main || undefined, follow: a.follow || undefined, stay: a.stay || undefined, roam: a.roam || undefined, work: a.work && !a.work.volunteer ? { job: a.work.job, x: a.work.x, y: a.work.y } : undefined, town: a.town ? { id: a.town.id, house: a.town.house } : undefined, born: Number.isFinite(a.born) ? a.born : undefined, belly: a.town && a.belly !== undefined ? Math.round(a.belly) : undefined, purse: a.purse > 0 ? Math.round(a.purse) : undefined, savings: a.savings > 0 ? Math.round(a.savings) : undefined, cook: a.cook > 0 ? a.cook : undefined, ranch: a.ranch && typeof Ranch !== 'undefined' ? Ranch.sanitize(a.ranch) : undefined, type: a.type, level: a.level, xp: Number.isFinite(a.xp) ? a.xp : undefined, outfit: a.outfit || undefined, mk: a.mk || undefined, pro: a.pro || undefined, look: a.look ? a.look.slice() : null, ped: Array.isArray(a.ped) ? a.ped : undefined, foal: a.foal > 0 ? Math.round(a.foal) : undefined, breedRest: a.breedRest > 0 ? Math.round(a.breedRest) : undefined, care: a.hunger !== undefined ? [a.hunger, a.thirst, a.happy, a.lowT || 0, a.drops || 0].map(v => Math.round(v * 10) / 10) : undefined, hpFraction: a.maxHp ? a.hp / a.maxHp : 1,
-        x: a.x, y: a.y, stall: a.stall ? { k: a.stall, x: a.stallAt ? a.stallAt.x : a.x, y: a.stallAt ? a.stallAt.y : a.y } : undefined, hx: a.home ? a.home.x : a.x, hy: a.home ? a.home.y : a.y, friend: Friendship.hasBond(friend) ? Friendship.encode(friend) : null }, this._exportPack(a)));
+        x: a.x, y: a.y, stall: a.stall ? { k: a.stall, x: a.stallAt ? a.stallAt.x : a.x, y: a.stallAt ? a.stallAt.y : a.y } : undefined, hx: a.home ? a.home.x : a.x, hy: a.home ? a.home.y : a.y, friend: Friendship.hasBond(friend) ? Friendship.encode(friend) : null }, this._exportPack(a), this._friendsSave ? this._friendsSave(a) : {}));
     }
     return out;
   },
   /** Bring saved pets back into the world, waiting for their owners (sanitized by SaveData). */
   _restoreOwnedPets(list) {
+    const bonds = [];
     for (const q of list) {
       const pet = this.animals.release(q.type, q.x, q.y, this._tokenFor(q.key), undefined, { level: q.level, variant: q.look ? q.look[4] | 0 : 0, grid: q.grid || '' });
       if (q.look && AnimalDefs[q.type].pony) pet.look = q.look;
@@ -83,7 +85,10 @@ Object.assign(GameServer.prototype, {
       if (q.friend) pet.parkedFriend = Friendship.decode(q.friend);
       this._restorePack(pet, q);
       if (q.away) this.animals.sendAway(pet.id);                                                       // (a known pony, away from the world)
+      if (q.mile) pet.mile = q.mile;
+      if (q.palsU || q.heartU) bonds.push([pet, q]);
     }
+    if (bonds.length && this._friendsRestore) this._friendsRestore(bonds);                             // (friends and sweethearts: townFriends.js)
   },
 
   /* ---------------------------------------- items on the ground ---------------------------------------- */
