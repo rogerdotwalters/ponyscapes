@@ -21,7 +21,7 @@ const HeartMeter = {
     if (!bond || opts.faint) ctx.globalAlpha = 0.55;
     for (let i = 0; i < 3; i++) HeartMeter._one(ctx, cx + (i - 1) * step, cy, s, info, clamp(hearts - i, 0, 1), now, i);
     if (bond && level > 1) {                                                           // the level number, small, to the right
-      ctx.font = 'bold 9px Georgia, serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 9px Nunito, "Trebuchet MS", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(10,18,28,.85)'; ctx.strokeText('' + level, cx + 1.5 * step + 1, cy + 0.5);
       ctx.fillStyle = info.color; ctx.fillText('' + level, cx + 1.5 * step + 1, cy + 0.5);
     }

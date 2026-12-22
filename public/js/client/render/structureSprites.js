@@ -362,7 +362,7 @@ const StructureSprites = (() => {
     if (level > 1) {                                                                                           // a little sign with its level
       ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx + 22, cy - 2); ctx.lineTo(cx + 22, cy - 26); ctx.stroke();
       g.roundRect(cx + 13, cy - 38, 18, 13, 3); ctx.fillStyle = '#e8d3a3'; ctx.fill();
-      ctx.fillStyle = '#4a3624'; ctx.font = 'bold 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(level), cx + 22, cy - 31);
+      ctx.fillStyle = '#4a3624'; ctx.font = 'bold 10px Nunito, "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(level), cx + 22, cy - 31);
     }
   }
 

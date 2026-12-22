@@ -528,7 +528,7 @@ class PlayerSprite {
   }
 
   _drawNameTag(p, isMe, sx, pose) {
-    const ctx = this.g.ctx, y = pose.headY, font = 'bold 11px Georgia, serif';
+    const ctx = this.g.ctx, y = pose.headY, font = 'bold 11px Nunito, "Trebuchet MS", sans-serif';
     const label = (p.name || 'P' + (p.slot + 1)) + (isMe ? ' (you)' : '');
     const width = SpriteCache.textWidth(font, label) + 10;
     SpriteCache.stamp(ctx, `p|${label}|${isMe ? 1 : 0}`, width, 14, width / 2, 24, g2 => {              // (painted once, then stamped)

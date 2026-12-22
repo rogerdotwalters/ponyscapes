@@ -271,7 +271,7 @@ class Effects {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const f of this.floaters) {
       const life = f.style === 'levelup' ? 2.4 : 1.4;
-      ctx.font = f.style === 'levelup' ? 'bold 20px Georgia, serif' : f.style === 'xp' ? '600 11px Georgia, serif' : 'bold 14px Georgia, serif';
+      ctx.font = f.style === 'levelup' ? 'bold 20px Nunito, "Trebuchet MS", sans-serif' : f.style === 'xp' ? '600 11px Nunito, "Trebuchet MS", sans-serif' : 'bold 14px Nunito, "Trebuchet MS", sans-serif';
       ctx.globalAlpha = Math.min(1, (life - f.age) * 2);
       const y = f.y - f.age * (f.style === 'levelup' ? 18 : 26);
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,18,28,.8)'; ctx.strokeText(f.text, f.x, y);

@@ -13,7 +13,7 @@ const WantBubble = {
     ctx.fillStyle = 'rgba(255,252,240,.95)';                                       // the little thought puffs leading down to its head
     for (const [dx, dy, r] of [[-3, h + 5, 3], [-6, h + 10, 2]]) { ctx.beginPath(); ctx.arc(x + dx, top + dy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     if (img) ctx.drawImage(img, x - w / 2 + 4, top + 2, 22, 22);
-    if (count) { ctx.fillStyle = '#3a2a18'; ctx.font = 'bold 11px Georgia, serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(count, x - w / 2 + 27, top + h / 2 + 0.5); }
+    if (count) { ctx.fillStyle = '#3a2a18'; ctx.font = 'bold 11px Nunito, "Trebuchet MS", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(count, x - w / 2 + 27, top + h / 2 + 0.5); }
     ctx.restore();
     if (typeof ctx.cut === 'function') ctx.cut();
   }

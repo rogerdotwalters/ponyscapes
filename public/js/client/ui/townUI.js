@@ -11,6 +11,7 @@ class TownUI {
   constructor({ panel, body, closeButton, game }) {
     this.panel = panel; this.body = body; this.game = game; this.since = 0; this.signature = ''; this.tab = 'overview';
     closeButton.addEventListener('click', () => this.close());
+    const help = panel.querySelector('.helpbtn'); if (help) help.addEventListener('click', () => panel.classList.toggle('showhelp'));   // (the long tips are hidden until asked for)
     body.addEventListener('click', e => {
       const b = e.target.closest('button[data-act]');
       if (!b || b.disabled) return;

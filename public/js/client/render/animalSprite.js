@@ -172,7 +172,7 @@ class AnimalSprite {
     const tamed = def.pony && !!animal.owner && !animal.captor, tm = tamed ? 13 : 0;                              // a tamed pony wears a little heart badge on its tag
     const threat = AnimalLevels.threat(lv, view ? view.ref : 1), color = { easy: '#8be28b', even: '#ffe08a', hard: '#ffab6b', deadly: '#ff6b6b' }[threat];
     const marker = !mine && (def.hostile || def.boss) && view ? AnimalLevels.marker(lv, view.ref) : null, mw = marker ? 15 : 0;          // enemies: how its level compares with yours
-    const font = 'bold 11px Georgia, serif', badge = 'Lv ' + lv, bw = SpriteCache.textWidth(font, badge) + 8, tw = SpriteCache.textWidth(font, label) + 8, width = tm + mw + tw + bw + 4, y = sy - height;
+    const font = 'bold 11px Nunito, "Trebuchet MS", sans-serif', badge = 'Lv ' + lv, bw = SpriteCache.textWidth(font, badge) + 8, tw = SpriteCache.textWidth(font, label) + 8, width = tm + mw + tw + bw + 4, y = sy - height;
     const textColor = rarity.order ? rarity.color : '#ffd6e8';
     SpriteCache.stamp(ctx, `a|${tamed ? 'T' : ''}|${label}|${badge}|${color}|${textColor}|${marker ? marker.kind + marker.count : ''}`, width, 14, width / 2, 7, g2 => {                // (the tag is painted once, then stamped)
       const c = g2.ctx, x0 = -width / 2;

@@ -1,53 +1,100 @@
 'use strict';
-/* CLIENT - the Map: the land around you, drawn from the terrain function (no chunks are generated for it), with you, your home,
- * stables, your ponies and the X of any treasure map you have read. World north is up.
- *   NEAR  65 tiles across, 4 px per tile: every tree, your ponies, stables.
- *   FAR   260 tiles across, 1 px per tile: the BIOMES, and rings at every 100 tiles out from the village marked with how strong the
- *         animals get there (levels SCALE FROM THE ORIGIN: the farther out, the higher the level and the rarer the ponies). */
+/* CLIENT - the Map, made for young players: soft, bright land drawn from the terrain function (no chunks are generated for it), with big picture
+ * badges for every place (the village, Meadowbrook, the Apple Kingdom, your home, the shops, stables, treasure, quests), little trees, your ponies
+ * and you. World north is up-right, as in the game (the map uses the same isometric turn).
+ *   NEAR (🔍+)  65 tiles across: trees, buildings with their pictures, your ponies.
+ *   FAR  (🔍-)  640 tiles across: the lands (biomes) and their names; a locked land is dimmed with a 🔒.
+ * The switches beside the map ("Show the way to") turn each kind of place's waypoint on and off: a place switched on glows on the map, gets an
+ * arrow on the map's edge when it is off it, and a line on the game screen (waypointOverlay.js).
+ * Speed: the land is painted into a small image, one pixel a tile, straight into its pixels (ImageData), a few rows a frame in the background, and
+ * drawn scaled up and smoothed (soft edges for free). Trees are found while painting and kept in a list, so drawing them costs nothing to find. */
 const TOWN = Waypoints.TOWN;          // the village square: the map always points the way back
-const AREA_MAP_RADIUS = 32, AREA_MAP_LAYER_RADIUS = 58, AREA_MAP_PX = 4;
-/** The map is turned 45 degrees to match the isometric view of the world (world +x runs down-right on screen, +y down-left). */
-/** The map uses the SAME 2:1 isometric projection as the world: a world step (dx, dy) lands at ((dx - dy) * K1, (dx + dy) * K2) with K2 = K1 / 2, so shapes, directions and distances read exactly like the game. */
+const AREA_MAP_RADIUS = 32, AREA_MAP_LAYER_RADIUS = 58, AREA_MAP_PX = 1;      // (the land image: one pixel a tile)
+const MAP_LOGICAL = 300;                                                       // the map is laid out in this many units across (the canvas has more pixels: sharp on any screen)
 const MAP_K1_NEAR = 1.0, MAP_K1_FAR = 1.3;
-const FAR_MAP_SPAN = 640, FAR_MAP_LAYER = 1000, FAR_MAP_STEP = 4, FAR_RING_EVERY = 250;       // the far view shows 640 tiles; its terrain image is a little bigger so you can wander before it is remade
-const AREA_COLORS = { [TILE.GRASS]: '#6aa84f', [TILE.DIRT]: '#a98258', [TILE.STONE]: '#a9a59c', [TILE.WATER]: '#2c6b99', [TILE.SAND]: '#dccb94', [TILE.CLAY]: '#b8734a', [TILE.SHALLOW]: '#7bc3dc' };
-/** Map colours for grass / dirt by biome (a little stronger than the ground so a biome reads at a glance). */
-const BIOME_MAP_COLORS = Object.fromEntries(Biomes.all().map(b => [b.id, b.mapColor]));      // (from the biome table)
+const FAR_MAP_SPAN = 640, FAR_MAP_LAYER = 1000, FAR_MAP_STEP = 4;
+const MAP_FONT = "'Nunito','Trebuchet MS','Segoe UI',sans-serif";
+const AREA_COLORS = { [TILE.GRASS]: '#7ccd5f', [TILE.DIRT]: '#c7a271', [TILE.STONE]: '#c9c4b8', [TILE.WATER]: '#4aa8e0', [TILE.SAND]: '#f1dc9c', [TILE.CLAY]: '#d68f62', [TILE.SHALLOW]: '#8fdaf2' };
+/** Map colours by biome: the biome table's, a little brighter and softer. */
+const BIOME_MAP_COLORS = Object.fromEntries(Biomes.all().map(b => [b.id, MapUI_soft(b.mapColor)]));
+function MapUI_soft(hex) { const n = parseInt(String(hex).slice(1), 16), m = c => Math.round(c + (255 - c) * 0.16); return '#' + [n >> 16 & 255, n >> 8 & 255, n & 255].map(m).map(c => c.toString(16).padStart(2, '0')).join(''); }
+/** A colour as a little-endian RGBA word for ImageData. */
+const MAP_RGBA = {};
+function MapUI_rgba(hex) { let v = MAP_RGBA[hex]; if (v === undefined) { const n = parseInt(hex.slice(1), 16); v = MAP_RGBA[hex] = (255 << 24 | (n & 255) << 16 | (n >> 8 & 255) << 8 | n >> 16) >>> 0; } return v; }
+/** A picture for a biome (the place card under the map). */
+const BIOME_ICONS = { normal: '\u{1F337}', forest: '\u{1F332}', jungle: '\u{1F334}', apple: '\u{1F34E}', ice: '\u2744\uFE0F', fire: '\u{1F30B}', crystal: '\u{1F48E}', rainbow: '\u{1F308}', candy: '\u{1F36C}', magic: '\u2728', beach: '\u{1F3D6}\uFE0F', clay: '\u{1F3FA}', mushroom: '\u{1F344}', giant_forest: '\u{1F333}', water: '\u{1F30A}' };
+/** Pictures for the buildings players and towns put up (only these get one: walls and stockpiles would crowd the map). */
+const BUILT_ICONS = { pony_cottage: '\u{1F3E1}', family_house: '\u{1F3E1}', sawmill: '\u{1FAB5}', bakery: '\u{1F950}', cider_mill: '\u{1F9C3}', workshop: '\u{1F528}', crafting_table: '\u{1F6E0}\uFE0F' };
 
 class MapUI {
   /** A little compass: a disc with N, and a tick pointing the way north really goes on screen (world -y = up and to the right). */
-  static compass(ctx, cx, cy, K1, K2) {
+  static compass(ctx, cx, cy, K1, K2, k = 1) {
     const dx = K1, dy = -K2, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
-    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.strokeStyle = 'rgba(70,45,20,.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(cx + ux * 13, cy + uy * 13); ctx.lineTo(cx + ux * 6 - uy * 3.5, cy + uy * 6 + ux * 3.5); ctx.lineTo(cx + ux * 6 + uy * 3.5, cy + uy * 6 - ux * 3.5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(40,25,10,.95)'; ctx.font = 'bold 11px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('N', cx - ux * 2.5, cy - uy * 2.5 + 0.5); ctx.restore();
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k);
+    ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.strokeStyle = 'rgba(90,60,30,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ff5a4a'; ctx.beginPath(); ctx.moveTo(ux * 16, uy * 16); ctx.lineTo(ux * 7 - uy * 4.5, uy * 7 + ux * 4.5); ctx.lineTo(ux * 7 + uy * 4.5, uy * 7 - ux * 4.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5a3a1a'; ctx.font = `900 12px ${MAP_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('N', -ux * 2, -uy * 2 + 0.5); ctx.restore();
+  }
+  /** The kingdom marker of old (a crown on a shield): kept for anything that still draws it. */
+  static crown(ctx, x, y, k, label) { MapUI.badge(ctx, x, y, '\u{1F34E}', '#e5483a', 11 * k); if (label) MapUI.pill(ctx, x, y + 16 * k, label, '#e5483a'); }
+
+  /** A round picture badge: a white disc with a coloured ring and a soft shadow, the picture in the middle. `glow`: it pulses (a waypoint that is on). */
+  static badge(ctx, x, y, icon, color, r = 11, glow = false, now = 0) {
+    ctx.save();
+    if (glow) { const p = 0.5 + 0.5 * Math.sin(now / 260); ctx.fillStyle = color; ctx.globalAlpha = 0.25 + 0.25 * p; ctx.beginPath(); ctx.arc(x, y, r + 5 + 3 * p, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.9, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = color; ctx.lineWidth = Math.max(2, r * 0.22); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = `${Math.round(r * 1.15)}px ${MAP_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#333'; ctx.fillText(icon, x, y + r * 0.08);
+    ctx.restore();
+  }
+  /** A rounded name tag, centred at (x, y). Returns its box. */
+  static pill(ctx, x, y, text, color = '#3a6ea5', size = 11) {
+    ctx.save(); ctx.font = `800 ${size}px ${MAP_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + size * 1.1, h = size + 7, x0 = x - w / 2, y0 = y - h / 2;
+    ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.strokeStyle = color; ctx.lineWidth = 2; MapUI.round(ctx, x0, y0, w, h, h / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#3b2a1a'; ctx.fillText(text, x, y + 0.5); ctx.restore();
+    return { x0, y0, x1: x0 + w, y1: y0 + h };
+  }
+  static round(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  /** Something off the map: an arrow on the map's edge pointing at it, with its picture (and, given one, a name). */
+  static edgeArrow(ctx, mid, x, y, color, label, icon) {
+    const a = Math.atan2(y - mid, x - mid), r = mid - 14, ax = mid + Math.cos(a) * r, ay = mid + Math.sin(a) * r;
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); ctx.fillStyle = color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-5, -9); ctx.lineTo(-1, 0); ctx.lineTo(-5, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    if (icon) MapUI.badge(ctx, ax - Math.cos(a) * 20, ay - Math.sin(a) * 20, icon, color, 10);
+    else if (label) MapUI.pill(ctx, ax - Math.cos(a) * 24, ay - Math.sin(a) * 18, label, color, 10);
   }
 
   constructor({ panel, body, closeButton, game, onTreasure, prefs }) {
     this.prefs = prefs; this.panel = panel; this.body = body; this.game = game; this.onTreasure = onTreasure; this.layer = null; this.farLayer = null; this.sinceDraw = 1e9; this.canvas = null; this.zoom = 'near';
-    this.pan = { x: 0, y: 0 }; this.drag = null; this.frame = 0;                 // dragging the map moves the view away from you (Centre on me brings it back)
+    this.pan = { x: 0, y: 0 }; this.drag = null; this.frame = 0;                 // dragging the map moves the view away from you (📍 brings it back)
     closeButton.addEventListener('click', () => this.close());
   }
   get isOpen() { return !this.panel.hidden; }
   open() {
-    this.panel.hidden = false; const size = (2 * AREA_MAP_RADIUS + 1) * AREA_MAP_PX;
-    this.body.innerHTML = `<div class="mapcontent"><div class="mapwrap"><canvas id="areaMap" width="${size}" height="${size}"></canvas></div><div class="mapside">` +
-      '<div class="mapzoom"><button id="zoomNear">Near</button><button id="zoomFar">Far</button><button id="mapCentre" title="Drag the map to look around; this brings it back to you">Centre on me</button></div>' +
-      '<div class="maplegend"><span class="you">\u25CF you</span><span class="pet">\u25CF ponies</span><span class="home">\u2302 home</span><span class="stb">\u25A0 stable</span><span class="x">\u2716 treasure</span><span class="town">\u27A4 town</span><span class="cub">\u{1F43E} lost cub</span><span class="qst">\u2757 quest</span><span class="kng" style="color:#ff8a7a">\u265B kingdom</span></div>' +
-      '<div class="mapway" id="mapWay"><b>Waypoints on screen</b>' + [['quest', 'wq', '\u2757 Quests'], ['interest', 'wi', '\u2716 Things of interest'], ['home', 'wh', '\u2302 Home'], ['kingdom', 'wk', '\u265B Apple Kingdom']].map(([g, c, t]) => `<label class="${c}"><input type="checkbox" data-way="${g}"${this.prefs && this.prefs.on[g] ? ' checked' : ''}> ${t}</label>`).join('') + '</div>' +
-      '<div class="biomekey" id="biomeKey"></div>' +
-      '<div class="mapinfo" id="areaInfo"></div><div class="mapnav"><button id="areaTreasure">Treasure maps</button></div></div></div>';
+    this.panel.hidden = false;
+    const chips = Waypoints.GROUPS.map(g => { const I = Waypoints.INFO[g]; return `<button class="mchip${this.prefs && this.prefs.on[g] ? ' on' : ''}" data-way="${g}" style="--c:${Waypoints.COLORS[g]}" title="Show the way to ${I.name}"><span class="mci">${I.icon}</span><span>${I.name}</span></button>`; }).join('');
+    this.body.innerHTML = `<div class="mapcontent kidmap"><div class="mapwrap"><canvas id="areaMap" width="${MAP_LOGICAL * 2}" height="${MAP_LOGICAL * 2}"></canvas>` +
+      '<div class="mapbtns"><button id="zoomNear" title="Look closer">\u{1F50D}<b>+</b></button><button id="zoomFar" title="Look far away">\u{1F50D}<b>\u2212</b></button><button id="mapCentre" title="Back to me">\u{1F4CD}</button></div></div>' +
+      '<div class="mapside"><div class="mapplace" id="areaInfo"></div>' +
+      `<div class="mapway" id="mapWay"><div class="maphead">Show the way to</div><div class="mchips">${chips}</div></div>` +
+      '<div class="mapnav"><button id="areaTreasure">\u{1F5FA}\uFE0F Treasure maps</button></div></div></div>';
     this.canvas = this.body.querySelector('#areaMap');
     const t = this.body.querySelector('#areaTreasure'); if (t) t.addEventListener('click', () => this.onTreasure());
     const near = this.body.querySelector('#zoomNear'), far = this.body.querySelector('#zoomFar');
     if (near) near.addEventListener('click', () => this.setZoom('near')); if (far) far.addEventListener('click', () => this.setZoom('far'));
-    for (const box of this.body.querySelectorAll('input[data-way]')) box.addEventListener('change', () => { if (this.prefs) this.prefs.set(box.dataset.way, box.checked); });      // (the game then draws a line to each place on screen: waypointOverlay.js)
+    for (const chip of this.body.querySelectorAll('[data-way]')) chip.addEventListener('click', () => {       // (the game then draws a line to each place on screen: waypointOverlay.js)
+      if (!this.prefs) return;
+      const on = !this.prefs.on[chip.dataset.way]; this.prefs.set(chip.dataset.way, on); chip.classList.toggle('on', on); this.draw();
+    });
     const centre = this.body.querySelector('#mapCentre'); if (centre) centre.addEventListener('click', () => { this.pan = { x: 0, y: 0 }; this.draw(); });
     this.pan = { x: 0, y: 0 }; this._bindDrag(this.canvas);
     this.setZoom(this.zoom);
   }
   close() { this.panel.hidden = true; this.canvas = null; this.drag = null; }
 
+  /** Tiles a map unit is, and the isometric squash, for the zoom. */
+  _scale() { const far = this.zoom === 'far', px = far ? MAP_LOGICAL / FAR_MAP_SPAN : MAP_LOGICAL / (2 * AREA_MAP_RADIUS + 1), K1 = far ? MAP_K1_FAR : MAP_K1_NEAR; return { px, K1, K2: K1 / 2 }; }
   /** Drag (mouse or finger) to look around the map. The map is isometric, so a drag on screen is turned back into a step in the world. */
   _bindDrag(canvas) {
     if (!canvas || !canvas.addEventListener) return;
@@ -55,8 +102,7 @@ class MapUI {
     canvas.addEventListener('pointerdown', e => { e.preventDefault(); canvas.setPointerCapture(e.pointerId); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: Object.assign({}, this.pan) }; canvas.style.cursor = 'grabbing'; });
     canvas.addEventListener('pointermove', e => {
       const d = this.drag; if (!d || d.id !== e.pointerId || !this.canvas) return;
-      const rect = canvas.getBoundingClientRect(), k = canvas.width / (rect.width || 1), far = this.zoom === 'far';
-      const px = far ? canvas.width / FAR_MAP_SPAN : canvas.width / (2 * AREA_MAP_RADIUS + 1), K1 = far ? MAP_K1_FAR : MAP_K1_NEAR, K2 = K1 / 2;
+      const rect = canvas.getBoundingClientRect(), k = MAP_LOGICAL / (rect.width || 1), { px, K1, K2 } = this._scale();
       const a = (e.clientX - d.x) * k / (px * K1), b = (e.clientY - d.y) * k / (px * K2);   // screen = ((dx - dy) K1, (dx + dy) K2) * px, so...
       this.pan = { x: d.pan.x - (a + b) / 2, y: d.pan.y - (b - a) / 2 };
       if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.draw(); });
@@ -67,56 +113,28 @@ class MapUI {
   /** Move the view by this many screen pixels (a stick instead of a drag: right looks further right on the map). */
   panView(dx, dy) {
     const canvas = this.canvas; if (!canvas || !this.isOpen) return;
-    const rect = canvas.getBoundingClientRect(), k = canvas.width / (rect.width || 1), far = this.zoom === 'far';
-    const px = far ? canvas.width / FAR_MAP_SPAN : canvas.width / (2 * AREA_MAP_RADIUS + 1), K1 = far ? MAP_K1_FAR : MAP_K1_NEAR, K2 = K1 / 2;
+    const rect = canvas.getBoundingClientRect(), k = MAP_LOGICAL / (rect.width || 1), { px, K1, K2 } = this._scale();
     const a = dx * k / (px * K1), b = dy * k / (px * K2);
     this.pan = { x: this.pan.x + (a + b) / 2, y: this.pan.y + (b - a) / 2 };
     if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.draw(); });
   }
-  /** An arrow on the edge of the map pointing at something off it, with a label. */
-  /** The kingdom marker: a gold crown on a red shield, with the name under it. */
-  static crown(ctx, x, y, k, label) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    ctx.fillStyle = '#c0392b'; ctx.strokeStyle = '#4a1010'; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.moveTo(-10, -13); ctx.lineTo(10, -13); ctx.lineTo(10, -1); ctx.quadraticCurveTo(10, 8, 0, 12); ctx.quadraticCurveTo(-10, 8, -10, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#7a5208'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(-7, 2); ctx.lineTo(-7, -7); ctx.lineTo(-3.5, -3); ctx.lineTo(0, -10); ctx.lineTo(3.5, -3); ctx.lineTo(7, -7); ctx.lineTo(7, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e5483a'; for (const cx of [-7, 0, 7]) { ctx.beginPath(); ctx.arc(cx, cx ? -7.5 : -10.5, 1.4, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-    if (label) {
-      ctx.font = 'bold 10px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(label).width + 8;
-      ctx.fillStyle = 'rgba(10,20,30,.8)'; ctx.fillRect(x - w / 2, y + 14 * k, w, 13); ctx.fillStyle = '#ffb3a8'; ctx.fillText(label, x, y + 14 * k + 7);
-    }
-  }
-  static edgeArrow(ctx, mid, x, y, color, label) {
-    const a = Math.atan2(y - mid, x - mid), r = mid - 12, ax = mid + Math.cos(a) * r, ay = mid + Math.sin(a) * r;
-    ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); ctx.fillStyle = color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -8); ctx.lineTo(-2, 0); ctx.lineTo(-6, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
-    if (!label) return;
-    ctx.font = 'bold 10px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const lx = ax - Math.cos(a) * 20, ly = ay - Math.sin(a) * 16, w = ctx.measureText(label).width + 8;
-    ctx.fillStyle = 'rgba(10,20,30,.8)'; ctx.fillRect(lx - w / 2, ly - 7, w, 14); ctx.fillStyle = '#fff'; ctx.fillText(label, lx, ly + 0.5);
-  }
   setZoom(zoom) {
     this.zoom = zoom; this.sinceDraw = 1e9;
     for (const [id, z] of [['#zoomNear', 'near'], ['#zoomFar', 'far']]) { const b = this.body.querySelector(id); if (b && b.classList) b.classList.toggle('on', z === zoom); }
-    const key = this.body.querySelector('#biomeKey');
-    if (key) key.innerHTML = zoom === 'far' ? Biomes.where(b => !b.terrainOnly).map(b => `<span style="--c:${BIOME_MAP_COLORS[b.id]}">${b.name} <small>${b.rarity}</small></span>`).join('') : '';
     this.draw();
   }
-  tick(frameMs) { if (this.isOpen && (this.sinceDraw += frameMs) > 250) { this.sinceDraw = 0; this.draw(); } }
+  tick(frameMs) { if (!this.isOpen) return; if (this.zoom === 'far') this.advanceFar(this.farLayer ? 4 : 10); if ((this.sinceDraw += frameMs) > 120) { this.sinceDraw = 0; this.draw(); } }
 
   /** Terrain colour of a tile, tinted by biome. */
-  _color(T, tx, ty) {
-    const tile = T.tile(tx, ty);
+  _color(T, tx, ty, tile = T.tile(tx, ty)) {
     if (tile === TILE.GRASS || tile === TILE.DIRT) return BIOME_MAP_COLORS[T.biomeAt(tx, ty, tile)] || AREA_COLORS[tile];
-    return AREA_COLORS[tile] || '#6aa84f';
+    return AREA_COLORS[tile] || '#7ccd5f';
   }
 
-  /** A big terrain image (117 x 117 tiles: some 13,000 noise lookups, about 55 ms) around a centre. The view only needs `need` tiles of it from its middle (the
-   *  mini map about 32, the big map about 49), so it is NOT re-made until the view is within a dozen tiles of its edge, and then it is made in the BACKGROUND, a few
-   *  rows a frame (advance()), centred a little ahead of you; the old image keeps being shown until the new one is whole. (Re-made at once when asked to
-   *  by the big map with nothing to show, or at the very start.) Riding a fast pony used to freeze the game for ~55 ms every few tiles. */
+  /** The land image (117 x 117 tiles) around a centre. The view only needs `need` tiles of it from its middle (the mini map about 32, the big map about 49),
+   *  so it is NOT re-made until the view is within a dozen tiles of its edge, and then it is made in the BACKGROUND, a few rows a frame (advance()),
+   *  centred a little ahead of you; the old image keeps being shown until the new one is whole. (Re-made at once when asked to by the big map with
+   *  nothing to show, or at the very start.) */
   _terrain(cx, cy, need = AREA_MAP_LAYER_RADIUS - 8, wait = false) {
     const L = AREA_MAP_LAYER_RADIUS, cur = this.layer;
     const slack = c => (c ? L - need - Math.max(Math.abs(c.cx - cx), Math.abs(c.cy - cy)) : -Infinity);          // tiles to spare before a corner of the view leaves the image
@@ -126,147 +144,175 @@ class MapUI {
     return this.layer;
   }
   _startLayer(cx, cy) {
-    const R = AREA_MAP_LAYER_RADIUS, size = (2 * R + 1) * AREA_MAP_PX, canvas = this.spareLayer || document.createElement('canvas');
+    const R = AREA_MAP_LAYER_RADIUS, size = 2 * R + 1, canvas = this.spareLayer || document.createElement('canvas');
     this.spareLayer = null;
     if (canvas.width !== size) canvas.width = canvas.height = size;
-    this.job = { canvas, ctx: canvas.getContext('2d'), fx: Math.floor(cx), fy: Math.floor(cy), dy: -R };
+    const ctx = canvas.getContext('2d'), img = ctx.createImageData(size, size);
+    this.job = { canvas, ctx, img, px: new Uint32Array(img.data.buffer), trees: [], fx: Math.floor(cx), fy: Math.floor(cy), dy: -R };
   }
-  /** Paint rows of the next terrain image for up to `ms` milliseconds (called every frame by the mini map); the finished image replaces the old one. */
+  /** Paint rows of the next land image for up to `ms` milliseconds (called every frame by the mini map); the finished image replaces the old one. */
   advance(ms = 3) {
     const j = this.job; if (!j) return;
-    const R = AREA_MAP_LAYER_RADIUS, px = AREA_MAP_PX, T = this.game.worldMap.terrain, ctx = j.ctx, t0 = performance.now();
+    const R = AREA_MAP_LAYER_RADIUS, size = 2 * R + 1, T = this.game.worldMap.terrain, t0 = performance.now();
     while (j.dy <= R) {
+      const ty = j.fy + j.dy, row = (j.dy + R) * size;
       for (let dx = -R; dx <= R; dx++) {
-        const tx = j.fx + dx, ty = j.fy + j.dy, tile = T.tile(tx, ty), x = (dx + R) * px, y = (j.dy + R) * px;
-        ctx.fillStyle = this._color(T, tx, ty); ctx.fillRect(x, y, px, px);
-        if (tile === TILE.GRASS && T.hasTree(tx, ty, tile)) { ctx.fillStyle = 'rgba(20,60,25,.55)'; ctx.fillRect(x + 1, y + 1, px - 2, px - 2); }
+        const tx = j.fx + dx, tile = T.tile(tx, ty);
+        j.px[row + dx + R] = MapUI_rgba(this._color(T, tx, ty, tile));
+        if (tile === TILE.GRASS && T.hasTree(tx, ty, tile)) j.trees.push(tx, ty);
       }
       j.dy++;
       if (j.dy <= R && performance.now() - t0 >= ms) return;
     }
+    j.ctx.putImageData(j.img, 0, 0);
     if (this.layer) this.spareLayer = this.layer.canvas;                                                         // (the old canvas is painted over next time: no new one each time)
-    this.layer = { canvas: j.canvas, cx: j.fx + 0.5, cy: j.fy + 0.5 }; this.job = null;
+    this.layer = { canvas: j.canvas, cx: j.fx + 0.5, cy: j.fy + 0.5, px: AREA_MAP_PX, trees: j.trees }; this.job = null;
   }
 
-  /** The zoomed-out terrain: every 4th tile, 1 px each, remade when you have moved 50 tiles. */
+  /** The far-away land: every 4th tile, one pixel each, remade when you have moved 50 tiles. A locked land is dimmed; the edges between lands are drawn
+   *  lightly. It costs some 60,000 terrain lookups (more the first time a land is looked at), so it is never made while you wait: it is made in the
+   *  background a few rows a frame (advanceFar), a quick coarse one (every 20th tile) first when there is nothing to show, the old picture shown meanwhile. */
   _farTerrain(cx, cy) {
-    const locks = this.game.worldMap.layers.rings.unlockedList().join();
-    if (this.farLayer && this.farLayer.locks === locks && Math.hypot(this.farLayer.cx - cx, this.farLayer.cy - cy) < 50) return this.farLayer;
-    const half = FAR_MAP_LAYER / 2, canvas = document.createElement('canvas');
-    canvas.width = canvas.height = FAR_MAP_LAYER;
-    const ctx = canvas.getContext('2d'), T = this.game.worldMap.terrain, rings = this.game.worldMap.layers.rings, fx = Math.floor(cx), fy = Math.floor(cy), S = FAR_MAP_STEP;
-    for (let dy = -half; dy < half; dy += FAR_MAP_STEP) for (let dx = -half; dx < half; dx += FAR_MAP_STEP) {
-      const x = fx + dx, y = fy + dy, ring = rings.at(x, y).index;
-      ctx.fillStyle = this._color(T, x, y); ctx.fillRect(dx + half, dy + half, S, S);
-      if (!rings.isUnlocked(ring)) { ctx.fillStyle = 'rgba(30,12,60,.38)'; ctx.fillRect(dx + half, dy + half, S, S); }                 // a sealed ring is dimmed
-      if (rings.at(x + S, y).index !== ring || rings.at(x, y + S).index !== ring) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(dx + half, dy + half, S, S); }   // the (imperfect) edge between two rings
+    const locks = this.game.worldMap.layers.rings.unlockedList().join(), cur = this.farLayer;
+    const stale = !cur || cur.locks !== locks || Math.hypot(cur.cx - cx, cur.cy - cy) >= 50;
+    if (stale && (!this.farJob || this.farJob.locks !== locks || Math.hypot(this.farJob.cx - cx, this.farJob.cy - cy) >= 50)) {
+      const none = !cur || cur.locks !== locks || Math.hypot(cur.cx - cx, cur.cy - cy) >= 200;           // (nothing usable to show: a coarse one first, then the sharp one)
+      this.farJob = this._farStart(cx, cy, locks, none ? FAR_MAP_STEP * 5 : FAR_MAP_STEP);   // (steps that divide FAR_MAP_LAYER evenly)
     }
-    return (this.farLayer = { canvas, cx: fx + 0.5, cy: fy + 0.5, locks });
+    return this.farLayer;
+  }
+  _farStart(cx, cy, locks, step) {
+    const n = FAR_MAP_LAYER / step, canvas = document.createElement('canvas'); canvas.width = canvas.height = n;
+    const ctx = canvas.getContext('2d'), img = ctx.createImageData(n, n);
+    return { canvas, ctx, img, px: new Uint32Array(img.data.buffer), n, step, j: 0, prev: null, fx: Math.floor(cx), fy: Math.floor(cy), cx: Math.floor(cx) + 0.5, cy: Math.floor(cy) + 0.5, locks };
+  }
+  /** Paint rows of the far picture for up to `ms` milliseconds (every frame while the Map is open). */
+  advanceFar(ms = 4) {
+    const J = this.farJob; if (!J) return;
+    const T = this.game.worldMap.terrain, rings = this.game.worldMap.layers.rings, half = FAR_MAP_LAYER / 2, n = J.n, S = J.step, t0 = performance.now();
+    const dim = c => (((c & 0xff) * 0.62 + 28) | 0) | ((((c >> 8) & 0xff) * 0.62 + 16) | 0) << 8 | ((((c >> 16) & 0xff) * 0.62 + 46) | 0) << 16 | 0xff000000;
+    while (J.j < n) {
+      const y = J.fy - half + J.j * S, row = new Int16Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = J.fx - half + i * S, ring = row[i] = rings.at(x, y).index;
+        let c = MapUI_rgba(this._color(T, x, y));
+        if (!rings.isUnlocked(ring)) c = dim(c) >>> 0;
+        if ((i && row[i - 1] !== ring) || (J.prev && J.prev[i] !== ring)) c = 0xfff4f4f4;               // (a soft line where two lands meet)
+        J.px[J.j * n + i] = c;
+      }
+      J.prev = row; J.j++;
+      if (J.j < n && performance.now() - t0 >= ms) return;
+    }
+    J.ctx.putImageData(J.img, 0, 0);
+    this.farLayer = { canvas: J.canvas, cx: J.cx, cy: J.cy, locks: J.locks, step: S }; this.farJob = S > FAR_MAP_STEP ? this._farStart(J.cx, J.cy, J.locks, FAR_MAP_STEP) : null;   // (a coarse one done: now the sharp one)
+    if (this.zoom === 'far') this.sinceDraw = 1e9;
+  }
+
+  /** Every place the map shows, as waypoints (shared/waypoints.js), plus the village's own buildings and what players have built (near view only). */
+  _places(g, far) {
+    const out = Waypoints.collect(g).map(w => Object.assign({ icon: w.glyph }, w));
+    if (far) return out;
+    for (const s of (typeof BuildingSites !== 'undefined' ? BuildingSites.list : [])) out.push({ id: 'site:' + s.id, group: '', x: (s.x0 + s.x1 + 1) / 2, y: (s.y0 + s.y1 + 1) / 2, label: s.def.name, icon: s.def.glyph || '\u{1F3E0}', color: '#c9a26b', small: true });
+    for (const key in g.worldMap.built || {}) {
+      const b = g.worldMap.built[key], icon = b && BUILT_ICONS[(b.c || '').replace(/_e$/, '')];
+      if (!icon) continue;
+      const def = StructureDefs[b.c] || {}, sz = def.size || [1, 1];
+      out.push({ id: 'b:' + key, group: '', x: keyTileX(key) + sz[0] / 2, y: keyTileY(key) + sz[1] / 2, label: def.name || '', icon, color: '#b58a5a', small: true, quiet: true });
+    }
+    return out;
   }
 
   draw() {
     const canvas = this.canvas; if (!canvas) return;
-    const g = this.game, me = g.grid ? Object.assign({}, g.local, g.outsidePosition()) : g.local, ctx = canvas.getContext('2d'), size = canvas.width, mid = size / 2, far = this.zoom === 'far';
+    const g = this.game; if (!g.local || !g.worldMap) return;
+    const me = g.grid ? Object.assign({}, g.local, g.outsidePosition()) : g.local, far = this.zoom === 'far', now = performance.now();
+    const rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { width: MAP_LOGICAL }, dpr = Math.min(window.devicePixelRatio || 1, 2), want = Math.round(Math.max(MAP_LOGICAL, (rect.width || MAP_LOGICAL) * dpr));
+    if (canvas.width !== want) canvas.width = canvas.height = want;
+    const ctx = canvas.getContext('2d'), size = MAP_LOGICAL, mid = size / 2, u = canvas.width / MAP_LOGICAL;
+    ctx.setTransform(u, 0, 0, u, 0, 0); ctx.clearRect(0, 0, size, size);
+    ctx.save(); MapUI.round(ctx, 0, 0, size, size, 22); ctx.clip();                                            // (soft rounded corners)
     const view = { x: me.x + this.pan.x, y: me.y + this.pan.y };                     // where the map is looking (dragged away from you, or on you)
-    const px = far ? size / FAR_MAP_SPAN : size / (2 * AREA_MAP_RADIUS + 1), span = far ? FAR_MAP_SPAN / 2 : AREA_MAP_RADIUS;
-    ctx.fillStyle = '#2c6b99'; ctx.fillRect(0, 0, size, size);
-    /* The world is drawn ISOMETRICALLY (turned 45 degrees), so the map is turned the same way: what is up-screen in the game is up-map here, and walking
-     * down-right in the game moves you down-right on the map. Terrain is drawn in a rotated frame; text and icons are placed with toMap() and stay upright. */
-    const K1 = far ? MAP_K1_FAR : MAP_K1_NEAR, K2 = K1 / 2;
-    ctx.save(); ctx.translate(mid, mid); ctx.transform(K1, K2, -K1, K2, 0, 0);
+    const { px, K1, K2 } = this._scale();
+    ctx.fillStyle = AREA_COLORS[TILE.WATER]; ctx.fillRect(0, 0, size, size);
+    /* The world is drawn ISOMETRICALLY, so the map is turned the same way: what is up-screen in the game is up-map here. The land is drawn in a turned
+     * frame; pictures and names are placed with toMap() and stay upright. */
+    ctx.save(); ctx.translate(mid, mid); ctx.transform(K1, K2, -K1, K2, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     if (far) {
-      const layer = this._farTerrain(view.x, view.y); ctx.scale(px, px);
-      ctx.drawImage(layer.canvas, -(view.x - layer.cx + 0.5 + FAR_MAP_LAYER / 2), -(view.y - layer.cy + 0.5 + FAR_MAP_LAYER / 2));
+      const layer = this._farTerrain(view.x, view.y), S = layer ? layer.step || FAR_MAP_STEP : 1; ctx.scale(px * S, px * S);
+      if (layer) ctx.drawImage(layer.canvas, -(view.x - layer.cx + 0.5 + FAR_MAP_LAYER / 2) / S, -(view.y - layer.cy + 0.5 + FAR_MAP_LAYER / 2) / S);
     } else {
-      const layer = this._terrain(view.x, view.y, Math.ceil(AREA_MAP_RADIUS * 1.5) + 1, true), L = AREA_MAP_LAYER_RADIUS;
-      ctx.drawImage(layer.canvas, -((view.x - layer.cx + L + 0.5) * px), -((view.y - layer.cy + L + 0.5) * px));
+      const layer = this._terrain(view.x, view.y, Math.ceil(AREA_MAP_RADIUS * 1.5) + 1, true), L = AREA_MAP_LAYER_RADIUS; ctx.scale(px, px);
+      ctx.drawImage(layer.canvas, -(view.x - layer.cx + L + 0.5), -(view.y - layer.cy + L + 0.5));
     }
     ctx.restore();
-    const toMap = (wx, wy) => { const dx = (wx - view.x) * px, dy = (wy - view.y) * px; return [mid + (dx - dy) * K1, mid + (dx + dy) * K2]; }, inside = (x, y) => x > 3 && y > 3 && x < size - 3 && y < size - 3;
-    ctx.strokeStyle = 'rgba(70,45,20,.9)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, size - 3, size - 3);
+    const toMap = (wx, wy) => { const dx = (wx - view.x) * px, dy = (wy - view.y) * px; return [mid + (dx - dy) * K1, mid + (dx + dy) * K2]; }, inside = (x, y, m = 6) => x > m && y > m && x < size - m && y < size - m;
 
-    const O = CONFIG.sim.levels.origin, [ox, oy] = toMap(O.x, O.y);                                          // the origin, and (far) rings of rising level round it
-    if (far) {
-      ctx.font = 'bold 10px Georgia'; ctx.textAlign = 'left';
-      const rings = g.worldMap.layers.rings;
-      for (const def of Zones.all()) {                                                                         // name each zone over its middle
-        const c = rings.centreOf(def.index), locked = !rings.isUnlocked(def.index), txt = `${locked ? '\u{1F512} ' : ''}${def.name}  Lv ${def.levelMin}-${def.levelMax}`;
-        const [lx, ly] = toMap(def.index ? c.x : O.x + 40, def.index ? c.y : O.y + 70);
-        if (lx < 30 || ly < 26 || lx > size - 150 || ly > size - 14) continue;
-        ctx.fillStyle = 'rgba(10,20,30,.78)'; ctx.fillRect(lx - 3, ly - 9, ctx.measureText(txt).width + 8, 13); ctx.fillStyle = def.color; ctx.fillText(txt, lx + 1, ly + 1);
+    if (!far && this.layer) {                                                                                 // little round trees, back to front
+      const T = this.layer.trees, r = px * 0.62;
+      for (let i = 0; i < T.length; i += 2) {
+        const [x, y] = toMap(T[i] + 0.5, T[i + 1] + 0.5); if (!inside(x, y, -4)) continue;
+        ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.6, r, r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#7a5434'; ctx.fillRect(x - r * 0.15, y - r * 0.2, r * 0.3, r * 0.8);
+        ctx.fillStyle = '#3f9a45'; ctx.beginPath(); ctx.arc(x, y - r * 0.55, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6cc463'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.85, r * 0.5, 0, Math.PI * 2); ctx.fill();
       }
     }
-    if (inside(ox, oy)) { ctx.fillStyle = '#ffe9a8'; ctx.strokeStyle = '#6b3d1c'; ctx.lineWidth = 1.4; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3 : 7; ctx.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); }
-
-    if (!far) {
-      const H = Village.home, [hx, hy] = toMap((H.x0 + H.x1 + 1) / 2, (H.y0 + H.y1 + 1) / 2);                       // home
-      if (inside(hx, hy)) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#6b3d1c'; ctx.lineWidth = 1.6; ctx.fillRect(hx - 5, hy - 2, 10, 7); ctx.strokeRect(hx - 5, hy - 2, 10, 7); ctx.fillStyle = '#b5482f'; ctx.beginPath(); ctx.moveTo(hx - 7, hy - 2); ctx.lineTo(hx, hy - 9); ctx.lineTo(hx + 7, hy - 2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-      for (const key in g.worldMap.built) {                                                                               // stables
-        const tile = g.worldMap.built[key]; if (!tile || (tile.c !== 'stable' && tile.c !== 'barn')) continue;
-        const [x, y] = toMap(keyTileX(key) + 0.5, keyTileY(key) + 0.5); if (!inside(x, y)) continue;
-        ctx.fillStyle = '#8a5a2c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.fillRect(x - 4, y - 4, 8, 8); ctx.strokeRect(x - 4, y - 4, 8, 8);
+    const on = this.prefs ? this.prefs.on : {}, labels = [], places = this._places(g, far);
+    const free = b => !labels.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+    places.sort((a, b) => (a.small ? 0 : 1) - (b.small ? 0 : 1) || a.y + a.x - b.y - b.x);
+    for (const p of places) {                                                                                 // the places: a picture badge each, a name tag where there is room
+      const [x, y] = toMap(p.x, p.y), lit = !!(p.group && on[p.group]);
+      if (!inside(x, y, 10)) { if (lit) MapUI.edgeArrow(ctx, mid, x, y, p.color, '', p.icon); continue; }
+      if (p.small && far) continue;
+      const r = p.small ? 7.5 : far ? 9 : 12;
+      MapUI.badge(ctx, x, y, p.icon, p.color, r, lit, now);
+      if (!p.small) labels.push({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });                            // (nothing else is written over a place's picture)
+      if (p.label && !p.small) {                                                                             // (names on the main places only: the shop pictures speak for themselves)
+        const text = p.label.length > 18 ? p.label.slice(0, 17) + '\u2026' : p.label, size2 = p.small ? 9 : 11;
+        ctx.font = `800 ${size2}px ${MAP_FONT}`; const w = ctx.measureText(text).width + size2 * 1.1, ty = y + r + 9, box = { x0: x - w / 2, y0: ty - 9, x1: x + w / 2, y1: ty + 9 };
+        if (free(box)) { labels.push(box); MapUI.pill(ctx, x, ty, text, p.color, size2); }
       }
     }
-    for (const pet of g.pets) {                                                                                       // your ponies (and ones you are gentling; not the ones away home)
+    if (far) {                                                                                                // the lands' names
+      const rings = g.worldMap.layers.rings, O = CONFIG.sim.levels.origin;
+      for (const def of Zones.all()) {
+        const c = rings.centreOf(def.index), [lx, ly] = toMap(def.index ? c.x : O.x + 40, def.index ? c.y : O.y + 70);
+        if (!inside(lx, ly, 40)) continue;
+        const text = (rings.isUnlocked(def.index) ? '' : '\u{1F512} ') + def.name.replace(/^The /, '');
+        ctx.font = `800 10px ${MAP_FONT}`; const w = ctx.measureText(text).width + 12, box = { x0: lx - w / 2, y0: ly - 9, x1: lx + w / 2, y1: ly + 9 };
+        if (free(box)) { labels.push(box); MapUI.pill(ctx, lx, ly, text, def.color, 10); }
+      }
+    }
+
+    for (const pet of g.pets) {                                                                               // your ponies (and ones you are gentling; not the ones away home)
       if (pet.away) continue;
       const [x, y] = toMap(pet.x, pet.y); if (!inside(x, y)) continue;
-      ctx.fillStyle = pet.gentling ? '#ffd24a' : (PONY_KIND_COLORS[pet.type] || '#f48fb1'); ctx.strokeStyle = '#1b2a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, far ? 2.4 : 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = pet.gentling ? '#ffd24a' : (PONY_KIND_COLORS[pet.type] || '#f48fb1'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, far ? 3.5 : 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
-    if (!g.grid) for (const o of g.otherPlayers()) {                                                                  // the other players
+    if (!g.grid) for (const o of g.otherPlayers()) {                                                          // the other players
       const [x, y] = toMap(o.x, o.y); if (!inside(x, y)) continue;
-      ctx.fillStyle = o.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, far ? 3 : 4.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = o.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(x, y, far ? 5 : 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
-    let nearest = null;
-    for (const m of g.treasureMaps) {                                                                                 // treasure
-      const wx = m.tx + 0.5, wy = m.ty + 0.5, d = Math.hypot(wx - me.x, wy - me.y); if (!nearest || d < nearest.d) nearest = { d, wx, wy };
-      const [x, y] = toMap(wx, wy); if (!inside(x, y)) continue;
-      if (m.kind === 'dungeon') { const rr = far ? 4 : 6; ctx.fillStyle = '#3a1f5a'; ctx.strokeStyle = '#e8d0ff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, rr, Math.PI, 0); ctx.lineTo(x + rr, y + rr * 0.8); ctx.lineTo(x - rr, y + rr * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke(); continue; }          // a cave mouth
-      const k = far ? 4 : 6; ctx.strokeStyle = '#c0392b'; ctx.lineWidth = far ? 2.4 : 3; ctx.beginPath(); ctx.moveTo(x - k, y - k); ctx.lineTo(x + k, y + k); ctx.moveTo(x + k, y - k); ctx.lineTo(x - k, y + k); ctx.stroke();
-    }
-    const nm = nearest && toMap(nearest.wx, nearest.wy);
-    if (nearest && !inside(nm[0], nm[1])) MapUI.edgeArrow(ctx, mid, nm[0], nm[1], '#c0392b', '');                         // off the map: an arrow on the border
-    let cub = null;
-    for (const c of g.questMarks || []) {                                                                             // lost young you have tracked (paw prints in the cave)
-      const d = Math.hypot(c.x - me.x, c.y - me.y); if (!cub || d < cub.d) cub = { d, x: c.x, y: c.y };
-      const [x, y] = toMap(c.x + 0.5, c.y + 0.5); if (!inside(x, y)) continue;
-      const r = far ? 5 : 7; ctx.fillStyle = c.kind === 'fed' ? '#ffe08a' : '#8a5a35'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.2, r * 0.36, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
-      for (let t = 0; t < 3; t++) { ctx.beginPath(); ctx.arc(x - r * 0.4 + t * r * 0.4, y - r * 0.32, r * 0.16, 0, Math.PI * 2); ctx.fill(); }
-    }
-    const cm = cub && toMap(cub.x + 0.5, cub.y + 0.5);
-    if (cub && !inside(cm[0], cm[1])) MapUI.edgeArrow(ctx, mid, cm[0], cm[1], '#8a5a35', `Cub ${Math.round(cub.d)}`);
-    for (const wp of Waypoints.collect(g).filter(w => w.group === 'quest')) {                                           // where each quest under way points: a gold pin with its step
-      const [x, y] = toMap(wp.x, wp.y);
-      if (!inside(x, y)) { MapUI.edgeArrow(ctx, mid, x, y, wp.color, `${wp.label} ${Math.round(Math.hypot(wp.x - me.x, wp.y - me.y))}`); continue; }
-      const r = far ? 6 : 8; ctx.fillStyle = wp.color; ctx.strokeStyle = '#3a2a08'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y - r, r, Math.PI * 0.8, Math.PI * 0.2 + Math.PI * 2); ctx.lineTo(x, y + 1); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#3a2a08'; ctx.font = 'bold 11px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(wp.glyph, x, y - r + 0.5);
-      if (!far) { ctx.font = 'bold 10px Georgia'; const w = ctx.measureText(wp.label).width + 8; ctx.fillStyle = 'rgba(10,20,30,.8)'; ctx.fillRect(x - w / 2, y - 2 * r - 15, w, 13); ctx.fillStyle = wp.color; ctx.fillText(wp.label, x, y - 2 * r - 8); }
-    }
-    const K = Waypoints.kingdom(g);                                                                                     // the Apple Kingdom: a crown, always (an arrow on the border when off the map)
-    if (K && !g.grid) {
-      const [kx, ky] = toMap(K.x, K.y);
-      if (inside(kx, ky)) MapUI.crown(ctx, kx, ky, far ? 0.75 : 1, far ? '' : K.name);
-      else MapUI.edgeArrow(ctx, mid, kx, ky, '#e5483a', `\u265B ${K.name} ${Math.round(Math.hypot(K.x - me.x, K.y - me.y))}`);
-    }
-    const [tx, ty] = toMap(TOWN.x, TOWN.y);                                                                             // the way back to town: always
-    if (inside(tx, ty)) {
-      ctx.font = 'bold 10px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(TOWN.name).width + 8;
-      ctx.fillStyle = 'rgba(10,20,30,.8)'; ctx.fillRect(tx - w / 2, ty - 22, w, 13); ctx.fillStyle = '#ffe9a8'; ctx.fillText(TOWN.name, tx, ty - 15);
-    } else MapUI.edgeArrow(ctx, mid, tx, ty, '#e3a92b', `${TOWN.name} ${Math.round(Math.hypot(TOWN.x - me.x, TOWN.y - me.y))}`);
-    const [mx, my] = toMap(me.x, me.y);
+    const [mx, my] = toMap(me.x, me.y);                                                                       // you: a blue disc with an arrow the way you face, and "You"
     if (inside(mx, my)) {
-      const fx = Math.cos(me.facing), fy = Math.sin(me.facing);
-      ctx.save(); ctx.translate(mx, my); ctx.rotate(Math.atan2((fx + fy) * K2, (fx - fy) * K1));                                  // you, pointing the way the world points
-      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1b3d73'; ctx.lineWidth = 2; const k = far ? 0.7 : 1; ctx.beginPath(); ctx.moveTo(8 * k, 0); ctx.lineTo(-5 * k, -5.5 * k); ctx.lineTo(-2.5 * k, 0); ctx.lineTo(-5 * k, 5.5 * k); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      const fx = Math.cos(me.facing), fy = Math.sin(me.facing), pulse = 1 + 0.08 * Math.sin(now / 200);
+      ctx.fillStyle = 'rgba(47,111,208,.25)'; ctx.beginPath(); ctx.arc(mx, my, 17 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2f6fd0'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mx, my, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.translate(mx, my); ctx.rotate(Math.atan2((fx + fy) * K2, (fx - fy) * K1));
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-4.5, -5.5); ctx.lineTo(-2, 0); ctx.lineTo(-4.5, 5.5); ctx.closePath(); ctx.fill(); ctx.restore();
+      MapUI.pill(ctx, mx, my - 22, 'You', '#2f6fd0', 11);
     } else MapUI.edgeArrow(ctx, mid, mx, my, '#2f6fd0', 'You');
-    MapUI.compass(ctx, size - 24, 24, K1, K2);                                                                          // north is up-right in an isometric view
+    ctx.restore();                                                                                            // (out of the rounded clip)
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 4; MapUI.round(ctx, 2, 2, size - 4, size - 4, 20); ctx.stroke();
+    MapUI.compass(ctx, size - 28, 28, K1, K2);
 
-    const info = this.body.querySelector('#areaInfo');
+    const info = this.body.querySelector('#areaInfo');                                                       // the place card: where you are, and how wild it is
     if (info) {
-      const dist = AnimalLevels.distance(me.x, me.y), zone = AnimalLevels.zoneLevel(me.x, me.y, g.worldMap.layers), biome = isWaterTile(g.worldMap.tile(Math.floor(me.x), Math.floor(me.y))) ? 'Open water' : (BiomeNames[g.worldMap.biome(Math.floor(me.x), Math.floor(me.y))] || '');
-      const rings = g.worldMap.layers.rings, ring = rings.def(rings.at(me.x, me.y).index);
-      info.innerHTML = `<b>${biome}</b> &middot; ${Math.round(dist)} tiles from the village<br><span style="color:${ring.color}">${ring.name}</span> &middot; wild things here are about <b>level ${zone}</b>${rings.isUnlocked(ring.index) ? '' : ' &middot; \u{1F512} sealed until its guardian falls'}` +
-        (nearest ? `<br>Nearest treasure X: about ${Math.round(nearest.d)} tiles away.` : '');
+      const tx = Math.floor(me.x), ty = Math.floor(me.y), water = isWaterTile(g.worldMap.tile(tx, ty)), bio = water ? 'water' : g.worldMap.biome(tx, ty);
+      const name = water ? 'Water' : (BiomeNames[bio] || 'Meadow'), level = AnimalLevels.zoneLevel(me.x, me.y, g.worldMap.layers), paws = Math.max(1, Math.min(5, Math.ceil(level / 5)));
+      const rings = g.worldMap.layers.rings, locked = !rings.isUnlocked(rings.at(me.x, me.y).index);
+      const html = `<span class="mpicon">${BIOME_ICONS[bio] || '\u{1F337}'}</span><span class="mpname">${name}</span><span class="mpwild" title="How strong the wild animals are here">${'\u{1F43E}'.repeat(paws)}</span>${locked ? '<span class="mplock">\u{1F512} Locked</span>' : ''}`;
+      if (html !== this.infoHtml) { this.infoHtml = html; info.innerHTML = html; }
     }
   }
 }

@@ -5,9 +5,14 @@
 const WAYPOINT_STORAGE_KEY = 'ponyscapes.waypoints.v1';
 
 class WaypointPrefs {
-  constructor() { this.on = { quest: true, interest: false, home: false, kingdom: true }; this._load(); }
+  constructor() { this.on = Object.assign({}, Waypoints.DEFAULTS); this._load(); }
   _load() {
-    try { const raw = JSON.parse(localStorage.getItem(WAYPOINT_STORAGE_KEY) || 'null'); if (raw) for (const g of Waypoints.GROUPS) if (typeof raw[g] === 'boolean') this.on[g] = raw[g]; } catch (e) { /* defaults */ }
+    try {
+      const raw = JSON.parse(localStorage.getItem(WAYPOINT_STORAGE_KEY) || 'null');
+      if (!raw) return;
+      if (typeof raw.interest === 'boolean' && raw.treasure === undefined) raw.treasure = raw.towns = raw.stables = raw.interest;   // (the old "things of interest" switch)
+      for (const g of Waypoints.GROUPS) if (typeof raw[g] === 'boolean') this.on[g] = raw[g];
+    } catch (e) { /* defaults */ }
   }
   set(group, value) {
     this.on[group] = !!value;
@@ -94,7 +99,7 @@ class WaypointOverlay {
     ctx.translate(0, -16 + bob);
     ctx.fillStyle = wp.color; ctx.strokeStyle = 'rgba(10,18,28,.9)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(0, 0, r, Math.PI * 0.8, Math.PI * 0.2 + Math.PI * 2); ctx.lineTo(0, r + 9); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(10,18,28,.9)'; ctx.font = 'bold 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(wp.glyph, 0, 1);
+    ctx.fillStyle = 'rgba(10,18,28,.9)'; ctx.font = wp.icon ? '13px sans-serif' : '900 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(wp.icon || wp.glyph, 0, 1);
     ctx.restore();
   }
 
@@ -109,15 +114,15 @@ class WaypointOverlay {
   /** "Eggs for the Oven  23" in a dark tag beside the pin (above it) or the edge arrow (inward of it). */
   _label(ctx, { wp, x, y, inside, dist, arrived }) {
     const text = arrived ? `${wp.label}: you are here` : `${wp.label}  ${Math.round(dist)}`, sub = !arrived && wp.sub ? wp.sub : '';
-    ctx.font = 'bold 11px Georgia, serif'; ctx.textBaseline = 'middle';
-    const w1 = ctx.measureText(text).width; ctx.font = '10px Georgia, serif';
+    ctx.font = '800 13px Nunito, sans-serif'; ctx.textBaseline = 'middle';
+    const w1 = ctx.measureText(text).width; ctx.font = '700 12px Nunito, sans-serif';
     const w2 = sub ? ctx.measureText(sub).width : 0, w = Math.max(w1, w2) + 12, h = sub ? 30 : 17;
     let lx = x - w / 2, ly = inside ? y - 56 - h / 2 : y - h / 2;
     if (!inside) { const cx = this.w / 2, cy = this.h / 2, d = Math.hypot(cx - x, cy - y) || 1; lx += (cx - x) / d * (w / 2 + 20); ly += (cy - y) / d * (h / 2 + 14); }
     lx = Math.max(4, Math.min(this.w - w - 4, lx)); ly = Math.max(4, Math.min(this.h - h - 4, ly));
     ctx.fillStyle = 'rgba(10,18,28,.82)'; ctx.strokeStyle = wp.color; ctx.lineWidth = 1.2;
     ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly, w, h, 6); else ctx.rect(lx, ly, w, h); ctx.fill(); ctx.stroke();
-    ctx.textAlign = 'center'; ctx.fillStyle = wp.color; ctx.font = 'bold 11px Georgia, serif'; ctx.fillText(text, lx + w / 2, ly + (sub ? 9 : h / 2 + 0.5));
-    if (sub) { ctx.fillStyle = '#e9eef5'; ctx.font = '10px Georgia, serif'; ctx.fillText(sub, lx + w / 2, ly + 21); }
+    ctx.textAlign = 'center'; ctx.fillStyle = wp.color; ctx.font = '800 13px Nunito, sans-serif'; ctx.fillText(text, lx + w / 2, ly + (sub ? 9 : h / 2 + 0.5));
+    if (sub) { ctx.fillStyle = '#e9eef5'; ctx.font = '700 12px Nunito, sans-serif'; ctx.fillText(sub, lx + w / 2, ly + 21); }
   }
 }

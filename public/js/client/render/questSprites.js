@@ -10,7 +10,7 @@ const QuestSprites = {
     ctx.shadowColor = gold ? '#ffd24a' : '#bfe4ff'; ctx.shadowBlur = 8 + 3 * Math.sin(now / 200);
     ctx.beginPath(); ctx.arc(x, cy, 9, 0, Math.PI * 2); ctx.fillStyle = gold ? '#f6c640' : '#cfe7f7'; ctx.fill();
     ctx.shadowBlur = 0; ctx.lineWidth = 1.6; ctx.strokeStyle = gold ? '#8a5a12' : '#52728a'; ctx.stroke();
-    ctx.fillStyle = gold ? '#4a2c06' : '#23394a'; ctx.font = 'bold 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(kind, x, cy + 0.5);
+    ctx.fillStyle = gold ? '#4a2c06' : '#23394a'; ctx.font = 'bold 13px Nunito, "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(kind, x, cy + 0.5);
     ctx.restore();
     if (typeof ctx.cut === 'function') ctx.cut();
   },

@@ -164,7 +164,7 @@ class Renderer {
       const f = BuildingSites.doorFront(site);
       if (Math.hypot(f.x - me.x, f.y - me.y) > 14) continue;
       const nx = site.facing === 'e' ? site.doorX + 1 : site.doorX + 0.5, ny = site.facing === 'e' ? site.doorY + 0.5 : site.doorY + 1, x = isoX(nx, ny), y = isoY(nx, ny) - PixelBuildings.groundFloorHeight() - 50;   // (over the door, below the eaves)
-      ctx.font = '600 12px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '600 12px Nunito, "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const w = ctx.measureText(site.def.name).width + 16;
       this.g.roundRect(x - w / 2, y - 10, w, 20, 8); ctx.fillStyle = 'rgba(20,28,40,.78)'; ctx.fill();
       ctx.fillStyle = site.def.exterior.sign || '#f4e6c1'; ctx.fillText(site.def.name, x, y + 0.5);
@@ -174,7 +174,7 @@ class Renderer {
   /** A speech bubble above someone's head, its text wrapped to a few short lines. */
   _drawBubble(g, sx, bottom, text) {
     const ctx = g.ctx; if (typeof ctx.cut === 'function') ctx.cut();                                  // (the Pixi backend: the bubble is a picture of its own)
-    ctx.font = '11px Georgia, serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '11px Nunito, "Trebuchet MS", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     const words = text.split(' '), lines = []; let line = '';
     for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 150 && line) { lines.push(line); line = w; } else line = t; }
     if (line) lines.push(line);
@@ -377,10 +377,10 @@ class Renderer {
     const g = this.g, kind = PonyVillagers.kind(def.pony), cache = this._ponyLooks || (this._ponyLooks = {});
     const look = cache[def.pony] || (cache[def.pony] = PonyVillagers.look(def.pony) || PonyLook.fromGene(9100, 0));
     this.animalSprite.draw({ type: kind, look, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', level: 1, wear: Renderer.villagerWear(def), dance: n.dance }, item.id, sx, sy, now, null);
-    const tag = sy - 63, top = tag - 40, font = 'bold 11px Georgia, serif', label = `${n.name} \u00b7 ${def.role}`, width = SpriteCache.textWidth(font, label) + 10;
-    SpriteCache.stamp(this.ctx, `v|${label}`, width, 14, width / 2, 24, g2 => {                                         // (the tag is painted once, then stamped)
+    const tag = sy - 63, top = tag - 40, font = '800 13px Nunito, "Trebuchet MS", sans-serif', label = n.name, width = SpriteCache.textWidth(font, label) + 16;   // (just the name: fewer words)
+    SpriteCache.stamp(this.ctx, `v|${label}`, width, 18, width / 2, 26, g2 => {                                         // (the tag is painted once, then stamped)
       const c = g2.ctx; c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle';
-      g2.roundRect(-width / 2, -24, width, 14, 6); c.fillStyle = 'rgba(10,18,28,.6)'; c.fill(); c.fillStyle = '#ffe9a8'; c.fillText(label, 0, -17);
+      g2.roundRect(-width / 2, -26, width, 18, 9); c.fillStyle = 'rgba(255,250,238,.88)'; c.fill(); c.fillStyle = '#5a3d22'; c.fillText(label, 0, -16.5);
     }, sx, tag);
     if (friend || close < 2.8) HeartMeter.draw(g.ctx, sx, top, friend, now);                                              // (the same heights as a person's: hearts above the tag)
     const mark = n.say ? '' : QuestLog.markerFor(this.game.questLog, n.type);
@@ -489,7 +489,7 @@ class Renderer {
         prop.fill = n / cap;
         InteriorSprites.furniture(g, prop, now);
         const ctx = this.ctx, label = `${ItemDefs[def.store.item].name} ${n} / ${cap}`, x = isoX(prop.x, prop.y), y = isoY(prop.x, prop.y) - (def.height || 20) - 26;
-        ctx.font = '600 11px Georgia, serif'; ctx.textAlign = 'center'; const w = ctx.measureText(label).width + 12;
+        ctx.font = '600 11px Nunito, "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; const w = ctx.measureText(label).width + 12;
         g.roundRect(x - w / 2, y - 8, w, 16, 6); ctx.fillStyle = 'rgba(10,18,28,.62)'; ctx.fill(); ctx.fillStyle = '#f2efe6'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y);
       } else InteriorSprites.furniture(g, prop, now);
     }

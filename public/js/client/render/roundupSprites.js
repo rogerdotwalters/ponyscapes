@@ -60,7 +60,7 @@ const RoundupSprites = (() => {
     for (let i = 6; i >= 0; i--) ctx.lineTo(sx + 2 + i * w / 6, top + h + wave(i) * 2);
     ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(30,20,12,.7)'; ctx.lineWidth = 1.4; ctx.stroke();
     ctx.fillStyle = TEAM_LIGHT[team] || TEAM_LIGHT[0]; ctx.fillRect(sx + 2, top + 2 + wave(0) * 2, w * 0.9, 2);
-    ctx.font = '700 12px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 2.6;
+    ctx.font = '700 12px Nunito, "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 2.6;
     const label = String(info ? info.score : 0), lx = sx + 2 + w * 0.5, ly = top + h * 0.56 + wave(3) * 2;
     ctx.strokeText(label, lx, ly); ctx.fillText(label, lx, ly);
   }

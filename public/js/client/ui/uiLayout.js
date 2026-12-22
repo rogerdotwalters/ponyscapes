@@ -138,7 +138,7 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
   const sidePanel = makeRect(region.x + (region.w - craftW) / 2, region.y, craftW, region.h);   // gear, trade and host settings share one rect
   const craftWideW = Math.min(Math.round(680 * k), region.w);                                   // crafting: a wider window, recipes on the left and the one picked on the right
   const craftWide = makeRect(region.x + (region.w - craftWideW) / 2, region.y, craftWideW, region.h);
-  const mapW = Math.min(right - left, 720), mapH = Math.min(bottom - top, 470);                 // the map is view-only, so it may cover the thumb controls: a big window in the middle
+  const mapW = Math.min(right - left, 900), mapH = Math.min(bottom - top, 640);                 // the map is view-only, so it may cover the thumb controls: a big window in the middle
   const mapRect = makeRect(Math.round((w - mapW) / 2), Math.round((h - mapH) / 2), mapW, mapH);
   const confW = Math.min(right - left, 360), confH = Math.min(bottom - top, 190);
   const confirmRect = makeRect(Math.round((w - confW) / 2), Math.round((h - confH) / 2), confW, confH);
@@ -218,7 +218,8 @@ class UiLayout {
     dom.gearPanel.style.width = P.inventory.w + 'px'; dom.gearBody.style.maxHeight = P.invBodyMaxHeight + 'px';       // (Gear is a tab of the Bag window: the same place and size)
     dom.inventoryPanel.style.setProperty('--gap', P.invGap + 'px'); dom.inventoryPanel.style.width = P.inventory.w + 'px'; if (dom.invBody) dom.invBody.style.maxHeight = P.invBodyMaxHeight + 'px';
     dom.confirmPanel.style.width = P.confirm.w + 'px';
-    dom.mapPanel.style.width = P.map.w + 'px'; dom.mapBody.style.maxHeight = Math.max(80, P.map.h - P.header - 2 * P.pad - 6) + 'px';        // the tab row takes some of the room
+    dom.mapPanel.style.width = P.map.w + 'px'; dom.mapPanel.style.setProperty('--mapSide', Math.max(160, Math.min(P.map.h - P.header - 2 * P.pad - 78, P.map.w * 0.58)) + 'px');   // (the map canvas fits the window, its buttons under it)
+ dom.mapBody.style.maxHeight = Math.max(80, P.map.h - P.header - 2 * P.pad - 6) + 'px';        // the tab row takes some of the room
 
     place(dom.clock, L.clock);
     if (dom.season) { place(dom.season, L.season); dom.season.style.fontSize = Math.round(12 * L.k) + 'px'; dom.season.classList.toggle('compact', L.season.compact); dom.season.classList.toggle('tiny', L.season.tiny); }
