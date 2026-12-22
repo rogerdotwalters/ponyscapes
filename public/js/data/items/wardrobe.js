@@ -13,6 +13,7 @@ WardrobeItems.registerAll([
   { id: 'crown_gold',     name: 'Golden Crown',      slot: 'crown', body: 'any', look: { style: 'royal',   color: '#f7d24e', gem: '#e53935' },  craft: [['gold_coin', 10]] },
   { id: 'crown_dragon',   name: 'Dragonbone Crown',  slot: 'crown', body: 'any', look: { style: 'spiked',  color: '#c85a32', gem: '#ffb300' },  craft: [['dragon_scale', 4], ['gold_coin', 5]] },
   { id: 'crown_frost',    name: 'Frost Crown',       slot: 'crown', body: 'any', look: { style: 'spiked',  color: '#cfeeff', gem: '#5ec8ff' } },
+  { id: 'crown_kingdoms', name: 'Crown of Nine Kingdoms', slot: 'crown', body: 'any', look: { style: 'royal', color: '#ffd54a', gem: '#ff6fb5' } },   // (the rulers' thanks for carrying all nine royal letters: js/data/quests/royal_quests.js)
   { id: 'crown_star',     name: 'Starlight Diadem',  slot: 'crown', body: 'any', look: { style: 'tiara',   color: '#b9a6ff', gem: '#ffe66d' } },
   /* ---- dresses: any pony can wear any of them (you, and your ponies: drag one onto a pony). Made at the crafting table or bought at the General Store. ---- */
   { id: 'dress_sun',      name: 'Sundress',          slot: 'outfit', body: 'any', look: { style: 'sundress', color: null,      trim: null },      craft: [['wool', 4], ['string', 2]],                       price: [['gold_coin', 4]] },

@@ -2,7 +2,8 @@
 /* DATA - quests: the RULERS' quests (js/data/npcs/rulers.js), two for each kingdom (js/data/kingdoms.js), kept together in one file.
  *   a ROYAL ERRAND  bring the ruler a few things that grow in their own land (each land's berries: js/data/biomes/)
  *   a ROYAL LETTER  then carry their letter along the stone roads to the next kingdom's ruler (a "talk" step). The letters go round all nine
- *                   kingdoms in a loop, so following them walks every road (layers/highways.js). */
+ *                   kingdoms in a loop, so following them walks every road (layers/highways.js).
+ *   THE ROYAL CROWNING  once all nine letters are delivered, Queen Morel crowns you with the Crown of Nine Kingdoms (js/data/items/wardrobe.js). */
 (() => {
   const LOOP = ['queen_morel', 'king_acorn', 'princess_gumdrop', 'queen_pearl', 'king_sequoia', 'queen_mango', 'princess_opal', 'king_cinder', 'princess_skylark'];
   const ERRANDS = {
@@ -33,5 +34,13 @@
       steps: [{ type: 'talk', npc: to, say: `A letter from ${name(id)}? How lovely! Thank you for walking all this way, {friend}.`, text: `Take the letter to ${name(to)} in ${kingdom(to)}` }],
       reward: { coins: 30, items: [['sugar_cookie', 2]], friendship: 8, xp: ['friendship', 20] }
     });
+  });
+  QuestDefs.register({
+    id: 'royal_crowning', giver: 'queen_morel', requires: LOOP.map(id => 'royal_letter_' + id), title: 'The Royal Crowning',
+    offer: 'Every king, queen and princess got a letter from you, {friend}! We all want to say thank you. Talk to me again, and you shall be crowned!',
+    progress: 'Come close, {friend}. The crowning is about to begin!',
+    done: 'All nine kingdoms thank you, {friend}! Wear your crown with pride.',
+    steps: [{ type: 'talk', npc: 'queen_morel', say: 'Hooray! I crown you a Friend of the Nine Kingdoms!', text: 'Talk to Queen Morel to be crowned' }],
+    reward: { coins: 100, items: [['crown_kingdoms', 1]], friendship: 12, xp: ['friendship', 60] }
   });
 })();
