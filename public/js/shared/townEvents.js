@@ -80,8 +80,9 @@ Object.assign(GameServer.prototype, {
   },
   /** An event's spot: a clearing as wide as can be found within the town (an event wants more room than a party), else the party spot. */
   _eventSpot(t) {
+    if (t.id === 'meadows' && typeof Village !== 'undefined' && Village.green) return { x: Village.green.x, y: Village.green.y, r: Village.green.r };   // Meadowbrook has its event green
     const reach = Math.min(30, (t.r || 30) - 4);
-    for (const r of [5, 4.2, 3.4]) for (let d = 0; d <= reach; d += 1) for (let i = 0; i < (d ? 24 : 1); i++) {
+    for (const r of [14, 10, 7, 5, 4.2, 3.4]) for (let d = 0; d <= reach; d += 1) for (let i = 0; i < (d ? 24 : 1); i++) {
       const ang = i / 24 * Math.PI * 2, x = t.x + Math.cos(ang) * d, y = t.y + Math.sin(ang) * d;
       if (circleBlocked(this.map, x, y, r) || this.map.layers.rings.barrierAt(Math.floor(x), Math.floor(y))) continue;
       if (typeof Roads !== 'undefined' && Roads.at(this.map, Math.floor(x), Math.floor(y))) continue;       // (on the grass, not across a road)
@@ -246,7 +247,7 @@ Object.assign(GameServer.prototype, {
   /* ---------------------------------------------------------------- Game Day */
   /** The race track: lanes from the start (left) to the finish (right) across the party spot. */
   _eventTrack(P) {
-    const half = Math.max(2.5, (P.r || 4) - 0.6);
+    const half = Math.min(8, Math.max(2.5, (P.r || 4) - 0.6));
     return { x0: P.x - half, x1: P.x + half, y: P.y, lane: i => P.y - 1.2 + i * 0.6 };
   },
   /** Once a second: call a race, line up, Ready, Set, Go!, a winner, a rest. */

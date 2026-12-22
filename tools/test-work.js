@@ -102,7 +102,7 @@ test('a building project is built by a builder pony from the stockpiles', () => 
 
 test('delivering by hand and calling a project off returns the materials', () => {
   const out = run(`(() => {
-    const w = pile('wood');
+    const w = pile('wood'), wp = S.map.stockpiles[tileKey(w.tx, w.ty)]; wp.items.plank = Math.min(wp.items.plank || 0, 10); wp.items.log = Math.min(wp.items.log || 0, 10);   // (room in the pile for what comes back)
     let spot = null;
     for (let r = 2; r < 14 && !spot; r++) for (let dx = -r; dx <= r && !spot; dx++) for (let dy = -r; dy <= r && !spot; dy++) if (BuildSystem.canPlace(S.map, w.tx + dx, w.ty + dy, 'c', [], null, 'stockpile_stone').ok && !Projects.overlaps(S.map, 'stockpile_stone', w.tx + dx, w.ty + dy)) spot = [w.tx + dx, w.ty + dy];
     P.x = spot[0] + 0.5; P.y = spot[1] + 2;
@@ -207,7 +207,7 @@ test('a town builder builds a Pony Cottage from logs alone: it saws the planks, 
     for (const k of Object.keys(S2.map.stockpiles)) delete S2.map.stockpiles[k].items.plank;
     Object.values(S2.map.stockpiles).find(p => p.items.log).items.log = 60;
     let spot = null; const cx = Math.floor(P2.x), cy = Math.floor(P2.y);
-    for (let r = 2; r <= 7 && !spot; r++) for (let dy = -r; dy <= r && !spot; dy++) for (let dx = -r; dx <= r && !spot; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && BuildSystem.canPlace(S2.map, cx + dx, cy + dy, 'c', [P2], null, 'pony_cottage').ok && !Projects.overlaps(S2.map, 'pony_cottage', cx + dx, cy + dy)) spot = [cx + dx, cy + dy];
+    for (let r = 2; r <= 16 && !spot; r++) for (let dy = -r; dy <= r && !spot; dy++) for (let dx = -r; dx <= r && !spot; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && BuildSystem.canPlace(S2.map, cx + dx, cy + dy, 'c', [P2], null, 'pony_cottage').ok && !Projects.overlaps(S2.map, 'pony_cottage', cx + dx, cy + dy)) spot = [cx + dx, cy + dy];
     S2._townBuild(A2, { structure: 'pony_cottage', tx: spot[0], ty: spot[1] });
     const a = S2.animals.release('pony_earth', T.x + 2, T.y + 2, A2, undefined, { level: 1 }); a.leashed = false; a.main = false;
     S2._townJoin(A2, { animal: a.id, town: 'meadows', house: '-' }); S2._ponyJob(A2, { animal: a.id, job: 'build' });

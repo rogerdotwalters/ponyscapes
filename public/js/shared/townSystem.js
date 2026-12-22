@@ -71,7 +71,7 @@ const TownYard = {
   find(map, t, n) {
     const W = n * TOWN_YARD.gap + 1, H = 3, M = TOWN_YARD.margin;
     const nearSite = (x, y) => typeof BuildingSites !== 'undefined' && BuildingSites.list.some(s => x >= s.x0 - M && x <= s.x1 + M && y >= s.y0 - M && y <= s.y1 + M);
-    const ok = (x, y) => map.tile(x, y) === TILE.GRASS && PileSpots.clear(map, x, y) && !nearSite(x, y) && !(map.stockpiles && map.stockpiles[tileKey(x, y)]);
+    const ok = (x, y) => map.tile(x, y) === TILE.GRASS && !(typeof Village !== 'undefined' && Village.onGreen(x, y, 3)) && PileSpots.clear(map, x, y) && !nearSite(x, y) && !(map.stockpiles && map.stockpiles[tileKey(x, y)]);
     let best = null, bestD = Infinity;
     for (let y0 = Math.floor(t.y) - TOWN_YARD.reach; y0 <= t.y + TOWN_YARD.reach; y0++) for (let x0 = Math.floor(t.x) - TOWN_YARD.reach; x0 <= t.x + TOWN_YARD.reach; x0++) {
       const d = Math.hypot(x0 + W / 2 - t.x, y0 + H / 2 - t.y);

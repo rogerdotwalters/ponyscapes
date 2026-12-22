@@ -128,10 +128,10 @@ class GameServer {
 
   /** Three stockpiles in the home's yard, already holding some of what the testing kit used to put in your pack. */
   _buildStarterStockpiles() {
-    const spots = [[18, 29], [18, 30], [18, 31], [19, 29], [19, 30], [13, 29], [13, 30], [13, 31]];
+    const spots = [[18, 30], [18, 31], [18, 32], [19, 30], [17, 33], [13, 30], [13, 31], [13, 32]];   // (the row above is the town square)
     const free = ([tx, ty]) => !isWaterTile(this.map.tile(tx, ty)) && !this.map.objAt(tx, ty) && !this.map.propAt(tx, ty) && !this.map.built[tileKey(tx, ty)];
     for (const [type, items] of [['stockpile_wood', { log: 30, plank: 40 }], ['stockpile_stone', { stone: 20 }], ['stockpile_clay', { clay: 10 }], ['stockpile_food', this._starterSeeds({ apple: 12 })], ['stockpile_craft', { wool: 12, string: 10, dye_pink: 2, dye_blue: 2, dye_yellow: 2 }]]) {
-      const spot = spots.find(s => free(s) && PileSpots.fair(this.map, s[0], s[1])) || PileSpots.near(this.map, 18, 29, 6);   // (each keeps an open side for the ponies who fetch from it)
+      const spot = spots.find(s => free(s) && PileSpots.fair(this.map, s[0], s[1])) || PileSpots.near(this.map, 18, 31, 6);   // (each keeps an open side for the ponies who fetch from it)
       if (!spot) return;
       BuildSystem.place(this.map, spot[0], spot[1], type, 'c');
       Stockpiles.ensure(this.map, spot[0], spot[1]);

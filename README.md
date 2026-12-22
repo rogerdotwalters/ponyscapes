@@ -165,6 +165,10 @@ counting down, the letter match going small to BIG against look-alikes like b d 
 (silver, from creatures) as ten dots that fill up: ten small coins make one more coin. Every price is a whole number of coins (rounded up), and
 messages say "5 coins" or "1 coin and 3 small coins" (`Coins.kid`, `Coins.format`).
 
+**The town square and the event green**: Meadowbrook's stone square round the well is 23 x 16 tiles (it was 7 x 7), and the town's ponies spend
+their free time all over it. The town's holidays (Bunny Catching Day, Ice Cream Day, Ice Skating Day...) happen on the event green, a round
+meadow 28 tiles across south-west of the square, with bunting all the way round. Other towns look for the biggest clear spot they have.
+
 **Phones on their side**: on a short, wide screen the daily puzzles and the Memory and Connect Four tables fill the whole screen (and ask the
 phone to go full screen when they open), and the adventure card is a strip at the top that scrolls. The other windows (bag, shop, Town, crafting, journal, map...) use the whole height there, over
 the calendar, and their insides scroll so nothing falls off the bottom.

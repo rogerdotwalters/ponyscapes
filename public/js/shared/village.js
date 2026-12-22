@@ -5,7 +5,8 @@ const Village = (() => {
   const AREA = { x0: -14, y0: -4, x1: 64, y1: 52 };
   const LAKE = { cx: 31, cy: 9, rx: 7.2, ry: 5 }, POND = { cx: 6.2, cy: 31.4, rx: 4.1, ry: 3.5 };
   const SHALLOW_RING = 1.28;                           // the shallows reach this much farther than the deep water
-  const PLAZA = { x0: 17, y0: 17, x1: 23, y1: 23 };
+  const PLAZA = { x0: 8, y0: 14, x1: 30, y1: 29 };                     // the town square: 23 x 16 tiles of paving round the well (it was 7 x 7)
+  const GREEN = { x: 5, y: 52, r: 14 };                                // the event green: a big round meadow south-west of the square, where the town's holidays happen
   const KEEP = { x0: 4, y0: 4, x1: 11, y1: 10 };
   const HOME_SITE = BuildingSites.list.find(s => s.def.instance === 'player');           // the buildings themselves are BuildingSites (data: js/data/buildings/)
   const HOME = HOME_SITE ? { x0: HOME_SITE.x0, y0: HOME_SITE.y0, x1: HOME_SITE.x1, y1: HOME_SITE.y1 } : { x0: 14, y0: 30, x1: 17, y1: 32 };   // the player home
@@ -14,6 +15,7 @@ const Village = (() => {
   const SPAWNS = [{ x: 19.5, y: 25.5 }, { x: 21.5, y: 25.5 }, { x: 19.5, y: 27.5 }, { x: 21.5, y: 27.5 }];
   const INFLUENCE_FALLOFF = 16;                       // tiles over which natural terrain is lifted above sea level
 
+  const onGreen = (tx, ty, pad = 0) => Math.hypot(tx + 0.5 - GREEN.x, ty + 0.5 - GREEN.y) <= GREEN.r + pad;
   const within = (r, tx, ty) => tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1;
   const inEllipse = (e, tx, ty, scale = 1) => {       // jittered edge so the shore is not a perfect oval
     const nx = (tx + 0.5 - e.cx) / (e.rx * scale), ny = (ty + 0.5 - e.cy) / (e.ry * scale);
@@ -69,6 +71,7 @@ const Village = (() => {
   function tile(tx, ty) {
     if (inEllipse(LAKE, tx, ty) || inEllipse(POND, tx, ty)) return TILE.WATER;
     if (pavedAt(tx, ty) || spurAt(tx, ty)) return TILE.STONE;
+    if (onGreen(tx, ty, 1)) return TILE.GRASS;                                               // the event green: soft grass, whatever the ground is like round it
     if (inEllipse(LAKE, tx, ty, SHALLOW_RING) || inEllipse(POND, tx, ty, SHALLOW_RING)) return TILE.SHALLOW;   // wading ring round the deep water
     return -1;
   }
@@ -81,13 +84,14 @@ const Village = (() => {
   /** 1 inside the village, fading to 0 over INFLUENCE_FALLOFF tiles. Used to lift natural terrain so the village stays on land. */
   function influence(tx, ty) {
     const dx = Math.max(AREA.x0 - tx, 0, tx - AREA.x1), dy = Math.max(AREA.y0 - ty, 0, ty - AREA.y1);
-    const t = clamp(1 - Math.hypot(dx, dy) / INFLUENCE_FALLOFF, 0, 1);
+    const dg = Math.max(0, Math.hypot(tx + 0.5 - GREEN.x, ty + 0.5 - GREEN.y) - GREEN.r - 2);   // (the event green stays dry land too)
+    const t = clamp(1 - Math.min(Math.hypot(dx, dy), dg) / INFLUENCE_FALLOFF, 0, 1);
     return t * t * (3 - 2 * t);
   }
 
   /** Keep random trees away from buildings and the spawn area. */
   function blocksTrees(tx, ty) {
-    if (Math.hypot(tx + 0.5 - 20.5, ty + 0.5 - 26.5) < 4) return true;
+    if (Math.hypot(tx + 0.5 - 20.5, ty + 0.5 - 26.5) < 4 || within(PLAZA, tx, ty) || onGreen(tx, ty, 2)) return true;   // (the spawn, the square and the green stay open)
     if (tx >= HOME.x0 - 2 && tx <= HOME.x1 + 2 && ty >= HOME.y0 - 2 && ty <= HOME.y1 + 3) return true;   // keep the starter home's yard clear
     if (tx >= PADDOCK.x0 - 1 && tx <= PADDOCK.x1 + 1 && ty >= PADDOCK.y0 - 1 && ty <= PADDOCK.y1 + 1) return true;   // ...and the paddock
     if (tx >= ROUNDUP.area.x0 && tx <= ROUNDUP.area.x1 && ty >= ROUNDUP.area.y0 && ty <= ROUNDUP.area.y1) return true;   // ...and the old fence
@@ -99,8 +103,8 @@ const Village = (() => {
   const props = new Map();
   const rng = mulberry32(4242);
   props.set(tileKey(20, 20), { t: 'well', x: 20.5, y: 20.5, r: 0.5 / TILE_SCALE, v: 0 });
-  [[17.5, 17.5], [22.5, 17.5], [17.5, 22.5], [22.5, 22.5],
-   [13.5, 24.5], [28.5, 22.5], [37.5, 22.5], [16.5, 26.5]].forEach(([x, y]) => {
+  [[8.5, 14.5], [30.5, 14.5], [8.5, 29.5], [30.5, 29.5],
+   [37.5, 22.5], [36.5, 23.5]].forEach(([x, y]) => {
     props.set(tileKey(Math.floor(x), Math.floor(y)), { t: 'barrel', x: x + (rng() - 0.5) * 0.2, y: y + (rng() - 0.5) * 0.2, r: 0.26 / TILE_SCALE, v: 0 });
   });
   props.set(tileKey(23, 26), { t: 'chest', x: 23.5, y: 26.5, r: 0.32 / TILE_SCALE, v: 0 });          // the beginner's loot chest, next to the spawn
@@ -118,5 +122,5 @@ const Village = (() => {
   /** Chunks that contain the lake / pond always get a boat. */
   const hasBoatFeature = (cx, cy) => (cx === (LAKE.cx >> CHUNK_SHIFT) && cy === (LAKE.cy >> CHUNK_SHIFT)) || (cx === (POND.cx >> CHUNK_SHIFT) && cy === (POND.cy >> CHUNK_SHIFT));
 
-  return { tile, obj, influence, blocksTrees, propAtTile, hasBoatFeature, spawns: SPAWNS, home: HOME, workshop: WORKSHOP, paddock: PADDOCK, area: AREA, roundup: ROUNDUP };
+  return { tile, obj, influence, blocksTrees, propAtTile, hasBoatFeature, spawns: SPAWNS, home: HOME, workshop: WORKSHOP, paddock: PADDOCK, area: AREA, roundup: ROUNDUP, square: PLAZA, green: GREEN, onGreen };
 })();

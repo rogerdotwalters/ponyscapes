@@ -96,6 +96,8 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     }
     if (b === 'free' && this._friendsDate) { const d = this._friendsDate(a); if (d) return d.spot; }   // (sweethearts on a date: townFriends.js)
     const s = Life.seed(a.id + ':' + Math.floor(this.tick / secondsToTicks(25))), ang = (s % 628) / 100, d = 1.5 + (s >> 10) % 5;   // (a new spot in the square now and then)
+    const Q = t.id === 'meadows' && typeof Village !== 'undefined' && Village.square;
+    if (Q) return { x: Q.x0 + 1 + (s % 997) / 997 * (Q.x1 - Q.x0 - 1), y: Q.y0 + 1 + ((s >> 10) % 991) / 991 * (Q.y1 - Q.y0 - 1), r: 1 };   // (Meadowbrook's big square: anywhere on it)
     return { x: t.x + Math.cos(ang) * d, y: t.y + Math.sin(ang) * d, r: 1 };
   },
   /** Is a pony out shopping now? (A grown pony with a home, in the first hour of its free time on a market day.) */

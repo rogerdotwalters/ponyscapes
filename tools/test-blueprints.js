@@ -50,14 +50,14 @@ test('nothing big goes on a road or a path; a path tile is walkable and refunds 
 });
 
 test('a blueprint nobody has brought anything to can be moved and turned; once work starts it stays put', () => {
-  const out = run(`(() => { const at = spotNear(MB.x, MB.y, 'workshop', 6); P.x = at[0] + 0.5; P.y = at[1] + 0.5;
+  const out = run(`(() => { const at = spotNear(MB.x, MB.y, 'workshop', 12); P.x = at[0] + 0.5; P.y = at[1] + 0.5;
     S.receiveCommand(A, { type: 'townBuild', town: 'meadows', structure: 'workshop', tx: at[0], ty: at[1] });
     const q0 = Object.entries(S.map.projects || {}).find(([k, q]) => q.type === 'workshop'); if (!q0) return JSON.stringify({ none: true, n: JSON.stringify(S.pendingEvents.filter(e => e.type === 'notice')) });
     const to = spotNear(at[0], at[1], 'workshop_e', 3);
     const moved = S._townMovePlan(A, { key: q0[0], tx: to[0], ty: to[1], facing: 'e' });
     const q1 = Object.entries(S.map.projects).find(([k, q]) => q.type === 'workshop_e') || Object.entries(S.map.projects).find(([k, q]) => q.type === 'workshop');
     q1[1].got = Object.assign({}, q1[1].got, { plank: 1 });
-    const back = spotNear(MB.x, MB.y, 'workshop', 12);
+    const back = spotNear(MB.x, MB.y, 'workshop', 18);
     const again = S._townMovePlan(A, { key: q1[0], tx: back[0], ty: back[1], facing: 's' });
     return JSON.stringify({ moved, key: q1[0], want: String(tileKey(to[0], to[1])), type: q1[1].type, again, still: !!S.map.projects[q1[0]] }); })()`);
   const o = JSON.parse(out);

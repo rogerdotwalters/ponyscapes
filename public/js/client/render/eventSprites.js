@@ -18,12 +18,13 @@ const EventSprites = (() => {
   function items(E) {
     const key = `${E.id}|${E.x}|${E.y}|${E.deco}|${E.phase}`;
     if (cache && cache.key === key) return cache.list;
-    const cols = PALETTE[E.id] || PALETTE.game_day, R = Math.min(5.2, (E.r || 4) + 0.3);
+    const cols = PALETTE[E.id] || PALETTE.game_day, R = (E.r || 4) + 0.3;
     const at = (x, y, what, extra) => Object.assign({ kind: 'eventDeco', what, ev: E.id, cols, depth: x + y, gx: isoX(x, y), gy: isoY(x, y) }, extra || {});
     const all = [];
     if (E.id !== 'fishing_day' && E.id !== 'game_day') {                                                   // bunting on four poles round the spot
-      const poles = [0, 1, 2, 3].map(i => { const a = Math.PI / 4 + i * Math.PI / 2; return [E.x + Math.cos(a) * R, E.y + Math.sin(a) * R]; });
-      poles.forEach(([x, y], i) => { const [nx, ny] = poles[(i + 1) % 4]; all.push(at(x, y, 'pole', { nx: isoX(nx, ny), ny: isoY(nx, ny), seed: i })); });
+      const n = Math.max(4, Math.round(R * Math.PI * 2 / 5));                                            // (a pole every five tiles or so: a big green gets a ring of them)
+      const poles = Array.from({ length: n }, (_, i) => { const a = Math.PI / 4 + i * Math.PI * 2 / n; return [E.x + Math.cos(a) * R, E.y + Math.sin(a) * R]; });
+      poles.forEach(([x, y], i) => { const [nx, ny] = poles[(i + 1) % n]; all.push(at(x, y, 'pole', { nx: isoX(nx, ny), ny: isoY(nx, ny), seed: i })); });
     }
     switch (E.id) {
       case 'farm_day':
@@ -40,7 +41,7 @@ const EventSprites = (() => {
         for (let i = -2; i <= 2; i++) all.push(at(E.x + i * 0.8, E.y - i * 0.16, 'table', { seed: i + 2, end: i === -2 ? -1 : i === 2 ? 1 : 0 }));
         break;
       case 'game_day': {
-        const half = Math.max(2.5, (E.r || 4) - 0.6);
+        const half = Math.min(8, Math.max(2.5, (E.r || 4) - 0.6));
         all.push(at(E.x - half, E.y - 1.6, 'flag', { side: 'start' }), at(E.x + half, E.y - 1.6, 'flag', { side: 'finish' }));
         for (let i = 0; i < 6; i++) all.push(at(E.x - half, E.y - 1.4 + i * 0.6, 'line', { side: 'start' }), at(E.x + half, E.y - 1.4 + i * 0.6, 'line', { side: 'finish' }));
         all.push(at(E.x, E.y + 2.9, 'podium'));

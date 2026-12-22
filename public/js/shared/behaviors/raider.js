@@ -27,7 +27,7 @@ Behaviors.register({
     if (!goal) { a.state = 'idle'; sys._steerAlong(a, Math.cos(sys.getTick() / 9 + a.x), Math.sin(sys.getTick() / 9 + a.y), def.wanderSpeed); return; }   // (circling, waiting for a target)
     const dx = goal.x - a.x, dy = goal.y - a.y, d = Math.hypot(dx, dy);
     a.state = 'chase';
-    if (d < 0.7) { if (r.phase === 'in') { if (sys.raidSteal) sys.raidSteal(a); } else r.gone = true; sys._steerAlong(a, 0, 0, 0); return; }
+    if (d < (r.phase === 'in' ? 1.1 : 0.7)) { if (r.phase === 'in') { if (sys.raidSteal) sys.raidSteal(a); } else r.gone = true; sys._steerAlong(a, 0, 0, 0); return; }   // (a stockpile is solid: a bat can only come up beside it)
     const laden = Object.keys(r.loot || {}).length > 0;                                 // weighed down by stolen apples: slow enough to catch
     sys._steerAlong(a, dx, dy, r.phase === 'out' ? (laden ? def.wanderSpeed : def.fleeSpeed) : def.chaseSpeed);
   },

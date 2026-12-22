@@ -25,10 +25,10 @@ const BuildingSites = (() => {
   /** The village: [building id, west x, north y, facing]. facing 's' (the default): the door is on the south face (the lower-left face on screen), 'e': on the
    *  east face (the lower-right one), `door` tiles along it. Both faces are the ones the camera sees. */
   const PLACED = [['carpenter', -2, 22, 'e'], ['general_store', 31, 24], ['veterinary', 41, 24], ['player_home', 14, 30],
-    ['storehouse', 34, 33, 'e'], ['vacant_home', 24, 16], ['vacant_home', 37, 16, 'e'], ['vacant_home', 52, 16],
-    ['home_baker', 11, 14], ['home_child', 9, 24], ['home_elder', 14, 8], ['home_guard', -4, 11, 'e'], ['home_carpenter', -6, 16], ['home_merchant', 31, 16],
-    ['home_veterinarian', 54, 25], ['home_farmer', 24, 24], ['home_fisher', -10, 26, 'e'], ['home_blacksmith', -12, 16],
-    ['castle', 4, 4], ['blacksmith', -18, 22], ['pony_stable', 23, 31], ['pony_inn', 27, 38], ['village_bakery', 15, 12]];                                                                                        // (the old castle, on the keep's footprint: ruined until it is restored)   // (add new sites at the END: a room's grid is named by its index)
+    ['storehouse', 34, 33, 'e'], ['vacant_home', 47, 24], ['vacant_home', 37, 16, 'e'], ['vacant_home', 52, 16],
+    ['home_baker', 11, 11], ['home_child', 3, 16], ['home_elder', 14, 4], ['home_guard', -4, 11, 'e'], ['home_carpenter', -6, 16], ['home_merchant', 31, 16],
+    ['home_veterinarian', 54, 25], ['home_farmer', 28, 31], ['home_fisher', -10, 26, 'e'], ['home_blacksmith', -12, 16],
+    ['castle', 4, 4], ['blacksmith', -18, 22], ['pony_stable', 23, 31], ['pony_inn', 27, 38], ['village_bakery', 15, 9]];                                                                                        // (the old castle, on the keep's footprint: ruined until it is restored)   // (add new sites at the END: a room's grid is named by its index)
   const list = PLACED.filter(([id]) => BuildingDefs.has(id)).map(([id, x0, y0, facing = 's'], index) => {
     const base = BuildingDefs.get(id), [w, h] = base.size, def = base;
     const x1 = x0 + w - 1, y1 = y0 + h - 1, east = facing === 'e', doorX = east ? x1 : x0 + clamp(def.door, 0, w - 1), doorY = east ? y0 + clamp(def.door, 0, h - 1) : y1;

@@ -33,7 +33,7 @@ run(`
   globalThis.fieldNear = from => { for (let r = from; r < 30; r++) for (let dx = -r; dx <= r; dx++) { const tx = Math.floor(MB.x) + dx, ty = Math.floor(MB.y) + r; const k = Farming.key(tx, ty); if (!S.map.farm[k] && !S.map.built[tileKey(tx, ty)] && S._farmFields(MB).every(f => Math.abs(f.tx - tx) > 1 || f.ty !== ty)) return [tx, ty]; } return null; };
   S.map.farm = S.map.farm || {};
   globalThis.F = [];
-  for (let n = 0; n < 3; n++) { const [tx, ty] = fieldNear(4 + n); const k = Farming.key(tx, ty); S.map.farm[k] = Farming.newField(); F.push(k); }
+  for (let n = 0; n < 3; n++) { const [tx, ty] = fieldNear(8 + n); const k = Farming.key(tx, ty); S.map.farm[k] = Farming.newField(); F.push(k); }
   globalThis.day = (season, d) => season * Seasons.at(S.tick).length + d - 1;     // (0-based day number for day d of a season in year 1)
   globalThis.seeds = () => { const g = S._farmGranary(MB), o = {}; for (const i of Object.keys(ItemDefs)) if (ItemDefs[i].seed && g.count(i)) o[i] = g.count(i); return o; };
   globalThis.noSeeds = () => { for (const g of S._needsGranary(MB)) for (const i of Object.keys(g)) if (ItemDefs[i].seed) delete g[i]; };
