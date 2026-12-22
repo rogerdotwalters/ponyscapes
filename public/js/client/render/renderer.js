@@ -379,10 +379,11 @@ class Renderer {
     const g = this.g, kind = PonyVillagers.kind(def.pony), cache = this._ponyLooks || (this._ponyLooks = {});
     const look = cache[def.pony] || (cache[def.pony] = PonyVillagers.look(def.pony) || PonyLook.fromGene(9100, 0));
     this.animalSprite.draw({ type: kind, look, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', level: 1, wear: Renderer.villagerWear(def), dance: n.dance }, item.id, sx, sy, now, null);
-    const tag = sy - 63, top = tag - 40, font = '800 13px Nunito, "Trebuchet MS", sans-serif', label = n.name, width = SpriteCache.textWidth(font, label) + 16;   // (just the name: fewer words)
-    SpriteCache.stamp(this.ctx, `v|${label}`, width, 18, width / 2, 26, g2 => {                                         // (the tag is painted once, then stamped)
-      const c = g2.ctx; c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle';
-      g2.roundRect(-width / 2, -26, width, 18, 9); c.fillStyle = 'rgba(255,250,238,.88)'; c.fill(); c.fillStyle = '#5a3d22'; c.fillText(label, 0, -16.5);
+    const tag = sy - 63, top = tag - 40, label = n.name, width = NameArt.width(label, n.type, 13, (f, t) => SpriteCache.textWidth(f, t)) + 18;   // (just the name, its capitals big, round and in the pony's colours: nameArt.js)
+    SpriteCache.stamp(this.ctx, `v|${label}`, width, 32, width / 2, 30, g2 => {                                         // (the tag is painted once, then stamped)
+      const c = g2.ctx;
+      g2.roundRect(-width / 2, -25, width, 20, 10); c.fillStyle = 'rgba(255,250,238,.9)'; c.fill();
+      NameArt.draw(c, label, n.type, 0, -10.5, 13, '#5a3d22');
     }, sx, tag);
     if (friend || close < 2.8) HeartMeter.draw(g.ctx, sx, top, friend, now);                                              // (the same heights as a person's: hearts above the tag)
     const adv = this.game.adventure, mark = n.say ? '' : QuestLog.markerFor(this.game.questLog, n.type) || (adv && !adv.on && adv.today === n.type ? '\u2605' : '');   // (a star: the pony keen to go on an adventure today)

@@ -154,6 +154,16 @@ the window shows the story's name, a star for each part you have done, and what 
 * **The card** at the top of the screen: the adventure's name and part, a dot for each step, one short line with a picture saying what to do now,
   stars or pictures for the things found, the answer buttons when it is your choice, and a small ✖ to stop (tap twice).
 
+**Learning while you play** (for players from about 4):
+* **numbers**: every number has its own colour and its word (`client/ui/numbers.js`: 1 red, 2 orange, 3 yellow, 4 green, 5 blue...). The things
+  to find are counting circles with their numbers, lit in that colour as you find them, and the count is written big with its word ("2 two of 5").
+  A big round number with its word pops up where each thing was found or shooed. The steps of an adventure and the answers to a choice are
+  numbered, and so are the stars of a story. At the end the coins are counted out in stacks of ten: 10, 20, 30, 40, 50.
+* **letters**: pony names have the capital letter of every word big and round (the Fredoka font), in that pony's own colours, so the P and the C
+  of "Princess Celestia" stand out (`client/ui/nameArt.js`, used on the name tags, the talk window and the adventure card). Window titles are
+  no longer written in capitals.
+* **🔊 read to me**: the speaker button on the adventure card reads the card out loud with the browser's voice; once on, it reads each new step.
+
 Code: `shared/adventureSystem.js` (one at a time, leading and waiting, the steps, the gateways, saving which parts were done),
 `client/ui/adventureUI.js` (the card), `client/render/adventureSprites.js` (the things on the ground), plus the dialogue choice, the arrow
 (`waypoints.js`) and the sparkles (`effects.js`). Tests: `node tools/test-adventures.js`.

@@ -208,10 +208,15 @@ class AdventureSystem {
   _begin_shoo(c, step) {
     const S = this.s, lead = S.npcs.npcs[c.lead], type = AnimalDefs[step.foe] ? step.foe : 'slime', n = this._count(step.count);
     c.foes = this._scatter(lead, n, 4, 7).map(p => { const id = S.animals.spawn(type, p.x, p.y, undefined, { level: 1 }); S.animals.animals[id].adv = true; return id; });
-    c.need = c.foes.length; c.got = 0;
+    c.need = c.foes.length; c.got = 0; c.foePos = {};
   }
   _run_shoo(c, step, lead, owner) {
-    const S = this.s, alive = c.foes.filter(id => S.animals.animals[id]);
+    const S = this.s, alive = c.foes.filter(id => S.animals.animals[id]), pos = c.foePos || (c.foePos = {});
+    for (const id of c.foes) {                                                  // each one shooed counts out loud: 1, 2, 3 (where it was)
+      const a = S.animals.animals[id];
+      if (a) pos[id] = { x: a.x, y: a.y };
+      else if (pos[id]) { c.got++; S.pendingEvents.push({ type: 'advPop', x: pos[id].x, y: pos[id].y, look: '', got: c.got, need: c.need, foe: true }); delete pos[id]; this._changed(); }
+    }
     if (alive.length !== c.need - c.got) { c.got = c.need - alive.length; this._changed(); }
     if (!alive.length) { c.foes = []; S.npcs.speak(S.npcs.npcs['n_' + (step.by || '')] || lead, 'Hooray! They ran away!'); this._stepDone(); return; }
     const near = this._near(owner, lead, 22);

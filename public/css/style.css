@@ -1474,6 +1474,7 @@ body.itemDragging #tbRow .slot[data-bar]{outline:1px dashed rgba(255,230,150,.55
    KID-FRIENDLY LAYER - the game is for 4 to 10 year olds: a round, easy font (Nunito, assets/fonts, SIL Open Font License), bigger text, soft
    rounded corners, bright friendly colours, pictures before words. Later rules win: this re-skins what is above.
    ===================================================================================================================================== */
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:600;font-display:swap;src:url(../assets/fonts/fredoka-latin.woff2) format('woff2')}
 @font-face{font-family:'Nunito';font-style:normal;font-weight:400 1000;font-display:swap;src:url(../assets/fonts/nunito-latin.woff2) format('woff2')}
 :root{--kid-font:'Nunito','Trebuchet MS','Segoe UI',sans-serif;--font-title:var(--kid-font)}
 
@@ -1583,12 +1584,14 @@ body.adv #toasts{top:calc(132px + env(safe-area-inset-top,0px))}
 #advCard .advTop{display:flex;align-items:center;gap:8px}
 #advCard .advIcon{font-size:24px;line-height:1}
 #advCard .advTitle{flex:1;font-weight:800;font-size:16px}
-#advCard .advPartNo{font-size:12px;font-weight:700;background:#f6d99a;border-radius:10px;padding:2px 8px}
+#advCard .advPartNo{font-size:15px;letter-spacing:1px;background:#f6d99a;border-radius:10px;padding:2px 8px}
+#advCard .advSay{min-width:34px;height:30px;border-radius:12px;border:2px solid #d9a066;background:#fff;font-size:15px;cursor:pointer;opacity:.75}
+#advCard .advSay.on{background:#bde8ff;border-color:#4aa8e0;opacity:1}
 #advCard .advStop{min-width:34px;height:30px;border-radius:12px;border:2px solid #d9a066;background:#fff;color:#8a5a2a;font:800 14px var(--kid-font);cursor:pointer}
 #advCard .advDots{display:flex;gap:5px;justify-content:center;margin:6px 0 4px}
-#advCard .advDots i{width:10px;height:10px;border-radius:50%;background:#e9d6ad}
-#advCard .advDots i.on{background:#f2a93b}
-#advCard .advDots i.now{background:#fff;box-shadow:0 0 0 2px #f2a93b;animation:advPulse 1.2s infinite}
+#advCard .advDots i{width:20px;height:20px;border-radius:50%;background:#e9d6ad;color:#a08a60;font:600 12px/20px Fredoka,Nunito,sans-serif;font-style:normal;text-align:center}
+#advCard .advDots i.on{background:#f2a93b;color:#fff}
+#advCard .advDots i.now{background:#fff;color:#c07010;box-shadow:0 0 0 2px #f2a93b;animation:advPulse 1.2s infinite}
 @keyframes advPulse{50%{transform:scale(1.35)}}
 #advCard .advNow{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:800;text-align:center}
 #advCard .advNow.wait{color:#b0621a;animation:advPulse 1.6s infinite}
@@ -1602,6 +1605,45 @@ body.adv #toasts{top:calc(132px + env(safe-area-inset-top,0px))}
 #advCard .advChoices button:hover{background:#fff3d6}
 .advStory{font-weight:800;font-size:15px;color:#7a4e1e;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
 .advStars{font-size:18px;letter-spacing:2px}
-.advStar{opacity:.5}.advStar.on{opacity:1}
+.advStar{opacity:.55;display:inline-flex;flex-direction:column;align-items:center;line-height:1;margin:0 2px}.advStar.on,.advStar.now{opacity:1}.advStar b{font:600 13px Fredoka,Nunito,sans-serif}.advStar.now{animation:advPulse 1.4s infinite}
 .advPart{font-weight:800;font-size:16px;margin:4px 0}
 .dlgOpts button.advGo{background:#7fd27a;border-color:#4fa84a;color:#fff;font-weight:800}
+
+/* pony names: big round coloured capitals (nameArt.js) */
+.pname .ini{font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:1.45em;line-height:.8;text-shadow:-1.5px -1.5px 0 #fff,1.5px -1.5px 0 #fff,-1.5px 1.5px 0 #fff,1.5px 1.5px 0 #fff,0 2px 3px rgba(0,0,0,.18);margin-right:.5px}
+
+/* counting (numbers.js): a circle per thing, its number in it, its colour and picture once found */
+.ncirc{position:relative;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:3px dashed var(--nc);background:#fff;color:var(--nc);font:600 17px Fredoka,Nunito,sans-serif;opacity:1;filter:none}
+.ncirc.on{border-style:solid;background:var(--nc);color:#fff;animation:advPop .4s}
+.ncirc i{position:absolute;top:-12px;right:-10px;font-size:18px;font-style:normal}
+#advCard .advCount span.ncirc{opacity:1;filter:none}
+#advCard .advCount{gap:6px;flex-wrap:wrap}
+#advCard .advSum{text-align:center;margin-top:4px;font-weight:800;font-size:15px;color:#7a5a2a}
+.nbig{font:600 26px Fredoka,Nunito,sans-serif;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff}
+.nword{font-size:14px;color:#9a7a4a;font-style:italic}
+.nof{font-size:14px}
+#advCard .advChoices button{display:flex;align-items:center;gap:8px;justify-content:center}
+.chNum{display:inline-flex;width:26px;height:26px;border-radius:50%;color:#fff;font:600 16px/26px Fredoka,Nunito,sans-serif;justify-content:center;flex:none}
+/* home again: coins counted in tens */
+#advDone{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:30;width:min(460px,92vw);padding:16px 18px;text-align:center;background:linear-gradient(#fffaf0,#ffeccc);
+  border:4px solid #f2b447;border-radius:24px;box-shadow:0 10px 30px rgba(60,30,0,.35);font-family:var(--kid-font);color:#4a3420;animation:advPop .45s}
+#advDone[hidden]{display:none}
+#advDone .dHead{font:600 34px Fredoka,Nunito,sans-serif;color:#e8559a}
+#advDone .dTitle{font-weight:800;font-size:17px;margin-bottom:8px}
+#advDone .dLabel{font-weight:800;color:#9a6a2a;font-size:14px}
+#advDone .dStacks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:8px 0}
+#advDone .dStack{display:flex;flex-direction:column;align-items:center;opacity:0;animation:advStack .4s forwards}
+#advDone .dCoins{display:flex;flex-direction:column-reverse;height:42px;justify-content:flex-start}
+#advDone .dCoins img{width:26px;height:26px;margin-top:-14px;image-rendering:pixelated}
+#advDone .dStack b{font:600 20px Fredoka,Nunito,sans-serif}
+@keyframes advStack{0%{opacity:0;transform:translateY(-14px) scale(.6)}100%{opacity:1;transform:none}}
+#advDone .dTotal{font-weight:800;font-size:16px}
+#advDone .dTotal b{font:600 30px Fredoka,Nunito,sans-serif;color:#d4a017}
+#advDone .dItems{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:8px 0;font-weight:800}
+#advDone .dItem{display:flex;align-items:center;gap:4px;background:#fff;border-radius:14px;padding:4px 10px;border:2px solid #f2d08a}
+#advDone .dItem img{width:30px;height:30px;image-rendering:pixelated}
+#advDone .dItem b{font:600 22px Fredoka,Nunito,sans-serif}
+#advDone .dOk{margin-top:8px;min-height:48px;padding:0 28px;border-radius:18px;border:3px solid #e8559a;background:#ff8fc4;color:#fff;font:800 19px var(--kid-font);cursor:pointer}
+/* window titles: normal case (a young reader learns the capital letters) */
+#inventoryPanel header,#craftPanel header,#settingsPanel header,#gearPanel header,#ponyPanel header,#posterPanel header,#townPanel header,#shopPanel header,#tradePanel header,#journalPanel header,#menuPanel header,#mapPanel header,#confirmPanel header,#sessionPanel header,#controlsPanel header,#padIntroPanel header,#dialoguePanel header,#puzzlePanel header,#stablePanel header,#gardenWin header{text-transform:none;letter-spacing:.5px;font-size:19px}
+#dialogueTitle .pname{color:var(--brass)}

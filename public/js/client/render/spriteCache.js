@@ -58,4 +58,5 @@ const SpriteCache = {
 // The round font arrives a moment after the page: tags baked before it are baked again in it.
 if (typeof document !== 'undefined' && document.fonts && document.fonts.load) {
   document.fonts.load('800 13px Nunito').then(() => { SpriteCache.stamps.clear(); SpriteCache.widths.clear(); }, () => {});
+  document.fonts.load('600 19px Fredoka').then(() => { SpriteCache.stamps.clear(); SpriteCache.widths.clear(); }, () => {});   // (the round capitals of pony names: nameArt.js)
 }

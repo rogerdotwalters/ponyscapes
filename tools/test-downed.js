@@ -13,7 +13,7 @@ const setup = inside => run(`(() => {
   return { a, b, grid: PA.grid };
 })()`);
 const secs = n => run(`for (let i = 0; i < ${Math.round(n * run('CONFIG.sim.tickRate'))}; i++) S._tickPlayer(A, PA)`);
-/** Make room, add `item` to the pack, and return the hotbar slot it landed in (-1 if none). */
+/** Make room, add `item` to the pack, and return the pack slot it landed in (-1 if none): held with `hand` (the item bar holds any item that way). */
 const onHotbar = item => run(`(() => { const inv = S.inventories[A]; inv.remove('knife', 1); inv.add('${item}', 3); for (let i = 0; i < CONFIG.sim.inventory.hotbarSlots; i++) if (inv.itemIdAt(i) === '${item}') return i; return -1; })()`);
 
 test('health 0 in a dungeon: down on your knees with 7 seconds, hp stays 0, no teleport', () => {
@@ -42,7 +42,7 @@ test('snacks: eating shortens the wait and adds health for when you rise', () =>
   setup(true);
   run(`S._damagePlayer(A, 10000)`);
   const slot = onHotbar('apple'); assert(slot >= 0, 'the apple is on the hotbar');
-  const eat = () => run(`S._applyInput(A, { moveX: 0, moveY: 0, action: true, interact: false, slot: ${slot}, seq: 2 })`);
+  const eat = () => run(`S._applyInput(A, { moveX: 0, moveY: 0, action: true, interact: false, slot: 0, hand: ${slot}, seq: 2 })`);
   eat();
   const food = run(`ItemDefs.apple.food.hunger`), R = run('Downed.rules()');
   assert(Math.abs(run('PA.down') - (7 - food * R.snackSeconds)) < 1e-9, 'time shaved off');
@@ -57,7 +57,7 @@ test('snacks: eating shortens the wait and adds health for when you rise', () =>
 test('snacks: lots of food gets you up at once; non-food does nothing', () => {
   setup(true); run(`S._damagePlayer(A, 10000); PA.down = 1`);
   const slot = onHotbar('cooked_venison'); assert(slot >= 0);
-  run(`S._applyInput(A, { moveX: 0, moveY: 0, action: true, interact: false, slot: ${slot}, seq: 3 })`);
+  run(`S._applyInput(A, { moveX: 0, moveY: 0, action: true, interact: false, slot: 0, hand: ${slot}, seq: 3 })`);
   assert.strictEqual(run('PA.down'), 0, 'a big snack ends the wait');
   const dmg = run('PA.hp'); assert(dmg >= run('PA.maxHp') * 0.5);
   setup(true); run(`S._damagePlayer(A, 10000)`);

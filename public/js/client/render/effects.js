@@ -27,6 +27,17 @@ const LASSO_FX = {
   lasso_rainbow:   { colors: ['#e8384a', '#f28a2a', '#f2e23a', '#4ac84a', '#3a8af2', '#9a4ae0'], trail: 3, land: 28, g: 0, speed: 0.3, size: 3.4, life: 1.2, ordered: true }   // a rainbow trail
 };
 class Effects {
+  /** A big round counting number rising from where something was found or shooed, in its own colour, with its word under it (numbers.js). */
+  static drawCount(ctx, f) {
+    const life = 2.4, pop = Math.min(1, f.age / 0.18), scale = pop < 1 ? 0.4 + pop * 0.9 : 1.3 - Math.min(0.3, (f.age - 0.18) * 1.5), y = f.y - f.age * 16;
+    const n = parseInt(f.text, 10), col = Number.isFinite(n) ? Numbers.color(n) : '#ffb400';
+    ctx.save(); ctx.globalAlpha = Math.min(1, (life - f.age) * 1.6);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.font = `600 ${Math.round(38 * scale)}px Fredoka, Nunito, sans-serif`; ctx.lineWidth = 7; ctx.strokeStyle = '#ffffff'; ctx.strokeText(f.text, f.x, y);
+    ctx.fillStyle = col; ctx.fillText(f.text, f.x, y);
+    if (f.sub) { ctx.font = '800 15px Nunito, sans-serif'; ctx.lineWidth = 4; ctx.strokeText(f.sub, f.x, y + 28 * scale); ctx.fillStyle = '#5a3d22'; ctx.fillText(f.sub, f.x, y + 28 * scale); }
+    ctx.restore();
+  }
   constructor(bus, game) {
     this.game = game; this.arrows = []; this.rings = []; this.ropes = []; this.particles = []; this.floaters = []; this.shakeStart = {}; this.power = new PowerFx(game);
     game.events.on('chop', e => this._onChop(e));
@@ -37,11 +48,11 @@ class Effects {
     game.events.on('splash', e => this._burst(e.x, e.y, 8, SPLASH_COLORS, 5));
     const MAGIC = ['#ff9ad5', '#c9a0ff', '#8fe6ff', '#ffffff', '#fff27a'];                                         // pony adventures (adventureSystem.js):
     game.events.on('advZap', e => { for (let i = 1; i <= 4; i++) this._burst(e.x + (e.tx - e.x) * i / 4, e.y + (e.ty - e.y) * i / 4, 3, MAGIC, 6); });   // a pony's magic zap,
-    game.events.on('advPop', e => { this._burst(e.x, e.y, e.big ? 26 : 12, MAGIC, e.big ? 26 : 14); if (!e.big) this._float(e, `${e.got} / ${e.need}`); });   // a thing picked up or used,
+    game.events.on('advPop', e => { this._burst(e.x, e.y, e.big ? 26 : 12, MAGIC, e.big ? 26 : 14); if (!e.big) this._floatAt(e.x, e.y, String(e.got), 'count', Numbers.word(e.got) + (e.got === e.need ? '!' : '')); });   // a thing picked up or shooed: its number, big, with its word,
     game.events.on('advUse', e => this._burst(e.x, e.y, 18, MAGIC, 20));
-    game.events.on('advJoin', e => { this._burst(e.x, e.y, 14, ['#ffd24a', '#ffffff', '#ff9ad5'], 16); this._float(e, 'Joined!'); });   // a friend joining,
+    game.events.on('advJoin', e => { this._burst(e.x, e.y, 14, ['#ffd24a', '#ffffff', '#ff9ad5'], 16); this._floatAt(e.x, e.y, '+1', 'count', 'friend!'); });   // a friend joining,
     game.events.on('advChoice', e => this._burst(e.x, e.y, 10, ['#ffd24a', '#ffffff'], 12));
-    game.events.on('advDone', e => { if (e.to !== game.myId) return; this._burst(e.x, e.y, 34, MAGIC, 30); this._float(e, 'Hooray!'); });   // and home again                                   // a pony's catch on Fishing Day
+    game.events.on('advDone', e => { if (e.to !== game.myId) return; this._burst(e.x, e.y, 34, MAGIC, 30); this._floatAt(e.x, e.y, '\u2B50', 'count', 'Hooray!'); });   // and home again                                   // a pony's catch on Fishing Day
     game.events.on('shear', e => { this._burst(e.x, e.y, 14, WOOL_COLORS, 16); this._float(Object.assign({ to: e.by }, e), 'Snip!'); });   // a puff of fluff; the tufts land a moment later
     game.events.on('grassCut', e => this._burst(e.x, e.y, 4 + e.level * 4, ['#5f9a3c', '#7fb24f', '#d9c48a', '#3f6a2c'], 6 + e.level * 4));   // clippings fly (grass.js)
     game.events.on('till', e => this._burst(e.x, e.y, 10, ['#7a5233', '#9c7048', '#5a3b22'], 10));              // clods fly from the hoe (farming.js)
@@ -184,6 +195,8 @@ class Effects {
   _onGain(e) { const def = ItemDB.get(e.item); this._float(e, `+${e.count} ${def ? def.name : e.item}`); }
 
   /** Floating text above the local player, only for events addressed to us. */
+  /** A floating word at a spot in the world (not over your own head): `count` is a big round number for counting (adventures). */
+  _floatAt(x, y, text, style = '', sub = '') { this.floaters.push({ x: isoX(x, y), y: isoY(x, y) - 30, age: 0, text, style, sub }); }
   _float(e, text, style = '') {
     if (e.to !== this.game.myId) return;
     const me = this.game.local;
@@ -274,9 +287,10 @@ class Effects {
       }
     }
     this.power.draw(ctx, dt);                                                                               // the pony powers (powerFx.js), under the floating text
-    this.floaters = this.floaters.filter(f => (f.age += dt) < (f.style === 'levelup' ? 2.4 : 1.4));
+    this.floaters = this.floaters.filter(f => (f.age += dt) < (f.style === 'levelup' || f.style === 'count' ? 2.4 : 1.4));
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const f of this.floaters) {
+      if (f.style === 'count') { Effects.drawCount(ctx, f); continue; }
       const life = f.style === 'levelup' ? 2.4 : 1.4;
       ctx.font = f.style === 'levelup' ? 'bold 20px Nunito, "Trebuchet MS", sans-serif' : f.style === 'xp' ? '600 11px Nunito, "Trebuchet MS", sans-serif' : 'bold 14px Nunito, "Trebuchet MS", sans-serif';
       ctx.globalAlpha = Math.min(1, (life - f.age) * 2);

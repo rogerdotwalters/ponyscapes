@@ -95,9 +95,9 @@ class DialogueUI {
     const def = this._def(), adv = this.game.adventure || {};
     if (!def || adv.on) return '';
     const next = Adventures.next(def.id, adv.done);
-    const stars = Adventures.story(def.id).map(a => `<span class="advStar${adv.done && adv.done[a.id] ? ' on' : ''}">${adv.done && adv.done[a.id] ? '\u2B50' : '\u2606'}</span>`).join('');
-    const head = `<div class="advStory">\u{1F4D6} ${Adventures.storyTitle(def.id)} <span class="advStars">${stars}</span></div>`;
-    const text = next ? `<div class="advPart">${next.icon} Part ${next.chapter}: ${next.title}</div><div class="dlgLine">${next.ask}</div>`
+    const stars = Adventures.story(def.id).map(a => `<span class="advStar${adv.done && adv.done[a.id] ? ' on' : ''}${next && next.id === a.id ? ' now' : ''}">${adv.done && adv.done[a.id] ? '\u2B50' : '\u2606'}<b style="color:${Numbers.color(a.chapter)}">${a.chapter}</b></span>`).join('');   // (a numbered star for each part)
+    const head = `<div class="advStory">\u{1F4D6} ${NameArt.html(Adventures.storyTitle(def.id), def.id)} <span class="advStars">${stars}</span></div>`;
+    const text = next ? `<div class="advPart">${next.icon} Part <b class="nbig" style="color:${Numbers.color(next.chapter)}">${next.chapter}</b> ${next.title}</div><div class="dlgLine">${next.ask}</div>`
       : `<div class="advPart">\u{1F389} You finished my story!</div><div class="dlgLine">Want to do one of our adventures again?</div>`;
     return head + text + `<div class="dlgOpts"><button data-opt="advgo" class="advGo" tabindex="-1">\u2705 Let\u2019s go!</button><button data-opt="back" tabindex="-1">Not now</button></div>`;
   }
@@ -105,7 +105,7 @@ class DialogueUI {
   _render() {
     const npc = this.npc; if (!npc) return;
     const def = this._def();
-    this.title.textContent = npc.name; this.title.title = def && def.role ? def.role : '';   // (just the name: the role is the tooltip)
+    this.title.innerHTML = NameArt.html(npc.name, npc.type); this.title.title = def && def.role ? def.role : '';   // (just the name: the role is the tooltip)
     if (this.view === 'adv') { const html = this._advView(); if (html) { this.body.innerHTML = html; return; } this.view = ''; }
     if (this.view) { const html = this._questView(); if (html) { this.body.innerHTML = html; return; } this.view = ''; }
     const opts = this._options().concat([{ id: 'hi', label: '\u{1F44B} Say hello' }]);
