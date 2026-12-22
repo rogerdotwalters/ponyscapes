@@ -1549,3 +1549,18 @@ button{font-family:var(--kid-font)}
 .shopCart.empty{font:800 15px var(--kid-font);font-style:normal;text-align:center}
 .shoplock img{width:26px;height:26px;image-rendering:pixelated;vertical-align:middle;margin:0 2px;opacity:.6}
 .cfTabs button{border-radius:14px}
+/* Build and Storage tabs */
+#townBody .tplantiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+#townBody .tplantile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:16px;border:3px solid rgba(255,243,214,.25);background:rgba(0,0,0,.28);color:#fff3d6;cursor:pointer;font-family:var(--kid-font)}
+#townBody .tplantile img{width:40px;height:40px;image-rendering:pixelated}
+#townBody .tplantile b{font:900 14px/1.1 var(--kid-font);text-align:center}
+#townBody .tplantile .titems{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
+#townBody .tplantile:hover,#townBody .tplantile:active{border-color:#ffb347;background:rgba(255,179,71,.18)}
+#townBody .tstars{color:#ffd24a;letter-spacing:1px;font-size:15px}
+#townBody .tstars i{color:rgba(255,243,214,.35);font-style:normal}
+#townBody .tbtns button,#townBody .ttake button{min-height:40px;border-radius:14px;font:800 14px var(--kid-font)}
+#townBody .tno{background:#c0504d;color:#fff}
+#townBody .tbar{height:18px;border-radius:9px}
+#townBody .tbar i{border-radius:9px}
+#townBody .tplantile .tchip{padding:1px 4px;font-size:12px;gap:2px;min-height:0}
+#townBody .tplantile .tchip img{width:18px;height:18px}

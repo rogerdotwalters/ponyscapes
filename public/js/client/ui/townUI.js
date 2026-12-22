@@ -363,41 +363,47 @@ class TownUI {
   }
 
   _build(m) {
-    const g = this.game;
+    const g = this.game, T = { id: 'tab' }, D = (key, icon, title, badge, inner, open) => TownUI.prototype._drawer.call(this, T, key, icon, title, badge, inner, open);
     const active = m.projects.map(p => {
       const near = p.dist <= 6, missing = Object.keys(p.missing).length;
-      return `<div class="tcard"><div class="thead">${this._icon(StructureDefs[p.type].refundItemId)}<div><b>${p.repair ? 'Repair the ' : ''}${p.name}</b><div class="tsub">${Math.round(p.dist)} tiles away · ${missing ? 'needs materials' : p.work < p.workNeed ? 'being built' : 'almost done'}</div></div></div>` +
+      const state = missing ? '\u{1F9FA} Needs things' : p.work < p.workNeed ? '\u{1F528} Building' : '\u2728 Almost done';
+      const moved = p.fixed || Object.values((g.map.projects[p.key] || {}).have || {}).some(n => n > 0) || (g.map.projects[p.key] || {}).work > 0;
+      return `<div class="tcard tproj"><div class="thead">${this._icon(StructureDefs[p.type].refundItemId)}<div><b>${p.repair ? '\u{1FA79} ' : ''}${p.name}</b><div class="tsub">${state}${near ? ' \u00B7 \u{1F4CD} Here' : ''}<span class="thelp"> \u00B7 ${Math.round(p.dist)} tiles away</span></div></div></div>` +
         this._bar(p.progress) + `<div class="titems">${this._chips(p.need, p.have)}</div>` +
-        `<div class="tbtns"><button class="tup" data-act="deliver" data-key="${p.key}" ${near && p.carry ? '' : 'disabled'} title="${near ? '' : 'Walk up to it'}">Deliver from bag</button>${p.fixed || Object.values((g.map.projects[p.key] || {}).have || {}).some(n => n > 0) || (g.map.projects[p.key] || {}).work > 0 ? '' : `<button class="tup" data-act="movePlan" data-key="${p.key}" title="Move or turn it">\u2725 Move</button>`}${p.fixed ? '' : `<button class="tup tno" data-act="cancel" data-key="${p.key}">Call off</button>`}</div></div>`;
+        `<div class="tbtns"><button class="tup tgo" data-act="deliver" data-key="${p.key}" ${near && p.carry ? '' : 'disabled'} title="${near ? 'Give what you carry' : 'Walk up to it'}">\u{1F392} Give</button>${moved ? '' : `<button class="tup" data-act="movePlan" data-key="${p.key}" title="Move or turn it">\u2725 Move</button>`}${p.fixed ? '' : `<button class="tup tno" data-act="cancel" data-key="${p.key}" title="Call it off">\u2716 Stop</button>`}</div></div>`;
     }).join('');
-    const plans = m.types.map(t => `<div class="tcard tplan"><div class="thead">${this._icon(StructureDefs[t.type].refundItemId)}<b>${t.name}</b><button class="tup" data-act="plan" data-type="${t.type}">Plan here</button></div><div class="titems">${this._chips(t.need)}</div></div>`).join('');
-    return (active ? `<div class="ttitle">Projects</div>${active}` : '<div class="tempty">No projects yet. Plan one below: a blueprint appears next to you, and Builder ponies fetch what it needs from the stockpiles within ' + TOWN_RANGE + ' tiles.</div>') +
-      `<div class="ttitle">Plan a building <small>it goes on the nearest clear spot round you</small></div><div class="tplans">${plans}</div>`;
+    const plans = m.types.map(t => `<button class="tplantile" data-act="plan" data-type="${t.type}" title="Plan a ${t.name} here">${this._icon(StructureDefs[t.type].refundItemId)}<b>${t.name}</b><span class="titems">${this._chips(t.need)}</span></button>`).join('');
+    return D('projects', '\u{1F528}', 'Building now', m.projects.length || '', active || '<div class="tempty">Nothing yet<span class="thelp">. Plan one below: a blueprint appears next to you, and Builder ponies fetch what it needs from the stockpiles within ' + TOWN_RANGE + ' tiles.</span></div>', true) +
+      D('plans', '\u{1F4D0}', 'New building', '', `<div class="tsub thelp">It goes on the nearest clear spot round you.</div><div class="tplantiles">${plans}</div>`, !m.projects.length);
   }
 
   _storage(model) {
-    const icon = id => this._icon(id);
-    const carry = Object.entries(model.usage).map(([r, u]) => `<span class="${u.used >= u.limit ? 'full' : ''}">${ResourceTypes[r].name} <b>${u.used}/${u.limit}</b></span>`).join('');
+    const icon = id => this._icon(id), T = { id: 'tab' }, D = (key, ic, title, badge, inner, open) => TownUI.prototype._drawer.call(this, T, key, ic, title, badge, inner, open);
+    const RI = { wood: '\u{1FAB5}', stone: '\u{1FAA8}', clay: '\u{1F9F1}', produce: '\u{1F955}', bat: '\u{1F987}', silo: '\u{1F34E}', craft: '\u{1F9F6}' };
+    const carry = Object.entries(model.usage).map(([r, u]) => `<span class="tchip${u.used >= u.limit ? ' missing' : ''}" title="${ResourceTypes[r].name}"><span class="tpi">${RI[r] || '\u{1F4E6}'}</span><b>${u.used}/${u.limit}</b></span>`).join('');
     const why = `Constitution ${model.con}` + (model.companions ? ` + ${Math.min(CONFIG.sim.carry.maxPonyBonus, model.companions * CONFIG.sim.carry.perPony)} for ponies with you` : '') + (model.carryBuff ? ` + ${model.carryBuff} Pack Pony` : '');
-    const carryHtml = `<div class="tcarry"><div class="ttitle">Stacks you can carry</div><div class="tstacks">${carry}</div><small>${why}. Lead or ride a pony to carry more; deliver the rest to a stockpile (stand at it, press F).</small></div>`;
+    const carryHtml = D('carry', '\u{1F392}', 'You can carry', '', `<div class="titems">${carry}</div><div class="tsub thelp">Stacks of each: ${why}. Lead a pony to carry more; take the rest to a stockpile (stand at it, press F).</div>`);
     const pileCards = model.piles.map(p => {
       const items = Object.entries(p.items).filter(([, n]) => n > 0);
       const takes = p.near ? items.map(([id, n]) => {
         const stack = Math.min(n, ItemDB.maxStack(id));
-        return `<span class="ttake">${icon(id)}<b>${n}</b><button data-act="take" data-tx="${p.tx}" data-ty="${p.ty}" data-item="${id}" data-count="10" ${n < 1 ? 'disabled' : ''}>Take ${Math.min(10, n)}</button><button data-act="take" data-tx="${p.tx}" data-ty="${p.ty}" data-item="${id}" data-count="${stack}">Stack</button></span>`;
+        return `<span class="ttake">${icon(id)}<b>${n}</b><button data-act="take" data-tx="${p.tx}" data-ty="${p.ty}" data-item="${id}" data-count="10" ${n < 1 ? 'disabled' : ''} title="Take ${Math.min(10, n)}">\u270B ${Math.min(10, n)}</button><button data-act="take" data-tx="${p.tx}" data-ty="${p.ty}" data-item="${id}" data-count="${stack}" title="Take a stack">\u270B ${stack}</button></span>`;
       }).join('') : items.map(([id, n]) => `<span class="tchip">${icon(id)}<b>${n}</b></span>`).join('');
-      return `<div class="tcard"><div class="thead">${icon(p.type)}<div><b>${StructureDefs[p.type].name}</b> <span class="tlv">Lv ${p.level}/${p.maxLevel}</span><div class="tsub">${p.near ? 'You are here' : Math.round(p.dist) + ' tiles away'}</div></div></div>` +
+      return `<div class="tcard"><div class="thead">${icon(p.type)}<div><b>${StructureDefs[p.type].name}</b> ${TownUI.stars(p.level, p.maxLevel)}<div class="tsub">${p.near ? '\u{1F4CD} Here' : ''}<span class="thelp">${p.near ? '' : Math.round(p.dist) + ' tiles away'}</span></div></div></div>` +
         `<div class="tbar"><i style="width:${Math.round(100 * p.total / Math.max(1, p.capacity))}%"></i><span>${p.total} / ${p.capacity}</span></div>` +
-        `<div class="titems">${takes || '<span class="tsub">Empty</span>'}</div>${!p.near && items.length ? '<div class="tsub">Walk up to it to take things out.</div>' : ''}</div>`;
+        `<div class="titems">${takes || '<span class="tsub">Empty</span>'}</div>${!p.near && items.length ? '<div class="tsub">\u{1F6B6} Walk there to take things</div>' : ''}</div>`;
     }).join('');
-    const pilesHtml = '<div class="ttitle">Stockpiles</div>' + (pileCards || '<div class="tempty">No stockpiles yet. Plan one in the Build tab, or craft one at a crafting table.</div>');
+    const pilesHtml = D('piles', '\u{1F4E6}', 'Stockpiles', model.piles.length || '', pileCards || '<div class="tempty">No stockpiles yet<span class="thelp">. Plan one in the Build tab, or craft one at a crafting table.</span></div>', true);
+    let canUp = 0;
     const buildingCards = model.buildings.map(b => {
       const cost = b.next ? b.afford.map(c => `<span class="tchip ${c.have < c.count ? 'missing' : ''}">${icon(c.item)}<b>${c.have}/${c.count}</b></span>`).join('') : '';
-      const ok = b.next && b.afford.every(c => c.have >= c.count);
-      return `<div class="tcard"><div class="thead">${icon(StructureDefs[b.type].refundItemId)}<div><b>${b.name}</b> <span class="tlv">Lv ${b.level}/${b.maxLevel}</span><div class="tsub">${b.perk} &middot; ${Math.round(b.dist)} tiles away</div></div></div>` +
-        (b.next ? `<div class="tnext">Level ${b.next.level}: ${b.next.perk}</div><div class="titems">${cost}</div><button class="tup" data-act="upgrade" data-tx="${b.tx}" data-ty="${b.ty}" ${ok ? '' : 'disabled'}>Upgrade</button>` : '<div class="tsub">Fully upgraded</div>') + '</div>';
+      const ok = b.next && b.afford.every(c => c.have >= c.count); if (ok) canUp++;
+      return `<div class="tcard"><div class="thead">${icon(StructureDefs[b.type].refundItemId)}<div><b>${b.name}</b> ${TownUI.stars(b.level, b.maxLevel)}<div class="tsub">${b.perk}<span class="thelp"> &middot; ${Math.round(b.dist)} tiles away</span></div></div></div>` +
+        (b.next ? `<div class="tnext">\u2B06\uFE0F ${b.next.perk}</div><div class="titems">${cost}</div><button class="tup${ok ? ' tgo' : ''}" data-act="upgrade" data-tx="${b.tx}" data-ty="${b.ty}" ${ok ? '' : 'disabled'}>\u2B06\uFE0F Upgrade</button>` : '<div class="tsub">\u2B50 Top level</div>') + '</div>';
     }).join('');
-    const buildingsHtml = '<div class="ttitle">Buildings <small>upgrades use the stockpiles within ' + TOWN_RANGE + ' tiles, then your pack</small></div>' + (buildingCards || '<div class="tempty">Nothing to upgrade yet.</div>');
-    return carryHtml + pilesHtml + buildingsHtml;
+    const buildingsHtml = D('ups', '\u2B06\uFE0F', 'Upgrades', canUp ? canUp + ' \u2728' : '', `<div class="tsub thelp">Upgrades use the stockpiles within ${TOWN_RANGE} tiles, then your pack.</div>` + (buildingCards || '<div class="tempty">Nothing to upgrade yet.</div>'));
+    return pilesHtml + buildingsHtml + carryHtml;
   }
+  /** A level as stars: filled for each level reached, hollow for the ones still to come. */
+  static stars(lv, max) { return `<span class="tstars" title="Level ${lv} of ${max}">${'\u2605'.repeat(Math.max(0, lv))}<i>${'\u2606'.repeat(Math.max(0, max - lv))}</i></span>`; }
 }
