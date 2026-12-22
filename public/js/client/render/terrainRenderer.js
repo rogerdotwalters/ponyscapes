@@ -84,8 +84,9 @@ const TerrainRenderer = (() => {
   }
   const grow = (b, m) => ({ minX: b.minX - m, maxX: b.maxX + m, minY: b.minY - m, maxY: b.maxY + m });
   /** Was every block this tile (centred at cx, cy) reaches into drawn this frame? (else the tile is drawn on its own) */
-  function inDrawn(drawn, cx, cy) {
-    const bx0 = Math.floor((cx - TILE_HALF_W) / BW), bx1 = Math.floor((cx + TILE_HALF_W) / BW), by0 = Math.floor((cy - TILE_HALF_H) / BH), by1 = Math.floor((cy + TILE_HALF_H) / BH);
+  function inDrawn(drawn, cx, cy, b) {                                                       // (only the blocks on screen count: past the edge nothing shows, so a tile there is not redrawn live every frame)
+    const bx0 = Math.max(Math.floor((cx - TILE_HALF_W) / BW), Math.floor(b.minX / BW)), bx1 = Math.min(Math.floor((cx + TILE_HALF_W) / BW), Math.ceil(b.maxX / BW) - 1);
+    const by0 = Math.max(Math.floor((cy - TILE_HALF_H) / BH), Math.floor(b.minY / BH)), by1 = Math.min(Math.floor((cy + TILE_HALF_H) / BH), Math.ceil(b.maxY / BH) - 1);
     for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) if (!drawn.has(blockKey(bx, by))) return false;
     return true;
   }
@@ -268,7 +269,7 @@ const TerrainRenderer = (() => {
     for (let ty = range.ty0; ty <= range.ty1; ty++) for (let tx = range.tx0; tx <= range.tx1; tx++) {
       const cx = (tx - ty) * TILE_HALF_W, cy = (tx + ty + 1) * TILE_HALF_H;
       if (cx < minX - TILE_HALF_W || cx > maxX + TILE_HALF_W || cy < minY - TILE_HALF_H || cy > maxY + TILE_HALF_H) continue;
-      const type = map.tile(tx, ty), noise = hash2(tx, ty), variant = (noise * 3) | 0, baked = blocked && inDrawn(drawn, cx, cy);
+      const type = map.tile(tx, ty), noise = hash2(tx, ty), variant = (noise * 3) | 0, baked = blocked && inDrawn(drawn, cx, cy, bounds);
       if (type === TILE.WATER || type === TILE.SHALLOW) {                                  // water: baked with its shore; only the ripples move
         const here = lookOf(map, tx, ty, type);
         if (!baked) { stillGround(ctx, map, type, tx, ty); blend(ctx, map, tx, ty, here); }

@@ -149,8 +149,18 @@ Object.assign(GameServer.prototype, {
   /** Is a disguised shapeshifter found out? A player close by, or a guard pony a little farther. */
   _shiftSeen(b, humans) {
     for (const h of humans) if (h.hp > 0 && Math.hypot(h.x - b.x, h.y - b.y) < SHIFT.unmask) return true;
-    for (const a of Object.values(this.animals.animals)) if (a.owner && a.work && a.work.job === 'guard' && !a.inside && Math.hypot(a.x - b.x, a.y - b.y) < SHIFT.guardSees) return true;
+    for (const a of this._shiftGuards()) if (!a.inside && Math.hypot(a.x - b.x, a.y - b.y) < SHIFT.guardSees) return true;
     return false;
+  },
+  /** The guard ponies. Found once per animal update (every disguised shifter asks, every tick; nobody's job changes while the animals move),
+   *  fresh when asked from anywhere else. */
+  _shiftGuards() {
+    const inUpdate = !!this.animals.active;
+    if (inUpdate && this._guardsAt === this.tick && this._guards) return this._guards;
+    const list = [];
+    for (const a of Object.values(this.animals.animals)) if (a.owner && a.work && a.work.job === 'guard') list.push(a);
+    if (inUpdate) { this._guardsAt = this.tick; this._guards = list; }
+    return list;
   },
   /** Unmask one: its true shape shows, and it fights. */
   _shiftReveal(b) {

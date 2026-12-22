@@ -397,18 +397,19 @@ Object.assign(GameServer.prototype, {
       return;
     }
     if (w.phase === 'haul') {
-      const at = this._workDropPoint(a);
+      let at = w.dropT > this.tick ? w.drop : null;                                                    // (looked up once a second, not every tick: every stockpile is weighed)
+      if (!at) { at = this._workDropPoint(a); w.drop = at; w.dropT = this.tick + secondsToTicks(1); }
       if (!at) { this._workSay(a, 'No stockpile with room nearby'); w.bag = {}; w.carryTo = null; w.phase = 'seek'; return; }
       const got = this._workWalk(a, def, at.x, at.y, at.r, dt);
       this._workSay(a, w.carryTo ? 'Carrying materials' : 'Hauling to the stockpile');
       if (got === null) { w.phase = 'seek'; return; }
-      if (got) { if (this._workUnload(a) && !this._workDropPoint(a)) w.bag = {}; if (!this._bagCount(w)) w.phase = 'seek'; }
+      if (got) { w.dropT = 0; if (this._workUnload(a) && !this._workDropPoint(a)) w.bag = {}; if (!this._bagCount(w)) w.phase = 'seek'; }
       return;
     }
     if (w.phase === 'seek' || !w.tgt) {
       w.t -= dt;
       if (w.t > 0) { this.animals._steerAlong(a, 0, 0, 0); a.state = 'idle'; return; }
-      if (this._bagCount(w)) { w.phase = 'haul'; return; }
+      if (this._bagCount(w)) { w.phase = 'haul'; w.dropT = 0; return; }
       const t = this._workFind(a);
       if (typeof t === 'string') {                                              // nothing to do: wait a bit near the site
         this._workSay(a, t); w.t = 3;
@@ -436,7 +437,7 @@ Object.assign(GameServer.prototype, {
       const finished = this._workDo(a, t, false);
       if (!finished) return;
       this._workRelease(a); w.phase = 'seek'; w.t = 0.3;
-      if (this._bagCount(w) >= WORK_BAG || w.carryTo || (this._bagCount(w) && (this._jobNow(w) === 'farm' || this._jobNow(w) === 'ranch'))) w.phase = 'haul';
+      if (this._bagCount(w) >= WORK_BAG || w.carryTo || (this._bagCount(w) && (this._jobNow(w) === 'farm' || this._jobNow(w) === 'ranch'))) w.phase = 'haul'; w.dropT = 0;
       a.xp = (a.xp || 0) + 1;
     }
   },

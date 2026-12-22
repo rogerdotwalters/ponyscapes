@@ -41,7 +41,8 @@ class PixiRenderer extends Renderer {
     this.app = new PIXI.Application();
     this.worldA = new PIXI.Container(); this.terrain = new PIXI.Container(); this.worldA.addChild(this.terrain);        // under the ground layer
     this.worldB = new PIXI.Container(); this.grass = new PIXI.Container(); this.marker = new PIXI.Container(); this.items = new PIXI.Container();
-    this.worldB.addChild(this.grass, this.marker, this.items);                       // over it: grass, the tap marker, the depth-sorted items
+    this.voids = new PIXI.Graphics();                                                // the black footprints of buildings cut away round you (_footprint)
+    this.worldB.addChild(this.voids, this.grass, this.marker, this.items);           // over it: those, grass, the tap marker, the depth-sorted items
     this.worldC = new PIXI.Container(); this.names = new PIXI.Container(); this.worldC.addChild(this.names);                   // building names, over the items
     this.lightLayer = new PIXI.Container();                                          // night (lighting)
     this.worldD = new PIXI.Container(); this.particles = new PIXI.Container(); this.strokes = new PIXI.Container(); this.worldD.addChild(this.particles, this.strokes);   // particles, floating text
@@ -147,6 +148,7 @@ class PixiRenderer extends Renderer {
       this.seeThrough.set(hole.x, hole.y, hole.inner, hole.outer);
     }
     const view = cam.bounds();
+    this.voids.clear();
     for (const item of items) {
       if (item.kind === 'grass') {                                                    // a clump near someone: already a picture
         if (item.art) { const t = this.atlas.texture(item.art.atlasKey, () => item.art); if (t) this.itemPool.place(t, item.x, item.y, item.w, item.h); }
@@ -238,11 +240,8 @@ class PixiRenderer extends Renderer {
   /** A building tile that is cut away shows its footprint as black void on the ground (under the items), so you can see where you cannot walk. */
   _footprint(item) {
     if (item.kind !== 'structure' || item.o === OBJ.DOOR) return;
-    const ctx = this.groundCtx, { tx, ty } = item;
-    ctx.save(); this.camera.applyTransform(ctx);
-    ctx.fillStyle = '#000'; ctx.beginPath();
-    ctx.moveTo(isoX(tx, ty), isoY(tx, ty)); ctx.lineTo(isoX(tx + 1, ty), isoY(tx + 1, ty)); ctx.lineTo(isoX(tx + 1, ty + 1), isoY(tx + 1, ty + 1)); ctx.lineTo(isoX(tx, ty + 1), isoY(tx, ty + 1));
-    ctx.closePath(); ctx.fill(); ctx.restore();
+    const { tx, ty } = item;                                                         // (a Pixi shape, not paint on the ground canvas: that would send the whole screen-sized canvas to the GPU again every frame)
+    this.voids.poly([isoX(tx, ty), isoY(tx, ty), isoX(tx + 1, ty), isoY(tx + 1, ty), isoX(tx + 1, ty + 1), isoY(tx + 1, ty + 1), isoX(tx, ty + 1), isoY(tx, ty + 1)]).fill(0x000000);
   }
 
   /** A pony or character in marker colours (see paletteFilter.js), as one sprite with the palette swap on it. */

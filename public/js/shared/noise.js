@@ -24,8 +24,9 @@ class PerlinNoise {
     const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, X = xi & 255, Y = yi & 255;
     const u = fade(xf), v = fade(yf), p = this.perm;
     const aa = p[p[X] + Y], ab = p[p[X] + Y + 1], ba = p[p[X + 1] + Y], bb = p[p[X + 1] + Y + 1];
-    const top = gradient(aa, xf, yf) + u * (gradient(ba, xf - 1, yf) - gradient(aa, xf, yf));
-    const bottom = gradient(ab, xf, yf - 1) + u * (gradient(bb, xf - 1, yf - 1) - gradient(ab, xf, yf - 1));
+    const gaa = gradient(aa, xf, yf), gab = gradient(ab, xf, yf - 1);                          // (each corner once: the same numbers, a third fewer calls)
+    const top = gaa + u * (gradient(ba, xf - 1, yf) - gaa);
+    const bottom = gab + u * (gradient(bb, xf - 1, yf - 1) - gab);
     return top + v * (bottom - top);
   }
 

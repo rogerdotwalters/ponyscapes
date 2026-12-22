@@ -245,7 +245,7 @@ class CrowdAI {
 
   /** The field round this player (null until the first one is built: the animal goes straight meanwhile). Asking keeps it alive and fresh. */
   fieldFor(h) {
-    if (!h) return null;
+    if (!h || h.id === undefined) return null;                                                   // (a bare point, like a raider's target: no shared field, it asks for a path)
     let f = this.fields.get(h.id);
     if (!f) this.fields.set(h.id, f = { field: null, wanted: 0, age: Infinity });
     f.wanted = 0;

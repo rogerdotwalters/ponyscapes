@@ -309,7 +309,11 @@ Object.assign(GameServer.prototype, {
   /** Every tick: the bars fill, a pair that is no longer alone in its stall stops, a full bar brings a foal; foals grow and tired ponies rest. */
   _breedTick(dt) {
     const animals = this.animals.animals;
-    for (const aid in animals) { const a = animals[aid]; if (a.foal > 0) a.foal = Math.max(0, a.foal - dt); if (a.breedRest > 0) a.breedRest = Math.max(0, a.breedRest - dt); }
+    this.breedAcc = (this.breedAcc || 0) + dt;
+    if (this.breedAcc >= 1) {                                                                          // (growing up and resting count in seconds: once a second, not every tick for every animal)
+      const step = this.breedAcc; this.breedAcc = 0;
+      for (const aid in animals) { const a = animals[aid]; if (a.foal > 0) a.foal = Math.max(0, a.foal - step); if (a.breedRest > 0) a.breedRest = Math.max(0, a.breedRest - step); }
+    }
     for (const key of Object.keys(this.breeding || {})) {
       const going = this.breeding[key], k = Stable.parseKey(key), f = Stable.pieceOfKey(key), pair = going.ids.map(i => animals[i]);
       const inside = f && k ? Stable.occupants(animals, { grid: k.grid }, f) : [];
