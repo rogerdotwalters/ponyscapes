@@ -26,6 +26,7 @@ class ClientGame {
     this.clockTick = 0;                                // smooth tick counter for the time of day
     this.inventory = new Inventory(); this.selectedSlot = 0; this.hand = -1;         // selectedSlot: the tool slot in hand (0-4: lasso, hoe, sword, rod, axe); hand: a Bag slot taken in hand instead (-1: none)
     this.bar = ClientGame.loadBar();                   // the ITEM BAR: ten slots, any item in any of them (itemBar.js); kept in this browser
+    this.adventure = { on: false, done: {}, today: '' };   // the pony adventure under way and the stories told so far (adventureSystem.js)
     this.questLog = QuestLog.empty();                  // the host world's quests (questSystem.js)
     this.memory = null;                                // the Memory game you sit at (memoryGame.js stateFor), else null
     this.connect4 = null;                              // the Connect Four game you sit at (connectFour.js stateFor), else null
@@ -584,6 +585,7 @@ class ClientGame {
     if (snapshot.stockpiles) { Stockpiles.replaceAll(this.worldMap, snapshot.stockpiles); this.events.emit('stockpilesChanged'); }
     if (snapshot.inventory) { const coins = this.inventory.coins; this.inventory = Inventory.fromJSON(snapshot.inventory, this.local.carryStacks); this.inventory.setCoins(coins); this.events.emit('inventoryChanged'); }
     if (snapshot.questLog) this._applyQuestLog(snapshot.questLog);
+    if (snapshot.adventure) { this.adventure = snapshot.adventure; this.events.emit('adventureChanged'); }        // the pony adventure under way (adventureSystem.js)
     if (Array.isArray(snapshot.coins)) { this.inventory.setCoins(snapshot.coins); this.events.emit('inventoryChanged'); }
     else if (this.inventory.carryStacks !== this.local.carryStacks) { this.inventory.carryStacks = this.local.carryStacks; this.events.emit('inventoryChanged'); }
     if (snapshot.pack !== undefined) this._applyPack(snapshot.pack);

@@ -7,7 +7,7 @@ class DialogueUI {
   constructor({ panel, title, body, closeButton, game, requestOpen, openShop }) {
     this.panel = panel; this.title = title; this.body = body; this.game = game; this.npc = null; this.requestOpen = requestOpen; this.openShop = openShop; this.since = 0; this.openedAt = 0; this.view = '';
     closeButton.addEventListener('click', () => this.close());
-    for (const ev of ['questsChanged', 'inventoryChanged']) game.events.on(ev, () => { if (this.isOpen && this.npc) this._render(); });
+    for (const ev of ['questsChanged', 'inventoryChanged', 'adventureChanged']) game.events.on(ev, () => { if (this.isOpen && this.npc) this._render(); });
     body.addEventListener('click', e => {
       const b = e.target.closest('button[data-opt]');
       if (b && performance.now() - this.openedAt > OPEN_GUARD_MS) this._choose(b.dataset.opt);       // (the click that follows the tap which opened this window lands on a button under the finger: ignore it)
@@ -31,6 +31,11 @@ class DialogueUI {
     const def = this._def(), game = this.game, out = [];
     if (!def) return out;
     const site = def.works ? BuildingSites.list.find(s => s.id === def.works) : null;
+    const story = Adventures.story(def.id), adv = game.adventure || {};
+    if (story.length) {                                                            // a main character's story, told a chapter at a time (adventureSystem.js)
+      if (adv.on && adv.giver === def.id && adv.owner === game.myId) out.push({ id: 'advstop', label: '\u{1F3E0} Stop the adventure' });
+      else if (!adv.on) { const next = Adventures.next(def.id, adv.done); out.push({ id: 'adv', label: next ? `\u{1F5FA}\uFE0F Adventure! (Part ${next.chapter})` : '\u{1F5FA}\uFE0F Adventure again!' }); }
+    }
     if (site && Shops.stock(site).length) out.push({ id: 'shop', label: '\u{1F6D2} Shop' });
     for (const q of def.quests || []) out.push({ id: 'quest:' + q.id, label: q.title });
     for (const q of QuestLog.forGiver(def.id)) {                                   // the world's quests this villager gives (questSystem.js)
@@ -48,6 +53,9 @@ class DialogueUI {
     if (!npc) return;
     if (opt === 'hi') { game.talkTo(npc.id); this.close(); return; }
     if (opt === 'gift') { game.talkTo(npc.id, 'gift'); this.close(); return; }
+    if (opt === 'adv') { this.view = 'adv'; this._render(); return; }
+    if (opt === 'advgo') { game.townCmd('advStart', { npc: npc.id }); this.close(); return; }
+    if (opt === 'advstop') { game.townCmd('advStop', {}); this.close(); return; }
     if (opt === 'shop') {
       const near = Shops.counterNear(game.map, game.local);
       this.close();
@@ -82,10 +90,23 @@ class DialogueUI {
     return `<div class="dlgLine">${text}</div><div class="dlgOpts">${opts.join('')}<button data-opt="back" tabindex="-1">Back</button></div>`;
   }
 
+  /** A pony's story: the stars for the parts done, and what the next part is about. */
+  _advView() {
+    const def = this._def(), adv = this.game.adventure || {};
+    if (!def || adv.on) return '';
+    const next = Adventures.next(def.id, adv.done);
+    const stars = Adventures.story(def.id).map(a => `<span class="advStar${adv.done && adv.done[a.id] ? ' on' : ''}">${adv.done && adv.done[a.id] ? '\u2B50' : '\u2606'}</span>`).join('');
+    const head = `<div class="advStory">\u{1F4D6} ${Adventures.storyTitle(def.id)} <span class="advStars">${stars}</span></div>`;
+    const text = next ? `<div class="advPart">${next.icon} Part ${next.chapter}: ${next.title}</div><div class="dlgLine">${next.ask}</div>`
+      : `<div class="advPart">\u{1F389} You finished my story!</div><div class="dlgLine">Want to do one of our adventures again?</div>`;
+    return head + text + `<div class="dlgOpts"><button data-opt="advgo" class="advGo" tabindex="-1">\u2705 Let\u2019s go!</button><button data-opt="back" tabindex="-1">Not now</button></div>`;
+  }
+
   _render() {
     const npc = this.npc; if (!npc) return;
     const def = this._def();
     this.title.textContent = npc.name; this.title.title = def && def.role ? def.role : '';   // (just the name: the role is the tooltip)
+    if (this.view === 'adv') { const html = this._advView(); if (html) { this.body.innerHTML = html; return; } this.view = ''; }
     if (this.view) { const html = this._questView(); if (html) { this.body.innerHTML = html; return; } this.view = ''; }
     const opts = this._options().concat([{ id: 'hi', label: '\u{1F44B} Say hello' }]);
     this.body.innerHTML = `<div class="dlgLine">${npc.say ? npc.say : 'Hello there.'}</div><div class="dlgOpts">` + opts.map(o => `<button data-opt="${o.id}" tabindex="-1">${o.label}</button>`).join('') + '</div>';

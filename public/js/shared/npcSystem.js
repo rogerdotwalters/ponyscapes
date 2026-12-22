@@ -115,6 +115,7 @@ class NpcSystem {
     const hour = this._hour(tick);
     for (const id in this.npcs) {
       const n = this.npcs[id];
+      if (n.adv) continue;                                                       // on an adventure: adventureSystem.js moves them (and times their words)
       if (n.sayT > 0 && (n.sayT -= TICK_DT) <= 0) { n.say = ''; n.sayT = 0; }
       const want = this._want(n, hour), awake = this._humansNear(n, humans);
       if (!n.walk && n.at !== want) {                                              // time to go somewhere else

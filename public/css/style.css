@@ -1574,3 +1574,34 @@ button{font-family:var(--kid-font)}
 .gsumbar{flex:1;height:14px;border-radius:7px;background:rgba(0,0,0,.35);overflow:hidden;max-width:220px}
 .gsumbar i{display:block;height:100%;background:linear-gradient(90deg,#ffb347,#ffd24a);border-radius:7px}
 .panTabs button{border-radius:14px}
+
+/* ---- pony adventures (adventureUI.js, dialogueUI.js) ---- */
+#advCard{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:11;width:min(440px,94vw);padding:8px 12px 10px;
+  background:linear-gradient(#fff8e8,#ffefcf);color:#4a3420;border:3px solid #e8b55a;border-radius:18px;box-shadow:0 6px 18px rgba(60,30,0,.28);font-family:var(--kid-font);pointer-events:auto}
+#advCard[hidden]{display:none}
+body.adv #toasts{top:calc(132px + env(safe-area-inset-top,0px))}
+#advCard .advTop{display:flex;align-items:center;gap:8px}
+#advCard .advIcon{font-size:24px;line-height:1}
+#advCard .advTitle{flex:1;font-weight:800;font-size:16px}
+#advCard .advPartNo{font-size:12px;font-weight:700;background:#f6d99a;border-radius:10px;padding:2px 8px}
+#advCard .advStop{min-width:34px;height:30px;border-radius:12px;border:2px solid #d9a066;background:#fff;color:#8a5a2a;font:800 14px var(--kid-font);cursor:pointer}
+#advCard .advDots{display:flex;gap:5px;justify-content:center;margin:6px 0 4px}
+#advCard .advDots i{width:10px;height:10px;border-radius:50%;background:#e9d6ad}
+#advCard .advDots i.on{background:#f2a93b}
+#advCard .advDots i.now{background:#fff;box-shadow:0 0 0 2px #f2a93b;animation:advPulse 1.2s infinite}
+@keyframes advPulse{50%{transform:scale(1.35)}}
+#advCard .advNow{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:800;text-align:center}
+#advCard .advNow.wait{color:#b0621a;animation:advPulse 1.6s infinite}
+#advCard .advPic{font-size:26px;line-height:1}
+#advCard .advCount{display:flex;gap:4px;justify-content:center;margin-top:6px;font-size:20px}
+#advCard .advCount span{opacity:.45;filter:grayscale(1)}
+#advCard .advCount span.on{opacity:1;filter:none;animation:advPop .4s}
+@keyframes advPop{0%{transform:scale(.3)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
+#advCard .advChoices{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
+#advCard .advChoices button{flex:1 1 40%;min-height:48px;border-radius:16px;border:3px solid #e8b55a;background:#fff;color:#4a3420;font:800 16px var(--kid-font);cursor:pointer;padding:6px 10px}
+#advCard .advChoices button:hover{background:#fff3d6}
+.advStory{font-weight:800;font-size:15px;color:#7a4e1e;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.advStars{font-size:18px;letter-spacing:2px}
+.advStar{opacity:.5}.advStar.on{opacity:1}
+.advPart{font-weight:800;font-size:16px;margin:4px 0}
+.dlgOpts button.advGo{background:#7fd27a;border-color:#4fa84a;color:#fff;font-weight:800}

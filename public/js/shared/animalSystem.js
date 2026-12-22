@@ -117,7 +117,7 @@ class AnimalSystem {
       if (calmer) { a.state = 'idle'; this._steerAlong(a, 0, 0, 0); a.facing = Math.atan2(calmer.y - a.y, calmer.x - a.x); return; }
     }
     if (def.hostile) {
-      if (this.hostilesOff) {                                                    // the host switched monsters off: they only wander, never chase or attack
+      if (this.hostilesOff || a.adv) {                                           // (an adventure's grumpy creatures only bounce about: adventureSystem.js)                                                    // the host switched monsters off: they only wander, never chase or attack
         if (a.state !== 'wander') { a.state = 'idle'; if (!(a.timer > 0)) a.timer = 1; }
         this._wander(a, def, dt); return;
       }
@@ -545,7 +545,7 @@ class AnimalSystem {
     if (this.onKilled) this.onKilled(a, def);
     const home = a.nodeId && this.nodes[a.nodeId];
     if (home) this._vacate(a);                                                         // an animal of a home comes back to that home
-    else if (!def.boss && !gridOf(a)) this.respawns.push({ type: a.type, cx: Math.floor(a.x) >> CHUNK_SHIFT, cy: Math.floor(a.y) >> CHUNK_SHIFT, atTick: this.getTick() + secondsToTicks(ANIMAL_RESPAWN_SECONDS) });
+    else if (!def.boss && !gridOf(a) && !a.adv) this.respawns.push({ type: a.type, cx: Math.floor(a.x) >> CHUNK_SHIFT, cy: Math.floor(a.y) >> CHUNK_SHIFT, atTick: this.getTick() + secondsToTicks(ANIMAL_RESPAWN_SECONDS) });
     const drops = [];
     if (a.raid) for (const [item, n] of Object.entries(a.raid.loot || {})) if (n > 0) drops.push({ item, count: n });     // a raiding bat drops the apples it stole (raidSystem.js)
     for (const d of LootTables.dropsOf(def)) {                                       // (the editor's loot tables, else the creature's own: lootTables.js)

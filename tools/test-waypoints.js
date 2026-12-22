@@ -65,15 +65,15 @@ test('quest progress survives a save: the count of a cubs step is kept', () => {
   assert.strictEqual(run(`QuestLog.current(S.quests.log, QuestDefs.get('bear_cubs')).progress`), 2);
 });
 
-test('waypoints: quests, things of interest and home are separate groups; home always exists; the town shows only from afar', () => {
+test('waypoints: quests, things of interest and home are separate groups; home always exists; the village is in the Meadowbrook group', () => {
   const list = J(run(`(() => { PA.x = 60; PA.y = 60; S.quests.log = QuestLog.empty(); S.quests.log.active.baker_eggs = { step: 0, progress: 1 };
     return Waypoints.collect({ questLog: S.quests.log, npcs: {}, worldMap: S.map, local: PA, treasureMaps: [{ key: 't', tx: 70, ty: 71, kind: 'treasure' }], questMarks: [] }); })()`));
   const groups = id => list.filter(w => w.group === id);
   assert.strictEqual(groups('home').length, 1);
   assert.strictEqual(groups('quest').length, 1); assert(/Eggs/.test(groups('quest')[0].label)); assert(/1\/4/.test(groups('quest')[0].sub));
-  assert(groups('interest').some(w => w.id === 'x:t') && groups('interest').some(w => w.id === 'town'));
+  assert(groups('treasure').some(w => w.id === 'x:t') && groups('meadows').some(w => w.id === 'town'));   // (the old "interest" group is now treasure / towns / meadows)
   const near = J(run(`(() => { PA.x = 22; PA.y = 22; return Waypoints.collect({ questLog: QuestLog.empty(), npcs: {}, worldMap: S.map, local: PA, treasureMaps: [], questMarks: [] }); })()`));
-  assert(!near.some(w => w.id === 'town'), 'no town pin when you are in town');
+  assert(near.some(w => w.id === 'town' && w.group === 'meadows'), 'the village pin stays (the map says "you are here")');
 });
 
 

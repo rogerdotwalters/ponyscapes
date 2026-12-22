@@ -60,6 +60,7 @@ const SnapshotBuilder = {
     snapshot.roundup = server.roundup.stateFor(id);                                                                   // the Round-Up's scoreboard and clock, while you are in an arena (else null)
     const inventory = server.inventoryUpdateFor(id);   if (inventory) snapshot.inventory = inventory;
     const coins = server.coinsUpdateFor(id);           if (coins !== null) snapshot.coins = coins;           // the coin purse, only when it changed
+    const adventure = server.adventures.updateFor(id); if (adventure) snapshot.adventure = adventure;    // the adventure under way, when it changed (adventureSystem.js)
     const questLog = server.quests.updateFor(id);      if (questLog) snapshot.questLog = questLog;           // the world's quest log, only when it changed
     const built = server.builtUpdateFor(id);           if (built) snapshot.built = built;
     const floors = server.floorsUpdateFor(id);         if (floors) snapshot.floors = floors;

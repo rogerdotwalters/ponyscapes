@@ -69,6 +69,11 @@ const Waypoints = {
       const spot = Waypoints.questSpot(game, q, cur.step);
       if (spot) out.push({ id: 'q:' + q.id, group: 'quest', x: spot.x, y: spot.y, near: spot.near, label: q.title, sub: cur.step.text + QuestLog.countText(cur.step, cur.progress), color: C.quest, glyph: cur.step.type === 'talk' || cur.step.type === 'deliver' ? '?' : '!', icon: cur.step.type === 'talk' || cur.step.type === 'deliver' ? '\u2753' : '\u2757' });
     }
+    const adv = game.adventure;                                                                       // a pony adventure: an arrow to the leader while you are far from them, else to what to do
+    if (adv && adv.on && !game.grid) {
+      const lead = game.npcs && game.npcs[adv.lead], far = lead && Math.hypot(lead.x - me.x, lead.y - me.y) > 10, at = far || !adv.goal ? lead : adv.goal;
+      if (at) out.push({ id: 'adv', group: 'quest', x: at.x, y: at.y, near: 3, label: adv.icon + ' ' + adv.title, sub: far ? 'your friends are waiting' : 'Part ' + adv.chapter, color: '#ff9ad5', glyph: '\u2605', icon: adv.icon });
+    }
     for (const t of Object.values(game.worldMap.townInfo || {})) {                                   // a shapeshifter attack: an arrow to the town, like a quest's
       if (!t.shift) continue;
       out.push({ id: 'shift:' + t.id, group: 'quest', x: t.x, y: t.y, near: 8, label: 'Shapeshifters: ' + t.name, sub: t.shift.phase === 'live' ? 'attacking now: unmask the stranger ponies' : 'they attack at ' + t.shift.at + ':00 tonight', color: '#c27bff', glyph: '\u26A0', icon: '\u26A0\uFE0F' });

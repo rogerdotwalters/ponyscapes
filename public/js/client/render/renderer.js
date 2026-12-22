@@ -250,6 +250,8 @@ class Renderer {
     this.frameState = state;
     { const fx = this.coinFx || (this.coinFx = { sims: new Map(), base: null }); if (fx.base === null) { fx.base = 0; for (const id in (state.drops || {})) fx.base = Math.max(fx.base, parseInt(id.slice(1), 10) || 0); } }   // (piles already lying there when the game starts do not get thrown)
     for (const id in (state.drops || {})) { const d = state.drops[id]; moving.push({ kind: 'drop', depth: d.x + d.y - 0.3, gx: isoX(d.x, d.y), gy: isoY(d.x, d.y), drop: d }); }   // items dropped on the ground
+    const adv = this.game.adventure;                                                 // the things of a pony adventure (adventureSystem.js)
+    if (adv && adv.on && !this.game.grid) for (const o of adv.objs || []) moving.push({ kind: 'advObj', depth: o.x + o.y, gx: isoX(o.x, o.y), gy: isoY(o.x, o.y), o });
     if (this.game.map.kind === 'world') for (const node of PuzzleNodes.all()) moving.push({ kind: 'puzzleNode', depth: node.x + node.y, gx: isoX(node.x, node.y), gy: isoY(node.x, node.y), node });   // the old stones (questSystem.js)
     for (const id in state.boats) { const boat = state.boats[id]; moving.push({ kind: 'boat', depth: boat.x + boat.y - 0.25, id, boat }); }   // under its rider
     for (const id in state.players) { const p = state.players[id]; moving.push({ kind: 'player', depth: p.x + p.y + (p.lift || 0) * 4, id, p }); }
@@ -383,7 +385,7 @@ class Renderer {
       g2.roundRect(-width / 2, -26, width, 18, 9); c.fillStyle = 'rgba(255,250,238,.88)'; c.fill(); c.fillStyle = '#5a3d22'; c.fillText(label, 0, -16.5);
     }, sx, tag);
     if (friend || close < 2.8) HeartMeter.draw(g.ctx, sx, top, friend, now);                                              // (the same heights as a person's: hearts above the tag)
-    const mark = n.say ? '' : QuestLog.markerFor(this.game.questLog, n.type);
+    const adv = this.game.adventure, mark = n.say ? '' : QuestLog.markerFor(this.game.questLog, n.type) || (adv && !adv.on && adv.today === n.type ? '\u2605' : '');   // (a star: the pony keen to go on an adventure today)
     if (mark) QuestSprites.marker(g.ctx, sx, top - 12, mark, now);
     if (n.say) this._drawBubble(g, sx, top - 44, n.say);
   }
@@ -435,6 +437,7 @@ class Renderer {
       return;
     }
     if (item.kind === 'drop') return this._drawDrop(item.gx, item.gy, item.drop, now);
+    if (item.kind === 'advObj') return AdventureSprites.draw(this.ctx, item, now);
     if (item.kind === 'puzzleNode') return QuestSprites.node(this.ctx, item.gx, item.gy, item.node, !!QuestLog.needing(this.game.questLog, item.node.id), now);
     if (item.kind === 'crop') return PixelCrops.draw(this.ctx, item.gx + this.effects.sway(item.sway, now, 2), item.gy, item.plot, FIELD_CROP_SCALE);   // (bending in the wind)
     if (item.kind === 'sapling') { const biome = this.game.map.biome(item.tx, item.ty); return PixelProps.drawSapling(this.ctx, item.gx + this.effects.sway(item.tx * 131 + item.ty, now, 3), item.gy, item.plot.t, Groves.growth(item.plot), TREE_TINT[biome] || PropSprites.seasonTint); }

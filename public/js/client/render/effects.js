@@ -34,7 +34,14 @@ class Effects {
     game.events.on('pressed', e => { const c = e.color || '#7b45c4'; this._burst(e.x, e.y, 12, [c, c, '#ffffff'], 14); });   // a splash of the dye's colour at the press
     game.events.on('caughtBunny', e => { this._burst(e.x, e.y, 12, ['#ffffff', '#ffc4dc', '#f2e6d8'], 10); this._float(e, 'Caught!'); });   // a town event: Bunny Catching Day
     game.events.on('foalBorn', e => { if (e.grid) return; this._burst(e.x, e.y, 18, ['#ff9ad5', '#ffd6f5', '#ffffff', '#b8f0ff'], 22); this._float(e, 'A foal!'); });   // a foal born (in town: townFoals.js; in a stall: stableSystem.js)
-    game.events.on('splash', e => this._burst(e.x, e.y, 8, SPLASH_COLORS, 5));                                   // a pony's catch on Fishing Day
+    game.events.on('splash', e => this._burst(e.x, e.y, 8, SPLASH_COLORS, 5));
+    const MAGIC = ['#ff9ad5', '#c9a0ff', '#8fe6ff', '#ffffff', '#fff27a'];                                         // pony adventures (adventureSystem.js):
+    game.events.on('advZap', e => { for (let i = 1; i <= 4; i++) this._burst(e.x + (e.tx - e.x) * i / 4, e.y + (e.ty - e.y) * i / 4, 3, MAGIC, 6); });   // a pony's magic zap,
+    game.events.on('advPop', e => { this._burst(e.x, e.y, e.big ? 26 : 12, MAGIC, e.big ? 26 : 14); if (!e.big) this._float(e, `${e.got} / ${e.need}`); });   // a thing picked up or used,
+    game.events.on('advUse', e => this._burst(e.x, e.y, 18, MAGIC, 20));
+    game.events.on('advJoin', e => { this._burst(e.x, e.y, 14, ['#ffd24a', '#ffffff', '#ff9ad5'], 16); this._float(e, 'Joined!'); });   // a friend joining,
+    game.events.on('advChoice', e => this._burst(e.x, e.y, 10, ['#ffd24a', '#ffffff'], 12));
+    game.events.on('advDone', e => { if (e.to !== game.myId) return; this._burst(e.x, e.y, 34, MAGIC, 30); this._float(e, 'Hooray!'); });   // and home again                                   // a pony's catch on Fishing Day
     game.events.on('shear', e => { this._burst(e.x, e.y, 14, WOOL_COLORS, 16); this._float(Object.assign({ to: e.by }, e), 'Snip!'); });   // a puff of fluff; the tufts land a moment later
     game.events.on('grassCut', e => this._burst(e.x, e.y, 4 + e.level * 4, ['#5f9a3c', '#7fb24f', '#d9c48a', '#3f6a2c'], 6 + e.level * 4));   // clippings fly (grass.js)
     game.events.on('till', e => this._burst(e.x, e.y, 10, ['#7a5233', '#9c7048', '#5a3b22'], 10));              // clods fly from the hoe (farming.js)

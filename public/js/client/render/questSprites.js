@@ -5,7 +5,7 @@ const QuestSprites = {
   /** The mark over a head. kind: '!' | '?'. (x, y) is the point just above the head. */
   marker(ctx, x, y, kind, now) {
     if (typeof ctx.cut === 'function') ctx.cut();                                   // (the Pixi backend: drawn as a picture of its own)
-    const bob = Math.sin(now / 300 + x * 0.03) * 2.2, cy = y - 10 + bob, gold = kind === '!';
+    const bob = Math.sin(now / 300 + x * 0.03) * 2.2, cy = y - 10 + bob, gold = kind === '!' || kind === '\u2605';
     ctx.save();
     ctx.shadowColor = gold ? '#ffd24a' : '#bfe4ff'; ctx.shadowBlur = 8 + 3 * Math.sin(now / 200);
     ctx.beginPath(); ctx.arc(x, cy, 9, 0, Math.PI * 2); ctx.fillStyle = gold ? '#f6c640' : '#cfe7f7'; ctx.fill();

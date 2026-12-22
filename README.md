@@ -132,6 +132,32 @@ Green slimes also **leap**: from a few tiles away a slime squats (a small red ri
 
 The older five-ring world is kept in `legacy/ring-world/` (see the README there). Check the world with `npm run test:dungeon`.
 
+## Pony adventures and the main characters' stories
+
+Every main character (Celestia, Luna, Cheerilee, Trixie, Starlight Glimmer, Zecora, Derpy, Applejack, Apple Bloom, Big McIntosh, Granny Smith,
+Scootaloo and Sweetie Belle) has **their own story in three parts** (`public/js/data/adventures.js`). Talk to them and pick **🗺️ Adventure!**:
+the window shows the story's name, a star for each part you have done, and what the next part is about. **✅ Let's go!** starts it.
+
+* **They lead, you tag along.** The pony gathers the friends the story needs (Cheerilee fetches the Cutie Mark Crusaders for the field trip,
+  Applejack brings Big Mac to catch the apple thieves). A friend who lives in another land comes to meet them. Then they lead the way, out through
+  the gateways and into the Orchard or the Mushroom Kingdom when the story is there. The others follow in a line.
+* **They wait for you.** Fall behind and the leader stops, turns round and calls to you ("This way!"). The card says "Celestia is waiting for you!"
+  and the pink arrow on the screen and the map points at them.
+* **What happens on the way:** shiny things to **find** (walk into them; a friend helps if you get stuck), grumpy creatures to **shoo** (the ponies
+  zap them with magic and you can help; on an adventure they never hurt you and never come back), something to **watch** a pony use (a stage,
+  a cauldron, the old sundial), and a **choice** for you to make (big answer buttons, and each answer gets its own reply, sometimes a little gift).
+* **Home again:** everyone walks back, the pony thanks you, and the coins, the treat and hearts with every pony in the party are shared with
+  everyone close by. The next part of their story opens. Finish all three parts and you hear the end of their story; after that the parts can be
+  played again (one at random, for half the coins).
+* **One adventure at a time** in the whole world, so they never overlap. Each day one pony whose story is not over is keen to go: they have a gold
+  ★ over their head.
+* **The card** at the top of the screen: the adventure's name and part, a dot for each step, one short line with a picture saying what to do now,
+  stars or pictures for the things found, the answer buttons when it is your choice, and a small ✖ to stop (tap twice).
+
+Code: `shared/adventureSystem.js` (one at a time, leading and waiting, the steps, the gateways, saving which parts were done),
+`client/ui/adventureUI.js` (the card), `client/render/adventureSprites.js` (the things on the ground), plus the dialogue choice, the arrow
+(`waypoints.js`) and the sparkles (`effects.js`). Tests: `node tools/test-adventures.js`.
+
 ## How saving works
 
 * The **host's browser database (IndexedDB)** holds each world and, inside it, one character per person who ever played. A friend is recognised by a secret key their own device keeps, so coming back on the same device restores their pack, skills, ponies and position.
