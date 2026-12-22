@@ -1506,3 +1506,8 @@ body.itemDragging #tbRow .slot[data-bar]{outline:1px dashed rgba(255,230,150,.55
 .helpbtn{margin-left:auto;margin-right:8px;width:34px;height:34px;border-radius:50%;border:2px solid #fff3d6;background:#5b8fd6;color:#fff;font:900 18px var(--kid-font);cursor:pointer;padding:0}
 #townPanel.showhelp .helpbtn{background:#ffb347}
 button{font-family:var(--kid-font)}
+/* the calendar: special days show their picture instead of the number (the number is in the tooltip and the day card) */
+#seasonBar .sbCal i{font-size:.72em}
+#seasonBar .sbCal i.ev,#seasonBar .sbCal i.bday,#seasonBar .sbCal i.mile{font-size:0}
+#seasonBar .sbCal i.ev::after,#seasonBar .sbCal i.bday::after,#seasonBar .sbCal i.mile::after{position:static;font-size:13px;filter:none}
+#calEvent{border-radius:18px;font-size:15px}

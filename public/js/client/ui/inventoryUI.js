@@ -243,11 +243,11 @@ class InventoryUI {
     this._syncScrollHandle();
     if (!this.actions) return;
     const A = this.actions, def = s && ItemDefs[s.id], use = this._useAction();
-    A.label.textContent = s ? `${def ? def.name : s.id}${s.count > 1 ? ' x' + s.count : ''}${P.sec === 'pack' ? ' (pony pack)' : P.sec === 'chest' ? ' (chest)' : ''}${P.sec === 'me' ? ' · tap an item bar slot to put it there' : ''}` : 'Tap an item to move, drop or destroy it. Drag it onto the item bar, or onto a pony to feed it';
+    A.label.textContent = s ? `${def ? def.name : s.id}${s.count > 1 ? ' x' + s.count : ''}${P.sec === 'pack' ? ' (pony pack)' : P.sec === 'chest' ? ' (chest)' : ''}` : '\u{1F446} Tap an item';
     A.use.hidden = !use; if (use) A.use.textContent = use.label;
     if (A.hold) A.hold.hidden = !this._holdAction();
     A.drop1.disabled = A.destroy.disabled = !s; A.dropAll.disabled = !s || s.count < 2;
-    A.destroy.textContent = this.destroyArmed ? 'Really destroy?' : 'Destroy';
+    A.destroy.textContent = this.destroyArmed ? '\u{1F5D1}\uFE0F Sure?' : '\u{1F5D1}\uFE0F Bin';
     A.destroy.classList.toggle('armed', this.destroyArmed);
   }
 }
