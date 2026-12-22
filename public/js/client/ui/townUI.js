@@ -163,7 +163,7 @@ class TownUI {
     const couples = F.couples.map(c => `<span class="tsub">\u{1F495} ${c.a} &amp; ${c.b}${date(c.date)}</span>`).join('');
     const pairs = [F.best ? `${F.best} pair${F.best === 1 ? '' : 's'} of best friends` : '', F.friends ? `${F.friends} pair${F.friends === 1 ? '' : 's'} of friends` : ''].filter(Boolean).join(' · ');
     return `<div class="torders"><div class="ttitle">\u{1F91D} Friends</div><div class="tordermeta">${couples}${pairs ? `<span class="tsub">${pairs}</span>` : ''}` +
-      `<span class="tsub thelp">Ponies grow closer working together, chatting in their free time and eating dinner at home. Two grown, single friends who are close enough become sweethearts and go on dates.</span></div></div>`;
+      `<span class="tsub thelp">Ponies grow closer working together, chatting in their free time and eating dinner at home. A grown, single mare and stallion who are close friends become sweethearts and go on dates.</span></div></div>`;
   }
   /** A town's pastures and livestock (townRanch.js): what lives there, produce waiting, strays, and Buy buttons. */
   _ranch(t) {

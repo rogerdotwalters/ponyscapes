@@ -22,6 +22,8 @@ run(`globalThis.S = new GameServer(777); globalThis.A = S.addPlayer(); globalThi
   globalThis.COT2 = build('pony_cottage', spotNear(MB.x, MB.y, 'pony_cottage', 12));
   globalThis.townPony = (house, years = 6) => { const a = pony(); S._townJoin(A, { animal: a.id, town: 'meadows', house, quiet: true }); a.born = Life.today(S.tick) - Math.round(years * Life.yearDays()); a.belly = 90; return a; };
   globalThis.PA = townPony(COT); globalThis.PB = townPony(COT); globalThis.PC = townPony(COT2); globalThis.PD = townPony(COT2);
+  globalThis.sex = (a, f) => { a.look = a.look.slice(); a.look[6] = f ? (a.look[6] | 0x80) : (a.look[6] & ~0x80); };
+  sex(PA, true); sex(PB, false); sex(PC, true); sex(PD, false);                // (mares PA and PC, stallions PB and PD)
   globalThis.ALL = [PA, PB, PC, PD];
   globalThis.reset = () => { for (const a of ALL) { delete a.pals; delete a.heart; delete a.mile; delete a.spouse; } S.pendingEvents = []; };
   globalThis.heard = () => JSON.stringify(S.pendingEvents.filter(e => e.type === 'notice').map(e => e.text));
@@ -78,7 +80,7 @@ test('a new friend or best friend is a milestone: a bubble, a calendar note for 
   assert(/became best friends/.test(out.notes), 'the town log: ' + out.notes);
 });
 
-test('two grown, single ponies who are close enough become sweethearts; children, the married, the taken and close family do not', () => {
+test('a grown, single mare and stallion who are close enough become sweethearts; two mares or two stallions, children, the married, the taken and close family do not', () => {
   const out = run(`(() => {
     const court = (a, b) => { setBond(a, b, BOND.sweet - 1); S._bondUp(a, b, 'chat'); return a.heart === b.id && b.heart === a.id; };
     reset(); const yes = court(PA, PB), notice = heard();
@@ -91,13 +93,15 @@ test('two grown, single ponies who are close enough become sweethearts; children
     PC.ped = Pedigree.foalNode(Math.random, PA, PB, Stable.nameOf(PC), 'f'); PD.ped = Pedigree.foalNode(Math.random, PA, PB, Stable.nameOf(PD), 'm');
     const siblings = court(PC, PD), kin = S._friendsKin(PC, PD);
     PC.ped = pc0; PD.ped = pd0;
-    reset(); const strangers = court(PC, PD);
-    return { yes, notice, taken, married, child, siblings, kin, strangers, mile: PC.mile && PC.mile.map(m => m.k) };
+    reset(); const strangers = court(PC, PD), mile = PC.mile && PC.mile.map(m => m.k);
+    reset(); const mares = court(PA, PC), stallions = court(PB, PD);
+    return { yes, notice, taken, married, child, siblings, kin, strangers, mares, stallions, mile };
   })()`);
   assert(out.yes, 'sweethearts'); assert(/sweethearts/.test(out.notice), out.notice);
   assert(!out.taken, 'one sweetheart each'); assert(!out.married, 'not the married'); assert(!out.child, 'not a young pony');
   assert(!out.siblings && out.kin >= 0.25, 'not brother and sister: kinship ' + out.kin);
   assert(out.strangers, 'two unrelated ponies can');
+  assert(!out.mares && !out.stallions, 'only a mare and a stallion');
   assert(out.mile.includes('sweetheart'), 'on the calendar');
 });
 

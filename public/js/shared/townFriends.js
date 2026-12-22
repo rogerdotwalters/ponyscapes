@@ -3,7 +3,7 @@
  *  - BOND: every pair of ponies of a town has a bond (a.pals[id], the same both ways, 0 to FRIENDS.max). It grows by one an hour they spend
  *    together: working the same job (ponyFlavour.js), chatting in the square in their free time (each free pony finds someone to talk to every
  *    hour, an old friend more often than a stranger), playing together (foals and young ponies), and eating dinner in the same home.
- *  - LEVELS: Acquaintance, Friend, Best friend (FRIENDS.best: they work faster together, ponyFlavour.js). Two grown ponies with a bond of
+ *  - LEVELS: Acquaintance, Friend, Best friend (FRIENDS.best: they work faster together, ponyFlavour.js). A grown mare and stallion with a bond of
  *    BOND.sweet become SWEETHEARTS (a.heart, both ways) if neither is married (a.spouse) or already has a sweetheart and they are not close
  *    family (kinship below BOND.kin, from their pedigrees). A new friend, best friend or sweetheart is said in a speech bubble, and it goes
  *    on the calendar (a.mile: the pony's last BOND.miles milestones); best friends and sweethearts also tell you and the town.
@@ -59,11 +59,12 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     if (n >= BOND.sweet && a.heart !== b.id && this._friendsCanCourt(a, b)) this._friendsCourt(a, b);
     return n;
   },
-  /** Can these two become sweethearts? Both grown, of one town, neither married nor courting already, and not close family. */
+  /** Can these two become sweethearts? A mare and a stallion, both grown, of one town, neither married nor courting already, and not close family. */
   _friendsCanCourt(a, b) {
     if (!a.town || !b.town || a.town.id !== b.town.id || a.heart || b.heart || a.spouse || b.spouse) return false;
     const grown = x => { const s = Life.stageOf(x, this.tick).id; return s === 'adult' || s === 'elder'; };
     if (!grown(a) || !grown(b)) return false;
+    if (!a.look || !b.look || PonyLook.sexOf(a.look) === PonyLook.sexOf(b.look)) return false;            // (a mare and a stallion)
     return this._friendsKin(a, b) < BOND.kin;
   },
   /** Kinship of two ponies from their pedigrees (0 for strangers). */
@@ -112,7 +113,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** Every game hour (from ponyFlavour.js _flavourTick): free-time chats and play, dinner together, and dates. */
   _friendsHour(hour) {
     for (const list of Object.values(this._friendsTowns())) {
-      for (const a of list) if (a.heart) { const b = this.animals.animals[a.heart]; if (!b || !b.town || b.town.id !== a.town.id) delete a.heart; }
+      for (const a of list) if (a.heart) { const b = this.animals.animals[a.heart]; if (!b || !b.town || b.town.id !== a.town.id || !b.look || PonyLook.sexOf(b.look) === PonyLook.sexOf(a.look)) delete a.heart; }
       const groups = { free: [], play: [], dinner: {} }, done = new Set();
       for (const a of list) {
         const blk = this._lifeBlock(a);
