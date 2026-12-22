@@ -56,7 +56,7 @@
     "test:farm": "node tools/test-farm.js",
     "test:ranch": "node tools/test-ranch.js",
     "test:yard": "node tools/test-yard.js",
-    "test:friends": "node tools/test-friends.js",
+    "test:courtship": "node tools/test-courtship.js",
     "test:towns": "node tools/test-towns.js",
     "test:applekingdom": "node tools/test-apple-kingdom.js",
     "test:raids": "node tools/test-raids.js",

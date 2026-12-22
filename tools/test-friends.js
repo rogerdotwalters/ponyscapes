@@ -1,162 +1,159 @@
 'use strict';
-/* TOOLS - friendships and courtship (townFriends.js, docs/AUTONOMOUS_TOWNS_ROADMAP.md M8):  node tools/test-friends.js
- * town ponies grow closer chatting in their free time, playing, working and eating dinner at home; bonds have levels (acquaintance, friend,
- * best friend) with milestones on the calendar; two grown single ponies who are not close family become sweethearts and go on dates in their
- * free time; it all survives a save; the Town window shows it. */
+/* TOOLS - you are a pony, and your ponies are friends, in Node (no browser):  node tools/test-friends.js
+ * the item bar takes any item; nobody rides; your own ponies are never leashed (a settled catch just follows you); a pony left alone goes home
+ * and is kept as a known pony, which you can call back or move into a town (and which survives a save); food from your hand or your Bag feeds a pony. */
 const assert = require('assert');
 const { run } = require('./headless')();
 let passed = 0;
-const test = (name, fn) => { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { console.error('  FAIL ' + name + '\n       ' + (e.stack || e).split('\n').slice(0, 8).join('\n       ')); process.exitCode = 1; } };
+const test = (name, fn) => { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { console.error('  FAIL ' + name + '\n       ' + (e.stack || e).split('\n').slice(0, 5).join('\n       ')); process.exitCode = 1; } };
+const same = (a, b, msg) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), msg);
 
-run(`globalThis.S = new GameServer(777); globalThis.A = S.addPlayer(); globalThis.P = S.players[A];
-  globalThis.at = (day, hour) => { GameSettings.setClock(S.tick, day * 24 + hour); S._needsHours = undefined; };
-  at(10, 9);
-  globalThis.MB = S._ensureTowns().meadows;
-  P.x = MB.x + 400; P.y = MB.y + 400;
-  globalThis.pony = () => { const a = S.animals.release('pony_earth', MB.x, MB.y + 2, A, undefined, { level: 1 }); a.leashed = false; a.main = false; return a; };
-  globalThis.spotNear = (x, y, type, from = 3) => { x = Math.floor(x); y = Math.floor(y);
-    for (let r = from; r < 40; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) if ((Math.abs(dx) === r || Math.abs(dy) === r) && BuildSystem.canPlace(S.map, x + dx, y + dy, 'c', [], null, type).ok && !Projects.overlaps(S.map, type, x + dx, y + dy)) return [x + dx, y + dy];
-    return null; };
-  globalThis.build = (type, at) => { BuildSystem.place(S.map, at[0], at[1], type, 'c'); S.builtRev++; S._townOnBuilt(type, at[0], at[1], A); S.step(); return String(tileKey(at[0], at[1])); };
-  globalThis.COT = build('pony_cottage', spotNear(MB.x, MB.y, 'pony_cottage', 6));
-  globalThis.COT2 = build('pony_cottage', spotNear(MB.x, MB.y, 'pony_cottage', 12));
-  globalThis.townPony = (house, years = 6) => { const a = pony(); S._townJoin(A, { animal: a.id, town: 'meadows', house, quiet: true }); a.born = Life.today(S.tick) - Math.round(years * Life.yearDays()); a.belly = 90; return a; };
-  globalThis.PA = townPony(COT); globalThis.PB = townPony(COT); globalThis.PC = townPony(COT2); globalThis.PD = townPony(COT2);
-  globalThis.ALL = [PA, PB, PC, PD];
-  globalThis.reset = () => { for (const a of ALL) { delete a.pals; delete a.heart; delete a.mile; delete a.spouse; } S.pendingEvents = []; };
-  globalThis.heard = () => JSON.stringify(S.pendingEvents.filter(e => e.type === 'notice').map(e => e.text));
-  globalThis.bond = (a, b) => (a.pals || {})[b.id] || 0;
-  globalThis.setBond = (a, b, n) => { (a.pals = a.pals || {})[b.id] = n; (b.pals = b.pals || {})[a.id] = n; };
-  globalThis.notes = () => JSON.stringify(S._townLog('meadows').notes);
+run(`globalThis.S = new GameServer(4242); globalThis.A = S.addPlayer(); globalThis.P = S.players[A]; globalThis.INV = S.inventories[A];
+  GameSettings.setClock(S.tick, 10);
+  globalThis.pony = (x, y) => { const a = S.animals.release('pony_earth', x, y, A, undefined, { level: 1 }); a.leashed = false; a.main = false; return a; };
+  globalThis.steps = n => { for (let i = 0; i < n; i++) S.step(); };
 `);
 
-test('bond levels: acquaintance, friend, best friend', () => {
-  const out = run(`[0, 1, 5, 6, 11, 12, 30].map(n => (Friends.level(n) || { id: '' }).id)`);
-  assert.deepStrictEqual(Array.from(out), ['', 'acquaintance', 'acquaintance', 'friend', 'friend', 'best', 'best']);
-});
-
-test('in their free time ponies chat in the square and grow closer, both ways', () => {
+test('the item bar: five tools then empty slots; any item goes in; a tool points at its tool slot; a thing is on the bar once', () => {
+  same(run('ItemBar.defaults()'), ['tool:lasso', 'tool:hoe', 'tool:sword', 'tool:rod', 'tool:axe', '', '', '', '', '']);
   const out = run(`(() => {
-    reset(); at(10, 18);                                     // (a Thursday evening: free time)
-    for (let i = 0; i < 6; i++) S._friendsHour(18);
-    const pairs = []; for (let i = 0; i < ALL.length; i++) for (let j = i + 1; j < ALL.length; j++) pairs.push([bond(ALL[i], ALL[j]), bond(ALL[j], ALL[i])]);
-    return { pairs, block: S._lifeBlock(PA) };
+    let bar = ItemBar.defaults();
+    bar = ItemBar.put(bar, 6, ItemBar.entryFor('apple'));
+    bar = ItemBar.put(bar, 7, ItemBar.entryFor('apple'));                      // (moved, not copied)
+    const axe = Object.keys(ItemDefs).find(id => ItemDB.getTool(id) && ItemDB.getTool(id).kind === 'axe');
+    return { bar, axe: ItemBar.entryFor(axe), swapped: ItemBar.swap(bar, 0, 7), clean: ItemBar.sanitize(['apple', 'apple', 'nonsense', 'tool:wand', 5]) };
   })()`);
-  assert.strictEqual(out.block, 'free');
-  const total = out.pairs.reduce((n, [x]) => n + x, 0);
-  assert(out.pairs.every(([x, y]) => x === y), 'the same both ways');
-  assert(total >= 6, 'they talked: ' + JSON.stringify(out.pairs));
+  same(out.bar.slice(5), ['', '', 'apple', '', '']);
+  assert.strictEqual(out.axe, 'tool:axe');
+  same(out.swapped.slice(0, 1).concat(out.swapped[7]), ['apple', 'tool:lasso']);
+  same(out.clean, ['apple', '', '', '', '', '', '', '', '', '']);
 });
 
-test('ponies who share a home grow closer over dinner; at work, ponies on the same job do', () => {
+test('picking a bar slot: a tool slot, or the Bag slot holding that item; the lit slot follows what is in hand', () => {
   const out = run(`(() => {
-    reset(); at(10, 20);
-    S._friendsHour(20);
-    const dinner = { ab: bond(PA, PB), cd: bond(PC, PD), ac: bond(PA, PC) };
-    reset(); S._palUp(PA, PC);
-    return { dinner, work: bond(PA, PC) };
+    INV.add('apple', 3);
+    const bar = ItemBar.put(ItemBar.defaults(), 5, 'apple'), r = ItemBar.resolve('apple', P.gear, INV), t = ItemBar.resolve('tool:axe', P.gear, INV);
+    return { r, t, missing: ItemBar.resolve('carrot', P.gear, INV), lit: ItemBar.litIndex(bar, 0, r.hand, INV), litTool: ItemBar.litIndex(bar, 4, -1, INV), view: ItemBar.view('apple', P.gear, INV),
+      next: ItemBar.step(bar, 0, 1, Object.assign({}, P.gear, { hoe: '', sword: '', rod: '', axe: '' }), INV) };
   })()`);
-  assert.strictEqual(out.dinner.ab, 1); assert.strictEqual(out.dinner.cd, 1); assert.strictEqual(out.dinner.ac, 0, 'not across homes');
-  assert.strictEqual(out.work, 1);
+  assert(out.r && out.r.hand >= 0, 'apple found in the bag'); same(out.t, { sel: 4 }); assert.strictEqual(out.missing, null);
+  assert.strictEqual(out.lit, 5); assert.strictEqual(out.litTool, 4);
+  assert(out.view.have && out.view.count >= 3);
+  assert(out.next >= 1, 'stepping finds the next slot with something in it');
 });
 
-test('a new friend or best friend is a milestone: a bubble, a calendar note for both, and news for best friends', () => {
+test('nobody rides: the Ride button finds nothing and the ride command does nothing', () => {
+  const out = run(`(() => { const a = pony(P.x + 0.5, P.y); const found = findRide(P, { [a.id]: a }, A); S.receiveCommand(A, { type: 'ride', animal: a.id }); return { found, mount: P.mount }; })()`);
+  assert.strictEqual(out.found, null); assert.strictEqual(out.mount, '');
+});
+
+test('a gentled catch becomes your friend: it follows you, no leash', () => {
   const out = run(`(() => {
-    reset(); at(10, 18); S.pendingEvents = [];
-    setBond(PA, PC, 5); S._bondUp(PA, PC, 'chat');
-    const friend = { a: JSON.parse(JSON.stringify(PA.mile)), c: JSON.parse(JSON.stringify(PC.mile)), said: S.pendingEvents.filter(e => e.type === 'ponySay').map(e => e.text) };
-    setBond(PA, PC, 11); S._bondUp(PA, PC, 'chat');
-    const when = Seasons.at(S.tick);
-    return { friend, best: PA.mile[1], notice: heard(), notes: notes(), when: { s: when.index, y: when.year, d: when.dayInSeason }, nameC: Stable.nameOf(PC) };
+    const id = S.animals.spawn('pony_earth', P.x + 1, P.y, undefined, { level: 1 }), a = S.animals.animals[id];
+    S.animals.capture(id, A); a.calm = 1; S.animals._settle(a);
+    return { owner: a.owner === A, leashed: a.leashed, follow: a.follow };
   })()`);
-  assert.strictEqual(out.friend.a.length, 1); assert.strictEqual(out.friend.a[0].k, 'friend'); assert.strictEqual(out.friend.a[0].w, out.nameC);
-  assert.strictEqual(out.friend.c[0].k, 'friend');
-  assert.deepStrictEqual([out.friend.a[0].s, out.friend.a[0].y, out.friend.a[0].d], [out.when.s, out.when.y, out.when.d], 'dated for the calendar');
-  assert(out.friend.said.some(t => /friend now/.test(t)), 'a bubble: ' + out.friend.said);
-  assert.strictEqual(out.best.k, 'best');
-  assert(/best friends now/.test(out.notice), 'you hear: ' + out.notice);
-  assert(/became best friends/.test(out.notes), 'the town log: ' + out.notes);
+  assert(out.owner); assert.strictEqual(out.leashed, false); assert.strictEqual(out.follow, true);
 });
 
-test('two grown, single ponies who are close enough become sweethearts; children, the married, the taken and close family do not', () => {
+test('a pony left alone goes home after a while and is kept as a known pony (away)', () => {
   const out = run(`(() => {
-    const court = (a, b) => { setBond(a, b, BOND.sweet - 1); S._bondUp(a, b, 'chat'); return a.heart === b.id && b.heart === a.id; };
-    reset(); const yes = court(PA, PB), notice = heard();
-    const taken = court(PA, PC);                                                                     // (PA is PB's sweetheart)
-    reset(); PC.spouse = 'someone'; const married = court(PC, PD);
-    reset(); const born = PD.born; PD.born = Life.today(S.tick) - Life.yearDays() * 2; const child = court(PC, PD); PD.born = born;
-    reset();
-    const pa = Pedigree.ensure(PA), pb = Pedigree.ensure(PB);                                         // (PC and PD: full siblings, foals of PA and PB)
-    const pc0 = PC.ped, pd0 = PD.ped;
-    PC.ped = Pedigree.foalNode(Math.random, PA, PB, Stable.nameOf(PC), 'f'); PD.ped = Pedigree.foalNode(Math.random, PA, PB, Stable.nameOf(PD), 'm');
-    const siblings = court(PC, PD), kin = S._friendsKin(PC, PD);
-    PC.ped = pc0; PD.ped = pd0;
-    reset(); const strangers = court(PC, PD);
-    return { yes, notice, taken, married, child, siblings, kin, strangers, mile: PC.mile && PC.mile.map(m => m.k) };
+    const a = pony(P.x + 30, P.y); a.stay = true; globalThis.LONER = a;
+    S._ponyAwayTick(CONFIG.sim.ponyAway.after - 1);
+    const stillHere = !!S.animals.animals[a.id];
+    S._ponyAwayTick(2);
+    const pets = S.animals.petsOf(A, S.tick + 1), listed = pets.find(p => p.id === a.id);
+    return { stillHere, gone: !S.animals.animals[a.id], away: !!S.animals.away[a.id], listed: listed && listed.away };
   })()`);
-  assert(out.yes, 'sweethearts'); assert(/sweethearts/.test(out.notice), out.notice);
-  assert(!out.taken, 'one sweetheart each'); assert(!out.married, 'not the married'); assert(!out.child, 'not a young pony');
-  assert(!out.siblings && out.kin >= 0.25, 'not brother and sister: kinship ' + out.kin);
-  assert(out.strangers, 'two unrelated ponies can');
-  assert(out.mile.includes('sweetheart'), 'on the calendar');
+  assert(out.stillHere, 'not before its time'); assert(out.gone && out.away, 'it left the world'); assert.strictEqual(out.listed, true, 'still yours: listed as away');
 });
 
-test('sweethearts go on dates in their free time: every rest day, some weekday evenings; dates grow their bond', () => {
+test('ponies that follow, live in a town, work, or have you nearby never go away', () => {
   const out = run(`(() => {
-    reset(); setBond(PA, PB, BOND.sweet - 1); S._bondUp(PA, PB, 'chat');
-    at(12, 18);                                                                                      // (a Saturday evening)
-    const da = S._friendsDate(PA), db = S._friendsDate(PB), spot = S._lifeSpot(PA, 'free'), act = S._lifeSummary(PA).act;
-    const b0 = bond(PA, PB); S._friendsHour(18); const b1 = bond(PA, PB);
-    let weekdays = 0, dates = 0;
-    for (let d = 14; d < 14 + 35; d++) { if (Life.restDay(d)) continue; at(d, 18); weekdays++; if (S._friendsDate(PA)) dates++; }
-    at(12, 10); const morning = !!S._friendsDate(PA);                                               // (a rest day morning is free time too)
-    at(15, 10); const work = !!S._friendsDate(PA);
-    return { da: da && { kind: da.kind, x: da.spot.x, y: da.spot.y, w: da.with.id }, db: db && { kind: db.kind, x: db.spot.x, y: db.spot.y }, spot, act, b0, b1, weekdays, dates, morning, work, idB: PB.id };
+    const f = pony(P.x + 30, P.y); f.follow = true;
+    const n = pony(P.x + 2, P.y); n.stay = true;
+    const m = pony(P.x + 40, P.y); m.main = true;
+    S._ponyAwayTick(CONFIG.sim.ponyAway.after * 3);
+    return [f, n, m].map(a => !!S.animals.animals[a.id]);
   })()`);
-  assert(out.da && out.db, 'a date on a rest day');
-  assert.strictEqual(out.da.w, out.idB); assert.strictEqual(out.da.kind, out.db.kind, 'the same date for both');
-  assert(Math.abs(out.da.x - out.db.x) > 1 && Math.abs(out.da.y - out.db.y) < 0.01, 'side by side');
-  assert(Math.abs(out.spot.x - out.da.x) < 0.01, 'its free time takes it there (townLife.js)');
-  assert(/On a date with/.test(out.act), out.act);
-  assert.strictEqual(out.b1, Math.min(30, out.b0 + 1));
-  assert(out.dates > 0 && out.dates < out.weekdays, `some weekday evenings: ${out.dates} of ${out.weekdays}`);
-  assert(out.morning, 'a rest day is free all day'); assert(!out.work, 'not in work hours');
+  same(out, [true, true, true]);
 });
 
-test('friends and sweethearts survive a save (by pedigree id: the animal ids change)', () => {
+test('a known pony can be called back (it follows you) or moved into a town (it appears there)', () => {
   const out = run(`(() => {
-    reset(); setBond(PA, PB, BOND.sweet - 1); S._bondUp(PA, PB, 'chat'); setBond(PA, PC, 8); setBond(PC, PD, 3);
-    S.playerKeys[A] = 'friendkey001';
-    const raw = JSON.parse(JSON.stringify(S._exportOwnedPets())), list = raw.map(q => SaveData._pet(q)).filter(Boolean);
-    const names = ALL.map(a => Stable.nameOf(a)), uids = ALL.map(a => a.ped[Pedigree.U]);
-    for (const a of ALL) delete S.animals.animals[a.id];
-    S._restoreOwnedPets(list.filter(q => uids.includes(q.ped && q.ped[Pedigree.U])));
-    const back = uids.map(u => Object.values(S.animals.animals).find(a => a.ped && a.ped[Pedigree.U] === u));
-    const [a, b, c, d] = back;
-    globalThis.ALL = back; [globalThis.PA, globalThis.PB, globalThis.PC, globalThis.PD] = back;
-    return { found: back.filter(Boolean).length, sweet: a.heart === b.id && b.heart === a.id, ab: bond(a, b), ac: bond(a, c), ca: bond(c, a), cd: bond(c, d), mile: (a.mile || []).map(m => m.k), newIds: a.id !== undefined };
+    S._ponyCall(A, { animal: LONER.id });
+    const back = S.animals.animals[LONER.id], near = back && Math.hypot(back.x - P.x, back.y - P.y) < 3, follows = back && back.follow;
+    S.animals.sendAway(LONER.id);
+    const town = S._ensureTowns().meadows;
+    S._townJoin(A, { animal: LONER.id, town: 'meadows', house: '-' });
+    const t = S.animals.animals[LONER.id];
+    return { near, follows, inTown: t && t.town && t.town.id, close: t && Math.hypot(t.x - town.x, t.y - town.y) < 2, away: !!S.animals.away[LONER.id] };
   })()`);
-  assert.strictEqual(out.found, 4);
-  assert(out.sweet, 'still sweethearts');
-  assert.strictEqual(out.ab, run('BOND.sweet')); assert.strictEqual(out.ac, 8); assert.strictEqual(out.ca, 8); assert.strictEqual(out.cd, 3);
-  assert(out.mile.includes('sweetheart'), 'the calendar notes too');
+  assert(out.near && out.follows, 'called back beside you, following');
+  assert.strictEqual(out.inTown, 'meadows'); assert(out.close, 'it is in the town'); assert(!out.away);
 });
 
-test('the Town window shows friends and sweethearts, and each pony card its sweetheart and friends', () => {
-  const fs = require('fs');
-  run(fs.readFileSync(__dirname + '/../public/js/client/ui/townUI.js', 'utf8') + '\n;globalThis.TownUI = TownUI; 0');
+test('known ponies survive a world save and a character save', () => {
   const out = run(`(() => {
-    const sum = S._friendsSummary(MB);
-    at(12, 18); const sumDate = S._friendsSummary(MB);
-    const html = TownUI.prototype._friends.call({}, { friends: sumDate });
-    const pet = S.animals.friendsOf(PA), petC = S.animals.friendsOf(PC);
-    return { sum, html, pet, petC, nameB: Stable.nameOf(PB), nameA: Stable.nameOf(PA) };
+    S.playerKeys[A] = 'friendkey';
+    const a = pony(P.x + 5, P.y); S.animals.sendAway(a.id);
+    const clean = SaveData.sanitizeWorld(JSON.parse(JSON.stringify(SaveData.exportWorld(S))));
+    const saved = clean.pets.filter(q => q.away).length;
+    const S2 = new GameServer(4242); S2._restoreOwnedPets(clean.pets);
+    const ch = SaveData.sanitizeCharacter(JSON.parse(JSON.stringify(SaveData.exportCharacter(S, A))));
+    return { saved, restored: Object.keys(S2.animals.away).length, inWorld: Object.values(S2.animals.animals).some(b => b.look && b.look.join() === a.look.join()), charAway: ch.pets.filter(q => q.away).length };
   })()`);
-  assert.strictEqual(out.sum.couples.length, 1); assert.strictEqual(out.sum.friends, 1);
-  assert(out.html.includes(out.nameA) && out.html.includes(out.nameB) && /on (a picnic|a walk|the sunset)/.test(out.html), out.html);
-  assert(/1 pair of friends/.test(out.html), out.html);
-  assert.strictEqual(out.pet.heart, out.nameB); assert(['picnic', 'walk', 'sunset'].includes(out.pet.date), 'on a date: ' + out.pet.date);
-  assert(out.petC.friends.includes(out.nameA), 'PA is a friend of PC');
+  assert(out.saved >= 1, 'saved as away'); assert(out.restored >= 1, 'back as away'); assert(!out.inWorld, 'not in the world');
+  assert(out.charAway >= 1, 'the character save keeps it too');
 });
 
-console.log(passed + ' passed');
+test('feeding: food dragged from the Bag onto your pony is eaten and makes it fonder; an apple heals a hurt pony; out of reach does nothing', () => {
+  const out = run(`(() => {
+    const a = pony(P.x + 1, P.y);
+    const food = Object.keys(ItemDefs).find(id => ItemDefs[id].food && !ItemDB.isApple(id) && a.opinionOf(id) !== 'disliked');
+    INV.add(food, 2); INV.add('apple', 2);
+    const slotOf = id => { for (let i = 0; i < INV.size; i++) if (INV.itemIdAt(i) === id) return i; return -1; };
+    const before = INV.count(food), bond0 = JSON.stringify(a.bond(A));
+    S._feedPonyItem(A, a.id, slotOf(food));
+    const ate = INV.count(food) === before - 1, fonder = JSON.stringify(a.bond(A)) !== bond0;
+    a.hp = 1; const apples = INV.count('apple');
+    S._feedPonyItem(A, a.id, slotOf('apple'));
+    const healed = a.hp > 1 && INV.count('apple') === apples - 1;
+    const far = pony(P.x + 20, P.y), left = INV.count('apple');
+    S._feedPonyItem(A, far.id, slotOf('apple'));
+    return { food, ate, fonder, healed, farSkipped: INV.count('apple') === left };
+  })()`);
+  assert(out.food, 'some food exists'); assert(out.ate, 'the food was eaten'); assert(out.fonder, 'friendship went up');
+  assert(out.healed, 'the apple healed it'); assert(out.farSkipped, 'too far: nothing happens');
+});
+
+test('pegasus flight: an earth pony cannot fly; a pegasus player takes off, lifts, lands when the flight runs out, then rests', () => {
+  const out = run(`(() => {
+    const look = CharacterLook.sanitize(P.appearance) || CharacterLook.defaults();
+    look[CharacterLook.PONY] = 0; P.appearance = look.slice();
+    S._useAbility(A, 'fly'); const earth = !!P.flying;
+    look[CharacterLook.PONY] = 1; P.appearance = look.slice(); P.flyCd = 0;
+    S._useAbility(A, 'fly'); const up = !!P.flying;
+    for (let i = 0, n = Math.ceil((P.flyDur || 5) / TICK_DT) + 40; i < n; i++) { S.receiveInput(A, { moveX: 1, moveY: 0, action: false, interact: false, slot: 0, seq: 9000 + i }); S.step(); }
+    return { earth, up, landed: !P.flying, cd: P.flyCd > 0 };
+  })()`);
+  assert(!out.earth, 'earth ponies stay on the ground'); assert(out.up, 'a pegasus flies'); assert(out.landed, 'it lands'); assert(out.cd, 'then rests');
+});
+
+test('pony chatter: a pony says something when told to follow and when fed, and near ponies chat', () => {
+  const out = run(`(() => {
+    S.pendingEvents = [];
+    const a = pony(P.x + 1, P.y); a.follow = false; a.stay = true;
+    S._ponyCmd(A, { animal: a.id, mode: 'follow' });
+    const said = S.pendingEvents.filter(e => e.type === 'ponySay' && e.id === a.id).length;
+    S._ponySay(a, 'fed', true);
+    const fed = S.pendingEvents.filter(e => e.type === 'ponySay' && e.id === a.id).length;
+    const b = pony(P.x + 2, P.y);
+    S.pendingEvents = [];
+    for (let i = 0; i < 4000; i++) { S.tick++; S._ponyChatterTick(); }
+    return { said, fed, chat: S.pendingEvents.filter(e => e.type === 'ponySay').length };
+  })()`);
+  assert(out.said >= 1, 'it spoke'); assert(out.fed > out.said, 'fed line'); assert(out.chat >= 1, 'ponies chat on their own');
+});
+
+console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

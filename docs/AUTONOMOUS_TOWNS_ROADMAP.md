@@ -129,7 +129,7 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
 - Bond levels: Acquaintance → Friend → Best friend → Sweetheart (for compatible adults: neither married, both adults). Speech bubbles and
   calendar notes show the milestones.
 - Sweethearts go on dates in free time: a picnic, the fountain, a walk.
-- *As built (`townFriends.js`, `tools/test-friends.js`):* bonds grow an hour at a time from work, free-time chats (old friends picked more
+- *As built (`townFriends.js`, `tools/test-courtship.js`):* bonds grow an hour at a time from work, free-time chats (old friends picked more
   often), play, and dinner with housemates. Friend at 6, best friend at 12, sweetheart at 20 for two grown, single ponies of one town who are
   not close family (pedigree kinship under 1/16); any two ponies can court, and M9 decides what marriage needs. Dates are every rest day and
   some weekday evenings: a picnic on open grass, a walk round town, or the sunset in the square (there is no fountain yet). Milestones show
