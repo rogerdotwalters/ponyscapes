@@ -25,11 +25,13 @@ class MemoryUI {
     game.events.on('openMemory', () => this._panels && this._panels.open('memory'));
     game.events.on('closeMemory', () => this._standUp());
     window.addEventListener('resize', () => this.isOpen && this._layout());
+    if (window.visualViewport) visualViewport.addEventListener('resize', () => this.isOpen && this._layout());
     window.addEventListener('orientationchange', () => this.isOpen && setTimeout(() => this._layout(), 250));
   }
   attach(panels) { this._panels = panels; }
   get isOpen() { return !this.root.hidden; }
   open() {
+    if (typeof enterFullscreen === 'function' && matchMedia('(pointer:coarse)').matches) enterFullscreen();     // (a phone: full screen, so the game has all the room there is)
     this.root.hidden = false; this.seq = -1; this.key = ''; this.openedAt = performance.now(); this.last = this.openedAt; this.hover = -1; this.sig = ''; this.parts = []; this.pending = []; this.cards = []; this.prevSt = ''; this.cursor = 0;
     window.addEventListener('keydown', this._keys, true);
     this._layout();
@@ -41,9 +43,9 @@ class MemoryUI {
   /* ---------------------------------------- geometry ---------------------------------------- */
   static get CW() { return 72; } static get CH() { return 92; }                                          // a card's size in art pixels
   _layout() {
-    const vw = window.innerWidth, vh = window.innerHeight, N = MemoryGame.N, side = vw > vh && vh < 520, cols = side ? 7 : 4, rows = N / cols, R = MemoryUI.CH / MemoryUI.CW, gapK = 0.12, padK = 0.2;
+    const vv = window.visualViewport, vw = vv ? vv.width : window.innerWidth, vh = vv ? vv.height : window.innerHeight, N = MemoryGame.N, side = vw > vh && vh < 520, cols = side ? 7 : 4, rows = N / cols, R = MemoryUI.CH / MemoryUI.CW, gapK = 0.12, padK = 0.2;
     this.root.classList.toggle('side', side); this.cols = cols; this.rows = rows;
-    const fitW = side ? vw - 320 : vw - 52, fitH = side ? vh - 64 : vh - 262;
+    const fitW = side ? vw - 300 : vw - 52, fitH = side ? vh - 86 : vh - 262;        // (a short wide screen: the card fills the screen, see .c4Screen.side)
     const cw = Math.min((fitW / (cols + (cols + 1) * gapK + 2 * padK)), (fitH / (rows * R + (rows + 1) * gapK + 2 * padK)));
     this.cw = Math.max(34, Math.min(104, Math.floor(cw))); this.ch = Math.round(this.cw * R); this.gap = Math.round(this.cw * gapK); this.pad = Math.round(this.cw * padK);
     this.A = this.cw / MemoryUI.CW;                                                                          // screen pixels to one art pixel (a card is 72 art pixels wide)

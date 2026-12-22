@@ -30,12 +30,14 @@ class ConnectFourUI {
     game.events.on('openConnect4', () => this._panels && this._panels.open('connect4'));
     game.events.on('closeConnect4', () => this._standUp());
     window.addEventListener('resize', () => this.isOpen && this._layout());
+    if (window.visualViewport) visualViewport.addEventListener('resize', () => this.isOpen && this._layout());
     window.addEventListener('orientationchange', () => this.isOpen && setTimeout(() => this._layout(), 250));
   }
   /** The PanelGroup (so opening this closes the other windows). */
   attach(panels) { this._panels = panels; }
   get isOpen() { return !this.root.hidden; }
   open() {
+    if (typeof enterFullscreen === 'function' && matchMedia('(pointer:coarse)').matches) enterFullscreen();     // (a phone: full screen, so the game has all the room there is)
     this.root.hidden = false; this.coins.clear(); this.seq = -1; this.key = ''; this.openedAt = performance.now(); this.last = this.openedAt; this.hover = -1;
     this.drag = null; this.sent = null; this.sig = '';
     window.addEventListener('keydown', this._keys, true);
@@ -52,10 +54,10 @@ class ConnectFourUI {
   /* ---------------------------------------- geometry ---------------------------------------- */
   /** Size the board to the room there is: the card is a column (portrait) or the board with a side column (a short, wide screen). */
   _layout() {
-    const vw = window.innerWidth, vh = window.innerHeight, cols = ConnectFour.COLS, rows = ConnectFour.ROWS, side = vw > vh && vh < 520;
+    const vv = window.visualViewport, vw = vv ? vv.width : window.innerWidth, vh = vv ? vv.height : window.innerHeight, cols = ConnectFour.COLS, rows = ConnectFour.ROWS, side = vw > vh && vh < 520;
     this.root.classList.toggle('side', side);
     const tall = rows + 1.5 + 1.6;                                                                       // the room above the board (a coin falls from there), the board, the table with the stack
-    const cell = side ? Math.min((vw - 300) / (cols + 0.52), (vh - 64) / tall) : Math.min((vw - 52) / (cols + 0.52), (vh - 252) / tall);
+    const cell = side ? Math.min((vw - 290) / (cols + 0.52), (vh - 84) / tall) : Math.min((vw - 52) / (cols + 0.52), (vh - 252) / tall);
     this.cell = Math.max(26, Math.min(72, Math.floor(cell))); const c = this.cell;
     this.pad = Math.round(c * 0.26); this.A = Math.max(1, c / 30); this.bx = this.pad; this.by = Math.round(c * 1.5);      // (A: screen pixels to one pixel of the pixel art: twice as fine as the world's, to match the coins)
     this.bw = c * cols; this.bh = c * rows; this.table = this.by + this.bh + this.pad;                   // (the table top, below the board)

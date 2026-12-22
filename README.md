@@ -156,14 +156,17 @@ the window shows the story's name, a star for each part you have done, and what 
 
 **Daily challenges** (the pink 🌟 ABC button at the top; `data/challenges.js`, `shared/challengeSystem.js`, `client/ui/challengeUI.js`): four
 little puzzles each game day, made for a 4 year old and read out loud: **spell** a word from its picture (letter tiles into boxes, the letters shown
-faintly to match), **count** the pictures (tap each to number it), **add** pictures plus pictures, and **what comes next** (1 2 3 ?). Each right
-answer pays 5 coins and all four pay 10 more; a wrong answer just wiggles. Once a puzzle is solved its **🌟 bonus round** opens: the same kind
+faintly to match), **count** the pictures (tap each to number it), **add** pictures plus pictures, **what comes next** (1 2 3 ?), and **letter match** (a big A: tap its little a). Each right
+answer pays 5 coins and all five pay 10 more; a wrong answer just wiggles. Once a puzzle is solved its **🌟 bonus round** opens: the same kind
 with fewer hints (no faint letters and two extra tiles, no tap-to-count numbers, no numbers under the pictures or number words on the buttons,
-counting down) for 5 more coins. After 30 puzzles four-letter words and sums to 10 come in.
+counting down, the letter match going small to BIG against look-alikes like b d p q) for 5 more coins. After 30 puzzles four-letter words and sums to 10 come in.
 
 **Simple coins**: one "coin" is one gold coin. The purse shows one big number with its word ("25 twenty-five"), and the small coins left over
 (silver, from creatures) as ten dots that fill up: ten small coins make one more coin. Every price is a whole number of coins (rounded up), and
 messages say "5 coins" or "1 coin and 3 small coins" (`Coins.kid`, `Coins.format`).
+
+**Phones on their side**: on a short, wide screen the daily puzzles and the Memory and Connect Four tables fill the whole screen (and ask the
+phone to go full screen when they open), and the adventure card is a strip at the top that scrolls.
 
 **No selling**: players no longer sell things or ponies for coins (`CONFIG.playerSelling`, off). Coins come from adventures, quests and the daily
 challenges.

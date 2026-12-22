@@ -25,7 +25,7 @@ class ChallengeUI {
 
   get data() { return this.game.challenges; }
   toggle() { if (this.open) this.close(); else this.show(); }
-  show() { this.open = true; this.cur = -1; this.isBonus = false; this.el.hidden = false; this.render(); this.say('Pick a puzzle!'); }
+  show() { if (typeof enterFullscreen === 'function' && matchMedia('(pointer:coarse)').matches) enterFullscreen(); this.open = true; this.cur = -1; this.isBonus = false; this.el.hidden = false; this.render(); this.say('Pick a puzzle!'); }
   close() { this.open = false; this.el.hidden = true; }
 
   say(text) {
@@ -39,23 +39,23 @@ class ChallengeUI {
     this.btn.classList.toggle('chAll', !left);
   }
 
-  static kindIcon(ch) { return { spell: '\u{1F524}', count: '\u{1F522}', add: '\u2795', next: '\u27A1\uFE0F' }[ch.kind] || '\u2B50'; }
+  static kindIcon(ch) { return { spell: '\u{1F524}', count: '\u{1F522}', add: '\u2795', next: '\u27A1\uFE0F', match: '\u{1F520}' }[ch.kind] || '\u2B50'; }
   static pics(pic, n, cls = '') { return Array.from({ length: n }, (_, i) => `<span class="chPic ${cls}" data-i="${i}">${pic}</span>`).join(''); }
   static num(n) { return `<b class="chNum" style="color:${Numbers.color(n)}">${n}</b>`; }
 
   render() {
     const d = this.data, el = this.el;
-    if (!d) { el.innerHTML = '<div class="chCard"><p>\u2728 One moment...</p></div>'; return; }
+    if (!d) { el.innerHTML = '<div class="chCard scrollable"><p>\u2728 One moment...</p></div>'; return; }
     const doneN = d.done.filter(Boolean).length, total = d.list.length;
     const head = `<div class="chHead"><span>\u{1F31F} Today\u2019s puzzles</span><span class="chStars">${d.done.map(x => x ? '\u2B50' : '\u2606').join('')}</span><button class="chClose" data-close title="Close">\u2716</button></div>`;
     if (this.cur < 0) {
       const cards = d.list.map((ch, k) => {
-        const face = ch.kind === 'spell' ? ch.pic : ch.kind === 'count' ? ch.pic : ch.kind === 'add' ? `${ch.pic}+${ch.pic}` : '1 2 3';
+        const face = ch.kind === 'spell' ? ch.pic : ch.kind === 'count' ? ch.pic : ch.kind === 'add' ? `${ch.pic}+${ch.pic}` : ch.kind === 'match' ? 'Aa' : '1 2 3';
         return `<button class="chPick${d.done[k] ? ' done' : ''}" data-pick="${k}"><span class="chPickNo" style="background:${Numbers.color(k + 1)}">${k + 1}</span><span class="chFace">${face}</span>`
-          + `<span class="chKind">${ChallengeUI.kindIcon(ch)} ${ch.kind === 'spell' ? 'ABC' : '123'}</span>${d.done[k] ? `<span class="chTick">\u2705${d.bonusDone && d.bonusDone[k] ? '\u{1F31F}' : ''}</span>` : `<span class="chPay"><img alt="" src="${ItemIcons.url('gold_coin')}">${d.reward}</span>`}</button>`;
+          + `<span class="chKind">${ChallengeUI.kindIcon(ch)} ${ch.kind === 'spell' || ch.kind === 'match' ? 'ABC' : '123'}</span>${d.done[k] ? `<span class="chTick">\u2705${d.bonusDone && d.bonusDone[k] ? '\u{1F31F}' : ''}</span>` : `<span class="chPay"><img alt="" src="${ItemIcons.url('gold_coin')}">${d.reward}</span>`}</button>`;
       }).join('');
       const bonusLeft = d.bonusList ? d.done.filter((x, k) => x && !d.bonusDone[k]).length : 0;
-      el.innerHTML = `<div class="chCard">${head}<div class="chGrid">${cards}</div>`
+      el.innerHTML = `<div class="chCard scrollable">${head}<div class="chGrid">${cards}</div>`
         + (bonusLeft ? `<div class="chFoot chBonusNote">\u{1F31F} ${bonusLeft} bonus round${bonusLeft > 1 ? 's' : ''} ready: tap a \u2705 puzzle!</div>` : '')
         + `<div class="chFoot">${doneN === total ? '\u{1F389} All done today! New puzzles tomorrow.' : `Do all ${Numbers.word(total)} for <img alt="" src="${ItemIcons.url('gold_coin')}"> ${d.bonus} more!`}</div></div>`;
       return;
@@ -73,11 +73,13 @@ class ChallengeUI {
       else if (ch.kind === 'count') show = `<div class="chRow tap">${[...Array(ch.n)].map((_, i) => `<span class="chPic tap${this.tapped.has(i) ? ' on' : ''}" data-i="${i}">${ch.pic}${this.tapped.has(i) ? `<b style="background:${Numbers.color([...this.tapped].indexOf(i) + 1)}">${[...this.tapped].indexOf(i) + 1}</b>` : ''}</span>`).join('')}</div><div class="chHint">\u{1F446} Tap each one to count!</div>`;
       if (ch.kind === 'add') show = `<div class="chSum"><span class="chGroup">${ChallengeUI.pics(ch.pic, ch.a)}${B ? '' : `<em>${ChallengeUI.num(ch.a)}</em>`}</span><b class="chOp">+</b><span class="chGroup">${ChallengeUI.pics(ch.pic, ch.b)}${B ? '' : `<em>${ChallengeUI.num(ch.b)}</em>`}</span><b class="chOp">=</b><b class="chQ">${solved ? ChallengeUI.num(ch.answer) : '?'}</b></div>`;
       if (ch.kind === 'next') show = `<div class="chSeq">${ch.seq.map(n => `<span class="chSeqN" style="background:${Numbers.color(n)}">${n}</span>`).join('')}<span class="chSeqN q">${solved ? ch.answer : '?'}</span></div>`;
-      const opts = `<div class="chOpts">${ch.options.map(n => `<button class="chOpt" data-opt="${n}" style="--nc:${Numbers.color(n)}"${solved ? ' disabled' : ''}>${n}${B ? '' : `<small>${Numbers.word(n)}</small>`}</button>`).join('')}</div>`;
+      if (ch.kind === 'match') show = `<div class="chBig chLetter" style="color:${ch.plain ? '#8a5ad6' : NameArt.letterColor(ch.show)}">${ch.show}</div>`;
+      const opts = ch.kind === 'match' ? `<div class="chOpts">${ch.options.map(L => `<button class="chOpt chLet" data-opt="${L}" style="--nc:${ch.plain ? '#8a5ad6' : NameArt.letterColor(L)}"${solved ? ' disabled' : ''}>${L}</button>`).join('')}</div>`
+        : `<div class="chOpts">${ch.options.map(n => `<button class="chOpt" data-opt="${n}" style="--nc:${Numbers.color(n)}"${solved ? ' disabled' : ''}>${n}${B ? '' : `<small>${Numbers.word(n)}</small>`}</button>`).join('')}</div>`;
       body = show + opts;
     }
     const bonusBtn = !B && solved && d.bonusList && !d.bonusDone[this.cur] ? `<button class="chNext chBonusBtn" data-bonus>\u{1F31F} Bonus round! <small>+${d.bonusReward} <img alt="" src="${ItemIcons.url('gold_coin')}"></small></button>` : '';
-    el.innerHTML = `<div class="chCard${B ? ' bonus' : ''}">${head}${B ? '<div class="chBonusTag">\u{1F31F} BONUS ROUND \u00B7 fewer hints!</div>' : ''}<div class="chAsk"><button class="chBack" data-back title="Back">\u2B05\uFE0F</button><span>${ch.ask}</span><button class="chSay" data-say title="Say it">\u{1F50A}</button></div>${body}`
+    el.innerHTML = `<div class="chCard scrollable${B ? ' bonus' : ''}">${head}${B ? '<div class="chBonusTag">\u{1F31F} BONUS ROUND \u00B7 fewer hints!</div>' : ''}<div class="chAsk"><button class="chBack" data-back title="Back">\u2B05\uFE0F</button><span>${ch.ask}</span><button class="chSay" data-say title="Say it">\u{1F50A}</button></div>${body}`
       + (solved ? `<div class="chWin">\u{1F389} ${B ? 'Super star!' : 'Well done!'}</div>${bonusBtn}<button class="chNext${bonusBtn ? ' alt' : ''}" data-back>\u2B50 More puzzles</button>` : '') + '</div>';
   }
 
@@ -117,6 +119,11 @@ class ChallengeUI {
       this.tapped.add(i); this.render(); this.say(Numbers.word(this.tapped.size)); return;
     }
     if (b.dataset.opt !== undefined) {
+      if (ch.kind === 'match') {
+        const L = b.dataset.opt;
+        if (L !== ch.answer) { this._wiggle(b); this.say(`${L}. Try again!`); return; }
+        this.game.townCmd('chAnswer', { k: this.cur, answer: L, bonus: B }); this.say(`Yes! Big ${ch.answer.toUpperCase()}, little ${ch.answer.toLowerCase()}!`); b.classList.add('right'); return;
+      }
       const n = +b.dataset.opt;
       if (n !== ch.answer) { this._wiggle(b); this.say(`${n}? Let\u2019s count again!`); return; }
       this.game.townCmd('chAnswer', { k: this.cur, answer: n, bonus: B }); this.say(`${n}! ${Numbers.word(n)}!`);

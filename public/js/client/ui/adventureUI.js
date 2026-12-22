@@ -13,10 +13,10 @@ class AdventureUI {
     this.game = game; this.sure = 0; this.key = ''; this.spoken = '';
     try { this.read = localStorage.getItem(ADV_READ_KEY) === '1'; } catch (e) { this.read = false; }
     const el = this.el = document.createElement('div');
-    el.id = 'advCard'; el.hidden = true;
+    el.id = 'advCard'; el.className = 'scrollable'; el.hidden = true;                          // (scrollable: a short phone screen scrolls it)
     document.body.appendChild(el);
     const done = this.doneEl = document.createElement('div');
-    done.id = 'advDone'; done.hidden = true;
+    done.id = 'advDone'; done.className = 'scrollable'; done.hidden = true;
     document.body.appendChild(done);
     done.addEventListener('click', e => { if (e.target.closest('button')) this._closeDone(); });
     el.addEventListener('click', e => {

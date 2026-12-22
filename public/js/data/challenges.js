@@ -5,10 +5,11 @@
  *   count  "How many?": count the pictures, tap the number
  *   add    pictures plus pictures: how many in all?
  *   next   what number comes next? (1, 2, 3, ...)
- * Every day has the same puzzles for every player (made from the day number), in a fixed order: spell, count, spell, add / next.
+ *   match  a big capital letter: tap its small letter (A -> a), each letter in its alphabet colour so the right one matches
+ * Every day has the same puzzles for every player (made from the day number), in a fixed order: spell, count, spell, add / next, match.
  * BONUS ROUNDS: once a puzzle is solved, a new one of the same kind comes with fewer helpers, for Challenges.BONUS_REWARD more coins: no faint
  *   letters in the boxes and two extra letter tiles; no tap-to-count numbers; no numbers under the pictures; no number words on the buttons;
- *   and the number line counts DOWN.
+ *   the number line counts DOWN; and the letter match goes small to BIG, all letters one colour, against look-alikes (b d p q).
  * LEVEL 1 (the start): three-letter words, counting to 10, sums to 6. After 30 puzzles solved, LEVEL 2 mixes in four-letter words and sums to 10. */
 const Challenges = (() => {
   const WORDS1 = [['CAT', '\u{1F431}'], ['DOG', '\u{1F436}'], ['PIG', '\u{1F437}'], ['COW', '\u{1F42E}'], ['HEN', '\u{1F414}'], ['FOX', '\u{1F98A}'], ['BEE', '\u{1F41D}'],
@@ -50,6 +51,17 @@ const Challenges = (() => {
     const start = 1 + Math.floor(r() * 7), seq = [start, start + 1, start + 2];
     return { kind: 'next', seq, ask: 'What number comes next?', options: choices(r, start + 3, 10), answer: start + 3 };
   }
+  const LOOK = { b: 'dpq', d: 'bpq', p: 'qbd', q: 'pbd', m: 'nw', n: 'mu', u: 'nv', w: 'mv', i: 'jl', l: 'it', c: 'eo', e: 'ca', h: 'nk', f: 'tl' };
+  const ALPHA = 'ABCDEFGHIJKLMNOPRSTUW';
+  /** Match a capital with its small letter (bonus: a small letter with its capital, against look-alikes). The answer is the exact letter. */
+  function match(r, bonus) {
+    const L = pick(r, ALPHA), low = L.toLowerCase(), set = new Set([bonus ? L : low]);
+    const near = bonus && LOOK[low] ? [...LOOK[low]] : [];
+    while (set.size < 4) { const c = near.length ? near.shift() : pick(r, ALPHA).toLowerCase(); set.add(bonus ? c.toUpperCase() : c); }
+    const options = [...set]; for (let i = options.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [options[i], options[j]] = [options[j], options[i]]; }
+    return bonus ? { kind: 'match', show: low, ask: `Find the BIG letter for ${low}!`, options, answer: L, plain: true }
+      : { kind: 'match', show: L, ask: `Find the little letter for ${L}!`, options, answer: low };
+  }
   return {
     REWARD: 5,                                                  // coins for each puzzle
     BONUS: 10,                                                  // and these for doing all of the day's puzzles
@@ -61,8 +73,8 @@ const Challenges = (() => {
     forDay(day, level = 1) {
       const r = rng(((day | 0) + 1) * 7919 + level * 104729);
       for (let i = 0; i < 3; i++) r();
-      const a = spell(r, level), b = count(r), c = spell(r, level, a.word), d = (day | 0) % 2 ? next(r) : add(r, level);
-      return [a, b, c, d].map((ch, k) => Object.assign(ch, { k }));
+      const a = spell(r, level), b = count(r), c = spell(r, level, a.word), d = (day | 0) % 2 ? next(r) : add(r, level), e = match(r);
+      return [a, b, c, d, e].map((ch, k) => Object.assign(ch, { k }));
     },
     /** The bonus rounds of a game day: one per puzzle, the same kind, new numbers and words, with fewer helpers (bonus: true). */
     bonusFor(day, level = 1) {
@@ -73,11 +85,12 @@ const Challenges = (() => {
         if (ch.kind === 'spell') { for (let t = 0; t < 6; t++) { b = spell(r, level, ch.word, true); if (!base.some(x => x.word === b.word)) break; } }
         else if (ch.kind === 'count') { for (let t = 0; t < 6; t++) { b = count(r); if (b.n !== ch.n) break; } }
         else if (ch.kind === 'add') b = add(r, level);
+        else if (ch.kind === 'match') b = match(r, true);
         else b = next(r, true);
         return Object.assign(b, { k, bonus: true });
       });
     },
     /** Is this the answer to puzzle `ch`? (a word for spelling, a number for the others) */
-    check(ch, answer) { return !!ch && (ch.kind === 'spell' ? String(answer || '').toUpperCase() === ch.answer : Number(answer) === ch.answer); },
+    check(ch, answer) { return !!ch && (ch.kind === 'spell' ? String(answer || '').toUpperCase() === ch.answer : ch.kind === 'match' ? String(answer) === ch.answer : Number(answer) === ch.answer); },
   };
 })();

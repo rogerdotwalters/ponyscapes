@@ -48,8 +48,8 @@ class ChallengeSystem {
     if (!saved || typeof saved !== 'object') return;
     if (Number.isInteger(saved.day)) this.day = saved.day;
     if (saved.solved && typeof saved.solved === 'object') for (const id in saved.solved) { const n = saved.solved[id]; if (Number.isInteger(n) && n > 0) this.solved[id] = Math.min(n, 1e6); }
-    if (saved.done && typeof saved.done === 'object') for (const id in saved.done) { const d = saved.done[id]; if (d && typeof d === 'object') { this.done[id] = {}; for (const k of [0, 1, 2, 3, 4, 5]) if (d[k]) this.done[id][k] = 1; } }
-    if (saved.bonus && typeof saved.bonus === 'object') for (const id in saved.bonus) { const d = saved.bonus[id]; if (d && typeof d === 'object') { this.bonus[id] = {}; for (const k of [0, 1, 2, 3, 4, 5]) if (d[k]) this.bonus[id][k] = 1; } }
+    if (saved.done && typeof saved.done === 'object') for (const id in saved.done) { const d = saved.done[id]; if (d && typeof d === 'object') { this.done[id] = {}; for (const k of [0, 1, 2, 3, 4, 5, 6, 7]) if (d[k]) this.done[id][k] = 1; } }
+    if (saved.bonus && typeof saved.bonus === 'object') for (const id in saved.bonus) { const d = saved.bonus[id]; if (d && typeof d === 'object') { this.bonus[id] = {}; for (const k of [0, 1, 2, 3, 4, 5, 6, 7]) if (d[k]) this.bonus[id][k] = 1; } }
     this.rev++;
   }
 }

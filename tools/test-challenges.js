@@ -27,7 +27,7 @@ test('four puzzles a day, easy enough for a 4 year old, and the same for everyon
     out.level2 = Challenges.forDay(3, 2).some(c => c.kind === 'spell' && c.word.length === 4) || Challenges.forDay(4, 2).some(c => c.kind === 'spell' && c.word.length === 4) || Challenges.forDay(5, 2).some(c => c.kind === 'spell' && c.word.length === 4);
     return out; })())`));
   assert.deepStrictEqual(r.bad, []);
-  assert(r.kinds.every(k => /^spell,count,spell,(add|next)$/.test(k)), r.kinds[0]);
+  assert(r.kinds.every(k => /^spell,count,spell,(add|next),match$/.test(k)), r.kinds[0]);
   assert(r.same && r.differ, 'made from the day');
   assert(r.level2, 'level 2 brings four-letter words');
 });
@@ -43,8 +43,8 @@ test('a right answer pays once, a wrong one nothing, all four pay a bonus', () =
     return JSON.stringify({ wrong, okWrong: ev0.ok, one, again, all, done: st2.done, solved: st2.solved, R: Challenges.REWARD, B: Challenges.BONUS, snap: !!S.challenges.updateFor(A) }); })()`));
   assert.strictEqual(r.wrong, 0); assert.strictEqual(r.okWrong, false);
   assert.strictEqual(r.one, r.R); assert.strictEqual(r.again, r.R, 'once a day');
-  assert.strictEqual(r.all, 4 * r.R + r.B);
-  assert.deepStrictEqual(r.done, [true, true, true, true]); assert.strictEqual(r.solved, 4);
+  assert.strictEqual(r.all, 5 * r.R + r.B);
+  assert.deepStrictEqual(r.done, [true, true, true, true, true]); assert.strictEqual(r.solved, 5);
 });
 
 test('bonus rounds: fewer helpers, open once the puzzle is solved, pay once more', () => {
@@ -64,13 +64,13 @@ test('bonus rounds: fewer helpers, open once the puzzle is solved, pay once more
     return JSON.stringify({ early, base, wrong, bonus, twice, fewer, kinds, st: T.challenges.stateFor(B).bonusDone, R: Challenges.REWARD, BR: Challenges.BONUS_REWARD }); })()`));
   assert.strictEqual(r.early, 0, 'not before the puzzle'); assert.strictEqual(r.base, r.R); assert.strictEqual(r.wrong, r.R);
   assert.strictEqual(r.bonus, r.R + r.BR); assert.strictEqual(r.twice, r.bonus, 'once');
-  assert(r.fewer && r.kinds); assert.deepStrictEqual(r.st, [true, false, false, false]);
+  assert(r.fewer && r.kinds); assert.deepStrictEqual(r.st, [true, false, false, false, false]);
 });
 
 test('a new day brings new puzzles, and it all survives a save', () => {
   const r = JSON.parse(run(`(() => { const world = SaveData.sanitizeWorld(JSON.parse(JSON.stringify(SaveData.exportWorld(S))));
     const T = new GameServer(5); SaveData.applyTimers(T, world);
-    const kept = T.challenges.solved[A] === 4 && T.challenges.done[A] && T.challenges.done[A][3] === 1;
+    const kept = T.challenges.solved[A] === 5 && T.challenges.done[A] && T.challenges.done[A][3] === 1;
     const day = S.challenges.day; S.challenges.update(S.tick + 24 * 3600 * 30);
     const fresh = S.challenges.day !== day && S.challenges.stateFor(A).done.every(x => !x);
     return JSON.stringify({ kept, fresh }); })()`));
