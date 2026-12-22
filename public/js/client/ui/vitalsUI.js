@@ -59,7 +59,7 @@ class SeasonUI {
     const out = {}, seen = new Set(), pets = this.game ? this.game.pets || [] : [];
     for (const p of pets) for (const m of (p.bonds && p.bonds.miles) || []) {
       if (m.s !== info.index || m.y !== info.year) continue;
-      const a = SeasonUI.petName(p), key = m.d + ':' + m.k + ':' + [a, m.w].sort().join('|');
+      const a = SeasonUI.petName(p), key = m.d + ':' + m.k + ':' + (m.k === 'foal' ? m.w : [a, m.w].sort().join('|'));   // (a foal's birth once, not once a parent)
       if (seen.has(key)) continue;
       seen.add(key); (out[m.d] = out[m.d] || []).push({ k: m.k, a, b: m.w });
     }
@@ -70,9 +70,16 @@ class SeasonUI {
       if (seen.has(key)) continue;
       seen.add(key); (out[w.d] = out[w.d] || []).push({ k: 'wedding', a, b: p.bonds.heart });
     }
+    for (const p of pets) {                                                                         // a foal on the way (townFoals.js)
+      const d = p.fam && p.fam.due;
+      if (!d || d.s !== info.index || d.y !== info.year || !p.bonds || !p.bonds.spouse) continue;
+      const a = SeasonUI.petName(p), key = d.d + ':due:' + [a, p.bonds.spouse].sort().join('|');
+      if (seen.has(key)) continue;
+      seen.add(key); (out[d.d] = out[d.d] || []).push({ k: 'due', a, b: p.bonds.spouse });
+    }
     return out;
   }
-  static mileText(m) { return m.k === 'wedding' ? `\u{1F492} ${m.a} and ${m.b}'s wedding` : m.k === 'married' ? `\u{1F48D} ${m.a} and ${m.b} got married` : m.k === 'engaged' ? `\u{1F48D} ${m.a} and ${m.b} got engaged` : m.k === 'sweetheart' ? `\u{1F495} ${m.a} and ${m.b} became sweethearts` : m.k === 'best' ? `\u{1F91D} ${m.a} and ${m.b} became best friends` : `\u{1F60A} ${m.a} and ${m.b} became friends`; }
+  static mileText(m) { return m.k === 'foal' ? `\u{1F476} ${m.b} was born` : m.k === 'due' ? `\u{1F37C} ${m.a} and ${m.b}'s foal is due` : m.k === 'wedding' ? `\u{1F492} ${m.a} and ${m.b}'s wedding` : m.k === 'married' ? `\u{1F48D} ${m.a} and ${m.b} got married` : m.k === 'engaged' ? `\u{1F48D} ${m.a} and ${m.b} got engaged` : m.k === 'sweetheart' ? `\u{1F495} ${m.a} and ${m.b} became sweethearts` : m.k === 'best' ? `\u{1F91D} ${m.a} and ${m.b} became best friends` : `\u{1F60A} ${m.a} and ${m.b} became friends`; }
   update(info, weather) {
     this.info = info;
     this.miles = this._miles(info);

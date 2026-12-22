@@ -78,6 +78,12 @@ const PonyTalk = Object.freeze({
     ['What will you wear to the wedding?', 'My fanciest dress, of course!']],
   birthday: [['It\'s {x}\'s birthday today!', 'I baked a little something.'], ['Are you going to {x}\'s party?', 'Is there cake?', 'There\'s always cake!']],
   holiday: [['Happy {x}!', 'Happy {x} to you too!'], ['Are you going to {x}?', 'I wouldn\'t miss it!', 'See you there!'], ['I love {x}!', 'Best day of the year!']],
+  parent: [['Did you brush your mane, {b}?', 'Yes, {c}!'], ['Stay close to me, {b}.', 'Okay, {c}!'], ['Who\'s my little pony?', 'Me! Me!'],
+    ['Eat your carrots, {b}.', 'But {c}...', 'No buts!'], ['What did you learn today, {b}?', 'Lots! Can I show you?'], ['Time for a nap soon, {b}.', 'I\'m not sleepy! *yawn*']],
+  kid: [['{c}, look what I found!', 'Ooh, a pretty rock!'], ['{c}, can I have a cookie?', 'After dinner, sweetie.'], ['{c}, carry me?', 'Just this once.'],
+    ['{c}, why is the sky blue?', 'Ask the pegasi, dear.'], ['I love you, {c}!', 'I love you too, {a}.']],
+  expecting: [['Did you hear? {x} and {y} are having a foal!', 'How wonderful!'], ['{x} and {y} must be so excited.', 'A foal in town again!']],
+  newfoal: [['Have you seen {x}\'s new foal?', 'So tiny! So cute!'], ['{x}\'s foal has the sweetest little face.', 'Takes after the parents!']],
   couple: [['Have you noticed {x} and {y}?', 'Always together! So sweet.'], ['I saw {x} and {y} on a picnic.', 'Aww! Love is in the air.']],
   job: {
     wood: [['Chop many trees today, {b}?', 'My saddlebags are full of logs!'], ['You smell like pine, {b}.', 'Occupational hazard!']],

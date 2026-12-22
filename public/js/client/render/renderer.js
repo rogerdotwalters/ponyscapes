@@ -409,16 +409,16 @@ class Renderer {
       if (a.rs) { view.near = false; view.invite = false; view.wantNear = false; if (a.rs.g) RoundupSprites.goldAura(this.ctx, sx, sy, now); if (a.rs.s !== 'free') RoundupSprites.ring(this.ctx, sx, sy, 15, 6, a.rs.t); }      // a Round-Up sheep: no name tag, a ring in the colour of the side that has it
       const lift = a.lift || 0;
       if (lift > 0) g.ellipse(sx, sy + 3, 20 * (1 - 0.3 * lift), 7 * (1 - 0.3 * lift), `rgba(0,0,0,${(0.3 * (1 - 0.4 * lift)).toFixed(2)})`);        // the shadow stays on the ground as the pair climbs
-      if (a.foal > 0) { const k = 0.62 + 0.38 * (1 - a.foal); this.ctx.save(); this.ctx.translate(sx, sy); this.ctx.scale(k, k); this.ctx.translate(-sx, -sy); }          // a foal is smaller until it has grown
+      if (a.foal > 0 || a.young) { const k = a.young || 0.62 + 0.38 * (1 - a.foal); this.ctx.save(); this.ctx.translate(sx, sy); this.ctx.scale(k, k); this.ctx.translate(-sx, -sy); }          // a foal is smaller until it has grown
       this.animalSprite.draw(a, item.id, sx, sy - lift * FLY_HEIGHT, now, view);
-      if (a.foal > 0) this.ctx.restore();
+      if (a.foal > 0 || a.young) this.ctx.restore();
       if (a.rs) { this._drawRoundupRope(a, sx, sy, now); if (a.rs.g) RoundupSprites.goldSparkle(this.ctx, sx, sy, now); }
       const holder = a.owner || a.captor;
       if (a.leashed && holder && this.players && this.players[holder]) this._drawLeash(sx, sy, a, this.players[holder]);
       if (a.captor && a.tame !== undefined) { this._drawTameBar(sx, sy - lift * FLY_HEIGHT, a.tame, now); this._drawRopeBar(sx, sy - lift * FLY_HEIGHT, a.rope === undefined ? 1 : a.rope, now); }
       else if (a.breed !== undefined) this._drawTameBar(sx, sy - lift * FLY_HEIGHT, a.breed, now);                      // breeding in a stall: the same rainbow bar
       const say = def.pony ? this.game.ponySayOf(item.id) : '';
-      if (say) this._drawBubble(g, sx, sy - lift * FLY_HEIGHT - (a.foal > 0 ? 58 : 76), say);                       // a pony talking (ponyChatter.js)
+      if (say) this._drawBubble(g, sx, sy - lift * FLY_HEIGHT - (a.foal > 0 || a.young < 0.8 ? 58 : 76), say);                       // a pony talking (ponyChatter.js)
       return;
     }
     if (item.kind === 'npc') {                                                           // a villager: drawn with the same sprite as a player

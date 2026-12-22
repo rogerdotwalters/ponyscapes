@@ -73,6 +73,9 @@ Object.assign(GameServer.prototype, {
     if (typeof PonyTalk === 'undefined') { const p = PonyChatter.chats[Math.floor(this._chatRand() * PonyChatter.chats.length)]; return p.slice(); }
     const na = Stable.nameOf(a), nb = Stable.nameOf(b), out = [], add = (list, w, x = '', y = '') => { if (list) for (const l of list) out.push({ l, w, x, y }); };
     const bond = (a.pals || {})[b.id] || 0, rel = a.spouse === b.id ? 'married' : a.heart === b.id ? 'sweet' : typeof Friends !== 'undefined' ? (Friends.level(bond) || {}).id : '';
+    const isKid = (k, p) => k.mother === p.id || k.father === p.id, young = k => typeof Family !== 'undefined' && Family.young(k, this.tick);   // (a parent and its foal: townFoals.js)
+    if (isKid(b, a) && young(b) && PonyTalk.parent) add(PonyTalk.parent, 4);
+    else if (isKid(a, b) && young(a) && PonyTalk.kid) add(PonyTalk.kid, 4);
     if (rel === 'married' || rel === 'sweet') add(PonyTalk[rel], 3);
     else if (rel === 'best') add(PonyTalk.best, 2.5);
     else if (rel === 'friend') add(PonyTalk.friends, 2);
@@ -93,6 +96,10 @@ Object.assign(GameServer.prototype, {
       if (P && !P.wedding && !P.festival && P.honorees.length) { const h = this.animals.animals[P.honorees[0]]; if (h && h !== a && h !== b) add(PonyTalk.birthday, 3, Stable.nameOf(h)); }
       const E = this.parties && this.parties['ev:' + t.id], hol = E && typeof Holidays !== 'undefined' && Holidays.get(E.event);   // a town event today (townEvents.js)
       if (hol && PonyTalk.holiday) add(PonyTalk.holiday, 3, hol.name);
+      const exp = all.find(x => x.due && this.animals.animals[x.spouse]);                              // (a foal on the way, a new foal: townFoals.js)
+      if (exp && PonyTalk.expecting) add(PonyTalk.expecting, 2.5, Stable.nameOf(exp), Stable.nameOf(this.animals.animals[exp.spouse]));
+      const baby = all.find(x => x.mother && typeof Life !== 'undefined' && Life.stageOf(x, this.tick).id === 'foal' && this.animals.animals[x.mother] && this.animals.animals[x.mother] !== a && this.animals.animals[x.mother] !== b);
+      if (baby && PonyTalk.newfoal) add(PonyTalk.newfoal, 1.5, Stable.nameOf(this.animals.animals[baby.mother]));
       const cp = all.find(x => x.heart && !x.wed && this.animals.animals[x.heart]);
       if (cp) add(PonyTalk.couple, 1.2, Stable.nameOf(cp), Stable.nameOf(this.animals.animals[cp.heart]));
       if (info && info.market && info.market.factor >= 1.5) add(PonyTalk.dear, 2);
@@ -102,7 +109,8 @@ Object.assign(GameServer.prototype, {
     const recent = new Set(this.chatRecent || []), fresh = out.filter(c => !recent.has(c.l[0])), pool = fresh.length ? fresh : out;
     let r = this._chatRand() * pool.reduce((n, c) => n + c.w, 0), pick = pool[pool.length - 1];
     for (const c of pool) { r -= c.w; if (r <= 0) { pick = c; break; } }
-    const fill = text => text.replace(/\{a\}/g, na).replace(/\{b\}/g, nb).replace(/\{x\}/g, pick.x).replace(/\{y\}/g, pick.y);
+    const callB = typeof Family !== 'undefined' ? (isKid(a, b) ? Family.call(b) : Family.call(a)) : '';   // (what a young pony calls its parent: Mom or Dad)
+    const fill = text => text.replace(/\{c\}/g, callB).replace(/\{a\}/g, na).replace(/\{b\}/g, nb).replace(/\{x\}/g, pick.x).replace(/\{y\}/g, pick.y);
     return Object.assign(pick.l.map(fill), { tpl: pick.l[0] });                                                                       // ({a} is always the pony who began, {b} the other)
   },
 

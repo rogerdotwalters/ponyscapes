@@ -336,10 +336,15 @@ Object.assign(GameServer.prototype, {
     look.push(...ColorBreeding.apply(r, A, B, variant, PonyGenes.inherit(r, A, B, variant)));                                // (blues deepen, red and blue make purple ...: shared/colorBreeding.js)
     return PonyGenes.sync(look);                                                              // (the coat and mane slots show what the genes say)
   },
-  _bornFoal(owner, a, b, f, grid) {
-    const look = this._foalLook(a, b), kinds = [a.type, b.type], bound = SkyPonies.kindOfVariant(look[4]);                  // (a moon, sky or hybrid variety is always its own kind of pony)
+  /** What kind of pony a foal of these two is: { type, crossed (a new kind from a cross, or null) }. Also for foals born in town (townFoals.js). */
+  _foalKind(a, b, look) {
+    const kinds = [a.type, b.type], bound = SkyPonies.kindOfVariant(look[4]);                                              // (a moon, sky or hybrid variety is always its own kind of pony)
     const free = kinds.filter(k => !SkyPonies.isBound(k)), crossed = bound || free.length < 2 ? null : Hybrids.kindCross(() => this.rng(), a.type, b.type);   // (a pegasus and a unicorn may have an alicorn: shared/hybrids.js)
     const type = bound || crossed || (a.type === 'pony_alicorn' && b.type === 'pony_alicorn' ? 'pony_alicorn' : free.length ? free[Math.floor(this.rng() * free.length)] : 'pony_plain');
+    return { type, crossed };
+  },
+  _bornFoal(owner, a, b, f, grid) {
+    const look = this._foalLook(a, b), { type, crossed } = this._foalKind(a, b, look);
     const at = Stable.front(f, Math.floor(this.rng() * 8)), foal = this.animals.release(type, at.x, at.y, owner, undefined, { level: 1, variant: 0, grid });
     foal.look = look; foal.foal = Stable.FOAL_SECONDS; foal.home = { x: at.x, y: at.y }; foal.leashed = false;
     for (const x of [a, b]) x.breedRest = Stable.BREED_REST;

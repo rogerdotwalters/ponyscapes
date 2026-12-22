@@ -1,7 +1,7 @@
 'use strict';
 /* SHARED - pony birthdays and birthday parties.
  *   BIRTHDAYS  every pony has one: a day of the year (Birthdays.of). It comes from the pony's look, which is fixed for life, so it never changes and
- *              needs no saving. Shown in the Town window, and a 🎂 on the day.
+ *              needs no saving (a foal born in town has the day it was born: a.bday, townFoals.js). Shown in the Town window, and a 🎂 on the day.
  *   PARTIES    on the birthday of one of your ponies, the ponies of its town (a pony with no town: the nearest town) throw it a party:
  *                PARTY.setup  the guests gather at the party spot and put up the decorations: bunting, balloons (more if the town's Balloon Maker made some), a cake table
  *                PARTY.start  the party: guests put on party outfits (a pony with a dress of its own wears that), dance, chat and wish the birthday
@@ -17,7 +17,7 @@ const Birthdays = {
   _hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; },
   _len: () => Math.max(1, GameSettings.values.seasonDays | 0 || 20),
   /** The day of the year (0-based) a pony was born on. */
-  dayOf(a) { return Birthdays._hash(a && Array.isArray(a.look) ? a.look.join(',') : (a && a.id) || '') % (Birthdays._len() * 4); },
+  dayOf(a) { if (a && Number.isFinite(a.bday)) return a.bday % (Birthdays._len() * 4); return Birthdays._hash(a && Array.isArray(a.look) ? a.look.join(',') : (a && a.id) || '') % (Birthdays._len() * 4); },
   /** { season (0-3), day (1-based), name: 'Spring 12', today (when a tick is given) }. */
   of(a, tick) {
     const len = Birthdays._len(), d = Birthdays.dayOf(a), s = Math.floor(d / len);
@@ -55,6 +55,7 @@ Object.assign(GameServer.prototype, {
   /** In the morning: a party in each town where one of your ponies has its birthday today (several birthday ponies share one). */
   _partyPlan(day) {
     if (this._wedPlan) this._wedPlan(day);                                                             // (weddings first: townFamily.js)
+    if (this._foalPlan) this._foalPlan(day);                                                           // (foals born and on the way: townFoals.js)
     if (this._eventPlan) this._eventPlan(day);                                                         // (the day's town events: townEvents.js)
     const towns = this._ensureTowns(), byTown = {};
     for (const a of this._partyPonies()) {

@@ -66,8 +66,10 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     const granary = this._needsGranary(t), isTreat = i => typeof Workshops !== 'undefined' && Workshops.treat(i);
     const sources = meal === 'lunch' ? granary.concat(pantry ? [pantry] : []) : (pantry ? [pantry] : []).concat(granary);
     let ate = 0, treat = false, cooked = null, dessert = false;
+    if (this._foalShare && this._foalShare(a, meal)) { a.town.fed = true; return { ate: 1, treat: false, cooked: null, dessert: false, family: true }; }   // (a young pony shares the family pot: townFoals.js)
     if (meal === 'dinner' && pantry && this._kitchenDinner) {                            // (dinner is cooked at home, then a treat for afters: townKitchen.js)
-      cooked = this._kitchenDinner(a, t, pantry); if (cooked) ate++;
+      const b0 = a.belly;
+      cooked = this._kitchenDinner(a, t, pantry); if (cooked) { ate++; if (this._foalCooked) this._foalCooked(a, a.belly - b0); }
       dessert = this._kitchenDessert(a, pantry); if (dessert) { ate++; treat = true; }
     }
     for (let n = 0; n < 2 && ((n === 0 && !ate) || a.belly < NEEDS.hungry + 5); n++) {
@@ -90,6 +92,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
 
   /** A town sits down to a meal: every resident eats; the town remembers how it went (and says so when ponies went without). */
   _townMeal(t, meal, list = this._needsResidents(t)) {
+    if (typeof Family !== 'undefined') list = list.slice().sort((p, q) => Family.young(p, this.tick) - Family.young(q, this.tick));   // (grown ponies first: the cook, then the young ones at the family table)
     let ate = 0, missed = 0, treats = 0, cooked = 0, loved = 0, desserts = 0; const dishes = {};
     for (const a of list) {
       const r = this._needsEat(a, t, meal); if (r.ate) ate++; else missed++; if (r.treat) treats++;

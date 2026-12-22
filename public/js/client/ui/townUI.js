@@ -71,6 +71,15 @@ class TownUI {
 
   /** Plan a building on the nearest free spot round you (the server checks it again). */
   /** A town event today (townEvents.js): what it is, the race or the best catchers so far. */
+  /** A pony's family in its card (townFoals.js): its parents, its foals, a foal on the way. */
+  _famLine(p) {
+    const F = p.fam;
+    if (!F) return '';
+    const par = F.mom || F.dad ? `<div class="tsub tmark">\u{1F46A} ${p.life && ['foal', 'child'].includes(p.life.stage) ? 'Foal' : 'Child'} of ${[F.mom, F.dad].filter(Boolean).join(' &amp; ')}</div>` : '';
+    const kids = F.kids && F.kids.length ? `<div class="tsub tmark">\u{1F476} ${F.kids.length === 1 ? 'Foal' : 'Foals'}: ${F.kids.join(', ')}</div>` : '';
+    const due = F.due ? `<div class="tsub tmark">\u{1F37C} A foal on the way: due ${F.due.name}</div>` : '';
+    return par + kids + due;
+  }
   _eventLine(t) {
     const E = t.event, ev = E && typeof Holidays !== 'undefined' ? Holidays.get(E.id) : null;
     if (!ev) return '';
@@ -94,7 +103,7 @@ class TownUI {
     const buildings = Buildings.list(map, me).map(b => Object.assign(b, { afford: b.next ? Buildings.afford(map, b.key, g.inventory, b.next.cost) : [] }));
     const usage = Carry.usage(g.inventory, me.carryStacks);
     const ponies = g.pets.filter(p => !p.gentling && AnimalDefs[p.type] && AnimalDefs[p.type].pony)
-      .map(p => ({ id: p.id, name: p.look ? PonyLook.describe(p.look).name : AnimalDefs[p.type].name, job: p.job || '', st: p.jobSt || '', main: !!p.main, birthday: p.birthday ? p.birthday.name : '', bdToday: !!(p.birthday && p.birthday.today), stalled: !!p.stalled, away: !!p.away, follow: !!p.follow, stay: !!p.stay, town: p.town || '', house: p.house || '', inside: !!p.inside, type: p.type, mk: p.mk || '', mkH: p.mkH || 0, pro: p.pro || null, pals: p.pals || [], bonds: p.bonds || null, life: p.life || null, dist: TownUI.roughDist(Math.hypot(p.x - me.x, p.y - me.y)) }));
+      .map(p => ({ id: p.id, name: p.look ? PonyLook.describe(p.look).name : AnimalDefs[p.type].name, job: p.job || '', st: p.jobSt || '', main: !!p.main, birthday: p.birthday ? p.birthday.name : '', bdToday: !!(p.birthday && p.birthday.today), stalled: !!p.stalled, away: !!p.away, follow: !!p.follow, stay: !!p.stay, town: p.town || '', house: p.house || '', inside: !!p.inside, type: p.type, mk: p.mk || '', mkH: p.mkH || 0, pro: p.pro || null, pals: p.pals || [], bonds: p.bonds, fam: p.fam || null, life: p.life || null, dist: TownUI.roughDist(Math.hypot(p.x - me.x, p.y - me.y)) }));
     const projects = Projects.list(map, me).map(p => Object.assign(p, { progress: Math.round(p.progress * 100) / 100, carry: Object.keys(p.missing).some(i => g.inventory.count(i) > 0) }));
     const types = Projects.types().map(t => ({ type: t, name: StructureDefs[t].name, need: Projects.needOf(t) }));
     const here = Towns.at(map, me.x, me.y), towns = Object.values(map.townInfo || {}).map(t => Object.assign({}, t, { dist: Math.round(Math.hypot(t.x - me.x, t.y - me.y)), here: !!here && here.id === t.id })).sort((a, b) => a.dist - b.dist);
@@ -171,7 +180,9 @@ class TownUI {
     const W = t.weddings || { married: [], engaged: [] };
     if (!F || typeof BOND === 'undefined' || !(F.friends || F.best || F.couples.length || W.married.length || W.engaged.length)) return '';
     const date = k => (k && BOND.dates[k] ? ` <span class="tsub">(${BOND.dates[k].icon} on ${BOND.dates[k].name})</span>` : '');
-    const couples = W.married.map(c => `<span class="tsub">\u{1F48D} ${c.a} &amp; ${c.b}, married</span>`).join('') +
+    const fam = (t.families || []), famOf = c => fam.find(f => (f.a === c.a && f.b === c.b) || (f.a === c.b && f.b === c.a));   // (their foals: townFoals.js)
+    const kidsOf = c => { const f = famOf(c); return f ? (f.kids.length ? `: \u{1F476} ${f.kids.join(', ')}` : '') + (f.due ? ` · \u{1F37C} a foal due ${f.due}` : '') : ''; };
+    const couples = W.married.map(c => `<span class="tsub">\u{1F48D} ${c.a} &amp; ${c.b}, married${kidsOf(c)}</span>`).join('') +
       W.engaged.map(c => `<span class="tsub">\u{1F492} ${c.a} &amp; ${c.b}: wedding on ${c.on}</span>`).join('') +
       F.couples.filter(c => !W.engaged.some(e => (e.a === c.a && e.b === c.b) || (e.a === c.b && e.b === c.a))).map(c => `<span class="tsub">\u{1F495} ${c.a} &amp; ${c.b}${date(c.date)}</span>`).join('');
     const pairs = [F.best ? `${F.best} pair${F.best === 1 ? '' : 's'} of best friends` : '', F.friends ? `${F.friends} pair${F.friends === 1 ? '' : 's'} of friends` : ''].filter(Boolean).join(' · ');
@@ -305,7 +316,7 @@ class TownUI {
       const L0 = p.life, noWork = L0 && L0.stage !== 'adult';                                                          // (foals, young ponies and elders do not work: townLife.js)
       const btn = (job, label, title) => `<button data-act="job" data-animal="${p.id}" data-job="${job}" class="${p.job === job ? 'on' : ''}" title="${noWork && job ? (L0.stage === 'elder' ? 'Retired' : 'Too young to work') : job && WorkJobs[job].wings && wingless ? 'Only a pegasus can bring rain' : title}" ${p.main || p.stalled || (job && noWork) || (job && WorkJobs[job].wings && wingless) ? 'disabled' : ''}>${label}</button>`;
       const story = (p.mk === 'blank' ? `<div class="tsub tmark">\u2728 Blank flank: ${p.job ? `${p.mkH}/${MARKS.hours} hours as a ${WorkJobs[p.job].name}, then it may find its cutie mark` : 'give it a job to find its cutie mark'}</div>` : p.mk && typeof CutieMarks !== 'undefined' ? `<div class="tsub tmark">\u{1F31F} Earned its cutie mark: ${CutieMarks.word[p.mk] || p.mk}</div>` : '') +
-        (p.bonds && p.bonds.spouse ? `<div class="tsub tmark">\u{1F48D} Married to ${p.bonds.spouse}</div>` : '') +
+        (p.bonds && p.bonds.spouse ? `<div class="tsub tmark">\u{1F48D} Married to ${p.bonds.spouse}</div>` : '') + this._famLine(p) +
         (p.bonds && p.bonds.heart && p.bonds.wed ? `<div class="tsub tmark">\u{1F492} Engaged to ${p.bonds.heart}: the wedding is on ${p.bonds.wed.name}</div>` : '') +
         (p.bonds && p.bonds.heart && !p.bonds.wed ? `<div class="tsub tmark">\u{1F495} Sweetheart: ${p.bonds.heart}${p.bonds.date && typeof BOND !== 'undefined' && BOND.dates[p.bonds.date] ? ` · ${BOND.dates[p.bonds.date].icon} on ${BOND.dates[p.bonds.date].name} now` : ''}</div>` : '') +
         (p.pals.length ? `<div class="tsub tmark">\u{1F91D} Best friends: ${p.pals.join(', ')}</div>` : '') +

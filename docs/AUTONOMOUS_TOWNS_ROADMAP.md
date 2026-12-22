@@ -179,11 +179,27 @@ birthday party can still be thrown the same evening. They run on the party engin
 The calendar marks each day with its icon (tap it for what happens), the Town window shows the event and the leaders, ponies hold a cone,
 pizza, a rod, a trowel or a mug of cocoa, and they talk about the day.
 
-### M10 — Foals and family life
-- A married couple with a bed free in their home can have a foal. The chance is checked each season and is limited by the town's beds and
-  food. Genetics come from `PonyGenes.inherit` and `Pedigree`.
-- A foal is born on a calendar day (an announcement and a birthday from then on), lives with its parents and grows by calendar years.
-- Parents walk foals to school. The family eats together.
+### M10 — Foals and family life ✅ done (`townFoals.js`, tests: `tools/test-foals.js`)
+- **Expecting:** every morning a married mare and stallion may find out they are expecting (`FOAL.chance` a day: about once a season once
+  they can). They have to be grown up, live under one roof with a bed free, and their town needs food to spare (`FOAL.food` foods a resident
+  in its Granary and pantries). A couple has at most `FOAL.max` young ones at home and waits `FOAL.gap` days between foals. The foal is due
+  `FOAL.expect` days later (`a.due`): 🍼 on the calendar, in the Pony Book and in the Town window, and the owners and the town hear of it.
+- **Birth:** on the morning it is due the foal is born at its parents' door.
+  - Its looks come from both parents (`_foalLook`: genes, colours, hybrids), and so does its kind (`_foalKind`, shared with the stable) and its
+    family tree (`Pedigree.foalNode`).
+  - It belongs to the mother's owner and lives in its parents' home (`a.mother`, `a.father`).
+  - Its birthday is the day it was born (`a.bday`, used by `Birthdays.dayOf`). 👶 on the calendar, hearts and "A foal!" where it is born.
+  - It grows up by calendar years (townLife.js): a foal in its first year, then a young pony who goes to school, grown up at 4. It is drawn
+    smaller while young (`a.young`, from 0.58 at birth to full size at 4).
+- **Family life:**
+  - A foal stays by its mother (else its father) while she is in town ("With Mom").
+  - On school days one parent walks the young ones to school (`FOAL.walk`, 7:24 to 8:09): "Walking Pip to school" / "Walking to school
+    with Mom". At the schoolyard they say goodbye ("Have a good day at school, Pip!" / "Bye, Mom!").
+  - The family eats dinner together: a parent cooks, and the young ones share the family pot (`FOAL.share` of a helping), taking nothing more
+    from the pantry.
+  - Parents and young ones talk like family ("Eat your carrots, Pip." / "But Mom..."). The town talks about a couple expecting and about a
+    new foal.
+- **Saves:** `a.mother` and `a.father` by pedigree id, plus `a.due`, `a.foalD` and `a.bday` (townFriends.js `_friendsSave`).
 
 ### M11 — School and growing up
 - **School** building (Hamlet tier), with a teacher job (an adult with Teacher profession XP).

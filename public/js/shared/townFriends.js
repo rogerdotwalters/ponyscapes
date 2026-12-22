@@ -43,7 +43,7 @@ const Friends = {
   },
   saneMiles(v) {
     if (!Array.isArray(v)) return undefined;
-    const out = v.slice(-BOND.miles).filter(m => m && ['friend', 'best', 'sweetheart', 'engaged', 'married'].includes(m.k)).map(m => ({ s: Math.max(0, Math.min(3, m.s | 0)), y: Math.max(1, m.y | 0), d: Math.max(1, Math.min(99, m.d | 0)), k: m.k, w: String(m.w || '').slice(0, 24) }));
+    const out = v.slice(-BOND.miles).filter(m => m && ['friend', 'best', 'sweetheart', 'engaged', 'married', 'foal'].includes(m.k)).map(m => ({ s: Math.max(0, Math.min(3, m.s | 0)), y: Math.max(1, m.y | 0), d: Math.max(1, Math.min(99, m.d | 0)), k: m.k, w: String(m.w || '').slice(0, 24) }));
     return out.length ? out : undefined;
   }
 };
@@ -226,15 +226,20 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _friendsPrepSave() {
     if (typeof Pedigree === 'undefined') return;
     for (const a of Object.values(this.animals.animals)) {
-      if (!a.pals && !a.heart && !a.spouse) continue;
+      if (!a.pals && !a.heart && !a.spouse && !a.mother && !a.father) continue;
       Pedigree.ensure(a);
+      for (const k of ['mother', 'father']) { const p = a[k] && (this.animals.animals[a[k]] || (this.animals.away || {})[a[k]]); if (p && p.look) Pedigree.ensure(p); }
       const sp = a.spouse && (this.animals.animals[a.spouse] || (this.animals.away || {})[a.spouse]); if (sp && sp.look) Pedigree.ensure(sp);
       for (const id of Object.keys(a.pals || {})) { const b = this.animals.animals[id]; if (b && b.look) Pedigree.ensure(b); }
     }
   },
   /** A pony's bonds and sweetheart for its save, by pedigree id. */
   _friendsSave(a) {
-    if (typeof Pedigree === 'undefined' || (!a.pals && !a.heart && !a.mile && !a.spouse)) return {};
+    const fam = {};                                                                                   // (a family: townFoals.js)
+    if (a.due) fam.due = a.due;
+    if (Number.isFinite(a.foalD)) fam.foalD = a.foalD;
+    if (Number.isFinite(a.bday)) fam.bday = a.bday;
+    if (typeof Pedigree === 'undefined' || (!a.pals && !a.heart && !a.mile && !a.spouse && !a.mother && !a.father)) return fam;
     const uid = b => (b && Array.isArray(b.ped) ? b.ped[Pedigree.U] : null), out = {};
     const pals = {};
     for (const [id, n] of Object.entries(a.pals || {})) { const u = uid(this.animals.animals[id]); if (u) pals[u] = n; }
@@ -246,7 +251,8 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     const sp = a.spouse && uid(this.animals.animals[a.spouse] || (this.animals.away || {})[a.spouse]);
     if (sp) out.spouseU = sp;
     if (a.mile && a.mile.length) out.mile = a.mile;
-    return out;
+    for (const k of ['mother', 'father']) { const u = a[k] && uid(this.animals.animals[a[k]] || (this.animals.away || {})[a[k]]); if (u) out[k + 'U'] = u; }
+    return Object.assign(out, fam);
   },
   /** After the ponies are back: their bonds and sweethearts, from pedigree ids to today's animal ids. `list` is [[pony, its save]]. */
   _friendsRestore(list) {
@@ -258,6 +264,10 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       if (q.palsU) for (const [u, n] of Object.entries(q.palsU)) { const b = byUid[u]; if (b && b !== a) (a.pals || (a.pals = {}))[b.id] = n; }
       if (q.heartU && byUid[q.heartU] && byUid[q.heartU] !== a) { a.heart = byUid[q.heartU].id; if (Number.isFinite(q.heartD)) a.heartD = q.heartD; if (q.wed) a.wed = q.wed; }
       if (q.spouseU && byUid[q.spouseU] && byUid[q.spouseU] !== a) a.spouse = byUid[q.spouseU].id;
+      for (const k of ['mother', 'father']) if (q[k + 'U'] && byUid[q[k + 'U']] && byUid[q[k + 'U']] !== a) a[k] = byUid[q[k + 'U']].id;
+      if (q.due) a.due = q.due;
+      if (Number.isFinite(q.foalD)) a.foalD = q.foalD;
+      if (Number.isFinite(q.bday)) a.bday = q.bday;
     }
   }
 });

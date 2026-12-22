@@ -251,6 +251,7 @@ Object.assign(GameServer.prototype, {
       if (this._bankSummary) out[t.id].money = this._bankSummary(t, list);
       if (din) out[t.id].dinner = { ate: din.ate, cooked: din.cooked, loved: din.loved, desserts: din.desserts, dishes: Object.entries(din.dishes || {}).sort((p, q) => q[1] - p[1]).slice(0, 4) };   // (townKitchen.js)
       if (this._friendsSummary) out[t.id].friends = this._friendsSummary(t);
+      if (this._foalSummary) out[t.id].families = this._foalSummary(t);                                        // families with foals, and foals on the way (townFoals.js)
       if (this._wedSummary) out[t.id].weddings = this._wedSummary(t);                                          // married and engaged couples (townFamily.js)                                    // friendships and sweethearts (townFriends.js)
       if (this._ranchSummary) out[t.id].ranch = this._ranchSummary(t);                                          // pastures and livestock (townRanch.js)
       if (this._farmSummary) out[t.id].farm = this._farmSummary(t);                                              // the fields' plan (townFarm.js)
