@@ -5,7 +5,7 @@
  *    supply: plenty in the Granary (several days of food for everypony) makes food cheap, an emptying Granary makes it dear (MARKET.minFactor..maxFactor).
  *  - SHOPPING: after work (NEEDS.stockHour, townNeeds.js) every pony with a home buys food from the Granary into its home's pantry, up to its share
  *    (NEEDS.pantryPerBed). What its favourite dish still needs first (townKitchen.js), else its favourite food (one per pony, from its id), then whatever fills most for the money. It pays from its pocket, then
- *    from its savings if the town has a Bank. A pony with no money buys nothing.
+ *    from its savings if the town has a Bank, then (a married pony sharing a home) from its spouse's. A pony with no money buys nothing.
  *  - MEALS from the Granary (lunch, or any meal when the pantry is bare) are paid the same way; a pony that cannot pay is fed anyway (the town looks
  *    after its own) and the ledger counts it as `free`.
  *  - The ledger's `sales` (and `income`) count what the market took in; a dear day goes into the morning report. */
@@ -32,12 +32,23 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   },
   _marketPrice(t, item, factor = this._marketFactor(t)) { return Math.max(1, Math.round(TownMarket.base(item) * factor)); },
   /** What a pony can spend: its pocket, and its savings when its town has a Bank. */
-  _marketMoney(a, t) { return (a.purse || 0) + (typeof TownBank !== 'undefined' && TownBank.bankOf(this.map, t) ? a.savings || 0 : 0); },
+  _marketMoney(a, t) { return this._marketMates(a).reduce((n, x) => n + this._marketOwn(x, t), 0); },
+  _marketOwn(a, t) { return (a.purse || 0) + (typeof TownBank !== 'undefined' && TownBank.bankOf(this.map, t) ? a.savings || 0 : 0); },
+  /** Who pays for a pony's food: itself, then its spouse if they share a home (a household's food budget: townFamily.js). */
+  _marketMates(a) {
+    const sp = a.spouse && this.animals.animals[a.spouse];
+    return sp && sp.town && a.town && sp.town.house && sp.town.house === a.town.house ? [a, sp] : [a];
+  },
   /** A pony pays `copper` to its town (pocket first, then savings): true when it could. */
   _marketPay(a, t, copper) {
     if (this._marketMoney(a, t) < copper) return false;
-    const fromPocket = Math.min(a.purse || 0, copper);
-    a.purse = (a.purse || 0) - fromPocket; if (copper > fromPocket) a.savings -= copper - fromPocket;
+    let owe = copper;
+    for (const x of this._marketMates(a)) {                                                            // (its own money first, then its spouse's)
+      const part = Math.min(owe, this._marketOwn(x, t)), fromPocket = Math.min(x.purse || 0, part);
+      x.purse = (x.purse || 0) - fromPocket; if (part > fromPocket) x.savings -= part - fromPocket;
+      owe -= part;
+      if (!owe) break;
+    }
     if (this._treasuryIn) this._treasuryIn(t, copper);
     if (this._ledgerToday) this._ledgerToday(t).sales = (this._ledgerToday(t).sales || 0) + copper;
     return true;

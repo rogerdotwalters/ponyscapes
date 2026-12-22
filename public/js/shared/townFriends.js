@@ -43,7 +43,7 @@ const Friends = {
   },
   saneMiles(v) {
     if (!Array.isArray(v)) return undefined;
-    const out = v.slice(-BOND.miles).filter(m => m && ['friend', 'best', 'sweetheart'].includes(m.k)).map(m => ({ s: Math.max(0, Math.min(3, m.s | 0)), y: Math.max(1, m.y | 0), d: Math.max(1, Math.min(99, m.d | 0)), k: m.k, w: String(m.w || '').slice(0, 24) }));
+    const out = v.slice(-BOND.miles).filter(m => m && ['friend', 'best', 'sweetheart', 'engaged', 'married'].includes(m.k)).map(m => ({ s: Math.max(0, Math.min(3, m.s | 0)), y: Math.max(1, m.y | 0), d: Math.max(1, Math.min(99, m.d | 0)), k: m.k, w: String(m.w || '').slice(0, 24) }));
     return out.length ? out : undefined;
   }
 };
@@ -75,6 +75,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   },
   _friendsCourt(a, b) {
     a.heart = b.id; b.heart = a.id;
+    a.heartD = b.heartD = Seasons.at(this.tick).day;                                                  // (when they began courting: townFamily.js)
     this._friendsMilestone(a, b, 'sweetheart');
   },
   /** A new friend, best friend or sweetheart: a speech bubble, a calendar note for both, and news for the bigger ones. */
@@ -98,6 +99,10 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       this._ponySay(a, `\u{1F495} I really like you, ${nb}...`, true);
       if (this.chatQueue) this.chatQueue.push({ id: b.id, text: `\u{1F495} I really like you too, ${na}!`, at: this.tick + secondsToTicks(CHATTER.reply) });
       else this._ponySay(b, `\u{1F495} I really like you too, ${na}!`, true);
+    } else if (k === 'engaged') {
+      this._ponySay(a, `\u{1F48D} ${nb}, will you marry me?`, true);
+      if (this.chatQueue) this.chatQueue.push({ id: b.id, text: `Yes! Yes, ${na}!`, at: this.tick + secondsToTicks(CHATTER.reply) });
+      else this._ponySay(b, `Yes! Yes, ${na}!`, true);
     }
   },
 
@@ -113,7 +118,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** Every game hour (from ponyFlavour.js _flavourTick): free-time chats and play, dinner together, and dates. */
   _friendsHour(hour) {
     for (const list of Object.values(this._friendsTowns())) {
-      for (const a of list) if (a.heart) { const b = this.animals.animals[a.heart]; if (!b || !b.town || b.town.id !== a.town.id || !b.look || PonyLook.sexOf(b.look) === PonyLook.sexOf(a.look)) delete a.heart; }
+      for (const a of list) if (a.heart) { const b = this.animals.animals[a.heart]; if (!b || !b.town || b.town.id !== a.town.id || !b.look || PonyLook.sexOf(b.look) === PonyLook.sexOf(a.look)) { delete a.heart; delete a.wed; } }
       const groups = { free: [], play: [], dinner: {} }, done = new Set();
       for (const a of list) {
         const blk = this._lifeBlock(a);
@@ -125,6 +130,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
           const b = d.with, key = Friends.pairKey(a, b);
           if (done.has(key)) continue;
           done.add(key); this._bondUp(a, b, 'date');
+          if (this._wedPropose && this._wedPropose(a, b)) continue;                                   // (a proposal: townFamily.js)
           if (this._rand() < 0.5) this._ponySay(this._rand() < 0.5 ? a : b, d.date.says[Math.floor(this._rand() * d.date.says.length)]);
         }
       }
@@ -192,7 +198,9 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     const friends = [];
     for (const [id, n] of Object.entries(a.pals || {})) { const l = Friends.level(n), b = this.animals.animals[id]; if (b && l && l.id === 'friend') friends.push(Stable.nameOf(b)); }
     const h = a.heart && this.animals.animals[a.heart];
-    return { heart: h ? Stable.nameOf(h) : '', friends, miles: a.mile || undefined, date: (this._friendsDate(a) || {}).kind || '' };
+    const sp = a.spouse && (this.animals.animals[a.spouse] || (this.animals.away || {})[a.spouse]);
+    const wed = a.wed && typeof Households !== 'undefined' ? Households.dateOf(a.wed) : null;
+    return { heart: h ? Stable.nameOf(h) : '', spouse: sp ? Stable.nameOf(sp) : '', wed: wed || undefined, friends, miles: a.mile || undefined, date: (this._friendsDate(a) || {}).kind || '' };
   },
   /** The Town window's friendships: pairs of friends and best friends, and the sweethearts (on a date now or not). */
   _friendsSummary(t) {
@@ -217,20 +225,25 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _friendsPrepSave() {
     if (typeof Pedigree === 'undefined') return;
     for (const a of Object.values(this.animals.animals)) {
-      if (!a.pals && !a.heart) continue;
+      if (!a.pals && !a.heart && !a.spouse) continue;
       Pedigree.ensure(a);
+      const sp = a.spouse && (this.animals.animals[a.spouse] || (this.animals.away || {})[a.spouse]); if (sp && sp.look) Pedigree.ensure(sp);
       for (const id of Object.keys(a.pals || {})) { const b = this.animals.animals[id]; if (b && b.look) Pedigree.ensure(b); }
     }
   },
   /** A pony's bonds and sweetheart for its save, by pedigree id. */
   _friendsSave(a) {
-    if (typeof Pedigree === 'undefined' || (!a.pals && !a.heart && !a.mile)) return {};
+    if (typeof Pedigree === 'undefined' || (!a.pals && !a.heart && !a.mile && !a.spouse)) return {};
     const uid = b => (b && Array.isArray(b.ped) ? b.ped[Pedigree.U] : null), out = {};
     const pals = {};
     for (const [id, n] of Object.entries(a.pals || {})) { const u = uid(this.animals.animals[id]); if (u) pals[u] = n; }
     if (Object.keys(pals).length) out.palsU = pals;
     const h = a.heart && uid(this.animals.animals[a.heart]);
     if (h) out.heartU = h;
+    if (h && Number.isFinite(a.heartD)) out.heartD = a.heartD;
+    if (h && a.wed) out.wed = a.wed;
+    const sp = a.spouse && uid(this.animals.animals[a.spouse] || (this.animals.away || {})[a.spouse]);
+    if (sp) out.spouseU = sp;
     if (a.mile && a.mile.length) out.mile = a.mile;
     return out;
   },
@@ -239,9 +252,11 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     if (typeof Pedigree === 'undefined') return;
     const byUid = {};
     for (const a of Object.values(this.animals.animals)) if (Array.isArray(a.ped)) byUid[a.ped[Pedigree.U]] = a;
+    for (const a of Object.values(this.animals.away || {})) if (Array.isArray(a.ped) && !byUid[a.ped[Pedigree.U]]) byUid[a.ped[Pedigree.U]] = a;
     for (const [a, q] of list) {
       if (q.palsU) for (const [u, n] of Object.entries(q.palsU)) { const b = byUid[u]; if (b && b !== a) (a.pals || (a.pals = {}))[b.id] = n; }
-      if (q.heartU && byUid[q.heartU] && byUid[q.heartU] !== a) a.heart = byUid[q.heartU].id;
+      if (q.heartU && byUid[q.heartU] && byUid[q.heartU] !== a) { a.heart = byUid[q.heartU].id; if (Number.isFinite(q.heartD)) a.heartD = q.heartD; if (q.wed) a.wed = q.wed; }
+      if (q.spouseU && byUid[q.spouseU] && byUid[q.spouseU] !== a) a.spouse = byUid[q.spouseU].id;
     }
   }
 });

@@ -53,6 +53,7 @@ Object.assign(GameServer.prototype, {
 
   /** In the morning: a party in each town where one of your ponies has its birthday today (several birthday ponies share one). */
   _partyPlan(day) {
+    if (this._wedPlan) this._wedPlan(day);                                                             // (weddings first: townFamily.js)
     const towns = this._ensureTowns(), byTown = {};
     for (const a of this._partyPonies()) {
       if (!Birthdays.isToday(a, this.tick)) continue;
@@ -62,12 +63,14 @@ Object.assign(GameServer.prototype, {
     for (const [tid, ids] of Object.entries(byTown)) this._partyStart(tid, ids, day);
   },
   /** Throw a party in a town for these ponies (also how a test or the dev tools start one). */
-  _partyStart(townId, ponyIds, day = Seasons.at(this.tick).day) {
+  _partyStart(townId, ponyIds, day = Seasons.at(this.tick).day, opts = {}) {
     const t = this._ensureTowns()[townId];
     if (!t || this._parties()[townId]) return null;
     const spot = this._partySpot(t);
     const P = this._parties()[townId] = { town: townId, x: +spot.x.toFixed(2), y: +spot.y.toFixed(2), r: spot.r, day, honorees: ponyIds.slice(), phase: 'planned', deco: 0, came: {} };
+    if (opts.wedding) P.wedding = true;
     const names = ponyIds.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a));
+    if (P.wedding) { for (const o of new Set(ponyIds.map(i => (this.animals.animals[i] || {}).owner))) if (this.players[o]) this._notice(o, `\u{1F492} It's ${Birthdays.names(names)}'s wedding day! The ponies of ${t.name} gather at ${PARTY.start}:00`); this._townsChanged(); return P; }
     for (const o of new Set(ponyIds.map(i => (this.animals.animals[i] || {}).owner))) if (this.players[o]) this._notice(o, `\u{1F382} It's ${Birthdays.names(names)}'s birthday! The ponies of ${t.name} are throwing a party at ${PARTY.start}:00`);
     this._townsChanged();
     return P;
@@ -116,7 +119,9 @@ Object.assign(GameServer.prototype, {
       if (ft) for (const h of this.humanIds()) this._notice(h, ft);
       return;
     }
-    const text = P.phase === 'setup' ? `The ponies of ${t.name} are setting up ${names}'s birthday party` : P.phase === 'party' ? `\u{1F389} ${names}'s birthday party has started in ${t.name}!` : '';
+    if (P.wedding && P.phase === 'party' && this._wedVows) this._wedVows(P);                          // (the vows: townFamily.js)
+    const text = P.wedding ? (P.phase === 'setup' ? `The ponies of ${t.name} are getting ready for ${names}'s wedding` : P.phase === 'party' ? `\u{1F492} ${names} are getting married in ${t.name}!` : '')
+      : P.phase === 'setup' ? `The ponies of ${t.name} are setting up ${names}'s birthday party` : P.phase === 'party' ? `\u{1F389} ${names}'s birthday party has started in ${t.name}!` : '';
     if (!text) return;
     for (const h of this.humanIds()) { const p = this.players[h]; if (p && (Math.hypot(p.x - P.x, p.y - P.y) < 80 || P.honorees.some(i => (this.animals.animals[i] || {}).owner === h))) this._notice(h, text); }
   },
@@ -129,6 +134,7 @@ Object.assign(GameServer.prototype, {
       if (a.party !== P.town) { a.party = P.town; a.partySlot = null; delete a.inside; if (a.work) this._workRelease(a); }
       a.partyHonor = P.honorees.includes(a.id);
       if (P.phase !== 'party') return;
+      if (P.wedding && a.partyHonor && this._wedWear) a.wedWear = this._wedWear(a);
       if (!a.outfit && !a.partyWear) a.partyWear = PARTY_WEAR[Birthdays._hash(a.id) % PARTY_WEAR.length];
       if (!(a.danceT > this.tick)) { a.dance = !a.dance && rand() < 0.8; a.danceT = this.tick + secondsToTicks(a.dance ? PARTY.danceFor[0] + rand() * (PARTY.danceFor[1] - PARTY.danceFor[0]) : PARTY.restFor[0] + rand() * (PARTY.restFor[1] - PARTY.restFor[0])); }
     });
@@ -136,7 +142,7 @@ Object.assign(GameServer.prototype, {
     if (!near.length || (!guests.length && !P.festival)) return;
     if (guests.length && rand() < PARTY.talk) {                                                                          // someone says something
       const a = guests[Math.floor(rand() * guests.length)], hon = guests.filter(g => g.partyHonor);
-      const line = P.festival && P.phase !== 'setup' && rand() < 0.5 ? FESTIVAL_LINES[Math.floor(rand() * FESTIVAL_LINES.length)] : P.phase === 'setup' ? 'setup' : a.partyHonor ? 'birthday' : hon.length && rand() < PARTY.wish ? `Happy birthday, ${Stable.nameOf(hon[Math.floor(rand() * hon.length)])}!` : a.dance ? 'dance' : 'party';
+      const line = P.wedding && this._wedLine ? this._wedLine(P, a, rand) : P.festival && P.phase !== 'setup' && rand() < 0.5 ? FESTIVAL_LINES[Math.floor(rand() * FESTIVAL_LINES.length)] : P.phase === 'setup' ? 'setup' : a.partyHonor ? 'birthday' : hon.length && rand() < PARTY.wish ? `Happy birthday, ${Stable.nameOf(hon[Math.floor(rand() * hon.length)])}!` : a.dance ? 'dance' : 'party';
       this._ponySay(a, line);
     }
     if (P.phase !== 'party') return;
@@ -144,18 +150,27 @@ Object.assign(GameServer.prototype, {
       if (P.came[h] || Math.hypot(p.x - P.x, p.y - P.y) > PARTY.near) continue;
       P.came[h] = true;
       if (P.festival) { this._festivalGift(h); continue; }
+      if (P.wedding) {
+        const inv = this.inventories[h];
+        if (inv && ItemDefs.cake_slice && inv.add('cake_slice', 1) === 0) this.inventoryRev[h]++;
+        for (const a of guests) if (a.partyHonor) this.friendship.act(h, a, 'pet');
+        const hon = guests.find(a => a.partyHonor); if (hon) this._ponySay(hon, 'Thank you for coming to our wedding!', true);
+        this._notice(h, `You came to the wedding! Have a slice of ${P.cake && ItemDefs[P.cake] ? ItemDefs[P.cake].name.toLowerCase() : 'wedding cake'} \u{1F370}`);
+        continue;
+      }
       const inv = this.inventories[h];
       if (inv && ItemDefs.cake_slice && inv.add('cake_slice', 1) === 0) this.inventoryRev[h]++;
       for (const a of guests) if (a.partyHonor) { this.friendship.act(h, a, 'pet'); this._ponySay(a, `You came! Thank you!`, true); }
       this._notice(h, 'You joined the birthday party! Have a slice of cake \u{1F370}');
     }
   },
-  _partyLeave(a) { delete a.party; delete a.partySlot; delete a.partyWear; delete a.dance; delete a.danceT; delete a.partyHonor; if (!a.work && !a.town) a.home = { x: a.x, y: a.y }; },
+  _partyLeave(a) { delete a.party; delete a.partySlot; delete a.partyWear; delete a.wedWear; delete a.dance; delete a.danceT; delete a.partyHonor; if (!a.work && !a.town) a.home = { x: a.x, y: a.y }; },
   _partyEnd(P) {
     for (const a of this._partyPonies()) if (a.party === P.town) this._partyLeave(a);
     if (P.festival && P.phase === 'party' && this._festivalEnd) this._festivalEnd();
     const t = this._ensureTowns()[P.town];
-    if (t && !P.festival) for (const o of new Set(P.honorees.map(i => (this.animals.animals[i] || {}).owner))) if (this.players[o] && P.phase === 'party') this._notice(o, `The party in ${t.name} is over. What a day!`);
+    if (P.wedding && !P.married && this._wedVows && P.phase !== 'planned') this._wedVows(P);            // (a wedding cut short still ends in vows)
+    if (t && !P.festival && !P.wedding) for (const o of new Set(P.honorees.map(i => (this.animals.animals[i] || {}).owner))) if (this.players[o] && P.phase === 'party') this._notice(o, `The party in ${t.name} is over. What a day!`);
   },
 
   /** A guest pony that a player can see (AnimalSystem._thinkPet): to its place round the cake (the birthday pony beside it), and it stays there. */
@@ -165,7 +180,8 @@ Object.assign(GameServer.prototype, {
     a.hurt = false;
     if (!a.partySlot) {
       const k = Birthdays._hash(a.id), ang = (k % 360) * Math.PI / 180, size = Math.min(1, (P.r || 5) / 5), r = (PARTY.ring[0] + ((k >> 9) % 100) / 100 * (PARTY.ring[1] - PARTY.ring[0])) * size;
-      a.partySlot = a.partyHonor ? { x: P.x + 0.9, y: P.y + 0.9, t: 0 } : { x: P.x + Math.cos(ang) * r, y: P.y + Math.sin(ang) * r, t: 0 };
+      const side = P.wedding ? (P.honorees.indexOf(a.id) ? -0.35 : 0.35) : 0;                          // (the couple side by side under the arch)
+      a.partySlot = a.partyHonor ? { x: P.x + 0.95 + side, y: P.y + 0.95 - side, t: 0 } : { x: P.x + Math.cos(ang) * r, y: P.y + Math.sin(ang) * r, t: 0 };
     }
     const S = a.partySlot;
     if (P.phase === 'setup' && !a.partyHonor && S.t <= this.tick) {                                // putting up the decorations: from post to post round the spot

@@ -22,6 +22,7 @@ WardrobeItems.registerAll([
   { id: 'dress_ball',     name: 'Ball Gown',         slot: 'outfit', body: 'any', look: { style: 'ball',     color: '#d94f8a', trim: '#ffffff' }, craft: [['wool', 8], ['string', 4], ['gold_coin', 3]], price: [['gold_coin', 12]] },
   { id: 'dress_gala',     name: 'Gala Gown',         slot: 'outfit', body: 'any', look: { style: 'gala',     color: '#6a4fd0', trim: '#ffd54f' }, craft: [['wool', 8], ['string', 4], ['dye_purple', 2], ['gold_coin', 2]], price: [['gold_coin', 15]] },
   { id: 'dress_dragon',   name: 'Dragonscale Gown',  slot: 'outfit', body: 'any', look: { style: 'scaled',   color: '#2e8b57', trim: '#ffd54f' }, craft: [['dragon_scale', 5], ['wool', 4]] },
+  { id: 'dress_wedding',  name: 'Wedding Gown',      slot: 'outfit', body: 'any', look: { style: 'ball',     color: '#fbf8ff', trim: '#f6c1d6' } },   // what a bride wears at her wedding (townFamily.js)
   { id: 'dress_star',     name: 'Starlight Gown',    slot: 'outfit', body: 'any', look: { style: 'star',     color: '#2a2f6b', trim: '#ffe66d' } },
   /* ---- tunics and suits ---- */
   { id: 'garb_tunic',     name: 'Royal Tunic',       slot: 'outfit', body: 'any', look: { style: 'tunic',    color: null,      trim: null },      craft: [['wool', 4], ['string', 2]],                       price: [['gold_coin', 4]] },

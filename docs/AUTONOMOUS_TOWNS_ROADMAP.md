@@ -135,15 +135,21 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
   some weekday evenings: a picnic on open grass, a walk round town, or the sunset in the square (there is no fountain yet). Milestones show
   as bubbles, notices (best friends and sweethearts), town log lines and 💕 marks on the calendar. Bonds now survive a save, by pedigree id.
 
-### M9 — Weddings and households
-- Sweethearts with high bond plan a **wedding**:
-  - a calendar event a few days ahead,
-  - the town decorates (party system reuse),
-  - guests come,
-  - and there is cake from the Bakery.
-- Married couples move into one home: a Family House if one is free, otherwise they ask for one to be built (an automatic building
-  order).
-- A household (`town.households[id] = { members, home, purse? }`) shares its pantry and food budget.
+### M9 — Weddings and households ✅ done (`townFamily.js`, tests: `tools/test-weddings.js`)
+- Sweethearts who have courted for `WED.court` days with a bond of `WED.bond` may get **engaged** on a date ("Will you marry me?" / "Yes!").
+  - The wedding is set `WED.ahead` days later (`a.wed`), and goes on the calendar (💍) and in the Town window.
+  - The town's Bakery is asked for a cake: the best Bakery recipe its level allows (carrot cake, berry tart, cupcakes, apple pie).
+- On the day, the town throws a **wedding** (the party system with `P.wedding`):
+  - an arch, white and pink bunting, a tiered cake;
+  - the bride in a Wedding Gown and the groom in a suit;
+  - vows at `PARTY.start`, then they are married (`a.spouse`);
+  - the cake comes out of the stockpiles, and a player who comes gets a slice.
+  - A missed wedding day ends in a quiet wedding the next morning.
+- Newlyweds move into a free **Family House**. With none free, they share whichever home has a bed, and the town plans a Family House
+  (if it has a Builder and plans its own homes); they move in once it is built.
+- **Households** are worked out from homes and marriages (`Households.of`), not stored: a home's ponies share its pantry, and a married pair
+  under one roof shares its food money at the market.
+- Married ponies never court anyone else. Marriages, engagements and courting days are saved by pedigree id.
 
 ### M10 — Foals and family life
 - A married couple with a bed free in their home can have a foal. The chance is checked each season and is limited by the town's beds and

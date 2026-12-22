@@ -63,13 +63,20 @@ class SeasonUI {
       if (seen.has(key)) continue;
       seen.add(key); (out[m.d] = out[m.d] || []).push({ k: m.k, a, b: m.w });
     }
+    for (const p of pets) {                                                                         // a wedding to come (townFamily.js)
+      const w = p.bonds && p.bonds.wed;
+      if (!w || w.s !== info.index || w.y !== info.year || !p.bonds.heart) continue;
+      const a = SeasonUI.petName(p), key = w.d + ':wedding:' + [a, p.bonds.heart].sort().join('|');
+      if (seen.has(key)) continue;
+      seen.add(key); (out[w.d] = out[w.d] || []).push({ k: 'wedding', a, b: p.bonds.heart });
+    }
     return out;
   }
-  static mileText(m) { return m.k === 'sweetheart' ? `\u{1F495} ${m.a} and ${m.b} became sweethearts` : m.k === 'best' ? `\u{1F91D} ${m.a} and ${m.b} became best friends` : `\u{1F60A} ${m.a} and ${m.b} became friends`; }
+  static mileText(m) { return m.k === 'wedding' ? `\u{1F492} ${m.a} and ${m.b}'s wedding` : m.k === 'married' ? `\u{1F48D} ${m.a} and ${m.b} got married` : m.k === 'engaged' ? `\u{1F48D} ${m.a} and ${m.b} got engaged` : m.k === 'sweetheart' ? `\u{1F495} ${m.a} and ${m.b} became sweethearts` : m.k === 'best' ? `\u{1F91D} ${m.a} and ${m.b} became best friends` : `\u{1F60A} ${m.a} and ${m.b} became friends`; }
   update(info, weather) {
     this.info = info;
     this.miles = this._miles(info);
-    const bdays = this._birthdays(info), bkey = Object.keys(bdays).map(d => d + ':' + bdays[d].length).join(',') + '|' + Object.keys(this.miles).map(d => d + ':' + this.miles[d].length).join(',');
+    const bdays = this._birthdays(info), bkey = Object.keys(bdays).map(d => d + ':' + bdays[d].length).join(',') + '|' + Object.keys(this.miles).map(d => d + ':' + this.miles[d].map(q => q.k).join('.')).join(',');
     const s = info.season, text = `${s.id}|${info.day}|${info.dayInSeason}|${info.length}|${info.year}|${weather ? weather.t : ''}|${bkey}`;
     this.bdays = bdays;
     if (text === this.shown) return;
@@ -107,7 +114,7 @@ class SeasonUI {
     }
     this.cells.forEach((c, i) => {
       const day = i - offset + 1, b = this.bdays[day], m = (this.miles || {})[day];
-      c.className = (day < 1 || day > info.length ? 'blank' : day < info.dayInSeason ? 'past' : day === info.dayInSeason ? 'today' : '') + (b && day >= 1 ? ' bday' : '') + (m && !b && day >= 1 ? ' mile' : '');
+      c.className = (day < 1 || day > info.length ? 'blank' : day < info.dayInSeason ? 'past' : day === info.dayInSeason ? 'today' : '') + (b && day >= 1 ? ' bday' : '') + (m && !b && day >= 1 ? (m.some(q => q.k === 'wedding' || q.k === 'married') ? ' mile wed' : ' mile') : '');
       if (day >= 1 && day <= info.length) c.dataset.day = day; else delete c.dataset.day;
       c.title = [b ? '\u{1F382} ' + b.map(p => SeasonUI.petName(p)).join(', ') : '', ...(m || []).map(SeasonUI.mileText)].filter(Boolean).join('\n');
     });

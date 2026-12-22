@@ -57,6 +57,7 @@
     "test:ranch": "node tools/test-ranch.js",
     "test:yard": "node tools/test-yard.js",
     "test:courtship": "node tools/test-courtship.js",
+    "test:weddings": "node tools/test-weddings.js",
     "bench:town": "node tools/bench-town.js",
     "test:towns": "node tools/test-towns.js",
     "test:applekingdom": "node tools/test-apple-kingdom.js",

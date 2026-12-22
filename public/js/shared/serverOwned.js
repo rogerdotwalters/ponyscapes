@@ -86,7 +86,7 @@ Object.assign(GameServer.prototype, {
       this._restorePack(pet, q);
       if (q.away) this.animals.sendAway(pet.id);                                                       // (a known pony, away from the world)
       if (q.mile) pet.mile = q.mile;
-      if (q.palsU || q.heartU) bonds.push([pet, q]);
+      if (q.palsU || q.heartU || q.spouseU) bonds.push([pet, q]);
     }
     if (bonds.length && this._friendsRestore) this._friendsRestore(bonds);                             // (friends and sweethearts: townFriends.js)
   },

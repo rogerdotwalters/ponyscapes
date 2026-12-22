@@ -259,14 +259,15 @@ class Renderer {
   /** A birthday party's decorations round its spot: four bunting poles with streamers between them, two bunches of balloons, the cake table in the
    *  middle. While the ponies set up (deco 0..1) they appear one by one. */
   _partyItems(P) {
-    const key = `${P.x},${P.y},${P.deco}`;
+    const key = `${P.x},${P.y},${P.deco},${P.wedding ? 1 : 0}`;
     if (this._partyCache && this._partyCache[key]) return this._partyCache[key];
-    const at = (x, y, what, extra) => Object.assign({ kind: 'partyDeco', what, depth: x + y, gx: isoX(x, y), gy: isoY(x, y) }, extra || {});
+    const at = (x, y, what, extra) => Object.assign({ kind: 'partyDeco', what, wed: !!P.wedding, depth: x + y, gx: isoX(x, y), gy: isoY(x, y) }, extra || {});
     const R = Math.min(5.4, (P.r || 5) + 0.4), poles = [0, 1, 2, 3].map(i => { const a = Math.PI / 4 + i * Math.PI / 2; return [P.x + Math.cos(a) * R, P.y + Math.sin(a) * R]; });
     const all = poles.map(([x, y], i) => { const [nx, ny] = poles[(i + 1) % 4]; return at(x, y, 'pole', { nx: isoX(nx, ny), ny: isoY(nx, ny), seed: i }); });
     all.push(at(P.x - R * 0.66, P.y + 0.2, 'balloons', { seed: 1 }), at(P.x + 0.2, P.y - R * 0.66, 'balloons', { seed: 2 }));
     for (let i = 0; i < Math.floor((P.balloons || 0) / 2); i++) { const a = Math.PI * (0.25 + i * 0.5); all.push(at(P.x + Math.cos(a) * R * 0.9, P.y + Math.sin(a) * R * 0.9, 'balloons', { seed: 3 + i })); }   // (the Balloon Maker's balloons, by the poles)
-    all.push(at(P.x, P.y, 'cake'));
+    if (P.wedding) all.push(at(P.x + 0.5, P.y + 0.5, 'arch'), at(P.x - 1.3, P.y + 0.5, 'cake'));   // a wedding: the arch the couple stands under, the cake to one side
+    else all.push(at(P.x, P.y, 'cake'));
     const list = all.slice(0, P.phase === 'party' ? all.length : Math.max(1, Math.ceil((P.deco || 0) * all.length)));
     this._partyCache = { [key]: list };
     return list;
@@ -319,7 +320,7 @@ class Renderer {
     list.length = 0;
   }
   _drawPartyDeco(d, now) {
-    const c = this.ctx, x = d.gx, y = d.gy, cols = ['#ff6fa8', '#ffd54f', '#5fb6f0', '#8fd17a', '#b98cff'];
+    const c = this.ctx, x = d.gx, y = d.gy, cols = d.wed ? ['#ffffff', '#ffc4dc', '#f7e39a', '#ffe3ef', '#ff9fc8'] : ['#ff6fa8', '#ffd54f', '#5fb6f0', '#8fd17a', '#b98cff'];
     if (typeof c.cut === 'function') c.cut();
     if (d.what === 'pole') {
       c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(x, y, 5, 2, 0, 0, Math.PI * 2); c.fill();
@@ -338,6 +339,17 @@ class Renderer {
         c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(bx - 2, by - 3, 1.6, 2.2, 0, 0, Math.PI * 2); c.fill();
       }
       c.fillStyle = '#7a4f2c'; c.fillRect(x - 2, y - 3, 4, 3);
+    } else if (d.what === 'arch') {                                                                     // a wedding arch: two white posts, a curved top, flowers
+      c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(x, y, 22, 6, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#fdfbf7'; c.lineWidth = 3.5;
+      c.beginPath(); c.moveTo(x - 18, y); c.lineTo(x - 18, y - 40); c.quadraticCurveTo(x, y - 64, x + 18, y - 40); c.lineTo(x + 18, y); c.stroke();
+      c.strokeStyle = 'rgba(160,140,120,.5)'; c.lineWidth = 1; c.stroke();
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10, px = (1 - t) * (1 - t) * (x - 18) + 2 * (1 - t) * t * x + t * t * (x + 18), py = (1 - t) * (1 - t) * (y - 40) + 2 * (1 - t) * t * (y - 64) + t * t * (y - 40);
+        c.fillStyle = cols[(i % 2) + 1 + (i % 3 === 0 ? 2 : 0)]; c.beginPath(); c.arc(px, py, 2.6, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#6fbf5f'; c.fillRect(px - 3, py + 1, 2, 1.5);
+      }
+      for (const sx of [-18, 18]) for (let k = 0; k < 4; k++) { c.fillStyle = cols[1 + (k % 2)]; c.beginPath(); c.arc(x + sx + (k % 2 ? 1.5 : -1.5), y - 8 - k * 9, 2.2, 0, Math.PI * 2); c.fill(); }
     } else {                                                                                            // the cake table
       c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(x, y, 16, 6, 0, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#8a5a33'; c.fillRect(x - 11, y - 12, 2, 12); c.fillRect(x + 9, y - 12, 2, 12);
@@ -345,7 +357,8 @@ class Renderer {
       c.fillStyle = '#ff9fc8'; c.fillRect(x - 16, y - 13, 32, 3);
       c.fillStyle = '#ffe3ef'; c.fillRect(x - 8, y - 24, 16, 9); c.fillStyle = '#ff6fa8'; c.fillRect(x - 8, y - 24, 16, 2);
       c.fillStyle = '#fff6fa'; c.fillRect(x - 5, y - 31, 10, 7); c.fillStyle = '#ff6fa8'; c.fillRect(x - 5, y - 31, 10, 2);
-      for (let i = -1; i <= 1; i++) {
+      if (d.wed) { c.fillStyle = '#ffffff'; c.fillRect(x - 3, y - 37, 6, 6); c.fillStyle = '#ff9fc8'; c.fillRect(x - 3, y - 37, 6, 1.5); c.beginPath(); c.arc(x, y - 40, 2.2, 0, Math.PI * 2); c.fill(); }   // (a third tier and a rose, not candles)
+      else for (let i = -1; i <= 1; i++) {
         c.fillStyle = cols[i + 2]; c.fillRect(x + i * 3 - 0.5, y - 36, 1.5, 5);
         c.fillStyle = Math.sin(now / 90 + i * 3) > 0 ? '#ffd54f' : '#ff9a3a'; c.beginPath(); c.ellipse(x + i * 3 + 0.2, y - 38, 1.2, 2, 0, 0, Math.PI * 2); c.fill();
       }

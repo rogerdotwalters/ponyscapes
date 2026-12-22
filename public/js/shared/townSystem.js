@@ -240,13 +240,14 @@ Object.assign(GameServer.prototype, {
       const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + fed + treat + homeCooked + busy + hunger + unpaid + Math.min(10, homes.length * 2))));
       const tier = Towns.tierOf(list.length), next = TownTiers[tier + 1];
       out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, hungry, belly: fedList.length ? Math.round(fedList.reduce((n, a) => n + a.belly, 0) / fedList.length) : null, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
-        homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [], pantry: this._needsPantry ? this._needsPantry(t, h.key) : 0 })) };
+        homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [], family: this._wedFamily ? this._wedFamily(t, h.key) : '', pantry: this._needsPantry ? this._needsPantry(t, h.key) : 0 })) };
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
-      if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, festival: !!P.festival, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
+      if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, festival: !!P.festival, wedding: !!P.wedding, cake: P.cake || undefined, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
       if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));
       if (this._bankSummary) out[t.id].money = this._bankSummary(t, list);
       if (din) out[t.id].dinner = { ate: din.ate, cooked: din.cooked, loved: din.loved, desserts: din.desserts, dishes: Object.entries(din.dishes || {}).sort((p, q) => q[1] - p[1]).slice(0, 4) };   // (townKitchen.js)
-      if (this._friendsSummary) out[t.id].friends = this._friendsSummary(t);                                    // friendships and sweethearts (townFriends.js)
+      if (this._friendsSummary) out[t.id].friends = this._friendsSummary(t);
+      if (this._wedSummary) out[t.id].weddings = this._wedSummary(t);                                          // married and engaged couples (townFamily.js)                                    // friendships and sweethearts (townFriends.js)
       if (this._ranchSummary) out[t.id].ranch = this._ranchSummary(t);                                          // pastures and livestock (townRanch.js)
       if (this._farmSummary) out[t.id].farm = this._farmSummary(t);                                              // the fields' plan (townFarm.js)
       if (this._marketSummary) out[t.id].market = this._marketSummary(t);                                      // food prices (townMarket.js)                                     // the treasury, the bank, wages (townBank.js)
