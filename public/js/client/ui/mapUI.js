@@ -4,15 +4,15 @@
  * and you. World north is up-right, as in the game (the map uses the same isometric turn).
  *   NEAR (🔍+)  65 tiles across: trees, buildings with their pictures, your ponies.
  *   FAR  (🔍-)  640 tiles across: the lands (biomes) and their names; a locked land is dimmed with a 🔒.
- * The switches beside the map ("Show the way to") turn each kind of place's waypoint on and off: a place switched on glows on the map, gets an
- * arrow on the map's edge when it is off it, and a line on the game screen (waypointOverlay.js).
+ * TAP a place's picture to be guided there: it glows, gets an arrow on the map's edge when it is off it, and a line on the game screen
+ * (waypointOverlay.js); tap it again (or Stop on the card beside the map) to let it go. Quests always glow and are always guided.
  * Speed: the land is painted into a small image, one pixel a tile, straight into its pixels (ImageData), a few rows a frame in the background, and
  * drawn scaled up and smoothed (soft edges for free). Trees are found while painting and kept in a list, so drawing them costs nothing to find. */
 const TOWN = Waypoints.TOWN;          // the village square: the map always points the way back
 const AREA_MAP_RADIUS = 32, AREA_MAP_LAYER_RADIUS = 58, AREA_MAP_PX = 1;      // (the land image: one pixel a tile)
 const MAP_LOGICAL = 300;                                                       // the map is laid out in this many units across (the canvas has more pixels: sharp on any screen)
 const MAP_K1_NEAR = 1.0, MAP_K1_FAR = 1.3;
-const FAR_MAP_SPAN = 640, FAR_MAP_LAYER = 1000, FAR_MAP_STEP = 4;
+const FAR_MAP_SPAN = 640, FAR_MAP_STEP = 4;
 const MAP_FONT = "'Nunito','Trebuchet MS','Segoe UI',sans-serif";
 const AREA_COLORS = { [TILE.GRASS]: '#7ccd5f', [TILE.DIRT]: '#c7a271', [TILE.STONE]: '#c9c4b8', [TILE.WATER]: '#4aa8e0', [TILE.SAND]: '#f1dc9c', [TILE.CLAY]: '#d68f62', [TILE.SHALLOW]: '#8fdaf2' };
 /** Map colours by biome: the biome table's, a little brighter and softer. */
@@ -73,25 +73,42 @@ class MapUI {
   get isOpen() { return !this.panel.hidden; }
   open() {
     this.panel.hidden = false;
-    const chips = Waypoints.GROUPS.map(g => { const I = Waypoints.INFO[g]; return `<button class="mchip${this.prefs && this.prefs.on[g] ? ' on' : ''}" data-way="${g}" style="--c:${Waypoints.COLORS[g]}" title="Show the way to ${I.name}"><span class="mci">${I.icon}</span><span>${I.name}</span></button>`; }).join('');
     this.body.innerHTML = `<div class="mapcontent kidmap"><div class="mapwrap"><canvas id="areaMap" width="${MAP_LOGICAL * 2}" height="${MAP_LOGICAL * 2}"></canvas>` +
       '<div class="mapbtns"><button id="zoomNear" title="Look closer">\u{1F50D}<b>+</b></button><button id="zoomFar" title="Look far away">\u{1F50D}<b>\u2212</b></button><button id="mapCentre" title="Back to me">\u{1F4CD}</button></div></div>' +
       '<div class="mapside"><div class="mapplace" id="areaInfo"></div>' +
-      `<div class="mapway" id="mapWay"><div class="maphead">Show the way to</div><div class="mchips">${chips}</div></div>` +
+      '<div class="mapway" id="mapWay"></div>' +
       '<div class="mapnav"><button id="areaTreasure">\u{1F5FA}\uFE0F Treasure maps</button></div></div></div>';
     this.canvas = this.body.querySelector('#areaMap');
     const t = this.body.querySelector('#areaTreasure'); if (t) t.addEventListener('click', () => this.onTreasure());
     const near = this.body.querySelector('#zoomNear'), far = this.body.querySelector('#zoomFar');
     if (near) near.addEventListener('click', () => this.setZoom('near')); if (far) far.addEventListener('click', () => this.setZoom('far'));
-    for (const chip of this.body.querySelectorAll('[data-way]')) chip.addEventListener('click', () => {       // (the game then draws a line to each place on screen: waypointOverlay.js)
-      if (!this.prefs) return;
-      const on = !this.prefs.on[chip.dataset.way]; this.prefs.set(chip.dataset.way, on); chip.classList.toggle('on', on); this.draw();
-    });
+    this._renderWay();
     const centre = this.body.querySelector('#mapCentre'); if (centre) centre.addEventListener('click', () => { this.pan = { x: 0, y: 0 }; this.draw(); });
     this.pan = { x: 0, y: 0 }; this._bindDrag(this.canvas);
     this.setZoom(this.zoom);
   }
   close() { this.panel.hidden = true; this.canvas = null; this.drag = null; }
+
+  /** The card beside the map: where you are being guided (with Stop), or how to pick a place. */
+  _renderWay() {
+    const box = this.body.querySelector('#mapWay'); if (!box) return;
+    const T = this.prefs && this.prefs.target, E = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const html = T ? `<div class="maphead">Going to</div><div class="mgo" style="--c:${E(T.color)}"><span class="mgoi">${E(T.icon)}</span><b>${E(T.label)}</b></div><button class="mgostop" id="mapStop">\u2716 Stop</button>`
+      : '<div class="maphead">Where to?</div><div class="mgohint"><span>\u{1F446}</span>Tap a place on the map to get a guide there</div>';
+    if (html === this.wayHtml) return;
+    this.wayHtml = html; box.innerHTML = html;
+    const stop = box.querySelector('#mapStop'); if (stop) stop.addEventListener('click', () => { this.prefs.setTarget(null); this._renderWay(); this.draw(); });
+  }
+  /** A tap on the map (not a drag): pick the place whose picture is under it, or let it go if it is the one picked. */
+  _tap(e) {
+    if (!this.prefs || !this.canvas || !this.hits) return;
+    const rect = this.canvas.getBoundingClientRect(), k = MAP_LOGICAL / (rect.width || 1), x = (e.clientX - rect.left) * k, y = (e.clientY - rect.top) * k;
+    let best = null;
+    for (const h of this.hits) { const d = Math.hypot(h.x - x, h.y - y); if (d <= h.r + 8 && (!best || d < best.d)) best = { d, p: h.p }; }
+    if (!best) return;
+    this.prefs.setTarget(this.prefs.isTarget(best.p.id) ? null : best.p);
+    this._renderWay(); this.draw();
+  }
 
   /** Tiles a map unit is, and the isometric squash, for the zoom. */
   _scale() { const far = this.zoom === 'far', px = far ? MAP_LOGICAL / FAR_MAP_SPAN : MAP_LOGICAL / (2 * AREA_MAP_RADIUS + 1), K1 = far ? MAP_K1_FAR : MAP_K1_NEAR; return { px, K1, K2: K1 / 2 }; }
@@ -99,16 +116,18 @@ class MapUI {
   _bindDrag(canvas) {
     if (!canvas || !canvas.addEventListener) return;
     canvas.style.touchAction = 'none'; canvas.style.cursor = 'grab';
-    canvas.addEventListener('pointerdown', e => { e.preventDefault(); canvas.setPointerCapture(e.pointerId); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: Object.assign({}, this.pan) }; canvas.style.cursor = 'grabbing'; });
+    canvas.addEventListener('pointerdown', e => { e.preventDefault(); canvas.setPointerCapture(e.pointerId); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: Object.assign({}, this.pan), moved: 0 }; canvas.style.cursor = 'grabbing'; });
     canvas.addEventListener('pointermove', e => {
       const d = this.drag; if (!d || d.id !== e.pointerId || !this.canvas) return;
+      d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.x, e.clientY - d.y));
+      if (d.moved < 8) return;                                                                 // (a finger that wobbles a little is still a tap)
       const rect = canvas.getBoundingClientRect(), k = MAP_LOGICAL / (rect.width || 1), { px, K1, K2 } = this._scale();
       const a = (e.clientX - d.x) * k / (px * K1), b = (e.clientY - d.y) * k / (px * K2);   // screen = ((dx - dy) K1, (dx + dy) K2) * px, so...
       this.pan = { x: d.pan.x - (a + b) / 2, y: d.pan.y - (b - a) / 2 };
       if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.draw(); });
     });
-    const end = e => { if (this.drag && this.drag.id === e.pointerId) { this.drag = null; canvas.style.cursor = 'grab'; } };
-    canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+    const end = (e, tap) => { const d = this.drag; if (d && d.id === e.pointerId) { this.drag = null; canvas.style.cursor = 'grab'; if (tap && d.moved < 8) this._tap(e); else this.draw(); } };
+    canvas.addEventListener('pointerup', e => end(e, true)); canvas.addEventListener('pointercancel', e => end(e, false));
   }
   /** Move the view by this many screen pixels (a stick instead of a drag: right looks further right on the map). */
   panView(dx, dy) {
@@ -123,7 +142,7 @@ class MapUI {
     for (const [id, z] of [['#zoomNear', 'near'], ['#zoomFar', 'far']]) { const b = this.body.querySelector(id); if (b && b.classList) b.classList.toggle('on', z === zoom); }
     this.draw();
   }
-  tick(frameMs) { if (!this.isOpen) return; if (this.zoom === 'far') this.advanceFar(this.farLayer ? 4 : 10); if ((this.sinceDraw += frameMs) > 120) { this.sinceDraw = 0; this.draw(); } }
+  tick(frameMs) { if (!this.isOpen) return; if (this.zoom === 'far') this.advanceFar(this.farLayer ? 6 : 10); else if (this.job) { this.advance(6); if (!this.job) this.sinceDraw = 1e9; } if ((this.sinceDraw += frameMs) > 120) { this.sinceDraw = 0; this.draw(); } }
 
   /** Terrain colour of a tile, tinted by biome. */
   _color(T, tx, ty, tile = T.tile(tx, ty)) {
@@ -169,44 +188,55 @@ class MapUI {
     this.layer = { canvas: j.canvas, cx: j.fx + 0.5, cy: j.fy + 0.5, px: AREA_MAP_PX, trees: j.trees }; this.job = null;
   }
 
-  /** The far-away land: every 4th tile, one pixel each, remade when you have moved 50 tiles. A locked land is dimmed; the edges between lands are drawn
-   *  lightly. It costs some 60,000 terrain lookups (more the first time a land is looked at), so it is never made while you wait: it is made in the
-   *  background a few rows a frame (advanceFar), a quick coarse one (every 20th tile) first when there is nothing to show, the old picture shown meanwhile. */
-  _farTerrain(cx, cy) {
+  /** The far-away land: ONE picture of the whole world (the lands' bounds), every 4th tile one pixel, made once and kept. It is made in the background
+   *  a few rows a frame (advanceFar; the mini map starts it long before the Map is opened), a quick coarse one (every 20th tile) first. Each pixel's
+   *  land is kept with its colour, so when a gate opens the picture is only re-tinted (a locked land is dimmed, the edges between lands drawn lightly). */
+  _farBounds() {
+    if (this.farBox) return this.farBox;
+    const nodes = this.game.worldMap.layers.rings.layout(), m = 24;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const n of nodes) { x0 = Math.min(x0, n.x - n.r - m); y0 = Math.min(y0, n.y - n.r - m); x1 = Math.max(x1, n.x + n.r + m); y1 = Math.max(y1, n.y + n.r + m); }
+    const q = FAR_MAP_STEP * 5;                                                                    // (whole steps of the coarse picture, so both line up)
+    return (this.farBox = { x0: Math.floor(x0 / q) * q, y0: Math.floor(y0 / q) * q, x1: Math.ceil(x1 / q) * q, y1: Math.ceil(y1 / q) * q });
+  }
+  _farTerrain() {
     const locks = this.game.worldMap.layers.rings.unlockedList().join(), cur = this.farLayer;
-    const stale = !cur || cur.locks !== locks || Math.hypot(cur.cx - cx, cur.cy - cy) >= 50;
-    if (stale && (!this.farJob || this.farJob.locks !== locks || Math.hypot(this.farJob.cx - cx, this.farJob.cy - cy) >= 50)) {
-      const none = !cur || cur.locks !== locks || Math.hypot(cur.cx - cx, cur.cy - cy) >= 200;           // (nothing usable to show: a coarse one first, then the sharp one)
-      this.farJob = this._farStart(cx, cy, locks, none ? FAR_MAP_STEP * 5 : FAR_MAP_STEP);   // (steps that divide FAR_MAP_LAYER evenly)
-    }
+    if (!cur && !this.farJob) this.farJob = this._farStart(FAR_MAP_STEP * 5);
+    if (cur && cur.locks !== locks) this._farTint(cur, locks);
     return this.farLayer;
   }
-  _farStart(cx, cy, locks, step) {
-    const n = FAR_MAP_LAYER / step, canvas = document.createElement('canvas'); canvas.width = canvas.height = n;
-    const ctx = canvas.getContext('2d'), img = ctx.createImageData(n, n);
-    return { canvas, ctx, img, px: new Uint32Array(img.data.buffer), n, step, j: 0, prev: null, fx: Math.floor(cx), fy: Math.floor(cy), cx: Math.floor(cx) + 0.5, cy: Math.floor(cy) + 0.5, locks };
+  _farStart(step) {
+    const B = this._farBounds(), nx = (B.x1 - B.x0) / step, ny = (B.y1 - B.y0) / step, canvas = document.createElement('canvas'); canvas.width = nx; canvas.height = ny;
+    return { canvas, ctx: canvas.getContext('2d'), base: new Uint32Array(nx * ny), zone: new Uint8Array(nx * ny), nx, ny, step, j: 0, x0: B.x0, y0: B.y0 };
   }
-  /** Paint rows of the far picture for up to `ms` milliseconds (every frame while the Map is open). */
+  /** Paint rows of the far picture for up to `ms` milliseconds (every frame while the Map is open far away; a little every frame before that). */
   advanceFar(ms = 4) {
     const J = this.farJob; if (!J) return;
-    const T = this.game.worldMap.terrain, rings = this.game.worldMap.layers.rings, half = FAR_MAP_LAYER / 2, n = J.n, S = J.step, t0 = performance.now();
-    const dim = c => (((c & 0xff) * 0.62 + 28) | 0) | ((((c >> 8) & 0xff) * 0.62 + 16) | 0) << 8 | ((((c >> 16) & 0xff) * 0.62 + 46) | 0) << 16 | 0xff000000;
-    while (J.j < n) {
-      const y = J.fy - half + J.j * S, row = new Int16Array(n);
-      for (let i = 0; i < n; i++) {
-        const x = J.fx - half + i * S, ring = row[i] = rings.at(x, y).index;
-        let c = MapUI_rgba(this._color(T, x, y));
-        if (!rings.isUnlocked(ring)) c = dim(c) >>> 0;
-        if ((i && row[i - 1] !== ring) || (J.prev && J.prev[i] !== ring)) c = 0xfff4f4f4;               // (a soft line where two lands meet)
-        J.px[J.j * n + i] = c;
-      }
-      J.prev = row; J.j++;
-      if (J.j < n && performance.now() - t0 >= ms) return;
+    const T = this.game.worldMap.terrain, rings = this.game.worldMap.layers.rings, n = J.nx, S = J.step, t0 = performance.now();
+    while (J.j < J.ny) {
+      const y = J.y0 + J.j * S, row = J.j * n;
+      for (let i = 0; i < n; i++) { const x = J.x0 + i * S; J.zone[row + i] = rings.at(x, y).index; J.base[row + i] = MapUI_rgba(this._color(T, x, y)); }
+      J.j++;
+      if (J.j < J.ny && performance.now() - t0 >= ms) return;
     }
-    J.ctx.putImageData(J.img, 0, 0);
-    this.farLayer = { canvas: J.canvas, cx: J.cx, cy: J.cy, locks: J.locks, step: S }; this.farJob = S > FAR_MAP_STEP ? this._farStart(J.cx, J.cy, J.locks, FAR_MAP_STEP) : null;   // (a coarse one done: now the sharp one)
+    const layer = { canvas: J.canvas, ctx: J.ctx, base: J.base, zone: J.zone, nx: J.nx, ny: J.ny, x0: J.x0, y0: J.y0, step: S, locks: null };
+    this._farTint(layer, this.game.worldMap.layers.rings.unlockedList().join());
+    this.farLayer = layer; this.farJob = S > FAR_MAP_STEP ? this._farStart(FAR_MAP_STEP) : null;   // (a coarse one done: now the sharp one)
     if (this.zoom === 'far') this.sinceDraw = 1e9;
   }
+  /** Colour the far picture for which lands are open (no terrain is looked at: each pixel keeps its colour and its land). */
+  _farTint(L, locks) {
+    const rings = this.game.worldMap.layers.rings, n = L.nx, img = L.ctx.createImageData(n, L.ny), px = new Uint32Array(img.data.buffer), open = [];
+    const dim = c => (((c & 0xff) * 0.62 + 28) | 0) | ((((c >> 8) & 0xff) * 0.62 + 16) | 0) << 8 | ((((c >> 16) & 0xff) * 0.62 + 46) | 0) << 16 | 0xff000000;
+    for (let k = 0; k < 256; k++) open[k] = rings.isUnlocked(k);
+    for (let j = 0; j < L.ny; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i, z = L.zone[k];
+      px[k] = (i && L.zone[k - 1] !== z) || (j && L.zone[k - n] !== z) ? 0xfff4f4f4 : open[z] ? L.base[k] : dim(L.base[k]) >>> 0;     // (a soft line where two lands meet)
+    }
+    L.ctx.putImageData(img, 0, 0); L.locks = locks;
+  }
+  /** A little of the far picture each frame while nothing else is being painted, so it is ready when the Map is first opened. */
+  warmFar(ms = 1) { if (this.job) return; if (!this.farLayer && !this.farJob) this._farTerrain(); this.advanceFar(ms); }
 
   /** Every place the map shows, as waypoints (shared/waypoints.js), plus the village's own buildings and what players have built (near view only). */
   _places(g, far) {
@@ -238,10 +268,10 @@ class MapUI {
      * frame; pictures and names are placed with toMap() and stay upright. */
     ctx.save(); ctx.translate(mid, mid); ctx.transform(K1, K2, -K1, K2, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     if (far) {
-      const layer = this._farTerrain(view.x, view.y), S = layer ? layer.step || FAR_MAP_STEP : 1; ctx.scale(px * S, px * S);
-      if (layer) ctx.drawImage(layer.canvas, -(view.x - layer.cx + 0.5 + FAR_MAP_LAYER / 2) / S, -(view.y - layer.cy + 0.5 + FAR_MAP_LAYER / 2) / S);
+      const layer = this._farTerrain(), S = layer ? layer.step : 1; ctx.scale(px * S, px * S);
+      if (layer) ctx.drawImage(layer.canvas, (layer.x0 - view.x) / S, (layer.y0 - view.y) / S);
     } else {
-      const layer = this._terrain(view.x, view.y, Math.ceil(AREA_MAP_RADIUS * 1.5) + 1, true), L = AREA_MAP_LAYER_RADIUS; ctx.scale(px, px);
+      const layer = this._terrain(view.x, view.y, Math.ceil(AREA_MAP_RADIUS * 1.5) + 1, !this.drag && !this.pan.x && !this.pan.y), L = AREA_MAP_LAYER_RADIUS; ctx.scale(px, px);   // (looking around: the new land is painted over the next frames, not while you wait)
       ctx.drawImage(layer.canvas, -(view.x - layer.cx + L + 0.5), -(view.y - layer.cy + L + 0.5));
     }
     ctx.restore();
@@ -257,15 +287,16 @@ class MapUI {
         ctx.fillStyle = '#6cc463'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.85, r * 0.5, 0, Math.PI * 2); ctx.fill();
       }
     }
-    const on = this.prefs ? this.prefs.on : {}, labels = [], places = this._places(g, far);
+    const P = this.prefs, labels = [], places = this._places(g, far), hits = this.hits = [];
+    if (P && P.target && !places.some(p => p.id === P.target.id)) places.push(Object.assign({ group: 'picked' }, P.target));   // (picked when looking closer: still shown far away)
     const free = b => !labels.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
     places.sort((a, b) => (a.small ? 0 : 1) - (b.small ? 0 : 1) || a.y + a.x - b.y - b.x);
     for (const p of places) {                                                                                 // the places: a picture badge each, a name tag where there is room
-      const [x, y] = toMap(p.x, p.y), lit = !!(p.group && on[p.group]);
+      const [x, y] = toMap(p.x, p.y), lit = p.group === 'quest' || !!(P && P.isTarget(p.id));
       if (!inside(x, y, 10)) { if (lit) MapUI.edgeArrow(ctx, mid, x, y, p.color, '', p.icon); continue; }
       if (p.small && far) continue;
       const r = p.small ? 7.5 : far ? 9 : 12;
-      MapUI.badge(ctx, x, y, p.icon, p.color, r, lit, now);
+      MapUI.badge(ctx, x, y, p.icon, p.color, r, lit, now); hits.push({ x, y, r, p });
       if (!p.small) labels.push({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });                            // (nothing else is written over a place's picture)
       if (p.label && !p.small) {                                                                             // (names on the main places only: the shop pictures speak for themselves)
         const text = p.label.length > 18 ? p.label.slice(0, 17) + '\u2026' : p.label, size2 = p.small ? 9 : 11;

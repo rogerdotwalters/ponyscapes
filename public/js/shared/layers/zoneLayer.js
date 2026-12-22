@@ -91,7 +91,7 @@ class ZoneLayer {
     const cx = tx >> 4, cy = ty >> 4, key = (cx + 32768) * 65536 + (cy + 32768);
     let c = this.chunks.get(key);
     if (c) return c;
-    if (this.chunks.size > 3000) this.chunks.clear();
+    if (this.chunks.size > 12000) this.chunks.clear();                    // (room for the whole world: the far map looks at all of it)
     c = { kind: new Uint8Array(256), zone: new Uint8Array(256), depth: new Uint8Array(256), gate: new Int8Array(256), wall: new Uint8Array(256) };
     for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 16; lx++) {
       const r = this._classify(cx * 16 + lx, cy * 16 + ly), i = (ly << 4) | lx;

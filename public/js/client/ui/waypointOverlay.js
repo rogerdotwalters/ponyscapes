@@ -1,23 +1,25 @@
 'use strict';
-/* CLIENT - on-screen waypoints. A canvas laid over the game (screen space, under the buttons) draws, for every waypoint that is switched on (shared/waypoints.js: quests,
- * things of interest, home, the Apple Kingdom), a dashed line from your pony or feet to the place, with a pin and a label ("Eggs for the Oven - 23") where it is. A place off screen gets
- * the line up to the edge of the view and an arrow there instead. The three groups are switched on and off from the Map (WaypointPrefs, kept in this browser). */
-const WAYPOINT_STORAGE_KEY = 'ponyscapes.waypoints.v1';
+/* CLIENT - on-screen waypoints. A canvas laid over the game (screen space, under the buttons) draws, for every active quest (shared/waypoints.js: quests,
+ * adventures, shapeshifter attacks) and the one place picked on the Map (WaypointPrefs.target), a dashed line from your pony or feet to the place, with a pin and a label ("Eggs for the Oven - 23") where it is. A place off screen gets
+ * the line up to the edge of the view and an arrow there instead. Nothing else gets a guide: the screen stays clear. A picked place you reach is let go a moment later. */
+const WAYPOINT_STORAGE_KEY = 'ponyscapes.waypoints.v2';
 
+/** The one place you picked on the Map to be guided to (tap its picture; tap it again to stop), kept in this browser. Quests are always guided. */
 class WaypointPrefs {
-  constructor() { this.on = Object.assign({}, Waypoints.DEFAULTS); this._load(); }
+  constructor() { this.target = null; this._load(); }
   _load() {
     try {
-      const raw = JSON.parse(localStorage.getItem(WAYPOINT_STORAGE_KEY) || 'null');
-      if (!raw) return;
-      if (typeof raw.interest === 'boolean' && raw.treasure === undefined) raw.treasure = raw.towns = raw.stables = raw.interest;   // (the old "things of interest" switch)
-      for (const g of Waypoints.GROUPS) if (typeof raw[g] === 'boolean') this.on[g] = raw[g];
-    } catch (e) { /* defaults */ }
+      const raw = JSON.parse(localStorage.getItem(WAYPOINT_STORAGE_KEY) || 'null'), t = raw && raw.target;
+      if (t && Number.isFinite(t.x) && Number.isFinite(t.y) && typeof t.id === 'string') this.target = t;
+    } catch (e) { /* none */ }
   }
-  set(group, value) {
-    this.on[group] = !!value;
-    try { localStorage.setItem(WAYPOINT_STORAGE_KEY, JSON.stringify(this.on)); } catch (e) { /* kept for this visit only */ }
+  _save() { try { localStorage.setItem(WAYPOINT_STORAGE_KEY, JSON.stringify({ target: this.target })); } catch (e) { /* kept for this visit only */ } }
+  /** Guide to this place (a waypoint or map place: { id, x, y, label, icon, color, near }), or to nothing (null). */
+  setTarget(p) {
+    this.target = p ? { id: p.id, x: p.x, y: p.y, label: p.label || '', icon: p.icon || p.glyph || '\u{1F4CD}', color: p.color || '#ffd24a', near: p.near || 0, sub: p.sub || '' } : null;
+    this._save();
   }
+  isTarget(id) { return !!this.target && this.target.id === id; }
 }
 
 class WaypointOverlay {
@@ -56,9 +58,13 @@ class WaypointOverlay {
     const ctx = this.ctx, g = this.game, me = g.local;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, this.w, this.h);
     if (!me || !g.worldMap || g.grid || g.map.kind !== 'world' || !this.camera.w) return;
-    let list = Waypoints.collect(g).filter(wp => this.prefs.on[wp.group]);
-    const you = g.local, far = wp => you ? Math.hypot(wp.x - you.x, wp.y - you.y) : 0, kings = list.filter(wp => wp.group === 'kingdom').sort((a, b) => far(a) - far(b)).slice(2);
-    if (kings.length) list = list.filter(wp => !kings.includes(wp));                          // (only the two nearest kingdoms get a guide on screen; the map shows them all)
+    const all = Waypoints.collect(g), list = all.filter(wp => wp.group === 'quest'), T = this.prefs && this.prefs.target;
+    if (T && !list.some(wp => wp.id === T.id)) {                                                  // the place you picked on the Map (where it is now, if it is a waypoint)
+      const live = all.find(wp => wp.id === T.id), wp = live ? Object.assign({}, live, { color: T.color }) : T;
+      list.push(wp);
+      if (Math.hypot(wp.x - me.x, wp.y - me.y) <= (wp.near || Waypoints.ARRIVED)) { if (!this.arrivedAt) this.arrivedAt = now; else if (now - this.arrivedAt > 4000) { this.prefs.setTarget(null); this.arrivedAt = 0; } }
+      else this.arrivedAt = 0;
+    }
     if (!list.length) return;
     const [px, py] = this.toScreen(me.x, me.y, 8), pad = 26, top = 70, bottom = this.h - 90;     // (room kept for the bars at the top and the buttons below)
     list.sort((a, b) => Math.hypot(b.x - me.x, b.y - me.y) - Math.hypot(a.x - me.x, a.y - me.y));          // far ones first: the near ones are drawn on top

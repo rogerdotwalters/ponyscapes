@@ -10,7 +10,7 @@
  *               puzzle   { node }                      solve a puzzle node (js/data/puzzles/)
  *               visit    { x, y, radius }  or  { where: 'cave:0', radius }   someone goes to a place (`where`: the mouth of that zone's cave, found in the world)
  *               event    { event: 'tracks' | 'cubs', ring, count? }   the world does something (see questSystem.js _checkEvents): the Cave Bear's paw prints studied, her lost cubs brought home
- *               talk     { npc }                       someone speaks to a villager (an Npcs id) from the dialogue window
+ *               talk     { npc, say? }                 someone speaks to a villager (an Npcs id) from the dialogue window (`say`: what that villager answers; else `progress`)
  *               minigame { game, sheep }               a minigame (js/data/minigames/) is played and a side of the players ends it with at least this many sheep (the Round-Up: roundupSystem.js)
  *   reward    { coins, items: [[item, count]], friendship: hearts-points with the giver, xp: [skill, amount] }: each player present gets all of it */
 const QuestDefs = new Registry('quests', { required: ['giver', 'title', 'offer', 'steps', 'reward'], check: d => {

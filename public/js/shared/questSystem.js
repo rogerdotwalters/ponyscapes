@@ -140,7 +140,7 @@ class QuestSystem {
   onTalk(id, npc) {
     for (const q of QuestDefs.all()) {
       const cur = QuestLog.current(this.log, q);
-      if (cur && cur.step.type === 'talk' && cur.step.npc === npc.type) { this.s.npcs.speak(npc, QuestLog.line(q.progress || '...', (this.s.players[id] || {}).name)); this._advance(q); }
+      if (cur && cur.step.type === 'talk' && cur.step.npc === npc.type) { this.s.npcs.speak(npc, QuestLog.line(cur.step.say || q.progress || '...', (this.s.players[id] || {}).name)); this._advance(q); }
     }
   }
 

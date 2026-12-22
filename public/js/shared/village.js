@@ -15,7 +15,7 @@ const Village = (() => {
   const SPAWNS = [{ x: 19.5, y: 25.5 }, { x: 21.5, y: 25.5 }, { x: 19.5, y: 27.5 }, { x: 21.5, y: 27.5 }];
   const INFLUENCE_FALLOFF = 16;                       // tiles over which natural terrain is lifted above sea level
 
-  const onGreen = (tx, ty, pad = 0) => Math.hypot(tx + 0.5 - GREEN.x, ty + 0.5 - GREEN.y) <= GREEN.r + pad;
+  const onGreen = (tx, ty, pad = 0) => { const dx = tx + 0.5 - GREEN.x, dy = ty + 0.5 - GREEN.y, r = GREEN.r + pad; return dx * dx + dy * dy <= r * r; };   // (squared: it is asked for every tile round the village)
   const within = (r, tx, ty) => tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1;
   const inEllipse = (e, tx, ty, scale = 1) => {       // jittered edge so the shore is not a perfect oval
     const nx = (tx + 0.5 - e.cx) / (e.rx * scale), ny = (ty + 0.5 - e.cy) / (e.ry * scale);
@@ -68,7 +68,18 @@ const Village = (() => {
   const spurAt = (tx, ty) => spurSet().has(ty * 4096 + tx + 2048);
 
   /** Ground type forced by the village, or -1 to leave it to the terrain generator. */
+  let BOX = null;                                                                              // everything tile() can change lies in this box (worked out once)
+  function box() {
+    if (BOX) return BOX;
+    const b = { x0: AREA.x0 - 2, y0: AREA.y0 - 2, x1: AREA.x1 + 2, y1: AREA.y1 + 2 }, grow = (x0, y0, x1, y1) => { b.x0 = Math.min(b.x0, Math.floor(x0)); b.y0 = Math.min(b.y0, Math.floor(y0)); b.x1 = Math.max(b.x1, Math.ceil(x1)); b.y1 = Math.max(b.y1, Math.ceil(y1)); };
+    for (const E of [LAKE, POND]) grow(E.cx - E.rx * SHALLOW_RING - 2, E.cy - E.ry * SHALLOW_RING - 2, E.cx + E.rx * SHALLOW_RING + 2, E.cy + E.ry * SHALLOW_RING + 2);
+    grow(GREEN.x - GREEN.r - 3, GREEN.y - GREEN.r - 3, GREEN.x + GREEN.r + 3, GREEN.y + GREEN.r + 3);
+    for (const k of spurSet()) { const tx = (((k % 4096) + 4096) % 4096) - 2048, ty = Math.round((k - tx - 2048) / 4096); grow(tx - 1, ty - 1, tx + 1, ty + 1); }
+    return (BOX = b);
+  }
   function tile(tx, ty) {
+    const B = BOX || box();
+    if (tx < B.x0 || tx > B.x1 || ty < B.y0 || ty > B.y1) return -1;                             // (far from the village: the quick answer for nearly every tile)
     if (inEllipse(LAKE, tx, ty) || inEllipse(POND, tx, ty)) return TILE.WATER;
     if (pavedAt(tx, ty) || spurAt(tx, ty)) return TILE.STONE;
     if (onGreen(tx, ty, 1)) return TILE.GRASS;                                               // the event green: soft grass, whatever the ground is like round it
@@ -90,7 +101,17 @@ const Village = (() => {
   }
 
   /** Keep random trees away from buildings and the spawn area. */
+  let TREE_BOX = null;                                                                         // everything blocksTrees() can say yes to lies in this box
+  function treeBox() {
+    if (TREE_BOX) return TREE_BOX;
+    const b = Object.assign({}, box()), grow = r => { b.x0 = Math.min(b.x0, r.x0 - 3); b.y0 = Math.min(b.y0, r.y0 - 3); b.x1 = Math.max(b.x1, r.x1 + 4); b.y1 = Math.max(b.y1, r.y1 + 4); };
+    for (const r of [HOME, PADDOCK, ROUNDUP.area, KEEP]) grow(r);
+    if (typeof BuildingSites !== 'undefined') for (const st of BuildingSites.list) grow(st);
+    return (TREE_BOX = b);
+  }
   function blocksTrees(tx, ty) {
+    const B = TREE_BOX || treeBox();
+    if (tx < B.x0 || tx > B.x1 || ty < B.y0 || ty > B.y1) return false;                         // (far from the village)
     if (Math.hypot(tx + 0.5 - 20.5, ty + 0.5 - 26.5) < 4 || within(PLAZA, tx, ty) || onGreen(tx, ty, 2)) return true;   // (the spawn, the square and the green stay open)
     if (tx >= HOME.x0 - 2 && tx <= HOME.x1 + 2 && ty >= HOME.y0 - 2 && ty <= HOME.y1 + 3) return true;   // keep the starter home's yard clear
     if (tx >= PADDOCK.x0 - 1 && tx <= PADDOCK.x1 + 1 && ty >= PADDOCK.y0 - 1 && ty <= PADDOCK.y1 + 1) return true;   // ...and the paddock

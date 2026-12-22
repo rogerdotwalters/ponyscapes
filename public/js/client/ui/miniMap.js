@@ -14,7 +14,9 @@ class MiniMap {
   }
 
   tick(frameMs) {
+    if (this.mapUI.isOpen) return;                                           // (the big Map is open over it: it paints the land itself)
     this.mapUI.advance(3);                                                   // (the terrain image is made in the background a few rows a frame: mapUI.js)
+    if (this.game.worldMap && this.game.worldMap.terrain) this.mapUI.warmFar(2);       // (and the far picture of the whole world, a little each frame, ready for the Map)
     this.since += frameMs;
     if (this.since < MINI_EVERY_MS) return;
     this.since = 0;
@@ -63,12 +65,13 @@ class MiniMap {
       }
     }
     if (!inCave) {                                                                 // the places, as picture badges (an arrow on the edge for a waypoint that is on)
-      const on = (this.prefs && this.prefs.on) || {};
-      for (const wp of Waypoints.collect(g)) {
-        const lit = !!on[wp.group], [x, y] = toMap(wp.x, wp.y);
+      const P = this.prefs, list = Waypoints.collect(g), T = P && P.target;
+      if (T && !list.some(wp => wp.id === T.id)) list.push(Object.assign({ group: 'picked' }, T));      // (a picked place that is no waypoint: a shop, a house)
+      for (const wp of list) {
+        const lit = wp.group === 'quest' || !!(P && P.isTarget(wp.id)), [x, y] = toMap(wp.x, wp.y);
         if (!inside(x, y, 9)) { if (lit) MapUI.edgeArrow(ctx, mid, x, y, wp.color, ''); continue; }
         if (!lit && !['meadows', 'kingdom', 'home', 'quest'].includes(wp.group)) continue;
-        MapUI.badge(ctx, x, y, wp.icon || wp.glyph, wp.color, 7.5 * u, lit && wp.group === 'quest', now);
+        MapUI.badge(ctx, x, y, wp.icon || wp.glyph, wp.color, 7.5 * u, lit, now);
       }
     }
     for (const pet of g.pets) {                                                    // your ponies (not the ones away home)

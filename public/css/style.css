@@ -1499,6 +1499,11 @@ body.itemDragging #tbRow .slot[data-bar]{outline:1px dashed rgba(255,230,150,.55
 .mchip .mci{font-size:24px;line-height:1}
 .mchip.on{background:#fff;border-color:var(--c);color:#3b2a1a;filter:none;opacity:1;box-shadow:0 4px 0 var(--c)}
 .mchip:active{transform:scale(.95)}
+.mgo{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:16px;background:#fff;border:3px solid var(--c);box-shadow:0 4px 0 var(--c);color:#3b2a1a;font:900 16px/1.15 var(--kid-font)}
+.mgo .mgoi{font-size:30px;line-height:1}.mapway .mgo b{color:#3b2a1a;font-size:16px}
+.mgostop{display:block;width:100%;margin-top:10px;min-height:44px;border-radius:16px;border:3px solid rgba(255,255,255,.35);background:rgba(0,0,0,.3);color:#fff3d6;font:900 15px var(--kid-font);cursor:pointer}
+.mgostop:active{transform:scale(.95)}
+.mgohint{display:flex;align-items:center;gap:10px;color:#fff3d6;font:800 15px/1.25 var(--kid-font)}.mgohint span{font-size:30px}
 .kidmap .mapnav button{min-height:46px;padding:8px 18px;border-radius:16px;font:900 16px var(--kid-font)}
 #miniMap{border-radius:18px;border:3px solid #fff3d6;box-shadow:0 4px 0 rgba(0,0,0,.4);background:transparent;image-rendering:auto}
 

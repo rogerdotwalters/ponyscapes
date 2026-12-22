@@ -65,7 +65,8 @@ test('no money, no shopping; savings pay only with a Bank', () => {
 test('a pony buys its favourite food first when it can afford it', () => {
   const out = run(`(() => {
     fresh(); for (const i of ['carrot', 'apple', 'bread', 'potato']) granary()[i] = 20; PA.purse = 500;
-    const fav = TownMarket.favourite(PA.id, Object.keys(granary()).filter(i => TownNeeds.edible(i) && !Workshops.treat(i)));
+    const choices = Object.keys(granary()).filter(i => TownNeeds.edible(i) && !Workshops.treat(i)).filter((i, n, all) => all.indexOf(i) === n);
+    const fav = (S._kitchenWant && S._kitchenWant(PA, choices, MB.pantry && MB.pantry[COT])) || TownMarket.favourite(PA.id, choices);   // (what it wants most: an ingredient for its favourite dish, else its favourite food)
     S._marketShop(MB); return { fav, got: Object.assign({}, MB.pantry[COT]) };
   })()`);
   assert(out.got[out.fav] >= 1, `favourite ${out.fav}: ${JSON.stringify(out.got)}`);
