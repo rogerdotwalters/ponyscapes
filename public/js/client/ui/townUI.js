@@ -9,10 +9,22 @@
 const TOWN_TABS = [['overview', 'Overview'], ['towns', 'Towns'], ['ponies', 'Ponies'], ['build', 'Build'], ['storage', 'Storage']];
 class TownUI {
   constructor({ panel, body, closeButton, game }) {
-    this.panel = panel; this.body = body; this.game = game; this.since = 0; this.signature = ''; this.tab = 'overview';
+    this.panel = panel; this.body = body; this.game = game; this.since = 0; this.signature = ''; this.tab = 'overview'; this.picks = {}; this.openSec = {};
     closeButton.addEventListener('click', () => this.close());
     const help = panel.querySelector('.helpbtn'); if (help) help.addEventListener('click', () => panel.classList.toggle('showhelp'));   // (the long tips are hidden until asked for)
     body.addEventListener('click', e => {
+      const pk = e.target.closest('button[data-pick]');                                         // a picture button in a picker (instead of a dropdown)
+      if (pk && !pk.disabled) {
+        const w = pk.closest('.tpick'), v = pk.dataset.pick; this.picks[w.dataset.key] = v; w.querySelector('input').value = v;
+        for (const x of w.querySelectorAll('button[data-pick]')) x.classList.toggle('on', x === pk);
+        if (w.dataset.home) { const [town, house] = v === 'none' ? ['', ''] : v.split('|'); this.game.townCmd('townJoin', { animal: w.dataset.home, town, house: house || '' }); }
+        return;
+      }
+      const sp = e.target.closest('button[data-step]');                                         // a − / + stepper (instead of a number box)
+      if (sp) {
+        const w = sp.closest('.tstep'), inp = w.querySelector('input'), d = w.dataset, step = +d.step, n = (+inp.value || 0) + (+sp.dataset.step) * step;
+        inp.value = Math.max(+d.min, Math.min(+d.max, Math.round(n / step) * step)); this.picks[d.key] = inp.value; return;
+      }
       const b = e.target.closest('button[data-act]');
       if (!b || b.disabled) return;
       const d = b.dataset, tx = Number(d.tx), ty = Number(d.ty), g = this.game;
@@ -54,12 +66,7 @@ class TownUI {
     });
     body.addEventListener('pointerdown', () => { this.pressed = performance.now(); });         // (a finger or mouse is down: do not rebuild under it, or the tap is lost)
     for (const ev of ['pointerup', 'pointercancel']) body.addEventListener(ev, () => { this.pressed = performance.now() - 1200; });
-    body.addEventListener('change', e => {                                                     // a pony's home picker
-      const sel = e.target.closest('select[data-home]'); if (!sel) return;
-      const [town, house] = sel.value === 'none' ? ['', ''] : sel.value.split('|');
-      this.game.townCmd('townJoin', { animal: sel.dataset.home, town, house: house || '' });
-      sel.blur();
-    });
+    body.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.sec) this.openSec[d.dataset.sec] = d.open; }, true);   // (drawers stay open or shut across rebuilds)
     for (const ev of ['stockpilesChanged', 'inventoryChanged', 'builtChanged', 'petsChanged']) game.events.on(ev, () => this.isOpen && this._refreshSoon());
   }
   /** A distance in steps that change less often (exact near you, by fives further off): the window then rebuilds less while ponies walk about. */
@@ -170,12 +177,12 @@ class TownUI {
       const living = mine.length ? `<div class="tpchips"><span class="tsub">\u{1F3E0}</span>${mine.map(p => chip(p, 'moveout', '', p.name + ' \u2715')).join('')}</div>` : '';
       const movein = can.length ? `<div class="tpchips"><span class="tsub">\u2795 Move in</span>${can.map(p => chip(p, 'movein', t.id, '+ ' + p.name + (p.away ? ' (away)' : p.town ? ' (' + ((m.towns.find(q => q.id === p.town) || {}).name || 'another town') + ')' : ''))).join('')}` +
         (can.length > 1 ? `<button class="tpchip tall" data-act="moveall" data-town="${t.id}" data-animals="${can.filter(p => !p.town).map(p => p.id).join(',')}" ${can.some(p => !p.town) ? '' : 'disabled'}>+ All without a town</button>` : '') + '</div>' : '';
-      return `<div class="tcard"><div class="thead"><b>${t.name}</b> <span class="tlv">${t.tierName}</span><span class="tsub">${t.here ? 'You are here' : t.dist + ' tiles away'}</span></div>` +
+      return `<div class="tcard"><div class="thead"><b>${t.name}</b> <span class="tlv">${t.tierName}</span><span class="tsub">${t.here ? '\u{1F4CD} Here' : ''}</span></div>` +
         `<div class="tstats"><div class="tstat"><b>${t.residents}</b><small>Ponies</small></div><div class="tstat"><b>${t.beds}</b><small>Beds</small></div><div class="tstat"><b>${t.food}</b><small>Food</small></div><div class="tstat"><span class="tface">${face(t.happy)}</span><small>${t.happy}% happy</small></div></div>` +
         (t.shift ? `<div class="tsub tshift">\u26A0 ${t.shift.phase === 'live' ? 'Shapeshifters are here! Walk up to strangers to unmask them' : 'Shapeshifters tonight at ' + t.shift.at + ':00<span class="thelp"> Guard ponies see through their disguise.</span>'}</div>` : '') + arrive + party + this._eventLine(t) + (t.harvest && !t.harvest.past && !t.party ? `<div class="tsub">\u{1F34E} Apple Silo: ${t.harvest.have}/${t.harvest.need} apples for the Apple Harvest Festival${t.harvest.today ? ' (today!)' : ` (the last day of autumn)`}</div>` : '') + bats + (t.next ? `<div class="tsub thelp">${t.next.name} at ${t.next.residents} ponies living here${t.next.name === 'Hamlet' ? ': unlocks the Family House' : ''}.</div>` : '') +
         (camping > 0 ? `<div class="tsub tcamp">\u26FA ${camping} ${camping === 1 ? 'pony needs' : 'ponies need'} a bed<span class="thelp"> Ponies without a bed camp: they work slower and are less happy. Plan a Pony Cottage.</span></div>` : '') +
         this._orders(t) + this._money(t) + this._ranch(t) + this._friends(t) + this._workshops(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
-        (homes || '<div class="tsub">\u{1F3E0} No homes yet<span class="thelp"> Plan a Pony Cottage in the Build tab while you stand in town.</span></div>') + living + movein + '</div>';
+        TownUI.prototype._drawer.call(this, t, 'homes', '\u{1F3E0}', 'Homes', t.homes.length || '', (homes || '<div class="tsub">\u{1F3E0} No homes yet<span class="thelp"> Plan a Pony Cottage in the Build tab while you stand in town.</span></div>') + living + movein) + '</div>';
     }).join('') + '<div class="tsub thelp">New ponies arrive by themselves in healthy towns with a free bed (wild ponies cannot be lassoed). Tap a pony under <b>Move in</b> to move it into that town (it takes a free bed, or camps), or tap a pony in the world and press \u{1F3E0} <b>Live here</b> while you stand in a town. A town pony with a job works all over its town. Ponies sleep in their homes at night. Found a new town with a <b>Friendship Banner</b> (Build tab), at least ' + FOUND_GAP + ' tiles from any other.</div>';
   }
   /** Friendships in town (townFriends.js): pairs of friends and best friends, and the sweethearts (and their date, if they are on one). */
@@ -190,36 +197,35 @@ class TownUI {
       W.engaged.map(c => `<span class="tsub">\u{1F492} ${c.a} &amp; ${c.b}: wedding on ${c.on}</span>`).join('') +
       F.couples.filter(c => !W.engaged.some(e => (e.a === c.a && e.b === c.b) || (e.a === c.b && e.b === c.a))).map(c => `<span class="tsub">\u{1F495} ${c.a} &amp; ${c.b}${date(c.date)}</span>`).join('');
     const pairs = [F.best ? `${F.best} pair${F.best === 1 ? '' : 's'} of best friends` : '', F.friends ? `${F.friends} pair${F.friends === 1 ? '' : 's'} of friends` : ''].filter(Boolean).join(' · ');
-    return `<div class="torders"><div class="ttitle">\u{1F91D} Friends</div><div class="tordermeta">${couples}${pairs ? `<span class="tsub">${pairs}</span>` : ''}` +
-      `<span class="tsub thelp">Ponies grow closer working together, chatting in their free time and eating dinner at home. A grown, single mare and stallion who are close friends become sweethearts and go on dates. Sweethearts who grow very close get engaged and marry a few days later, with a party, a cake from the Bakery and a Family House of their own (the town plans one if it has a Builder).</span></div></div>`;
+    return TownUI.prototype._drawer.call(this, t, 'friends', '\u{1F91D}', 'Friends', '', `<div class="tordermeta">${couples}${pairs ? `<span class="tsub">${pairs}</span>` : ''}` +
+      `<span class="tsub thelp">Ponies grow closer working together, chatting in their free time and eating dinner at home. A grown, single mare and stallion who are close friends become sweethearts and go on dates. Sweethearts who grow very close get engaged and marry a few days later, with a party, a cake from the Bakery and a Family House of their own (the town plans one if it has a Builder).</span></div>`);
   }
   /** A town's pastures and livestock (townRanch.js): what lives there, produce waiting, strays, and Buy buttons. */
   _ranch(t) {
     const R = t.ranch;
     if (!R || typeof RANCH === 'undefined') return '';
-    if (!R.pens) return `<div class="torders"><div class="ttitle">\u{1F411} Ranch</div><div class="tsub">No pasture yet<span class="thelp">. Fence in an area in town (fences and a shut gate) with tame sheep, goats or hens inside, and it becomes a pasture. A Rancher feeds them and collects eggs, wool and milk.</span></div></div>`;
+    if (!R.pens) return TownUI.prototype._drawer.call(this, t, 'ranch', '\u{1F411}', 'Ranch', '', `<div class="tsub">No pasture yet<span class="thelp">. Fence in an area in town (fences and a shut gate) with tame sheep, goats or hens inside, and it becomes a pasture. A Rancher feeds them and collects eggs, wool and milk.</span></div>`);
     const day = (k, n) => `${n} ${n === 1 ? k.name.toLowerCase() : k.name.toLowerCase() + (/s$|ep$/.test(k.name.toLowerCase()) ? '' : 's')}`;
     const rows = Object.entries(R.kinds).map(([type, x]) => { const k = RANCH.kinds[type]; return `<span class="tsub">${day(k, x.n)}${x.young ? ` (${x.young} ${k.young.toLowerCase()}${x.young === 1 ? '' : 's'})` : ''}${x.carrying ? `, ${x.carrying} expecting` : ''}${x.ready ? `, ${x.ready} ${ItemDefs[k.item].name.toLowerCase()} to collect` : ''}${x.hungry ? `, <b class="tbad">${x.hungry} unfed today</b>` : ''}</span>`; }).join('');
     const room = R.area - R.units;
     const buy = Object.entries(RANCH.kinds).map(([type, k]) => `<button class="tup" data-act="ranchBuy" data-town="${t.id}" data-kind="${type}" ${room < k.space ? 'disabled title="No room in the pastures"' : `title="Paid from the treasury"`}>Buy a ${k.name.toLowerCase()} (${TownBank.money(k.buy)})</button>`).join('');
     const notes = [`${R.pens} pasture${R.pens === 1 ? '' : 's'}, room for ${Math.max(0, room)} more tiles of animals`, R.grazing ? `${R.grazing} with grass enough to graze` : '', R.sheltered ? `${R.sheltered} sheltered by a Barn or stable` : 'no shelter (no produce in winter without a Barn beside the pasture)',
       R.ranchers ? `${R.ranchers} Rancher${R.ranchers === 1 ? '' : 's'}` : '<b class="tbad">no Rancher: give a pony the Rancher job</b>', R.strays ? `<b class="tbad">${R.strays} strayed out</b>` : ''].filter(Boolean).join(' \u00B7 ');
-    return `<div class="torders"><div class="ttitle">\u{1F411} Ranch</div><div class="tordermeta">${rows || '<span class="tsub">The pastures are empty.</span>'}<span class="tsub">${notes}</span></div><div class="tbankadd">${buy}</div></div>`;
+    return TownUI.prototype._drawer.call(this, t, 'ranch', '\u{1F411}', 'Ranch', R.strays ? '\u26A0\uFE0F' : '', `<div class="tordermeta">${rows || '<span class="tsub">The pastures are empty.</span>'}${R.ranchers ? '' : '<span class="tsub"><b class="tbad">\u{1F411} Needs a Rancher pony</b></span>'}${R.strays ? `<span class="tsub"><b class="tbad">\u26A0\uFE0F ${R.strays} ran away</b></span>` : ''}<span class="tsub thelp">${notes}</span></div><div class="tbankadd">${buy}</div>`, !!R.strays);
   }
   /** A town's money (townBank.js): the treasury that pays wages, the Bank and the ponies' savings, today and the week. */
   _money(t) {
     const M = t.money;
     if (!M || typeof TownBank === 'undefined') return '';
     const c = TownBank.money, w = M.week, d = M.today;
-    const unpaid = d.unpaid ? `<div class="tsub"><b class="tbad">Ponies worked unpaid today (${c(d.unpaid)} owed): the treasury is empty. Put some coins in.</b></div>` : '';
-    const bank = M.bank ? `<span class="tsub">\u{1F3E6} Bank: ponies have <b>${c(M.savings)}</b> saved (and ${c(M.pockets)} in their pockets); savings earn ${Math.round(BANK.interest * 100)}% a day</span>`
-      : `<span class="tsub">No Bank yet: ponies keep their ${c(M.pockets)} in their pockets. A Bank (Build tab, a Hamlet) keeps their savings and pays interest.</span>`;
-    const add = `<div class="tbankadd"><input name="gold" type="number" min="0.01" step="0.5" value="5"><span class="tsub">gold</span><button class="tup" data-act="bankIn" data-town="${t.id}" title="From your purse into the treasury">Deposit</button>` +
-      `<button class="tup" data-act="bankOut" data-town="${t.id}" ${M.bank ? '' : 'disabled title="Needs a Bank"'}>Withdraw</button></div>`;
-    const K = t.market, mk = K && K.prices.length ? `<span class="tsub">\u{1F6D2} Market${K.factor >= 1.5 ? ' <b class="tbad">(food is dear: the Granary is low)</b>' : K.factor <= 0.8 ? ' (food is cheap: plenty in store)' : ''}: ${K.prices.map(([i, p]) => `${ItemDefs[i] ? ItemDefs[i].name : i} ${c(p)}`).join(', ')}</span>` : '';
-    return `<div class="torders"><div class="ttitle">\u{1F4B0} Treasury <b>${c(M.treasury)}</b></div>` +
-      `<div class="tordermeta"><span class="tsub">Today: wages ${c(d.wages)}, income ${c(d.income)} (market ${c(d.sales)})${d.interest ? `, interest ${c(d.interest)}` : ''}${d.seeds ? `, seeds ${c(d.seeds)}` : ''}${d.livestock ? `, animals sold ${c(d.livestock)}` : ''}${d.animals ? `, animals bought ${c(d.animals)}` : ''}${d.free ? `, ${d.free} free meal${d.free === 1 ? '' : 's'} for ponies with no money` : ''}</span><span class="tsub">This week: wages ${c(w.wages)}, income ${c(w.income)}</span>${bank}${mk}</div>` +
-      unpaid + add + '</div>';
+    const unpaid = d.unpaid ? `<div class="tsub"><b class="tbad">\u26A0\uFE0F The treasury is empty: put coins in!</b><span class="thelp"> Ponies worked unpaid today (${c(d.unpaid)} owed).</span></div>` : '';
+    const bank = M.bank ? `<span class="tsub">\u{1F3E6} Saved <b>${c(M.savings)}</b><span class="thelp"> (and ${c(M.pockets)} in their pockets); savings earn ${Math.round(BANK.interest * 100)}% a day</span></span>`
+      : `<span class="tsub thelp">No Bank yet: ponies keep their ${c(M.pockets)} in their pockets. A Bank (Build tab, a Hamlet) keeps their savings and pays interest.</span>`;
+    const add = `<div class="tbankadd tform">${this._step('gold|' + t.id, 'gold', 5, 1, 999, 1)}<span class="tsub">\u{1FA99}</span><button class="tup tgo" data-act="bankIn" data-town="${t.id}" title="From your purse into the treasury">\u2795 Put in</button>` +
+      `<button class="tup" data-act="bankOut" data-town="${t.id}" ${M.bank ? '' : 'disabled title="Needs a Bank"'}>\u2796 Take out</button></div>`;
+    const K = t.market, mk = K && K.prices.length ? `<span class="tsub thelp">\u{1F6D2} Market${K.factor >= 1.5 ? ' (food is dear: the Granary is low)' : K.factor <= 0.8 ? ' (food is cheap: plenty in store)' : ''}: ${K.prices.map(([i, p]) => `${ItemDefs[i] ? ItemDefs[i].name : i} ${c(p)}`).join(', ')}</span>` : '';
+    return TownUI.prototype._drawer.call(this, t, 'money', '\u{1F4B0}', 'Treasury', c(M.treasury), `<div class="tordermeta"><span class="tsub">\u{1F4C8} Today +${c(d.income)} \u00B7 \u{1F4B8} wages ${c(d.wages)}</span><span class="tsub thelp">Today: market ${c(d.sales)}${d.interest ? `, interest ${c(d.interest)}` : ''}${d.seeds ? `, seeds ${c(d.seeds)}` : ''}${d.livestock ? `, animals sold ${c(d.livestock)}` : ''}${d.animals ? `, animals bought ${c(d.animals)}` : ''}${d.free ? `, ${d.free} free meal${d.free === 1 ? '' : 's'} for ponies with no money` : ''}. This week: wages ${c(w.wages)}, income ${c(w.income)}</span>${bank}${mk}</div>` +
+      unpaid + add, !!d.unpaid);
   }
   /** A town's standing orders ("keep 20 food in the Granary") and tasks ("deliver 30 wood"): idle residents volunteer for them (townOrders.js). */
   _orders(t) {
@@ -227,13 +233,14 @@ class TownUI {
     const g = id => TownGoods[id] || { icon: '?', name: id };
     const rows = (t.orders || []).map(o => `<div class="torder${o.on ? '' : ' off'}${o.open ? '' : ' met'}"><span>${g(o.goods).icon} ${o.kind === 'deliver' ? 'Deliver' : 'Keep'} <b>${o.count}</b> ${g(o.goods).name}</span>${this._bar(Math.min(1, o.have / o.count))}<small>${o.have}/${o.count}${o.open ? '' : ' \u2713'}</small>` +
       `<button data-act="orderToggle" data-town="${t.id}" data-id="${o.id}" title="${o.on ? 'Pause' : 'Resume'}">${o.on ? '\u23F8' : '\u25B6'}</button><button data-act="orderRemove" data-town="${t.id}" data-id="${o.id}" title="Remove">\u2715</button></div>`).join('');
-    const add = (t.orders || []).length < ORDERS.max ? `<div class="torderadd"><select name="kind"><option value="keep">Keep in store</option><option value="deliver">Deliver once</option></select>` +
-      `<input name="count" type="number" min="1" max="${ORDERS.maxCount}" value="20"><select name="goods">${Object.values(TownGoods).map(x => `<option value="${x.id}">${x.icon} ${x.name}</option>`).join('')}</select><button class="tup" data-act="orderAdd" data-town="${t.id}">Add</button></div>` : '';
+    const K = 'order|' + t.id + '|';
+    const add = (t.orders || []).length < ORDERS.max ? `<div class="torderadd tform">${this._pick(K + 'kind', 'kind', [{ v: 'keep', html: '\u{1F3EA} Keep', title: 'Always keep this many in store' }, { v: 'deliver', html: '\u{1F69A} Once', title: 'Bring this many once' }], 'keep')}` +
+      `${this._goodsPick(K + 'goods')}${this._step(K + 'count', 'count', 20, 5, ORDERS.maxCount, 5)}<button class="tup tgo" data-act="orderAdd" data-town="${t.id}">\u2795 Add</button></div>` : '';
     const speed = t.speed ? `<span class="tsub">\u26A1 Speed <b>${Math.round(t.speed * 100)}%</b><span class="thelp"> (happier ponies work faster)</span></span>` : '';
     const mealName = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' }[t.meals && t.meals.meal] || 'Lunch';
     const meal = (t.meals ? `<span class="tsub">${mealName}: ${t.meals.ate} ate${t.meals.missed ? `, <b class="tbad">${t.meals.missed} went hungry</b>` : ''}</span>` : `<span class="tsub thelp">\u{1F37D}\uFE0F Meals at 6:30, ${MEALS.hour}:00 and 20:00 (home pantries, then the Granary)</span>`) +
       (t.belly !== null && t.belly !== undefined ? ` <span class="tsub">\u{1F37D} Bellies ${t.belly}%${t.hungry ? `, <b class="tbad">${t.hungry} hungry</b>` : ''}</span>` : '') + this._dinnerLine(t) + this._farmLine(t);
-    return `<div class="torders"><div class="ttitle">Orders</div>${rows || '<div class="tsub">No orders<span class="thelp">. Idle ponies volunteer to fill them.</span></div>'}${add}<div class="tordermeta">${speed}${meal}</div></div>`;
+    return TownUI.prototype._drawer.call(this, t, 'orders', '\u{1F4CB}', 'Orders', (t.orders || []).length || '', `${rows || '<div class="tsub">No orders yet<span class="thelp">. Idle ponies volunteer to fill them.</span></div>'}${add}<div class="tordermeta">${speed}${meal}</div>`);
   }
   /** Trade routes: goods sent to another town every morning; and whether the town plans its own cottages (townTrade.js). */
   _trade(t, towns) {
@@ -242,11 +249,11 @@ class TownUI {
     const rows = (t.routes || []).map(r => `<div class="torder${r.on ? '' : ' off'}"><span>${g(r.goods).icon} <b>${r.count}</b> ${g(r.goods).name} \u2192 ${r.toName}</span><small>${TRADE.hour}:00</small>` +
       `<button data-act="routeToggle" data-town="${t.id}" data-id="${r.id}" title="${r.on ? 'Pause' : 'Resume'}">${r.on ? '\u23F8' : '\u25B6'}</button><button data-act="routeRemove" data-town="${t.id}" data-id="${r.id}" title="Remove">\u2715</button></div>`).join('');
     const road = (t.road || []).map(h => `<div class="tsub">\u{1F69A} ${h.name} ${h.back ? 'is walking home from ' + h.to : 'is taking ' + h.n + ' ' + g(h.goods).name.toLowerCase() + ' to ' + h.to}</div>`).join('');
-    const open = t.tier >= TRADE.tier, add = !others.length ? '<div class="tsub">Found a second town (Friendship Banner) to trade with.</div>' : !open ? `<div class="tsub">Trade routes open when ${t.name} is a ${TownTiers[TRADE.tier].name} (${TownTiers[TRADE.tier].residents} ponies living there).</div>` :
-      (t.routes || []).length < TRADE.max ? `<div class="torderadd trouteadd"><span class="tsub">Send</span><input name="count" type="number" min="1" max="${TRADE.maxCount}" value="20"><select name="goods">${Object.values(TownGoods).map(x => `<option value="${x.id}">${x.icon} ${x.name}</option>`).join('')}</select>` +
-      `<span class="tsub">to</span><select name="to">${others.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select><button class="tup" data-act="routeAdd" data-town="${t.id}">Add</button></div>` : '';
-    const grow = `<div class="tgrow"><button data-act="townGrow" data-town="${t.id}" class="${t.grow ? 'on' : ''}">\u{1F3E0} Plan own cottages: <b>${t.grow ? 'On' : 'Off'}</b></button><span class="tsub">${t.growing ? 'Building a ' + t.growing : t.grow ? 'When ponies camp and the town has a Builder' : 'You plan the homes'}</span></div>`;
-    return `<div class="torders"><div class="ttitle">Trade</div>${rows}${road}${add}${grow}</div>`;
+    const open = t.tier >= TRADE.tier, add = !others.length ? '<div class="tsub">\u{1F3D8}\uFE0F Needs a second town<span class="thelp"> (plant a Friendship Banner to found one)</span></div>' : !open ? `<div class="tsub">\u{1F512} Opens at ${TownTiers[TRADE.tier].residents} ponies<span class="thelp"> (when ${t.name} is a ${TownTiers[TRADE.tier].name})</span></div>` :
+      (t.routes || []).length < TRADE.max ? `<div class="torderadd trouteadd tform"><span class="tsub">\u{1F69A} Send</span>${this._goodsPick('route|' + t.id + '|goods')}${this._step('route|' + t.id + '|count', 'count', 20, 5, TRADE.maxCount, 5)}` +
+      `<span class="tsub">to</span>${this._pick('route|' + t.id + '|to', 'to', others.map(o => ({ v: o.id, html: '\u{1F3D8}\uFE0F ' + o.name })), others[0].id)}<button class="tup tgo" data-act="routeAdd" data-town="${t.id}">\u2795 Add</button></div>` : '';
+    const grow = `<div class="tgrow"><button data-act="townGrow" data-town="${t.id}" class="${t.grow ? 'on' : ''}">\u{1F3E0} Ponies build homes: <b>${t.grow ? 'On' : 'Off'}</b></button><span class="tsub">${t.growing ? '\u{1F528} ' + t.growing : ''}<span class="thelp">${t.grow ? 'When ponies camp and the town has a Builder, they plan a cottage themselves' : 'You plan the homes'}</span></span></div>`;
+    return TownUI.prototype._drawer.call(this, t, 'trade', '\u{1F69A}', 'Trade', (t.routes || []).length || '', `${rows}${road}${add}${grow}`);
   }
   /** The town's workshops: what each is doing, its queue, a form to queue more, and the shelf of things no stockpile holds (workshopSystem.js). */
   _workshops(t) {
@@ -255,30 +262,47 @@ class TownUI {
     const shops = (t.shops || []).map(s => {
       const rows = (t.crafts || []).filter(q => q.at === s.key).map(q => `<div class="torder${q.on ? '' : ' off'}"><span>${q.keep ? 'Keep' : 'Make'} <b>${q.n}</b> ${q.name}</span>${this._bar(Math.min(1, q.have / q.n))}<small>${q.have}/${q.n}</small>` +
         `<button data-act="craftToggle" data-town="${t.id}" data-id="${q.id}" title="${q.on ? 'Pause' : 'Resume'}">${q.on ? '\u23F8' : '\u25B6'}</button><button data-act="craftRemove" data-town="${t.id}" data-id="${q.id}" title="Remove">\u2715</button></div>`).join('');
-      const add = (t.crafts || []).length < CRAFTS.max && s.recipes.length ? `<div class="torderadd tcraftadd"><select name="mode"><option value="make">Make</option><option value="keep">Keep in store</option></select><input name="n" type="number" min="1" max="${CRAFTS.maxCount}" value="10">` +
-        `<select name="recipe">${s.recipes.map(r => (r.open === false ? `<option value="${r.id}" disabled title="Opens when the workshop reaches level ${r.lv}">\u{1F512} ${r.name} (level ${r.lv})</option>` : `<option value="${r.id}" title="${list(r.use)} \u2192 ${list(r.make)}">${r.name} (${list(r.use)})</option>`)).join('')}</select><button class="tup" data-act="craftAdd" data-town="${t.id}" data-at="${s.key}">Queue</button></div>` : '';
-      const lv = s.lv ? `<div class="tsub tlvrow">\u{1F3C5} Level ${s.lv.lv} · ${s.lv.name}${s.lv.next ? ` · ${s.lv.xp}/${s.lv.next} to the next` : ' · the best there is'} · ${s.goes} go${s.goes === 1 ? '' : 'es'} a batch${s.lv.lv >= 4 ? ' · sometimes makes extra' : ''}</div>` : '';
+      const K = 'craft|' + t.id + '|' + s.key + '|', first = r => Object.keys(r.make || {})[0];
+      const recipes = s.recipes.map(r => ({ v: r.id, off: r.open === false, title: r.open === false ? `Opens at level ${r.lv}` : `${list(r.use)} \u2192 ${list(r.make)}`, html: `${first(r) && ItemDefs[first(r)] ? this._icon(first(r)) : ''}<small>${r.open === false ? '\u{1F512} ' : ''}${r.name}</small>` }));
+      const add = (t.crafts || []).length < CRAFTS.max && s.recipes.length ? `<div class="torderadd tcraftadd tform">${this._pick(K + 'recipe', 'recipe', recipes, '')}` +
+        `${this._pick(K + 'mode', 'mode', [{ v: 'make', html: '\u{1F528} Make', title: 'Make this many' }, { v: 'keep', html: '\u{1F3EA} Keep', title: 'Always keep this many' }], 'make')}${this._step(K + 'n', 'n', 10, 1, CRAFTS.maxCount, 1)}<button class="tup tgo" data-act="craftAdd" data-town="${t.id}" data-at="${s.key}">\u2795 Add</button></div>` : '';
+      const lv = s.lv ? `<div class="tsub tlvrow">\u{1F3C5} Level ${s.lv.lv}${s.lv.next ? ` ${this._bar(Math.min(1, s.lv.xp / s.lv.next))}` : ' \u2B50'}<span class="thelp"> ${s.lv.name} · ${s.goes} go${s.goes === 1 ? '' : 'es'} a batch${s.lv.lv >= 4 ? ' · sometimes makes extra' : ''}</span></div>` : '';
       return `<div class="tshop"><div class="tshophead">${s.icon} <b>${s.name}</b> <span class="tsub">${s.now}</span></div>${lv}${rows}${add}</div>`;
     }).join('');
-    const shelf = t.shelf ? `<div class="tshelf"><span class="tsub">On the shelf:</span>${Object.entries(t.shelf).map(([i, n]) => `<span class="ttake">${this._icon(i)}<b>${n}</b><button data-act="shelfTake" data-town="${t.id}" data-item="${i}" data-count="${n}" ${t.here ? '' : 'disabled title="Walk to the town"'}>Take</button></span>`).join('')}</div>` : '';
-    const hint = (t.shops || []).length && !t.artisans ? '<div class="tsub tcamp">Give a pony living here the \u{1F6E0}\uFE0F <b>Artisan</b> job to work the workshops.</div>' : '';
-    return `<div class="torders"><div class="ttitle">Workshops</div>${shops}${hint}${shelf}</div>`;
+    const shelf = t.shelf ? `<div class="tshelf"><span class="tsub">\u{1F4E6}</span>${Object.entries(t.shelf).map(([i, n]) => `<span class="ttake">${this._icon(i)}<b>${n}</b><button data-act="shelfTake" data-town="${t.id}" data-item="${i}" data-count="${n}" ${t.here ? '' : 'disabled title="Walk to the town"'}>Take</button></span>`).join('')}</div>` : '';
+    const hint = (t.shops || []).length && !t.artisans ? '<div class="tsub tcamp">\u{1F6E0}\uFE0F Needs an <b>Artisan</b> pony</div>' : '';
+    return TownUI.prototype._drawer.call(this, t, 'shops', '\u{1F6E0}\uFE0F', 'Workshops', (t.shops || []).length || '', `${shops}${hint}${shelf}`);
   }
   /** Yesterday in a town: made, eaten, arrived, what happened (townOrders.js _morningReport). */
   _yesterday(r) {
     if (!r) return '';
-    return `<details class="tyesterday"><summary>\u{1F4DC} Yesterday's report</summary>${TownReport.html(r)}</details>`;
+    return `<details class="tyesterday tdrawer"><summary><span class="tdi">\u{1F4DC}</span><span class="tdt">Yesterday</span></summary><div class="tdin">${TownReport.html(r)}</div></details>`;
   }
+  /** Where a pony lives: a button per town (it takes a free bed there, or camps), or none. */
   _homePicker(p, m) {
-    const opt = (v, label, on) => `<option value="${v}" ${on ? 'selected' : ''}>${label}</option>`;
-    let html = opt('none', p.away ? 'Away (pick a town)' : 'No town', !p.town);
-    for (const t of m.towns) {
-      html += `<optgroup label="${t.name}">` + opt(t.id + '|-', 'Camp (no bed)', p.town === t.id && !p.house);
-      for (const h of t.homes) { const mine = p.house === h.key, full = h.who.length >= h.beds && !mine; if (!full) html += opt(t.id + '|' + h.key, `${StructureDefs[h.type].name} (${h.who.length}/${h.beds})`, mine); }
-      html += '</optgroup>';
-    }
-    return `<select data-home="${p.id}" ${p.main || p.stalled ? 'disabled' : ''}>${html}</select>`;
+    if (p.main || p.stalled) return '';
+    const opts = [{ v: 'none', html: '\u{1F6AB} None', title: 'No town' }, ...m.towns.map(t => ({ v: t.id + '|', html: `\u{1F3E0} ${t.name}`, title: `Live in ${t.name}` }))];
+    const cur = p.town ? p.town + '|' : 'none'; (this.picks || (this.picks = {}))['home|' + p.id] = cur;
+    return this._pick('home|' + p.id, 'home', opts, cur, `data-home="${p.id}"`);
   }
+  /** A row of picture buttons (one is on), with a hidden input of the picked value: a dropdown a small child can use. */
+  _pick(key, name, opts, def, extra = '') {
+    const picks = this.picks || (this.picks = {}), ok = o => o && !o.off, saved = opts.find(o => o.v === picks[key]);
+    const cur = ok(saved) ? saved.v : ok(opts.find(o => o.v === def)) ? def : ((opts.find(ok) || opts[0] || {}).v || '');
+    return `<span class="tpick" data-key="${key}" ${extra}><input type="hidden" name="${name}" value="${cur}">${opts.map(o => `<button type="button" data-pick="${o.v}" class="${o.v === cur ? 'on' : ''}" ${o.off ? 'disabled' : ''} title="${o.title || ''}">${o.html}</button>`).join('')}</span>`;
+  }
+  /** A number with big − and + buttons: a number box a small child can use. */
+  _step(key, name, def, min, max, step = 1) {
+    const picks = this.picks || (this.picks = {}), v = picks[key] !== undefined ? picks[key] : def;
+    return `<span class="tstep" data-key="${key}" data-min="${min}" data-max="${max}" data-step="${step}"><button type="button" data-step="-1">\u2212</button><input name="${name}" value="${v}" readonly><button type="button" data-step="1">+</button></span>`;
+  }
+  /** A section of a town's card as a drawer: a picture title to tap, shut until opened. */
+  _drawer(t, key, icon, title, badge, inner, open = false) {
+    if (!inner) return '';
+    const sec = this.openSec || {}, k = t.id + '|' + key, on = sec[k] !== undefined ? sec[k] : open;   // (works on a bare object too: the tests call it so)
+    return `<details class="tdrawer" data-sec="${k}" ${on ? 'open' : ''}><summary><span class="tdi">${icon}</span><span class="tdt">${title}</span>${badge ? `<span class="tdb">${badge}</span>` : ''}</summary><div class="tdin">${inner}</div></details>`;
+  }
+  _goodsPick(key, def = 'food') { return this._pick(key, 'goods', Object.values(TownGoods).map(x => ({ v: x.id, html: `<span class="tpi">${x.icon}</span><small>${x.name}</small>`, title: x.name })), def); }
   _bar(f) { return `<div class="tbar"><i style="width:${Math.round(100 * f)}%"></i><span>${Math.round(100 * f)}%</span></div>`; }
 
   /** A pony's profession level in its job (and its other trades), craftLevels.js. */
@@ -313,8 +337,8 @@ class TownUI {
   _ponies(m) {
     if (!m.ponies.length) return '<div class="tempty">You have no ponies yet.</div>';
     const here = m.ponies.filter(p => !p.away), away = m.ponies.filter(p => p.away);
-    const awayCards = away.map(p => `<div class="tcard tpony taway"><div class="thead"><b>${p.name}</b><span class="tsub">Away</span></div><div class="tsub tst">Went home after being left alone</div>` +
-      `<div class="thome"><span>\u{1F3E0} Add to a town</span>${this._homePicker(p, m)}</div><div class="tjobs"><button data-act="call" data-animal="${p.id}" title="It comes back to you and follows">\u{1F4E3} Call back</button></div></div>`).join('');
+    const awayCards = away.map(p => `<div class="tcard tpony taway"><div class="thead"><b>${p.name}</b><span class="tsub">Away</span></div><div class="tsub tst">\u{1F3E1} Gone home</div>` +
+      `<div class="thome"><span>\u{1F3E0}</span>${this._homePicker(p, m)}</div><div class="tjobs"><button data-act="call" data-animal="${p.id}" title="It comes back to you and follows">\u{1F4E3} Call back</button></div></div>`).join('');
     return '<div class="tsub thelp">A pony that lives in a town works all over that town. Any other pony works round the spot where it stands when it gets the job. A \u{1F9ED} Helper does whatever the town needs most. A pony left on its own (not following, no town or job) goes home after a while: it waits under Known ponies.</div>' + here.map(p => {
       const wingless = !AnimalDefs[p.type].wings;
       const L0 = p.life, noWork = L0 && L0.stage !== 'adult';                                                          // (foals, young ponies and elders do not work: townLife.js)
@@ -326,15 +350,15 @@ class TownUI {
         (p.pals.length ? `<div class="tsub tmark">\u{1F91D} Best friends: ${p.pals.join(', ')}</div>` : '') +
         (p.bonds && p.bonds.friends.length ? `<div class="tsub tmark">\u{1F60A} Friends: ${p.bonds.friends.join(', ')}</div>` : '') + this._proLine(p) + (p.life && p.life.stage === 'adult' ? this._cookLine(p.life) : '');
       const L = p.life;
-      const st = p.main ? 'Your main pony: it goes where you go' : p.stalled ? 'In the stable' : p.job ? WorkJobs[p.job].name + ' · ' + (p.st || '…') : p.follow ? 'Following you' : p.stay ? 'Staying put' : L && L.act ? L.act : 'Free';
+      const st = p.main ? '\u2B50 Your pony' : p.stalled ? '\u{1F434} In the stable' : p.job ? WorkJobs[p.job].name + ' · ' + (p.st || '…') : p.follow ? 'Following you' : p.stay ? 'Staying put' : L && L.act ? L.act : 'Free';
       const age = L ? ` · ${L.stageName}, ${Math.floor(L.age)} yr${Math.floor(L.age) === 1 ? '' : 's'}` : '';
       const coins = L && (L.purse || L.savings) && typeof TownBank !== 'undefined' ? ` · \u{1F4B0} ${TownBank.money(L.purse)}${L.savings ? ` (+${TownBank.money(L.savings)} saved)` : ''}` : '';
       const belly = L && L.belly !== undefined ? ` · ${L.belly < 35 ? '<b class="tbad">' + TownNeeds.word(L.belly) + '</b>' : TownNeeds.word(L.belly)}` : '';
       const town = p.town && m.towns.find(t => t.id === p.town), home = town && p.house && town.homes.find(h => h.key === p.house);
       const where = town ? `${town.name} · ${home ? StructureDefs[home.type].name + (p.inside ? ' (asleep inside)' : '') : 'camping'}` : 'No town';
-      return `<div class="tcard tpony"><div class="thead"><b>${p.name}</b>${p.bdToday ? ' <span class="tlv">\u{1F382} Birthday today!</span>' : ''}<span class="tsub">${p.dist} tiles away</span></div><div class="tsub tst">${st}${age}${belly}${coins}${p.birthday ? ` · \u{1F382} ${p.birthday}` : ''}</div>` + story +
+      return `<div class="tcard tpony"><div class="thead"><b>${p.name}</b>${p.bdToday ? ' <span class="tlv">\u{1F382} Birthday today!</span>' : ''}</div><div class="tsub tst">${st}${age}${belly}${coins}${p.birthday ? ` · \u{1F382} ${p.birthday}` : ''}</div>` + story +
         `<div class="thome"><span>\u{1F3E0} ${where}</span>${this._homePicker(p, m)}</div>` +
-        `<div class="tjobs">${Object.values(WorkJobs).map(j => btn(j.id, j.icon + ' ' + j.name, j.verb)).join('')}${p.job ? btn('', '✕ Stop', 'No job') : ''}${p.main || p.stalled ? '' : `<button data-act="main" data-animal="${p.id}" title="Make it your main pony: it always goes where you go">\u2B50 Main</button>`}</div></div>`;
+        `<div class="tjobs">${Object.values(WorkJobs).map(j => btn(j.id, `<span class="tpi">${j.icon}</span><small>${j.name}</small>`, j.verb)).join('')}${p.job ? btn('', '<span class="tpi">\u274C</span><small>Stop</small>', 'No job') : ''}${p.main || p.stalled ? '' : `<button data-act="main" data-animal="${p.id}" title="Make it your main pony: it always goes where you go"><span class="tpi">\u2B50</span><small>Main</small></button>`}</div></div>`;
     }).join('') + (away.length ? `<div class="tsec">Known ponies (away) · ${away.length}</div>` + awayCards : '');
   }
 

@@ -31,7 +31,7 @@ class DialogueUI {
     const def = this._def(), game = this.game, out = [];
     if (!def) return out;
     const site = def.works ? BuildingSites.list.find(s => s.id === def.works) : null;
-    if (site && Shops.stock(site).length) out.push({ id: 'shop', label: 'Shop' });
+    if (site && Shops.stock(site).length) out.push({ id: 'shop', label: '\u{1F6D2} Shop' });
     for (const q of def.quests || []) out.push({ id: 'quest:' + q.id, label: q.title });
     for (const q of QuestLog.forGiver(def.id)) {                                   // the world's quests this villager gives (questSystem.js)
       const status = QuestLog.status(game.questLog, q);
@@ -39,7 +39,7 @@ class DialogueUI {
       else if (status === 'active') out.push({ id: 'quest:' + q.id, label: `\u2753 ${q.title}` });
     }
     const held = game.heldItemId();
-    if (held && def.tastes && Friendship.opinion(def.tastes, held) !== 'neutral') out.push({ id: 'gift', label: `Give ${ItemDefs[held].name}` });
+    if (held && def.tastes && Friendship.opinion(def.tastes, held) !== 'neutral') out.push({ id: 'gift', label: `\u{1F381} Give ${ItemDefs[held].name}` });
     return out;
   }
 
@@ -85,9 +85,9 @@ class DialogueUI {
   _render() {
     const npc = this.npc; if (!npc) return;
     const def = this._def();
-    this.title.textContent = `${npc.name}${def && def.role ? ' - ' + def.role : ''}`;
+    this.title.textContent = npc.name; this.title.title = def && def.role ? def.role : '';   // (just the name: the role is the tooltip)
     if (this.view) { const html = this._questView(); if (html) { this.body.innerHTML = html; return; } this.view = ''; }
-    const opts = this._options().concat([{ id: 'hi', label: 'Say hello' }]);
+    const opts = this._options().concat([{ id: 'hi', label: '\u{1F44B} Say hello' }]);
     this.body.innerHTML = `<div class="dlgLine">${npc.say ? npc.say : 'Hello there.'}</div><div class="dlgOpts">` + opts.map(o => `<button data-opt="${o.id}" tabindex="-1">${o.label}</button>`).join('') + '</div>';
   }
 

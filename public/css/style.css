@@ -1511,3 +1511,41 @@ button{font-family:var(--kid-font)}
 #seasonBar .sbCal i.ev,#seasonBar .sbCal i.bday,#seasonBar .sbCal i.mile{font-size:0}
 #seasonBar .sbCal i.ev::after,#seasonBar .sbCal i.bday::after,#seasonBar .sbCal i.mile::after{position:static;font-size:13px;filter:none}
 #calEvent{border-radius:18px;font-size:15px}
+/* the Town window for small children: drawers, picture pickers and − / + steppers instead of dropdowns and number boxes */
+#townBody .tdrawer{margin:8px 0;border-radius:16px;background:rgba(255,247,230,.08);border:2px solid rgba(255,243,214,.22);overflow:hidden}
+#townBody .tdrawer>summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;cursor:pointer;list-style:none;font:900 17px var(--kid-font);color:#fff3d6}
+#townBody .tdrawer>summary::-webkit-details-marker{display:none}
+#townBody .tdrawer>summary::after{content:'\25B8';margin-left:auto;font-size:18px;transition:transform .15s}
+#townBody .tdrawer[open]>summary::after{transform:rotate(90deg)}
+#townBody .tdrawer[open]>summary{background:rgba(255,243,214,.12)}
+#townBody .tdi{font-size:26px;line-height:1}
+#townBody .tdb{padding:2px 10px;border-radius:12px;background:#ffd24a;color:#3b2a1a;font:900 14px var(--kid-font)}
+#townBody .tdin{padding:6px 12px 12px}
+#townBody .tdin .torders{margin:0;padding:0;background:none;border:none}
+#townBody .tform{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+#townBody .tpick{display:flex;flex-wrap:wrap;gap:6px}
+#townBody .tpick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:54px;min-height:44px;padding:4px 10px;border-radius:14px;border:3px solid rgba(255,255,255,.18);background:rgba(0,0,0,.3);color:#e8dcc2;font:800 14px var(--kid-font);cursor:pointer}
+#townBody .tpick button small{font:800 11px var(--kid-font)}
+#townBody .tpick button img{width:28px;height:28px;image-rendering:pixelated}
+#townBody .tpick button.on{background:#fff7e6;border-color:#ffb347;color:#3b2a1a;box-shadow:0 3px 0 #c77d16}
+#townBody .tpick button:disabled{opacity:.4}
+#townBody .tpi{font-size:22px;line-height:1}
+#townBody .tstep{display:inline-flex;align-items:center;border-radius:16px;background:#fff7e6;box-shadow:0 3px 0 rgba(0,0,0,.3);overflow:hidden}
+#townBody .tstep button{width:44px;height:44px;border:none;background:#5b8fd6;color:#fff;font:900 24px var(--kid-font);cursor:pointer;padding:0}
+#townBody .tstep input{width:52px;height:44px;border:none;background:none;text-align:center;font:900 18px var(--kid-font);color:#3b2a1a;padding:0}
+#townBody .tgo{min-height:44px;padding:6px 16px;border-radius:16px;background:#5cb85c;border:3px solid #fff3d6;color:#fff;font:900 16px var(--kid-font);box-shadow:0 3px 0 #3a7f3a}
+#townBody .tjobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
+#townBody .tjobs button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:5px 2px;border-radius:14px}
+#townBody .tjobs button small{font:800 11px/1.1 var(--kid-font);text-align:center}
+#townBody .tjobs button.on{background:#fff7e6;color:#3b2a1a;border-color:#ffb347;box-shadow:0 3px 0 #c77d16}
+#townBody .thome{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* shop, dialogue, crafting: bigger, friendlier */
+#dialogueBody .dlgOpts button{min-height:50px;border-radius:16px;font:800 17px var(--kid-font)}
+#dialogueBody .dlgLine{font:700 17px var(--kid-font);font-style:normal}
+.shophead{font:900 17px var(--kid-font);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.shoplv{padding:1px 8px;border-radius:10px;background:#fff3c4;color:#3b2a1a;font-size:13px}
+.shopTabs button{min-height:44px;border-radius:14px;font:900 16px var(--kid-font)}
+.shopbuy[data-add]{min-width:52px;min-height:44px;border-radius:14px;font-size:20px}
+.shopCart.empty{font:800 15px var(--kid-font);font-style:normal;text-align:center}
+.shoplock img{width:26px;height:26px;image-rendering:pixelated;vertical-align:middle;margin:0 2px;opacity:.6}
+.cfTabs button{border-radius:14px}

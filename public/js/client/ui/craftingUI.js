@@ -6,7 +6,7 @@
  *          table), the tools you must carry, the station to stand by, how many to make (1, +, -, Max) and one big Craft button.
  * Everything is a big button, so it works as well with a controller's D-pad  as with a mouse or a finger.
  * The server re-checks everything: crafting n at once is n ordinary craft commands. */
-const CRAFT_TABS = [['all', 'All'], ['ready', 'Ready'], ['tools', 'Tools'], ['build', 'Building'], ['cook', 'Cooking'], ['wear', 'Wear'], ['materials', 'Materials']];
+const CRAFT_TABS = [['all', '\u{1F4DA} All'], ['ready', '\u2728 Ready'], ['tools', '\u{1F528} Tools'], ['build', '\u{1F3E0} Build'], ['cook', '\u{1F373} Cook'], ['wear', '\u{1F457} Wear'], ['materials', '\u{1F9F1} Stuff']];
 const CRAFT_MAX_BATCH = 20;
 
 /** Which tab a recipe belongs to (by what it makes). */
@@ -39,7 +39,7 @@ class CraftingUI {
     list.classList.add('cfRoot');
     list.innerHTML =
       `<div class="cfTabs">${CRAFT_TABS.map(([id, name]) => `<button data-cftab="${id}" tabindex="-1">${name}<i></i></button>`).join('')}</div>` +
-      '<div class="cfMain"><div class="cfLeft"><input class="cfSearch" type="search" placeholder="Search recipes" autocomplete="off" spellcheck="false"><div class="cfGrid"></div></div>' +
+      '<div class="cfMain"><div class="cfLeft"><input class="cfSearch" type="search" placeholder="\u{1F50D} Find" autocomplete="off" spellcheck="false"><div class="cfGrid"></div></div>' +
       '<div class="cfDetail"></div></div>';
     this.grid = list.querySelector('.cfGrid'); this.detail = list.querySelector('.cfDetail'); this.search = list.querySelector('.cfSearch');
     this.tiles = new Map();
@@ -160,10 +160,10 @@ class CraftingUI {
       const ok = have >= need, pct = Math.min(100, Math.round(have / need * 100));
       return `<div class="cfNeed${ok ? '' : ' short'}"><img alt="" src="${ItemIcons.url(ing.item)}"><div class="cfNeedTxt"><span>${craftEsc(ItemDefs[ing.item] ? ItemDefs[ing.item].name : ing.item)}${stored ? ' <small>(stockpiles: ' + stored + ')</small>' : ''}</span><div class="cfBar"><i style="width:${pct}%"></i></div></div><b>${have}/${need}</b></div>`;
     }).join('');
-    const tools = recipe.tools.map(t => { const has = w.inventory.has(t, 1); return `<div class="cfNeed tool${has ? '' : ' short'}"><img alt="" src="${ItemIcons.url(t)}"><div class="cfNeedTxt"><span>${craftEsc(ItemDefs[t] ? ItemDefs[t].name : t)}</span><small>tool: carried, not used up</small></div><b>${has ? '✓' : '✗'}</b></div>`; }).join('');
+    const tools = recipe.tools.map(t => { const has = w.inventory.has(t, 1); return `<div class="cfNeed tool${has ? '' : ' short'}"><img alt="" src="${ItemIcons.url(t)}"><div class="cfNeedTxt"><span>${craftEsc(ItemDefs[t] ? ItemDefs[t].name : t)}</span><small>\u{1F6E0}\uFE0F tool</small></div><b>${has ? '✓' : '✗'}</b></div>`; }).join('');
     const need = stationList(recipe), stationOk = CraftingSystem.hasStation(recipe, w.stations);
-    const where = need.length ? `<div class="cfWhere${stationOk ? '' : ' short'}">${stationOk ? 'At the' : 'Stand by a'} ${need.map(id => StationNames[id] || id).join(' or ')}</div>` : '<div class="cfWhere">By hand, anywhere</div>';
-    const why = status === 'ready' ? '' : status === 'station' ? 'You have everything: go to the station.' : !CraftingSystem.hasTools(w.inventory, recipe) ? 'You need the tool.' : !CraftingSystem.hasIngredients(w.inventory, recipe, w.supply) ? 'Not enough ingredients.' : 'No room in your pack.';
+    const where = need.length ? `<div class="cfWhere${stationOk ? '' : ' short'}">${stationOk ? '\u2705' : '\u{1F6B6} Go to a'} ${need.map(id => StationNames[id] || id).join(' or ')}</div>` : '<div class="cfWhere">\u270B By hand</div>';
+    const why = status === 'ready' ? '' : status === 'station' ? '\u{1F6B6} Go to the table!' : !CraftingSystem.hasTools(w.inventory, recipe) ? '\u{1F6E0}\uFE0F Needs a tool' : !CraftingSystem.hasIngredients(w.inventory, recipe, w.supply) ? '\u{1F9FA} Needs more things' : '\u{1F392} Bag is full';
     const key = [recipe.id, this.count, max, status, rows, tools, where].join('|');
     if (key === this.detailKey) return;
     this.detailKey = key;
