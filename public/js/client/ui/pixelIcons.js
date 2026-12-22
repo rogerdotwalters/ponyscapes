@@ -246,6 +246,14 @@ const PixelIcons = (() => {
     g.fill(cap(3, 6, 21, 4, 1.6), T('#c8863a', 0.35, 0.7));                                             // the crust
     for (const [x, y] of [[10, 9], [14, 10], [12, 14], [9, 11.5]]) { g.fill(ell(x, y, 1.4, 1.2), T('#b0282e', 0.3, 0.7)); }   // pepperoni
   });
+  P.hot_cocoa = ctx => icon(ctx, g => {
+    g.fill(cap(17, 11, 19.5, 15, 2.2), T('#e8e0f0', 0.4, 0.7)); g.fill(cap(17.5, 12, 18.6, 14.2, 0.9), T('#2a1c10'));   // the handle (hollow)
+    g.fill(poly([[5, 9], [18, 9], [17, 21], [6, 21]]), T('#e04a4a', 0.35, 0.7));                         // a red mug
+    g.line(6, 14, 17.5, 14, '#ffffff'); g.line(6, 15, 17.5, 15, '#ffffff');                               // a white stripe
+    g.fill(ell(11.5, 9, 6.5, 1.8), T('#7a4426', 0.3, 0.7));                                              // the cocoa
+    g.fill(ell(10, 8, 2, 1.4), T('#fffaf4', 0.4, 0.85)); g.fill(ell(13.5, 8.2, 1.8, 1.3), T('#fffaf4', 0.4, 0.85));   // marshmallows
+    g.line(9, 5, 10, 3, '#d8d8e0'); g.line(13, 5, 12, 2, '#d8d8e0');                                       // steam
+  });
   P.ribbon_blue = ctx => icon(ctx, g => {
     g.fill(poly([[8, 12], [11, 13], [9, 22], [7, 19.5], [4.5, 21]]), T('#2f63b8', 0.35, 0.7));            // the tails
     g.fill(poly([[16, 12], [13, 13], [15, 22], [17, 19.5], [19.5, 21]]), T('#2f63b8', 0.35, 0.7));

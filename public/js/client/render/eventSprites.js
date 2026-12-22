@@ -9,7 +9,8 @@ const EventSprites = (() => {
     ice_cream_day: ['#ffc8dc', '#fff4e6', '#9fe0e6', '#c8a2f0', '#ffd6a5'],
     game_day: ['#ff4d4d', '#ffd54f', '#5fb6f0', '#8fd17a', '#ffffff'],
     fishing_day: ['#5fb6f0', '#ffffff', '#2f63b8', '#ffd54f', '#9fe0e6'],
-    pizza_day: ['#e04a2a', '#ffffff', '#4caf50', '#ffd76a', '#e04a2a']
+    pizza_day: ['#e04a2a', '#ffffff', '#4caf50', '#ffd76a', '#e04a2a'],
+    skating_day: ['#ffffff', '#9fe0e6', '#e04a4a', '#ffd54f', '#5fb6f0']
   };
   let cache = null;
 
@@ -48,6 +49,14 @@ const EventSprites = (() => {
       case 'fishing_day':
         all.push(at(E.x, E.y, 'sign'), at(E.x + 0.8, E.y + 0.4, 'bucket'));
         break;
+      case 'skating_day': {                                                                                 // the rink lies flat under everything round it
+        const r = E.rink || R * 0.7, pts = [];
+        for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; pts.push([isoX(E.x + Math.cos(a) * r, E.y + Math.sin(a) * r) - isoX(E.x, E.y), isoY(E.x + Math.cos(a) * r, E.y + Math.sin(a) * r) - isoY(E.x, E.y)]); }
+        all.push(Object.assign(at(E.x, E.y, 'rink', { pts }), { depth: E.x + E.y - r * 2 - 2 }));
+        const o = r + 1.2;
+        all.push(at(E.x + o * 0.7, E.y - o * 0.7, 'cocoa'), at(E.x - o * 0.7, E.y + o * 0.7, 'snowpony'), at(E.x - o, E.y - 0.3, 'bench'), at(E.x + 0.3, E.y + o, 'bench', { seed: 1 }));
+        break;
+      }
     }
     const list = all.slice(0, E.phase === 'party' ? all.length : Math.max(1, Math.ceil((E.deco || 0) * all.length)));
     cache = { key, list };
@@ -157,6 +166,37 @@ const EventSprites = (() => {
         c.fillStyle = '#2f63b8'; c.beginPath(); c.ellipse(x - 1, y - 26, 6, 3, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(x + 4, y - 26); c.lineTo(x + 9, y - 29); c.lineTo(x + 9, y - 23); c.fill();
         c.fillStyle = '#ffffff'; c.fillRect(x - 4, y - 27, 1.5, 1.5);
         break;
+      case 'rink': {
+        const P = d.pts;
+        c.fillStyle = '#f4f8fc'; c.beginPath(); P.forEach(([px, py], i) => { const s = 1.12; i ? c.lineTo(x + px * s, y + py * s) : c.moveTo(x + px * s, y + py * s); }); c.closePath(); c.fill();   // a rim of snow
+        const grd = c.createLinearGradient(x - 60, y - 30, x + 60, y + 30); grd.addColorStop(0, '#d6f2fb'); grd.addColorStop(0.5, '#b4e2f2'); grd.addColorStop(1, '#cdeef9');
+        c.fillStyle = grd; c.beginPath(); P.forEach(([px, py], i) => (i ? c.lineTo(x + px, y + py) : c.moveTo(x + px, y + py))); c.closePath(); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1;                                           // skate marks and a shine
+        for (let k = 0; k < 3; k++) { c.beginPath(); const s = 0.35 + k * 0.18; P.forEach(([px, py], i) => (i ? c.lineTo(x + px * s, y + py * s) : c.moveTo(x + px * s, y + py * s))); c.closePath(); c.stroke(); }
+        c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.ellipse(x - 14, y - 6, 12, 3, -0.4, 0, Math.PI * 2); c.fill();
+        break;
+      }
+      case 'cocoa': {
+        shadow(16);
+        c.fillStyle = '#8a5a32'; c.fillRect(x - 14, y - 16, 28, 14); c.fillStyle = '#6a4024'; c.fillRect(x - 14, y - 4, 28, 2);
+        c.fillStyle = '#ffffff'; c.fillRect(x - 14, y - 16, 28, 3);
+        c.fillStyle = '#7a4f2c'; c.fillRect(x - 13, y - 40, 2, 24); c.fillRect(x + 11, y - 40, 2, 24);
+        for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#e04a4a'; c.fillRect(x - 16 + i * 5.4, y - 44, 5.4, 6); }   // a striped awning
+        for (let i = 0; i < 3; i++) { c.fillStyle = '#e04a4a'; c.fillRect(x - 9 + i * 7, y - 22, 5, 6); c.fillStyle = '#ffffff'; c.fillRect(x - 9 + i * 7, y - 20, 5, 1); }   // mugs on the counter
+        c.fillStyle = 'rgba(230,230,240,.55)'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(x - 6.5 + i * 7 + Math.sin(now / 300 + i) * 1.5, y - 25 - (now / 70 + i * 4) % 9, 1.6, 0, Math.PI * 2); c.fill(); }
+        break;
+      }
+      case 'snowpony': {                                                                                    // a snow pony: body, head, carrot nose, scarf
+        shadow(10);
+        c.fillStyle = '#fbfdff'; c.beginPath(); c.ellipse(x, y - 8, 10, 8, 0, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.ellipse(x + 6, y - 20, 6.5, 6, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#d8e4ee'; c.beginPath(); c.ellipse(x - 2, y - 5, 8, 4, 0, 0, Math.PI); c.fill();
+        c.fillStyle = '#ff9a3a'; c.beginPath(); c.moveTo(x + 11, y - 21); c.lineTo(x + 17, y - 19.5); c.lineTo(x + 11, y - 18.5); c.fill();
+        c.fillStyle = '#1c1410'; c.fillRect(x + 7, y - 23, 1.6, 1.6);
+        c.fillStyle = '#e04a4a'; c.fillRect(x + 1, y - 15, 10, 2.5); c.fillRect(x + 1, y - 15, 2.5, 7);
+        c.fillStyle = '#7a4f2c'; c.fillRect(x + 3, y - 28, 1.5, 4); c.fillRect(x + 8, y - 28, 1.5, 4);       // twig ears
+        break;
+      }
       case 'bucket':
         shadow(6);
         c.fillStyle = '#8a9aa8'; c.beginPath(); c.moveTo(x - 6, y - 10); c.lineTo(x + 6, y - 10); c.lineTo(x + 4.5, y - 1); c.lineTo(x - 4.5, y - 1); c.fill();
@@ -182,6 +222,13 @@ const EventSprites = (() => {
       c.strokeStyle = '#7a4f2c'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(hx, hy); c.lineTo(tipX, tipY); c.stroke();
       c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(tipX, tipY); c.quadraticCurveTo(bx, tipY + 6, bx, by); c.stroke();
       c.fillStyle = '#ff4d4d'; c.beginPath(); c.arc(bx, by, 1.8, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(bx - 1.8, by - 0.5, 3.6, 0.8);
+    } else if (act === 'skate' || act === 'cocoa') {                                                       // a scarf (its colour from the pony), and a mug on a break
+      const k = (look && Array.isArray(look.mane) && look.mane[0]) || '#e04a4a', nx = sx + (dir === 'up' || dir === 'down' ? 0 : side * 9), ny = sy - 17, flap = Math.sin(now / 120) * 2;
+      c.fillStyle = act === 'skate' ? '#e04a4a' : k; c.beginPath(); c.ellipse(nx, ny, 5, 2.4, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffffff'; c.fillRect(nx - 1, ny - 2, 2, 4);
+      c.fillStyle = act === 'skate' ? '#e04a4a' : k; c.beginPath(); c.moveTo(nx - side * 2, ny); c.lineTo(nx - side * 11, ny - 2 + flap); c.lineTo(nx - side * 11, ny + 2 + flap); c.lineTo(nx - side * 2, ny + 3); c.fill();   // its end flies out behind
+      if (act === 'skate') { c.fillStyle = '#c0c8d0'; c.fillRect(sx - 12, sy - 1, 9, 1.5); c.fillRect(sx + 3, sy - 1, 9, 1.5); }   // skate blades under its hooves
+      else { c.fillStyle = '#e04a4a'; c.fillRect(hx - 2.5, hy - 2, 5, 6); c.fillStyle = '#7a4426'; c.fillRect(hx - 2.5, hy - 2, 5, 1.5); c.fillStyle = 'rgba(230,230,240,.6)'; c.beginPath(); c.arc(hx, hy - 5 - (now / 90 % 4), 1.3, 0, Math.PI * 2); c.fill(); }
     } else if (act === 'dig') {                                                                             // a little trowel, digging
       const t = Math.sin(now / 160) * 2;
       c.strokeStyle = '#7a4f2c'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + side * 6, hy + 8 + t); c.stroke();

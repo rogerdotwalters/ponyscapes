@@ -7,6 +7,8 @@
  *   🍦 Ice Cream Day      (summer)  an ice cream cart: the ponies queue for cones and eat them on the grass; a visitor gets a cone
  *   🏆 Game Day           (summer)  foot races, one after another: stand at the start line to race the ponies; the winner of each gets a ribbon
  *   🎣 Fishing Day        (autumn)  on the shore nearest the town: the ponies fish (their catch goes to the Granary), and so can you; most fish wins
+ *   ⛸️ Ice Skating Day    (winter)  an ice rink on the green: the ponies skate round it in scarves and stop for cocoa; skate laps yourself:
+ *                                   a coin a lap and a Blue Ribbon for the most
  *   🍕 Pizza Day          (autumn)  a pizza oven and a long table: everypony sits down to pizza (better with flour in the stockpiles)
  * The server keeps the event in this.parties under 'ev:<town>' (so a birthday party in the evening can share the day); the clients see it in
  * map.townInfo[town].event (townSystem.js) and draw it (renderer.js _eventItems), and the calendar shows the days (vitalsUI.js). */
@@ -14,7 +16,8 @@ const EVENT_HOURS = Object.freeze({ setup: 9, start: 10, end: 15 });
 const EVENT_RULES = Object.freeze({
   bunnies: 6, catchR: 0.75, ponyCatch: 0.6, bunnyRun: 1.8, escape: 9, spawnEvery: 5, spook: 1.0, missRest: 3,   // Bunny Catching Day
   race: { line: 7, go: 22, done: 6, runners: 5, speed: [1.25, 1.75] },      // Game Day: seconds of each phase, ponies a race, their running speed
-  fishBite: 0.035, fishNear: 14, shore: 12,                                // Fishing Day: a pony's chance a second, how near you fish for it to count
+  fishBite: 0.035, fishNear: 14, shore: 12,    // Fishing Day: a pony's chance a second, how near you fish for it to count
+  skate: { lead: 0.55, speed: [1.1, 1.5], rink: 0.72, skateFor: [35, 60], restFor: [12, 20], lapCoins: 20 },   // Ice Skating Day: how far ahead a skater aims (radians), its speed, the rink's share of the clearing
   coin: 'silver_coin', ribbon: 'ribbon_blue', prize: 3                        // what a catch / a win is worth
 });
 const Holidays = {
@@ -24,6 +27,7 @@ const Holidays = {
     { id: 'ice_cream_day', name: 'Ice Cream Day', icon: '\u{1F366}', season: 1, at: 0.3, blurb: 'An ice cream cart in town: a cone for everypony, and one for you!' },
     { id: 'game_day', name: 'Game Day', icon: '\u{1F3C6}', season: 1, at: 0.75, blurb: 'Races all day! Stand at the start line to race the ponies: every winner gets a Blue Ribbon.' },
     { id: 'fishing_day', name: 'Fishing Day', icon: '\u{1F3A3}', season: 2, at: 0.3, blurb: 'Everypony fishes on the shore. Bring a rod: whoever catches the most wins a Blue Ribbon.' },
+    { id: 'skating_day', name: 'Ice Skating Day', icon: '\u26F8\uFE0F', season: 3, at: 0.5, blurb: 'An ice rink on the green and hot cocoa for everypony. Skate round the rink: most laps wins a Blue Ribbon!' },
     { id: 'pizza_day', name: 'Pizza Day', icon: '\u{1F355}', season: 2, at: 0.65, blurb: 'A pizza oven and a long table: pizza for the whole town.' }
   ]),
   get: id => Holidays.LIST.find(e => e.id === id) || null,
@@ -43,6 +47,7 @@ const Holidays = {
     ice_cream_day: ['Brain freeze!', 'Strawberry is the best!', 'Two scoops, please!', 'It\'s melting!', 'Mmm, vanilla!', 'Happy Ice Cream Day!'],
     game_day: ['Go, go, go!', 'On your marks!', 'So close!', 'Woo-hoo!', 'Again! Again!', 'You can do it!'],
     fishing_day: ['Shh, you\'ll scare the fish!', 'I think I got a bite!', 'This one was THIS big!', 'Got one!', 'Patience...', 'A lovely day for fishing.'],
+    skating_day: ['Wheee!', 'Look, I can spin!', 'Whoa, whoa... I\'m okay!', 'Hot cocoa, anyone?', 'My nose is so cold!', 'Happy Ice Skating Day!'],
     pizza_day: ['Pass the pizza!', 'Extra cheese, please!', 'Hot, hot, hot!', 'Best day ever!', 'Another slice?', 'Mamma mia!']
   })
 };
@@ -154,6 +159,7 @@ Object.assign(GameServer.prototype, {
     const t = this._ensureTowns()[P.town];
     if (P.event === 'bunny_day') this._eventBunnies(P);
     if (P.event === 'game_day') this._eventRace(P, guests);
+    if (P.event === 'skating_day') this._eventLaps(P, guests);
     if (P.event === 'fishing_day' && t) for (const a of guests) {
       if (a.act !== 'fish' || rand() > EVENT_RULES.fishBite) continue;
       P.score[a.id] = (P.score[a.id] || 0) + 1;
@@ -182,6 +188,7 @@ Object.assign(GameServer.prototype, {
       case 'pizza_day': give('pizza_slice', P.bonus ? 3 : 2); this._notice(h, `\u{1F355} Pull up a chair! ${P.bonus ? 3 : 2} slices of pizza for you${P.bonus ? ' (made with the town\'s own flour)' : ''}`); break;
       case 'bunny_day': this._notice(h, '\u{1F430} Bunnies on the green! Run into them to catch them. The best catcher wins a Blue Ribbon'); break;
       case 'game_day': this._notice(h, '\u{1F3C6} Stand by the start flag (the left one) when a race is called to race the ponies. Win and get a Blue Ribbon!'); break;
+      case 'skating_day': give('hot_cocoa', 1); this._notice(h, '\u26F8\uFE0F A mug of hot cocoa for you! Skate round the rink (around its middle) to count laps: most laps by 15:00 wins a Blue Ribbon'); break;
       case 'fishing_day': give('cooked_fish', 1); this._notice(h, '\u{1F3A3} Fish here with your rod: every fish you catch by 15:00 counts. Most fish wins a Blue Ribbon!'); break;
     }
   },
@@ -289,6 +296,29 @@ Object.assign(GameServer.prototype, {
     this._townsChanged();
   },
 
+  /* ---------------------------------------------------------------- Ice Skating Day */
+  /** The rink: a circle of ice in the middle of the clearing. */
+  _eventRink(P) { return { x: P.x, y: P.y, r: Math.max(1.8, (P.r || 4) * EVENT_RULES.skate.rink) }; },
+  /** Once a second: laps round the rink's middle, for the ponies skating and for players on the ice (a whole turn round it is a lap). */
+  _eventLaps(P, guests) {
+    const K = this._eventRink(P), L = P.laps || (P.laps = {});
+    const turn = (id, x, y) => {
+      const d = Math.hypot(x - K.x, y - K.y);
+      if (d > K.r + 0.9 || d < 0.4) { delete L[id]; return; }                                        // (off the ice, or standing in its middle: no lap)
+      const ang = Math.atan2(y - K.y, x - K.x), q = L[id] || (L[id] = { a: ang, sum: 0 });
+      let dA = ang - q.a; if (dA > Math.PI) dA -= 2 * Math.PI; if (dA < -Math.PI) dA += 2 * Math.PI;
+      q.a = ang; q.sum += dA;
+      if (Math.abs(q.sum) >= 2 * Math.PI) {                                                          // a lap, either way round
+        q.sum -= Math.sign(q.sum) * 2 * Math.PI;
+        P.score[id] = (P.score[id] || 0) + 1;
+        if (this.players[id]) this._notice(id, `\u26F8\uFE0F Lap ${P.score[id]}!`);
+        this._townsChanged();
+      }
+    };
+    for (const a of guests) if (a.act === 'skate') turn(a.id, a.x, a.y);
+    for (const [h, p] of this._eventPlayersNear(P, K.r + 2)) turn(h, p.x, p.y);
+  },
+
   /* ---------------------------------------------------------------- Fishing Day: your own catch */
   /** A player caught a fish (FishingHandler): it counts for Fishing Day when they fish near it. */
   _eventFish(h) {
@@ -316,16 +346,16 @@ Object.assign(GameServer.prototype, {
     P.bunnies = [];
     const t = this._ensureTowns()[P.town], ev = Holidays.get(P.event);
     if (!t || !ev || P.phase !== 'party') return;
-    const board = this._eventBoard(P), top = board[0], what = { bunny_day: 'bunnies caught', fishing_day: 'fish caught', game_day: 'races won' }[P.event];
+    const board = this._eventBoard(P), top = board[0], what = { bunny_day: 'bunnies caught', fishing_day: 'fish caught', game_day: 'races won', skating_day: 'laps skated' }[P.event];
     if (what && top) {
       if (this._townNote) this._townNote(t.id, `${ev.icon} ${ev.name}: ${top.name} did best with ${top.n} ${what}`);
       for (const [h] of this._eventPlayersNear(P, 80)) this._notice(h, `${ev.icon} ${ev.name} is over: ${top.id === h ? 'you' : top.name} did best with ${top.n} ${what}!`);
     } else for (const [h] of this._eventPlayersNear(P, 80)) this._notice(h, `${ev.icon} ${ev.name} is over. What a day!`);
-    if (P.event === 'bunny_day' || P.event === 'fishing_day') for (const e of board) {                // a coin for every catch, and the ribbon for the best
+    if (P.event === 'bunny_day' || P.event === 'fishing_day' || P.event === 'skating_day') for (const e of board) {   // a coin for every catch (or lap), and the ribbon for the best
       if (!e.player) continue;
       const inv = this.inventories[e.id];
       if (!inv) continue;
-      inv.add(EVENT_RULES.coin, e.n);
+      inv.add(EVENT_RULES.coin, P.event === 'skating_day' ? Math.min(e.n, EVENT_RULES.skate.lapCoins) : e.n);
       if (e === top && ItemDefs[EVENT_RULES.ribbon]) inv.add(EVENT_RULES.ribbon, 1);
       this.inventoryRev[e.id]++;
       this._notice(e.id, `${ev.icon} ${e.n} silver coin${e.n === 1 ? '' : 's'} for your ${what}${e === top ? ', and the Blue Ribbon for doing best!' : ''}`);
@@ -337,6 +367,7 @@ Object.assign(GameServer.prototype, {
     const out = { id: P.event, x: P.x, y: P.y, r: P.r, phase: P.phase, deco: P.deco };
     if (P.bonus) out.bonus = 1;
     if (P.shore) out.shore = P.shore.map(s => [s[0], s[1], s[2], s[3]]);
+    if (P.event === 'skating_day') out.rink = +this._eventRink(P).r.toFixed(2);
     if (P.race) out.race = { ph: P.race.ph, n: P.race.n, win: P.race.win ? (this.players[P.race.win] ? 'p:' + P.race.win : Stable.nameOf(this.animals.animals[P.race.win] || {})) : '' };
     out.board = this._eventBoard(P).slice(0, 5).map(e => [e.player ? 'p:' + e.id : e.name, e.n]);
     return out;
@@ -388,6 +419,21 @@ Object.assign(GameServer.prototype, {
         }
         break;
       }
+      case 'skating_day': {                                                                              // round and round the rink, with a cocoa break now and then
+        const K = this._eventRink(P), Sk = EVENT_RULES.skate;
+        if (!E.st || E.t <= this.tick) {
+          const skate = E.st !== 'skate';
+          E.st = skate ? 'skate' : 'rest'; E.t = this.tick + secondsToTicks(skate ? Sk.skateFor[0] + rand() * (Sk.skateFor[1] - Sk.skateFor[0]) : Sk.restFor[0] + rand() * (Sk.restFor[1] - Sk.restFor[0]));
+          E.lane = K.r * (0.55 + (k % 5) * 0.09); E.dir = k % 3 ? 1 : -1;                               // (each skater its own ring, a few the other way round)
+          if (!skate) { const ang = rand() * Math.PI * 2; E.x = K.x + Math.cos(ang) * (K.r + 1.1); E.y = K.y + Math.sin(ang) * (K.r + 1.1); a.belly = Math.min(100, (a.belly || 50) + 6); }
+        }
+        if (E.st === 'skate') {
+          const ang = Math.atan2(a.y - K.y, a.x - K.x) + E.dir * Sk.lead;
+          goal = { x: K.x + Math.cos(ang) * E.lane, y: K.y + Math.sin(ang) * E.lane }; r = 0;
+          a.runF = a.runF || Sk.speed[0] + rand() * (Sk.speed[1] - Sk.speed[0]);
+        } else { delete a.runF; goal = E; act = 'cocoa'; }
+        break;
+      }
       case 'fishing_day': {                                                                              // a place on the shore, facing the water
         const S = P.shore || [], i = S.length ? k % S.length : -1;
         if (i >= 0) { const s = S[i]; goal = { x: s[0], y: s[1] }; r = 0.05; a.fx = s[2]; a.fy = s[3]; }
@@ -404,7 +450,8 @@ Object.assign(GameServer.prototype, {
       else if (P.event !== 'bunny_day') a.facing = Math.atan2(P.y - a.y, P.x - a.x);
       if (got === null && goal === E) { E.x = a.x; E.y = a.y; }
     }
-    const now = got !== false ? act : (P.event === 'ice_cream_day' && E.st === 'eat' ? 'cone' : '');
+    let now = got !== false ? act : (P.event === 'ice_cream_day' && E.st === 'eat' ? 'cone' : '');
+    if (P.event === 'skating_day' && E.st === 'skate') now = 'skate';                                 // (a skater glides along in its scarf)
     if (now === 'pizza' && !E.fed) { E.fed = 1; a.belly = Math.min(100, (a.belly || 50) + 18); }
     if (a.act !== now) { if (now) a.act = now; else delete a.act; }
     return true;

@@ -76,7 +76,7 @@ class TownUI {
     if (!ev) return '';
     const who = n => (String(n).startsWith('p:') ? (String(n).slice(2) === this.game.myId ? 'You' : 'A player') : n);
     const when = E.phase === 'party' ? 'on now' : E.phase === 'setup' ? 'getting ready' : `today at ${EVENT_HOURS.start}:00`;
-    const unit = { bunny_day: ['bunny', 'bunnies'], fishing_day: ['fish', 'fish'], game_day: ['win', 'wins'] }[E.id];
+    const unit = { bunny_day: ['bunny', 'bunnies'], fishing_day: ['fish', 'fish'], game_day: ['win', 'wins'], skating_day: ['lap', 'laps'] }[E.id];
     const board = unit && E.board && E.board.length ? ` Best: ${E.board.slice(0, 3).map(([n, k]) => `${who(n)} ${k} ${unit[k === 1 ? 0 : 1]}`).join(', ')}.` : '';
     const race = E.race && E.phase === 'party' ? ` ${E.race.ph === 'line' ? `Race ${E.race.n} is lining up: stand by the start flag!` : E.race.ph === 'go' ? `Race ${E.race.n} is on!` : E.race.win ? `${who(E.race.win)} won race ${E.race.n}.` : ''}` : '';
     return `<div class="tsub tparty">${ev.icon} <b>${ev.name}</b> ${when} (${EVENT_HOURS.start}:00-${EVENT_HOURS.end}:00). ${ev.blurb}${race}${board}</div>`;

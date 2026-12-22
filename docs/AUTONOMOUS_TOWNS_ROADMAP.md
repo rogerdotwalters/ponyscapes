@@ -172,10 +172,12 @@ birthday party can still be thrown the same evening. They run on the party engin
 - 🍦 Ice Cream Day (summer): an ice cream cart; the ponies queue for cones and eat them on the grass; a cone for a visitor.
 - 🏆 Game Day (summer): foot races one after another; stand at the start flag to race; every race winner gets a Blue Ribbon.
 - 🎣 Fishing Day (autumn): on the shore nearest town; the ponies fish (their catch goes to the stockpiles); your fish count; most fish wins.
+- ⛸️ Ice Skating Day (winter): an ice rink on the green with a cocoa stand and a snowpony; the ponies skate round it in scarves and take cocoa
+  breaks; skate round the rink yourself to count laps: a coin a lap (up to 20), a Blue Ribbon for the most, and a mug of hot cocoa.
 - 🍕 Pizza Day (autumn): a pizza oven and a long table; everypony sits down to eat (a bigger pizza when the town has flour or wheat).
 - 🍎 The Apple Harvest Festival (appleHarvest.js) is on the calendar too.
 The calendar marks each day with its icon (tap it for what happens), the Town window shows the event and the leaders, ponies hold a cone,
-pizza, a rod or a trowel, and they talk about the day.
+pizza, a rod, a trowel or a mug of cocoa, and they talk about the day.
 
 ### M10 — Foals and family life
 - A married couple with a bed free in their home can have a foal. The chance is checked each season and is limited by the town's beds and

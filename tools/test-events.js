@@ -26,8 +26,8 @@ run(`globalThis.S = new GameServer(4242); globalThis.A = S.addPlayer(); globalTh
 test('every event has one day a year on the calendar, all on different days, and the Apple Harvest Festival is listed too', () => {
   const out = JSON.parse(run(`(() => { const len = 20, days = Holidays.LIST.map(e => e.season * 100 + Holidays.dayOf(e, len));
     return JSON.stringify({ n: Holidays.LIST.length, uniq: new Set(days).size, ids: Holidays.LIST.map(e => e.id), apple: Holidays.on(2, len, len).map(e => e.id), spring: Object.keys(Holidays.season(0, len)).length }); })()`));
-  assert.strictEqual(out.n, 6); assert.strictEqual(out.uniq, 6, 'no two on one day');
-  for (const id of ['farm_day', 'ice_cream_day', 'pizza_day', 'bunny_day', 'game_day', 'fishing_day']) assert(out.ids.includes(id), id);
+  assert.strictEqual(out.n, 7); assert.strictEqual(out.uniq, 7, 'no two on one day');
+  for (const id of ['farm_day', 'ice_cream_day', 'pizza_day', 'bunny_day', 'game_day', 'fishing_day', 'skating_day']) assert(out.ids.includes(id), id);
   assert.deepStrictEqual(out.apple, ['apple_harvest']); assert.strictEqual(out.spring, 2);
 });
 
@@ -104,6 +104,25 @@ test("Fishing Day: the ponies fish from the shore, their catch goes to the stock
   assert(out.shore > 0); assert(out.acts.includes('fish'), JSON.stringify(out));
   assert(out.ponyCatch > 0, 'the ponies caught something'); assert(out.fish > 0 && out.fish <= out.ponyCatch, 'their catch is stored: ' + JSON.stringify(out));
   assert.strictEqual(out.mine, 2, 'your fish count');
+});
+
+test('Ice Skating Day: a rink on the green, the ponies skate laps in scarves and take cocoa breaks; a player skating round it counts laps and gets cocoa', () => {
+  const out = JSON.parse(run(`(() => { const P = begin('skating_day'), K = S._eventRink(P), cocoa = count('hot_cocoa');
+    PONIES.forEach(a => { a.x = K.x + K.r * 0.6; a.y = K.y; });
+    const acts = new Set(); let ang = 0;
+    for (let s = 0; s < 80; s++) {
+      ang += 0.9; P0.x = K.x + Math.cos(ang) * K.r * 0.7; P0.y = K.y + Math.sin(ang) * K.r * 0.7;      // (round and round the rink)
+      secs(1); PONIES.forEach(a => a.act && acts.add(a.act));
+    }
+    const ponyLaps = Object.entries(P.score).filter(([k]) => k !== A).reduce((s, [, v]) => s + v, 0), mine = P.score[A] || 0;
+    const sum = S._eventSummary(P), coins0 = count('silver_coin');
+    at(dayOf('skating_day'), 15.1); secs(1);
+    return JSON.stringify({ r: K.r, acts: [...acts], ponyLaps, mine, cocoa: count('hot_cocoa') - cocoa, rink: sum.rink, coins: count('silver_coin') - coins0, winter: Holidays.get('skating_day').season }); })()`));
+  assert.strictEqual(out.winter, 3, 'in winter');
+  assert(out.acts.includes('skate'), JSON.stringify(out)); assert(out.ponyLaps > 0, 'the ponies skate laps: ' + JSON.stringify(out));
+  assert(out.mine >= 8 && out.mine <= 13, 'about one lap every 7 seconds of skating: ' + out.mine);
+  assert.strictEqual(out.cocoa, 1, 'a mug of cocoa'); assert(out.rink > 1.5);
+  assert.strictEqual(out.coins, Math.min(out.mine, run('EVENT_RULES.skate.lapCoins')), 'a coin a lap');
 });
 
 test('the town summary carries the event for the clients; leaving the event frees the ponies', () => {
