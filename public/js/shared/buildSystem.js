@@ -64,7 +64,9 @@ const StructureDefs = (defs => {
   stockpile_food:  defineStructure('station', { name: 'Granary', refundItemId: 'stockpile_food', stockpile: 'produce' }),       // food and seeds
   stockpile_craft: defineStructure('station', { name: 'Craft Stockpile', refundItemId: 'stockpile_craft', stockpile: 'craft' }),   // wool, string, dyes, dresses, balloons
   stockpile_silo:  defineStructure('station', { name: 'Apple Silo', refundItemId: 'stockpile_silo', stockpile: 'silo' }),      // apples ONLY, for the Harvest Festival (appleHarvest.js)
-  apple_stand:     defineStructure('station', { name: 'Apple Stand', refundItemId: null, fixed: true }),                       // the Apple Kingdom's stall: a shop outdoors (appleHarvest.js)
+  apple_stand:     defineStructure('station', { name: 'Apple Stand', refundItemId: null, fixed: true }),
+  palace:          defineStructure('station', { name: 'Castle', refundItemId: null, fixed: true, size: [8, 7], door: 3 }),   // a kingdom's castle (layers/kingdoms.js), drawn in its colours
+  palace_part:     defineStructure('station', { name: 'Castle', refundItemId: null, fixed: true, partOf: 'palace' }),                       // the Apple Kingdom's stall: a shop outdoors (appleHarvest.js)
   stockpile_bat:   defineStructure('station', { name: 'Fruit Bat Trough', refundItemId: 'stockpile_bat', stockpile: 'bat' })         // apples ONLY, for the fruit bats (fruitBatSystem.js)    // wool, string, dyes, dresses, balloons
 });
 
@@ -287,7 +289,7 @@ const BuildSystem = {
     const consider = (tx, ty, slot, type, floorPenalty) => {
       if (stationsOnly && slot !== 'c') return;
       if (slot === 'c' && StructureDefs[type] && StructureDefs[type].fixed) return;                       // (the merchant's wagon)
-      if (slot === 'c' && map.terrain && map.terrain.apple) { const a = anchorOf(map, tx, ty); if (a && map.terrain.apple.isPlanned(a.tx, a.ty)) return; }   // (the Apple Kingdom's own buildings stay)
+      if (slot === 'c' && map.terrain && map.terrain.apple) { const a = anchorOf(map, tx, ty); if (a && (map.terrain.apple.isPlanned(a.tx, a.ty) || (map.terrain.kingdoms && map.terrain.kingdoms.isPlanned(a.tx, a.ty)))) return; }   // (the Apple Kingdom's and the kingdoms' own buildings stay)
       const [x0, y0, x1, y1] = slabBox(tx, ty, slot), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const gap = Math.hypot(p.x - clamp(p.x, x0, x1), p.y - clamp(p.y, y0, y1));
       if (gap > reach) return;

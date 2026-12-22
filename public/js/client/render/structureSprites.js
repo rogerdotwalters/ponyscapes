@@ -290,13 +290,18 @@ const StructureSprites = (() => {
     barn:   { wall: '#b4382c', roof: '#5d4c47', trim: '#efe3cc', stone: '#8d8a83', glass: '#aab7e4', infill: 'planks', chimney: false, dormer: true, props: ['hay', 'crates', 'hay', 'lantern'] }
   };
   const WORKSHOP_SIGNS = { sawmill: '\u{1FA9A}', bakery: '\u{1F35E}', cider_mill: '\u{1F34E}', workshop: '\u{1F6E0}', bank: '\u{1F4B0}', greenhouse: '\u{1F331}' };
+  /** A kingdom's castle: the castle style (pixelBuildings.js), in the colours of the kingdom whose plot it stands on (js/data/kingdoms.js). */
+  function palaceLook(a) {
+    const G = typeof window !== 'undefined' && window.ponyscapes && window.ponyscapes.game, T = G && G.map && G.map.terrain, k = T && T.kingdoms && T.kingdoms.at(a.tx, a.ty), d = k ? k.def : {};
+    return { style: 'castle', stone: d.stone || '#a7a296', wall: d.wall || '#c9c2b2', roof: d.roof || '#6b4a4a', trim: '#4a3a2c', glass: '#cfe6f2', banner: d.banner || '#a8323a', sign: '#f4eee0', props: [] };
+  }
   const farmSites = new Map();                                                                     // 'type@tx,ty' -> the house-like description PixelBuildings paints from
   function farmSite(a) {
     const id = `${a.type}@${a.tx},${a.ty}`;
     let site = farmSites.get(id);
     if (!site) {
       const def = StructureDefs[a.type], door = def.door || 1, east = def.facing === 'e', base = baseType(a.type);       // (a turned building: its door on the east face)
-      site = { index: 'farm:' + id, id, x0: a.tx, y0: a.ty, x1: a.tx + a.w - 1, y1: a.ty + a.h - 1, w: a.w, h: a.h, facing: east ? 'e' : 's', doorX: east ? a.tx + a.w - 1 : a.tx + door, doorY: east ? a.ty + door : a.ty + a.h - 1, def: { name: def.name, exterior: FARM_LOOKS[base] } };
+      site = { index: 'farm:' + id, id, x0: a.tx, y0: a.ty, x1: a.tx + a.w - 1, y1: a.ty + a.h - 1, w: a.w, h: a.h, facing: east ? 'e' : 's', doorX: east ? a.tx + a.w - 1 : a.tx + door, doorY: east ? a.ty + door : a.ty + a.h - 1, def: { name: def.name, exterior: base === 'palace' ? palaceLook(a) : FARM_LOOKS[base] } };
       farmSites.set(id, site);
     }
     return site;

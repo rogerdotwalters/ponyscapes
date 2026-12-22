@@ -56,7 +56,9 @@ class WaypointOverlay {
     const ctx = this.ctx, g = this.game, me = g.local;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, this.w, this.h);
     if (!me || !g.worldMap || g.grid || g.map.kind !== 'world' || !this.camera.w) return;
-    const list = Waypoints.collect(g).filter(wp => this.prefs.on[wp.group]);
+    let list = Waypoints.collect(g).filter(wp => this.prefs.on[wp.group]);
+    const you = g.local, far = wp => you ? Math.hypot(wp.x - you.x, wp.y - you.y) : 0, kings = list.filter(wp => wp.group === 'kingdom').sort((a, b) => far(a) - far(b)).slice(2);
+    if (kings.length) list = list.filter(wp => !kings.includes(wp));                          // (only the two nearest kingdoms get a guide on screen; the map shows them all)
     if (!list.length) return;
     const [px, py] = this.toScreen(me.x, me.y, 8), pad = 26, top = 70, bottom = this.h - 90;     // (room kept for the bars at the top and the buttons below)
     list.sort((a, b) => Math.hypot(b.x - me.x, b.y - me.y) - Math.hypot(a.x - me.x, a.y - me.y));          // far ones first: the near ones are drawn on top

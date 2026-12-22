@@ -104,7 +104,7 @@ class CaveSites {
     const zones = T.layers.zones, land = tile => tile === TILE.GRASS || tile === TILE.DIRT || tile === TILE.STONE || tile === TILE.CLAY || tile === TILE.SAND;
     const fits = (stamp, x0, y0, zone = 0) => {                                                          // dry land under the whole footprint and one tile round it
       const w = stamp.rows[0].length, h = stamp.rows.length;
-      for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) if (!land(T.baseTile(x0 + x, y0 + y)) || zones.kindAt(x0 + x, y0 + y) !== ZONE_KIND.LAND || zones.at(x0 + x, y0 + y).index !== zone) return false;      // (dry land of the first zone: never on a wall or in a gateway)
+      for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) if (!land(T.baseTile(x0 + x, y0 + y, false)) || zones.kindAt(x0 + x, y0 + y) !== ZONE_KIND.LAND || zones.at(x0 + x, y0 + y).index !== zone) return false;      // (dry land of the first zone: never on a wall or in a gateway)
       return true;
     };
     const clear = (x0, y0, w, h) => out.every(p => x0 > p.x0 + p.w + 5 || p.x0 > x0 + w + 5 || y0 > p.y0 + p.h + 5 || p.y0 > y0 + h + 5);

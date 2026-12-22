@@ -15,6 +15,7 @@
 const Npcs = new Registry('npcs', { required: ['name', 'role', 'home', 'talk'], check: d => (d.pony || d.look ? null : `villager "${d.id}" needs a \`pony\` (or an older \`look\`)`) });
 /** Where a villager lives: their `home`, or the Apple Kingdom spot their data names (its place depends on the world's seed). */
 function npcHome(def, terrain) {
+  if (def && def.kingdom && terrain && terrain.kingdoms) { const s = terrain.kingdoms.spot(def.kingdom, def.spot || 'ruler'); if (s) return s; }   // a ruler: in front of their castle
   if (def && def.spot && terrain && terrain.apple) return terrain.apple.spot(def.spot);
   return def ? def.home : null;
 }

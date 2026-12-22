@@ -38,7 +38,7 @@ test('ponies (the guard first) fight them off, grow stronger, and you get a boun
     clearPonies(); stock(); night();
     const stand = { x: G.tx + 0.5, y: G.ty + 7 };
     const guard = pony(G.tx + 1.5, G.ty + 2.5), free = pony(G.tx - 1.5, G.ty + 2.5);
-    S._ponyJob(A, { animal: guard.id, job: 'guard' });
+    S._ponyJob(A, { animal: guard.id, job: 'guard' }); P.x = stand.x; P.y = stand.y;       // (you watch from beside the Granary)
     const xp0 = guard.xp || 0, coins0 = S.inventories[A].count('gold_coin'), raid = S._raidStart(S.map.towns.meadows);
     runRaid(raid, stand);
     return { over: !S.raids.live[raid.id], slain: raid.slain, n: raid.n, helped: Object.keys(raid.helpers).length, guardFought: !!raid.helpers[guard.id], guardXp: (guard.xp || 0) > xp0 || (guard.level || 0) > 3, coins: S.inventories[A].count('gold_coin') - coins0, hp: guard.hp > 0 };

@@ -165,6 +165,8 @@ counting down, the letter match going small to BIG against look-alikes like b d 
 (silver, from creatures) as ten dots that fill up: ten small coins make one more coin. Every price is a whole number of coins (rounded up), and
 messages say "5 coins" or "1 coin and 3 small coins" (`Coins.kid`, `Coins.format`).
 
+**The kingdoms and the roads**: every land has a kingdom of its own: Puffcap (the Mushroom Grove), Oakheart (the Forest), Sugarplum (Candy), Seashell (Water), Redwood (the Giant Forest), Jungleberry (the Jungle), Gemstone (Crystal), Ember (Lava) and Cloudtop (Rainbow), as well as Meadowbrook and the Apple Kingdom in the Orchard. Each one is a town with a castle in its own colours, four cottages, stockpiles and a royal square with a well, and a king, queen or princess who stands in front of the castle to talk to (`js/data/kingdoms.js`, `js/data/npcs/rulers.js`). Stone roads, two tiles wide, join every town to the next through the gates between the lands, crossing water on causeways (`js/shared/layers/highways.js`): follow them from Meadowbrook and you can walk to every kingdom. The roads are worked out from the world's seed, so every player sees the same ones. The map shows every kingdom under "Kingdoms"; on screen only the two nearest kingdoms get a guide arrow. Tested by `node tools/test-kingdoms.js`.
+
 **The town square and the event green**: Meadowbrook's stone square round the well is 23 x 16 tiles (it was 7 x 7), and the town's ponies spend
 their free time all over it. The town's holidays (Bunny Catching Day, Ice Cream Day, Ice Skating Day...) happen on the event green, a round
 meadow 28 tiles across south-west of the square, with bunting all the way round. Other towns look for the biggest clear spot they have.

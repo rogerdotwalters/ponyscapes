@@ -10,5 +10,7 @@ class WorldLayers {
     this.zones.biomes = this.biomes;
     this.dungeons = new DungeonLayer(terrain, this.zones);
     this.apple = new AppleKingdomLayer(this.zones);                    // the Apple Kingdom's plot in the Orchard (layers/appleKingdom.js)
+    this.kingdoms = new KingdomsLayer(this.zones);                     // a kingdom in every other land (layers/kingdoms.js)
+    this.highways = new HighwayLayer(terrain, this.zones, this.apple, this.kingdoms);   // the stone roads that join every town (layers/highways.js)
   }
 }

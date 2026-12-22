@@ -74,7 +74,7 @@ test('a player close by unmasks one; a guard pony sees through them; only unmask
     const ev = S.pendingEvents.find(e => e.type === 'shiftReveal');
     const guard = S.animals.release('pony_earth', c.x + 2, c.y, A, undefined, { level: 3 }); guard.work = { job: 'guard', x: c.x + 2, y: c.y };
     const guardSees = S._shiftSeen(c, []);
-    delete guard.work;
+    delete guard.work; guard.x = a.x + 2; guard.y = a.y;                                       // (then, a free pony beside the unmasked one)
     const fights = S._raidDefend(guard, AnimalDefs[guard.type], 0.1) && guard.fighting;
     return { seenFar, seenNear, unmasked: a.look === null, ev: !!ev, guardSees, fights, cStill: !!c.look };
   })()`);

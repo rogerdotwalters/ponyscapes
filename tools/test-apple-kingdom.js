@@ -23,7 +23,7 @@ test('it lands inside the Orchard on clear ground, on every seed', () => {
       const T = new TerrainGenerator(seed), r = T.apple.rect, z = T.layers.zones, orchard = Zones.all().find(d => d.id === 'orchard').index;
       for (let y = r.y0 - 1; y <= r.y1 + 1; y++) for (let x = r.x0 - 1; x <= r.x1 + 1; x++) {
         const t = T.tile(x, y);
-        if (z.kindAt(x, y) !== ZONE_KIND.LAND || z.at(x, y).index !== orchard || (t !== TILE.GRASS && t !== TILE.DIRT) || T.caveSites.covers(x, y) || T.hasTree(x, y, t)) { bad.push(seed + '@' + x + ',' + y); break; }
+        if (z.kindAt(x, y) !== ZONE_KIND.LAND || z.at(x, y).index !== orchard || (t !== TILE.GRASS && t !== TILE.DIRT && !T.highways.has(x, y)) || T.caveSites.covers(x, y) || T.hasTree(x, y, t)) { bad.push(seed + '@' + x + ',' + y); break; }
       }
     } return bad; })()`);
   same(out, []);

@@ -107,6 +107,7 @@ Object.assign(GameServer.prototype, {
     if (!map.towns) map.towns = {};
     if (!map.towns.meadows) { const A = Village.area; map.towns.meadows = { id: 'meadows', name: 'Meadowbrook', x: (A.x0 + A.x1) / 2, y: (A.y0 + A.y1) / 2, r: 40, founder: null }; }
     if (!map.towns.apple_kingdom && map.terrain && map.terrain.apple) this._ensureAppleKingdom();
+    if (map.terrain && map.terrain.kingdoms) for (const k of map.terrain.kingdoms.list) if (!map.towns[k.def.id]) this._ensureKingdom(k);
     if (!this.craftPilesChecked) { this.craftPilesChecked = true; this._ensureCraftPiles(); this._spreadMeadowYard(); if (map.towns.apple_kingdom) this._ensureBatTrough(false); }
     return map.towns;
   },
@@ -131,6 +132,22 @@ Object.assign(GameServer.prototype, {
     this._ensureBatTrough(true);
     const g = Stockpiles.list(map).find(q => q.resource === 'produce' && L.inside(q.tx, q.ty));
     if (g) for (const [item, n] of Object.entries({ apple: 30, green_apple: 10, seed_carrot: 6 })) if (ItemDefs[item]) map.stockpiles[g.key].items[item] = (map.stockpiles[g.key].items[item] || 0) + n;
+    this.builtRev = (this.builtRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1; this.townsDirty = true;
+  },
+  /** A kingdom (layers/kingdoms.js): a town from the start, its castle, cottages and stockpiles put up once (where nobody has built first). */
+  _ensureKingdom(k) {
+    const map = this.map, c = k.spot('centre');
+    map.towns[k.def.id] = { id: k.def.id, name: k.def.name, x: c.x, y: c.y, r: TOWN_RADIUS, founder: null, kingdom: true };
+    const free = b => footprintOf(b.type, b.tx, b.ty).every(([x, y]) => { const t = map.built[tileKey(x, y)]; return !t || !Object.keys(t).length; });
+    const START = { stockpile_food: { apple: 12, bread: 6 }, stockpile_wood: { log: 20, plank: 20 }, stockpile_craft: { wool: 6, string: 6 } };
+    for (const b of k.plan) {
+      if (!StructureDefs[b.type] || !free(b)) continue;
+      BuildSystem.place(map, b.tx, b.ty, b.type, 'c');
+      if (StructureDefs[b.type].stockpile) {
+        Stockpiles.ensure(map, b.tx, b.ty);
+        for (const [item, n] of Object.entries(START[b.type] || {})) if (ItemDefs[item]) map.stockpiles[tileKey(b.tx, b.ty)].items[item] = n;
+      }
+    }
     this.builtRev = (this.builtRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1; this.townsDirty = true;
   },
   /** The Apple Kingdom's Fruit Bat Trough (an older world gets one too), full of apples to start with. */

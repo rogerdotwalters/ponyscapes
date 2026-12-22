@@ -16,7 +16,7 @@ const Waypoints = {
   /** What the Map's switches show: a picture and a short name for each group. */
   INFO: Object.freeze({
     quest: { icon: '\u2B50', name: 'Quests' }, home: { icon: '\u{1F3E0}', name: 'Home' }, village: { icon: '\u26F2', name: 'Village' },
-    meadows: { icon: '\u{1F33C}', name: 'Meadowbrook' }, kingdom: { icon: '\u{1F34E}', name: 'Apple Kingdom' }, treasure: { icon: '\u{1F48E}', name: 'Treasure' },
+    meadows: { icon: '\u{1F33C}', name: 'Meadowbrook' }, kingdom: { icon: '\u{1F451}', name: 'Kingdoms' }, treasure: { icon: '\u{1F48E}', name: 'Treasure' },
     towns: { icon: '\u{1F3D8}\uFE0F', name: 'Towns' }, stables: { icon: '\u{1F434}', name: 'Stables' }
   }),
   DEFAULTS: Object.freeze({ quest: true, home: false, meadows: true, kingdom: true, treasure: false, towns: false, stables: false }),
@@ -91,6 +91,8 @@ const Waypoints = {
     if (!towns.meadows) out.push({ id: 'town', group: 'meadows', x: T.x, y: T.y, near: 6, label: 'Meadowbrook', sub: 'the village square', color: C.meadows, glyph: '\u273F', icon: '\u{1F33C}' });   // (a world without towns yet: the village square)
     for (const t of Object.values((game.worldMap.towns) || {})) {                                 // the towns (townSystem.js): Meadowbrook, the Apple Kingdom, towns players founded
       if (t.id === 'apple_kingdom') { out.push({ id: 'kingdom', group: 'kingdom', x: t.x, y: t.y, near: 6, label: t.name || 'Apple Kingdom', sub: 'the Apple family\'s kingdom', color: C.kingdom, glyph: '\u265B', icon: '\u{1F34E}' }); continue; }
+      const K = typeof Kingdoms !== 'undefined' && Kingdoms.has && Kingdoms.has(t.id) ? Kingdoms.get(t.id) : null;
+      if (K) { out.push({ id: 'kingdom:' + t.id, group: 'kingdom', x: t.x, y: t.y, near: 6, label: t.name || K.name, sub: K.blurb || 'a kingdom', color: K.banner, glyph: '\u265B', icon: K.icon }); continue; }
       if (t.id === 'meadows') { out.push({ id: 'meadows', group: 'meadows', x: t.x, y: t.y, near: 6, label: t.name || 'Meadowbrook', sub: 'your town', color: C.meadows, glyph: '\u273F', icon: '\u{1F33C}' }); continue; }
       out.push({ id: 'town:' + t.id, group: 'towns', x: t.x, y: t.y, near: 6, label: t.name, sub: 'a town', color: C.towns, glyph: '\u2691', icon: '\u{1F3D8}\uFE0F' });
     }

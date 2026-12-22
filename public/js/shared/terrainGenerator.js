@@ -45,6 +45,8 @@ class TerrainGenerator {
     this.layers = new WorldLayers(this, this.seed);                         // zones, biomes, dungeons: each its own class
     this.caveSites = new CaveSites(this, this.layers.rings);                // hand-made cliffs and cave mouths, stamped on top of the land (layers/caveSites.js)
     this.apple = this.layers.apple;                                              // the Apple Kingdom, placed in the Orchard (layers/appleKingdom.js)
+    this.kingdoms = this.layers.kingdoms; this.kingdoms.stamps = this.caveSites;   //   (a kingdom steps round a land's set piece)                                        // the kingdoms of the other lands (layers/kingdoms.js)
+    this.highways = this.layers.highways;                                        // the roads between the towns (layers/highways.js)
   }
 
   /** Natural terrain height in roughly [-1, 1]; below seaLevel is water. */
@@ -74,16 +76,25 @@ class TerrainGenerator {
     return this.layers.zones.kindAt(tx, ty) === ZONE_KIND.WALL ? (hash3(this.seed, tx, ty, 95) < 0.45 ? OBJ.CLIFF2 : OBJ.CLIFF3) : OBJ.NONE;
   }
   /** Nothing wild grows here: the village's yards and streets, the Apple Kingdom's plot. */
-  noGrowth(tx, ty) { return Village.blocksTrees(tx, ty) || this.apple.blocks(tx, ty); }
+  noGrowth(tx, ty) { return Village.blocksTrees(tx, ty) || this.apple.blocks(tx, ty) || this.kingdoms.blocks(tx, ty) || this.nearRoad(tx, ty); }
+  /** A road tile or the tiles beside one (kept clear of trees and stones). */
+  nearRoad(tx, ty) { const H = this.highways; return H.has(tx, ty) || H.has(tx + 1, ty) || H.has(tx - 1, ty) || H.has(tx, ty + 1) || H.has(tx, ty - 1); }
   /** Is this tile part of a gateway (kept clear: nothing grows, lives or is dropped there)? */
   isGate(tx, ty) { return this.layers.zones.kindAt(tx, ty) === ZONE_KIND.GATE; }
 
   /** The generated land before any stamp is laid over it. */
-  baseTile(tx, ty) {
+  baseTile(tx, ty, towns = true) {        // (towns false: the land before the kingdoms and the roads, which the stamps are placed on first)
     const forced = Village.tile(tx, ty);
     if (forced >= 0) return forced;
+    if (towns && this.highways.has(tx, ty)) return TILE.STONE;                            // a road between the towns (over water it is a causeway; never inside a town's plot)
     const farm = this.apple.tile(tx, ty);                                        // the Apple Kingdom's plot (layers/appleKingdom.js)
     if (farm >= 0) return farm;
+    const royal = towns ? this.kingdoms.tile(tx, ty) : -1;                                    // a kingdom's plot (layers/kingdoms.js)
+    if (royal >= 0) return royal;
+    return this.landTile(tx, ty);
+  }
+  /** The land itself, before any town or road is laid on it (the roads are found over this). */
+  landTile(tx, ty) {
     const kind = this.layers.zones.kindAt(tx, ty);                              // the zones' own ground: cliff walls, gateways, the sea round the map
     if (kind !== ZONE_KIND.LAND) return kind === ZONE_KIND.WALL ? TILE.STONE : kind === ZONE_KIND.GATE ? TILE.DIRT : TILE.WATER;
     const T = TERRAIN, e = this.elevation(tx, ty);
@@ -210,7 +221,7 @@ class TerrainGenerator {
       const tx = cx * CHUNK_SIZE + Math.floor(hash3(this.seed, cx, cy, 30 + attempt) * CHUNK_SIZE);
       const ty = cy * CHUNK_SIZE + Math.floor(hash3(this.seed, cx, cy, 50 + attempt) * CHUNK_SIZE);
       const tile = tileOf(tx, ty);
-      if ((tile !== TILE.GRASS && tile !== TILE.DIRT) || Village.influence(tx, ty) >= 1 || this.apple.blocks(tx, ty) || this.isGate(tx, ty) || (free && !free(tx, ty))) continue;   // not in the village, not on rock / water, not in a gateway
+      if ((tile !== TILE.GRASS && tile !== TILE.DIRT) || Village.influence(tx, ty) >= 1 || this.apple.blocks(tx, ty) || this.kingdoms.blocks(tx, ty) || this.highways.has(tx, ty) || this.isGate(tx, ty) || (free && !free(tx, ty))) continue;   // not in the village, not on rock / water, not in a gateway
       const biome = this.biomeAt(tx, ty, tile), fauna = Fauna.poolAt(this.layers.zones.faunaAt(tx + 0.5, ty + 0.5), biome);
       if (!fauna.length) continue;
       const total = fauna.reduce((n, f) => n + f.weight, 0);

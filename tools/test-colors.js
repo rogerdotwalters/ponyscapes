@@ -23,7 +23,7 @@ test('the rules: blue, purple and red intensify; some pairs dominate; the rest m
 test('a light blue bred with a light blue gives a deeper blue, and it keeps deepening generation by generation up to intense', () => {
   const r = J(`(() => { ${PRE}
     let A = pony(3, 2), B = pony(3, 2); const trail = [], lum = hex => PonyGenes.toHsl(hex)[2];
-    for (let g = 0; g < 6; g++) { const k = foal(A, B), e = PonyGenes.express(k.look); trail.push({ depth: e.coatShade, l: lum(PonyLook.describe(k.look).coat), fam: ColorBreeding.classify(PonyLook.describe(k.look).coat).fam }); A = k; B = foal(A, pony(3, 2)); }
+    for (let g = 0; g < 10; g++) { const k = foal(A, B), e = PonyGenes.express(k.look); trail.push({ depth: e.coatShade, l: lum(PonyLook.describe(k.look).coat), fam: ColorBreeding.classify(PonyLook.describe(k.look).coat).fam }); A = k; B = foal(A, pony(3, 2)); }
     let deeper = 0, same = 0, n = 400; for (let i = 0; i < n; i++) { const e = PonyGenes.express(foal(pony(3, 2), pony(3, 2)).look); if (e.coatShade > 0) deeper++; else same++; }
     return { trail, deeper, max: Math.max(...trail.map(t => t.depth)) }; })()`);
   assert(r.deeper > 400 * 0.7, 'most foals of two light blues are deeper: ' + r.deeper); assert(r.trail.every(t => t.fam === 'blue'), 'it stays a blue'); assert(r.trail[2].l < r.trail[0].l - 0.05 || r.trail[3].l < r.trail[0].l, 'and it really is darker');

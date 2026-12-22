@@ -181,7 +181,7 @@ function generateChunk(world, cx, cy) {
   }
   for (let ly = 0; ly < CHUNK_SIZE; ly++) for (let lx = 0; lx < CHUNK_SIZE; lx++) {
     const tx = x0 + lx, ty = y0 + ly, li = (ly << CHUNK_SHIFT) | lx;
-    const fixed = Village.propAtTile(tx, ty) || (T.apple && T.apple.propAt(tx, ty));
+    const fixed = Village.propAtTile(tx, ty) || (T.apple && T.apple.propAt(tx, ty)) || (T.kingdoms && T.kingdoms.propAt(tx, ty));
     if (fixed) { addChunkProp(chunk, li, withSavedState(world, tx, ty, Object.assign({ hp: 0, alive: true }, fixed))); continue; }
     if (chunk.obj[li] !== OBJ.NONE) continue;
     if (special.has(li)) { addChunkProp(chunk, li, special.get(li)); continue; }

@@ -29,6 +29,16 @@
   V('innkeeper',    'Hattie',        'earth',   'f', '#efb2bd', ['#fff0d0', '#f2d59a'],            'mug');
   V('shepherd',     'Marnie',        'earth',   'f', '#f4ecd8', ['#9a7fd0', '#c9b6f0'],            'crook');
   V('rival',        'Rival Rancher', 'earth',   'm', '#a8714a', ['#2c2c36', '#5a5a66'],            'horseshoe');   // the Round-Up's rival (roundupSystem.js): not in the village
+  /* the rulers of the kingdoms (js/data/kingdoms.js, js/data/npcs/rulers.js): added last, so every pony saved before them keeps its number */
+  V('queen_morel',      'Queen Morel',      'unicorn', 'f', '#f3e2c7', ['#c0392b', '#f28c8c'], 'flower');
+  V('king_acorn',       'King Acorn',       'earth',   'm', '#b0844e', ['#4a6b2a', '#7fa64a'], 'leaf');
+  V('princess_gumdrop', 'Princess Gumdrop', 'pegasus', 'f', '#ffd1e8', ['#7ad0ff', '#ff9ad2'], 'swirl');
+  V('queen_pearl',      'Queen Pearl',      'unicorn', 'f', '#e8f6ff', ['#3aa8c8', '#9fe6f0'], 'drop');
+  V('king_sequoia',     'King Sequoia',     'earth',   'm', '#9a5a3a', ['#2f5a2a', '#5a8a3a'], 'leaf');
+  V('queen_mango',      'Queen Mango',      'pegasus', 'f', '#ffcf6a', ['#2f9a5a', '#f26a3a'], 'butterflies');
+  V('princess_opal',    'Princess Opal',    'unicorn', 'f', '#e6e0ff', ['#8a5ad6', '#c6a8ff'], 'gem');
+  V('king_cinder',      'King Cinder',      'pegasus', 'm', '#5a4a4a', ['#f26a1a', '#ffc23a'], 'flame');
+  V('princess_skylark', 'Princess Skylark', 'pegasus', 'f', '#ffffff', ['#ff7ab8', '#7ad0ff'], 'cloud');
 })();
 
 /** Questions about villager ponies (used by the renderer and the lists that must leave them out). */
