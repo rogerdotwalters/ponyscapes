@@ -231,6 +231,29 @@ const PixelIcons = (() => {
     g.fill(poly([[3, 12], [11, 6.5], [21, 6], [20, 8], [4, 13.5]]), T('#f7a8c4', 0.4, 0.75));            // pink icing on top
     g.fill(ell(13, 6, 1.8, 1.8), T('#d0283a')); g.px(12, 5, '#ffffff'); g.line(13, 4, 14, 2, '#3f7a2e'); // a cherry
   });
+  P.ice_cream = ctx => icon(ctx, g => {
+    g.fill(poly([[7, 11], [17, 11], [12, 22]]), T('#d9a05a', 0.35, 0.7));                                // the wafer cone
+    for (let i = 0; i < 4; i++) { g.line(8 + i * 2.5, 11, 12 + i * 0.6, 20, '#a8763f'); }                // its criss-cross
+    g.fill(ell(12, 9, 5.5, 3.6), T('#fff4e6', 0.4, 0.8));                                               // vanilla
+    g.fill(ell(12, 5.5, 4.2, 3.4), T('#f7a8c4', 0.4, 0.75));                                             // strawberry on top
+    g.fill(ell(12.5, 2.2, 1.5, 1.5), T('#d0283a')); g.px(12, 1, '#ffffff');                              // a cherry
+    for (const [x, y, c] of [[9, 9, '#5fb6f0'], [14, 8, '#ffd54f'], [11, 6, '#8fd17a'], [15, 10, '#ff6fa8']]) g.px(x, y, c);   // sprinkles
+  });
+  P.pizza_slice = ctx => icon(ctx, g => {
+    g.fill(poly([[3, 6], [21, 4], [12, 22]]), T('#f2c46a', 0.35, 0.72));                                 // the base
+    g.fill(poly([[5, 7.5], [19.5, 5.8], [12, 19.5]]), T('#e04a2a', 0.3, 0.75));                         // tomato
+    g.fill(poly([[6, 8], [18.5, 6.6], [12, 18]]), T('#ffd76a', 0.35, 0.8));                             // melted cheese
+    g.fill(cap(3, 6, 21, 4, 1.6), T('#c8863a', 0.35, 0.7));                                             // the crust
+    for (const [x, y] of [[10, 9], [14, 10], [12, 14], [9, 11.5]]) { g.fill(ell(x, y, 1.4, 1.2), T('#b0282e', 0.3, 0.7)); }   // pepperoni
+  });
+  P.ribbon_blue = ctx => icon(ctx, g => {
+    g.fill(poly([[8, 12], [11, 13], [9, 22], [7, 19.5], [4.5, 21]]), T('#2f63b8', 0.35, 0.7));            // the tails
+    g.fill(poly([[16, 12], [13, 13], [15, 22], [17, 19.5], [19.5, 21]]), T('#2f63b8', 0.35, 0.7));
+    g.fill(ell(12, 9, 7.5, 7.5), T('#3a7bd5', 0.4, 0.7));                                                // the rosette
+    g.fill(ell(12, 9, 4.4, 4.4), T('#f2c94c', 0.4, 0.7));                                                // its gold middle
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.px(12 + Math.cos(a) * 6.5, 9 + Math.sin(a) * 6.5, '#6fa3ec'); }
+    g.px(11, 7, '#ffffff');
+  });
   P.dungeon_scroll = ctx => icon(ctx, g => {
     const parch = T('#ead8a8', 0.35, 0.72);
     g.fill(poly([[5, 5], [19, 5], [19, 19], [5, 19]]), parch);                                           // the sheet

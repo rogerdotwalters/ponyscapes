@@ -91,6 +91,8 @@ Object.assign(GameServer.prototype, {
       if (eng) add(PonyTalk.wedding, 3, Stable.nameOf(eng), Stable.nameOf(this.animals.animals[eng.heart]));
       const P = this.parties && this.parties[t.id];
       if (P && !P.wedding && !P.festival && P.honorees.length) { const h = this.animals.animals[P.honorees[0]]; if (h && h !== a && h !== b) add(PonyTalk.birthday, 3, Stable.nameOf(h)); }
+      const E = this.parties && this.parties['ev:' + t.id], hol = E && typeof Holidays !== 'undefined' && Holidays.get(E.event);   // a town event today (townEvents.js)
+      if (hol && PonyTalk.holiday) add(PonyTalk.holiday, 3, hol.name);
       const cp = all.find(x => x.heart && !x.wed && this.animals.animals[x.heart]);
       if (cp) add(PonyTalk.couple, 1.2, Stable.nameOf(cp), Stable.nameOf(this.animals.animals[cp.heart]));
       if (info && info.market && info.market.factor >= 1.5) add(PonyTalk.dear, 2);

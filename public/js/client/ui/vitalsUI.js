@@ -79,6 +79,7 @@ class SeasonUI {
     const bdays = this._birthdays(info), bkey = Object.keys(bdays).map(d => d + ':' + bdays[d].length).join(',') + '|' + Object.keys(this.miles).map(d => d + ':' + this.miles[d].map(q => q.k).join('.')).join(',');
     const s = info.season, text = `${s.id}|${info.day}|${info.dayInSeason}|${info.length}|${info.year}|${weather ? weather.t : ''}|${bkey}`;
     this.bdays = bdays;
+    this.holidays = typeof Holidays !== 'undefined' ? Holidays.season(info.index, info.length) : {};       // the town events of this season (townEvents.js)
     if (text === this.shown) return;
     this.shown = text;
     const q = sel => this.root.querySelector(sel);
@@ -113,10 +114,11 @@ class SeasonUI {
       this.cellsFor = key;
     }
     this.cells.forEach((c, i) => {
-      const day = i - offset + 1, b = this.bdays[day], m = (this.miles || {})[day];
-      c.className = (day < 1 || day > info.length ? 'blank' : day < info.dayInSeason ? 'past' : day === info.dayInSeason ? 'today' : '') + (b && day >= 1 ? ' bday' : '') + (m && !b && day >= 1 ? (m.some(q => q.k === 'wedding' || q.k === 'married') ? ' mile wed' : ' mile') : '');
+      const day = i - offset + 1, b = this.bdays[day], m = (this.miles || {})[day], h = (this.holidays || {})[day];
+      c.className = (day < 1 || day > info.length ? 'blank' : day < info.dayInSeason ? 'past' : day === info.dayInSeason ? 'today' : '') + (b && day >= 1 ? ' bday' : '') + (m && !b && day >= 1 ? (m.some(q => q.k === 'wedding' || q.k === 'married') ? ' mile wed' : ' mile') : '') + (h && !b && !m ? ' ev' : '');
+      if (h && !b && !m) c.dataset.ico = h[0].icon; else delete c.dataset.ico;
       if (day >= 1 && day <= info.length) c.dataset.day = day; else delete c.dataset.day;
-      c.title = [b ? '\u{1F382} ' + b.map(p => SeasonUI.petName(p)).join(', ') : '', ...(m || []).map(SeasonUI.mileText)].filter(Boolean).join('\n');
+      c.title = [...(h || []).map(e => e.icon + ' ' + e.name), b ? '\u{1F382} ' + b.map(p => SeasonUI.petName(p)).join(', ') : '', ...(m || []).map(SeasonUI.mileText)].filter(Boolean).join('\n');
     });
   }
   static petName(p) { return p.look ? PonyLook.describe(p.look).name : (AnimalDefs[p.type] || { name: 'Pony' }).name; }
@@ -143,7 +145,8 @@ class SeasonUI {
     const diff = day - info.dayInSeason, when = diff === 0 ? '<b class="ceToday">Today!</b>' : diff > 0 ? `in ${diff} day${diff === 1 ? '' : 's'}` : `${-diff} day${diff === -1 ? '' : 's'} ago`;
     const title = `${info.season.icon} ${SeasonUI.dayName(day, (info.day + diff) % 7)}`;
     let body = '';
-    const miles = (this.miles || {})[day] || [], mileHtml = miles.map(m => `<p class="ceMile">${esc(SeasonUI.mileText(m))}</p>`).join('');
+    const hol = (this.holidays || {})[day] || [], holHtml = hol.map(e => `<div class="ceHoliday"><b>${e.icon} ${esc(e.name)}</b> <span class="ceWhen">${when}</span><p>${esc(e.blurb)}${e.id === 'apple_harvest' ? '' : ` From ${EVENT_HOURS.start}:00 to ${EVENT_HOURS.end}:00 in every town with ponies of yours.`}</p></div>`).join('');
+    const miles = (this.miles || {})[day] || [], mileHtml = holHtml + miles.map(m => `<p class="ceMile">${esc(SeasonUI.mileText(m))}</p>`).join('');
     if (!pets.length) body = mileHtml || `<p class="ceNone">Nothing planned${diff === 0 ? ' today' : ''}.</p>`;
     else {
       const towns = (g && g.map && g.worldMap && g.worldMap.townInfo) || (g && g.map && g.map.townInfo) || {};

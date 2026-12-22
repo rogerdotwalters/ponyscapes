@@ -606,6 +606,7 @@ class AnimalSystem {
         else if (a.work && a.work.job === 'guard' && a.owner) out[id].wear = 'garb_guard';             // a town guard on duty wears its armor and helmet (workSystem.js)                    // what it wears: a dress put on it, or its party outfit (partySystem.js)
         if (a.mk) out[id].mk = a.mk;                                                         // an earned cutie mark, or a blank flank (ponyFlavour.js)
         if (a.dance) out[id].dance = 1;                                                       // dancing at a party
+        if (a.act) out[id].act = a.act;                                                       // what it holds at a town event: a cone, pizza, a rod, a trowel (townEvents.js)
         if (a.captor) { out[id].tame = Math.round(this.tameProgress(a) * 100) / 100; out[id].rope = Math.round((a.rope === undefined ? 1 : a.rope) * 100) / 100; }   // a caught pony's calm bar and its rope's integrity (0..1)
         if (a.breedP !== undefined) out[id].breed = Math.round(a.breedP * 100) / 100;           // breeding in a stall: the same rainbow bar (0..1)
         if (a.foal > 0) out[id].foal = Math.round(a.foal / Stable.FOAL_SECONDS * 100) / 100;     // a foal: how much of its growing up is left (1 = just born)

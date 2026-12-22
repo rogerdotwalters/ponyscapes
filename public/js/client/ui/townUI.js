@@ -70,6 +70,17 @@ class TownUI {
   tick(frameMs) { if (this.isOpen && (this.since += frameMs) > 400) { this.since = 0; this._refreshSoon(); } }
 
   /** Plan a building on the nearest free spot round you (the server checks it again). */
+  /** A town event today (townEvents.js): what it is, the race or the best catchers so far. */
+  _eventLine(t) {
+    const E = t.event, ev = E && typeof Holidays !== 'undefined' ? Holidays.get(E.id) : null;
+    if (!ev) return '';
+    const who = n => (String(n).startsWith('p:') ? (String(n).slice(2) === this.game.myId ? 'You' : 'A player') : n);
+    const when = E.phase === 'party' ? 'on now' : E.phase === 'setup' ? 'getting ready' : `today at ${EVENT_HOURS.start}:00`;
+    const unit = { bunny_day: ['bunny', 'bunnies'], fishing_day: ['fish', 'fish'], game_day: ['win', 'wins'] }[E.id];
+    const board = unit && E.board && E.board.length ? ` Best: ${E.board.slice(0, 3).map(([n, k]) => `${who(n)} ${k} ${unit[k === 1 ? 0 : 1]}`).join(', ')}.` : '';
+    const race = E.race && E.phase === 'party' ? ` ${E.race.ph === 'line' ? `Race ${E.race.n} is lining up: stand by the start flag!` : E.race.ph === 'go' ? `Race ${E.race.n} is on!` : E.race.win ? `${who(E.race.win)} won race ${E.race.n}.` : ''}` : '';
+    return `<div class="tsub tparty">${ev.icon} <b>${ev.name}</b> ${when} (${EVENT_HOURS.start}:00-${EVENT_HOURS.end}:00). ${ev.blurb}${race}${board}</div>`;
+  }
   /** Plan a building: its blueprint appears near you, to move with the arrows, turn, and Build where it should go (blueprintUI.js). */
   _plan(type) {
     const g = this.game;
@@ -148,7 +159,7 @@ class TownUI {
         (can.length > 1 ? `<button class="tpchip tall" data-act="moveall" data-town="${t.id}" data-animals="${can.filter(p => !p.town).map(p => p.id).join(',')}" ${can.some(p => !p.town) ? '' : 'disabled'}>+ All without a town</button>` : '') + '</div>' : '';
       return `<div class="tcard"><div class="thead"><b>${t.name}</b> <span class="tlv">${t.tierName}</span><span class="tsub">${t.here ? 'You are here' : t.dist + ' tiles away'}</span></div>` +
         `<div class="tstats"><div class="tstat"><b>${t.residents}</b><small>Ponies</small></div><div class="tstat"><b>${t.beds}</b><small>Beds</small></div><div class="tstat"><b>${t.food}</b><small>Food</small></div><div class="tstat"><span class="tface">${face(t.happy)}</span><small>${t.happy}% happy</small></div></div>` +
-        (t.shift ? `<div class="tsub tshift">\u26A0 ${t.shift.phase === 'live' ? 'Shapeshifters are attacking! They look like stranger ponies: walk up to them to unmask them' : 'Shapeshifters will attack tonight at ' + t.shift.at + ':00. Guard ponies see through their disguise'}</div>` : '') + arrive + party + (t.harvest && !t.harvest.past && !t.party ? `<div class="tsub">\u{1F34E} Apple Silo: ${t.harvest.have}/${t.harvest.need} apples for the Apple Harvest Festival${t.harvest.today ? ' (today!)' : ` (the last day of autumn)`}</div>` : '') + bats + (t.next ? `<div class="tsub thelp">${t.next.name} at ${t.next.residents} ponies living here${t.next.name === 'Hamlet' ? ': unlocks the Family House' : ''}.</div>` : '') +
+        (t.shift ? `<div class="tsub tshift">\u26A0 ${t.shift.phase === 'live' ? 'Shapeshifters are attacking! They look like stranger ponies: walk up to them to unmask them' : 'Shapeshifters will attack tonight at ' + t.shift.at + ':00. Guard ponies see through their disguise'}</div>` : '') + arrive + party + this._eventLine(t) + (t.harvest && !t.harvest.past && !t.party ? `<div class="tsub">\u{1F34E} Apple Silo: ${t.harvest.have}/${t.harvest.need} apples for the Apple Harvest Festival${t.harvest.today ? ' (today!)' : ` (the last day of autumn)`}</div>` : '') + bats + (t.next ? `<div class="tsub thelp">${t.next.name} at ${t.next.residents} ponies living here${t.next.name === 'Hamlet' ? ': unlocks the Family House' : ''}.</div>` : '') +
         (camping > 0 ? `<div class="tsub tcamp">${camping} ${camping === 1 ? 'pony has' : 'ponies have'} no bed and ${camping === 1 ? 'camps' : 'camp'} (slower work, less happy): plan a Pony Cottage.</div>` : '') +
         this._orders(t) + this._money(t) + this._ranch(t) + this._friends(t) + this._workshops(t) + this._trade(t, m.towns) + this._yesterday(t.report) +
         (homes || '<div class="tsub">No homes yet: plan a Pony Cottage in the Build tab while you stand in town.</div>') + living + movein + '</div>';

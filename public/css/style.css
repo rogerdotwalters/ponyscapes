@@ -1432,6 +1432,10 @@ body.itemDragging #tbRow .slot[data-bar]{outline:1px dashed rgba(255,230,150,.55
 #seasonBar .sbCal i.mile.wed{background:#fff3c4}
 #seasonBar .sbCal i.mile.wed::after{content:'\1F48D'}
 #calEvent .ceMile{margin:.3em 0;font-weight:600}
+#seasonBar .sbCal i.ev{background:#d8f0ff;color:#10283a}
+#seasonBar .sbCal i.ev::after{content:attr(data-ico);position:absolute;right:-.3em;top:-.45em;font-size:.8em;line-height:1;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
+#calEvent .ceHoliday{margin:.35em 0}
+#calEvent .ceHoliday p{margin:.2em 0 0;font-size:.92em}
 #seasonBar.folded{height:auto!important;grid-template-rows:2em 2.3em}
 #seasonBar.folded .sbCal,#seasonBar.folded .sbDate{display:none}
 #calEvent{position:fixed;z-index:30;width:min(300px,calc(100vw - 20px));box-sizing:border-box;padding:8px 10px;border-radius:8px;background:rgba(14,22,32,.95);border:2px solid #e3c27a;color:#f6ecd6;font:13px Georgia,serif;box-shadow:0 4px 12px rgba(0,0,0,.5)}

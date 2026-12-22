@@ -73,7 +73,8 @@
     "test:harvest": "node tools/test-apple-harvest.js",
     "test:bakery": "node tools/test-bakery.js",
     "test:levels": "node tools/test-levels.js",
-    "test:blueprints": "node tools/test-blueprints.js"
+    "test:blueprints": "node tools/test-blueprints.js",
+    "test:events": "node tools/test-events.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

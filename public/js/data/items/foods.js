@@ -33,6 +33,8 @@ Foods.registerAll([
   { id: 'berry_tart', name: 'Berry Tart', category: 'fruit', maxStack: 10, hunger: 24, thirst: 4, color: '#c0392b', price: [['silver_coin', 7]] },               // a Bakery's: flour and blackberries
   { id: 'carrot_cake', name: 'Carrot Cake', category: 'fruit', maxStack: 10, hunger: 38, thirst: 0, color: '#e8873a', price: [['silver_coin', 12]] },            // a Bakery's best: flour, carrots and an egg
   { id: 'apple_cider', name: 'Apple Cider', category: 'drink', maxStack: 10, hunger: 6, thirst: 38, color: '#e0a23a', price: [['silver_coin', 6]] },        // pressed at a Cider Mill
+  { id: 'ice_cream', name: 'Ice Cream Cone', category: 'fruit', maxStack: 10, hunger: 10, thirst: 8, color: '#ffc8dc' },                 // Ice Cream Day (townEvents.js)
+  { id: 'pizza_slice', name: 'Slice of Pizza', category: 'fruit', maxStack: 10, hunger: 20, thirst: 0, color: '#f2b24a' },                 // Pizza Day (townEvents.js)
   { id: 'cake_slice', name: 'Slice of Birthday Cake', category: 'fruit', maxStack: 10, hunger: 18, thirst: 0, color: '#ffb3d9' },                 // a gift at a pony's birthday party (partySystem.js)
   { id: 'apple', name: 'Apple', category: 'fruit', maxStack: 30, hunger: 10, thirst: 3, color: '#d9382b', apple: true, pony: { heal: 0.3 }, price: [['silver_coin', 2]] },
   /* ---- more apples: they grow in the Orchard (its `apples` table). Every kind of apple does what an apple does (ponies, taming) ---- */

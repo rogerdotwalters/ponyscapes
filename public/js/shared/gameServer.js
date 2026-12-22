@@ -195,7 +195,7 @@ class GameServer {
       markBuiltChanged: layer => { if (layer === 'floors') this.floorsRev++; else this.builtRev++; },
       markStockChanged: () => { this.stockRev++; },
       getPlayer: id => this.players[id], rng: this.rng, animals: this.animals,
-      award: (id, skill, xp) => this.progress.award(id, skill, xp),
+      award: (id, skill, xp) => this.progress.award(id, skill, xp), caught: id => { if (this._eventFish) this._eventFish(id); },
       pickUp: (id, found) => this._pickUp(id, found), digTreasure: (id, site) => this._digTreasure(id, site),
       mapSitesOf: id => this.treasureMaps[id],
       dropOnGround: (item, count, x, y, grid) => this._dropOnGround(item, count, x, y, grid),
@@ -692,6 +692,7 @@ class GameServer {
     if (this._harvestTick) this._harvestTick();                                        // the Apple Silo, the stand and the Harvest Festival (appleHarvest.js)
     if (this._arrivalTick) this._arrivalTick();                                        // new ponies come to healthy towns (arrivalSystem.js)
     if (this._partyTick) this._partyTick();
+    if (this._eventTick) this._eventTick();                                           // (town events: bunnies caught, races finished: townEvents.js)
     if (this._pathsTick) this._pathsTick();                                            // paths from the towns' doors to their roads (townPaths.js)                                            // pony birthday parties (partySystem.js)                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)
     if (this.later.length) { const due = this.later.filter(l => l.at <= this.tick); if (due.length) { this.later = this.later.filter(l => l.at > this.tick); due.forEach(l => l.fn()); } }

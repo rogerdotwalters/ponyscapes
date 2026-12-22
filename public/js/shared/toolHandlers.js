@@ -220,6 +220,7 @@ class FishingHandler {
     this.markInventoryChanged(id);
     this.award(id, 'fishing', 40);
     this.emit({ type: 'fish', x: target.x, y: target.y, by: id });
+    if (this.caught) this.caught(id);                                     // (Fishing Day counts it: townEvents.js)
     this.emit({ type: 'gain', to: id, item: 'raw_fish', count: 1 });
   }
 }

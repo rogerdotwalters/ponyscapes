@@ -42,10 +42,11 @@ Object.assign(GameServer.prototype, {
     if (this.partyDay !== S.day && hour >= 6 && hour < PARTY.end) { this.partyDay = S.day; this._partyPlan(S.day); }
     for (const id of Object.keys(parties)) {
       const P = parties[id];
-      if (P.day !== S.day || hour >= PARTY.end || hour < 6) { this._partyEnd(P); delete parties[id]; this._townsChanged(); continue; }
-      const phase = hour >= PARTY.start ? 'party' : hour >= PARTY.setup ? 'setup' : 'planned';
+      const T = P.hours || PARTY;                                                                         // (a town event keeps its own hours: townEvents.js)
+      if (P.day !== S.day || hour >= T.end || hour < 6) { this._partyEnd(P); delete parties[id]; this._townsChanged(); continue; }
+      const phase = hour >= T.start ? 'party' : hour >= T.setup ? 'setup' : 'planned';
       if (phase !== P.phase) { P.phase = phase; if (phase !== 'planned' && P.balloons === undefined) P.balloons = this._partyBalloons(P); this._partyPhase(P); this._townsChanged(); }
-      const deco = phase === 'party' ? 1 : phase === 'setup' ? Math.floor(4 * (hour - PARTY.setup) / (PARTY.start - PARTY.setup)) / 4 : 0;
+      const deco = phase === 'party' ? 1 : phase === 'setup' ? Math.floor(4 * (hour - T.setup) / (T.start - T.setup)) / 4 : 0;
       if (deco !== P.deco) { P.deco = deco; this._townsChanged(); }
       if (phase !== 'planned') this._partyRun(P);
     }
@@ -54,6 +55,7 @@ Object.assign(GameServer.prototype, {
   /** In the morning: a party in each town where one of your ponies has its birthday today (several birthday ponies share one). */
   _partyPlan(day) {
     if (this._wedPlan) this._wedPlan(day);                                                             // (weddings first: townFamily.js)
+    if (this._eventPlan) this._eventPlan(day);                                                         // (the day's town events: townEvents.js)
     const towns = this._ensureTowns(), byTown = {};
     for (const a of this._partyPonies()) {
       if (!Birthdays.isToday(a, this.tick)) continue;
@@ -112,6 +114,7 @@ Object.assign(GameServer.prototype, {
     return out;
   },
   _partyPhase(P) {
+    if (P.event) { if (this._eventPhase) this._eventPhase(P); return; }
     const t = this._ensureTowns()[P.town], names = Birthdays.names(P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)));
     if (!t) return;
     if (P.festival) {                                                                                     // the Apple Harvest Festival (appleHarvest.js): for everyone
@@ -129,15 +132,18 @@ Object.assign(GameServer.prototype, {
   /** Every second of a party: who is a guest, what they wear, who dances, who says what, and a slice of cake for a player who comes. */
   _partyRun(P) {
     const guests = this._partyGuests(P), ids = new Set(guests.map(a => a.id)), rand = () => this._chatRand();
-    for (const a of this._partyPonies()) if (a.party === P.town && !ids.has(a.id)) this._partyLeave(a);
+    const key = P.key || P.town;
+    for (const a of this._partyPonies()) if (a.party === key && !ids.has(a.id)) this._partyLeave(a);
     guests.forEach((a, i) => {
-      if (a.party !== P.town) { a.party = P.town; a.partySlot = null; delete a.inside; if (a.work) this._workRelease(a); }
+      if (a.party && a.party !== key && P.event) return;                                                // (already at a birthday party: it stays there)
+      if (a.party !== key) { a.party = key; a.partySlot = null; delete a.inside; if (a.work) this._workRelease(a); }
       a.partyHonor = P.honorees.includes(a.id);
-      if (P.phase !== 'party') return;
+      if (P.phase !== 'party' || P.event) return;
       if (P.wedding && a.partyHonor && this._wedWear) a.wedWear = this._wedWear(a);
       if (!a.outfit && !a.partyWear) a.partyWear = PARTY_WEAR[Birthdays._hash(a.id) % PARTY_WEAR.length];
       if (!(a.danceT > this.tick)) { a.dance = !a.dance && rand() < 0.8; a.danceT = this.tick + secondsToTicks(a.dance ? PARTY.danceFor[0] + rand() * (PARTY.danceFor[1] - PARTY.danceFor[0]) : PARTY.restFor[0] + rand() * (PARTY.restFor[1] - PARTY.restFor[0])); }
     });
+    if (P.event) { if (this._eventRun) this._eventRun(P, guests.filter(a => a.party === key)); return; }
     const near = this.humanIds().map(h => [h, this.players[h]]).filter(([, p]) => p && !gridOf(p) && Math.hypot(p.x - P.x, p.y - P.y) < PARTY.hear);
     if (!near.length || (!guests.length && !P.festival)) return;
     if (guests.length && rand() < PARTY.talk) {                                                                          // someone says something
@@ -164,9 +170,10 @@ Object.assign(GameServer.prototype, {
       this._notice(h, 'You joined the birthday party! Have a slice of cake \u{1F370}');
     }
   },
-  _partyLeave(a) { delete a.party; delete a.partySlot; delete a.partyWear; delete a.wedWear; delete a.dance; delete a.danceT; delete a.partyHonor; if (!a.work && !a.town) a.home = { x: a.x, y: a.y }; },
+  _partyLeave(a) { delete a.party; delete a.partySlot; delete a.partyWear; delete a.wedWear; delete a.dance; delete a.danceT; delete a.partyHonor; delete a.act; delete a.ev; delete a.evChase; delete a.runF; delete a.fx; delete a.fy; if (!a.work && !a.town) a.home = { x: a.x, y: a.y }; },
   _partyEnd(P) {
-    for (const a of this._partyPonies()) if (a.party === P.town) this._partyLeave(a);
+    for (const a of this._partyPonies()) if (a.party === (P.key || P.town)) this._partyLeave(a);
+    if (P.event) { if (this._eventEnd) this._eventEnd(P); return; }
     if (P.festival && P.phase === 'party' && this._festivalEnd) this._festivalEnd();
     const t = this._ensureTowns()[P.town];
     if (P.wedding && !P.married && this._wedVows && P.phase !== 'planned') this._wedVows(P);            // (a wedding cut short still ends in vows)
@@ -177,6 +184,7 @@ Object.assign(GameServer.prototype, {
   _partyThink(a, def, dt) {
     const P = this._parties()[a.party];
     if (!P || P.phase === 'planned') return false;
+    if (P.event && P.phase === 'party' && this._eventThink) return this._eventThink(a, def, dt, P);   // (what it does at a town event: townEvents.js)
     a.hurt = false;
     if (!a.partySlot) {
       const k = Birthdays._hash(a.id), ang = (k % 360) * Math.PI / 180, size = Math.min(1, (P.r || 5) / 5), r = (PARTY.ring[0] + ((k >> 9) % 100) / 100 * (PARTY.ring[1] - PARTY.ring[0])) * size;

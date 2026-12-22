@@ -397,7 +397,7 @@ Object.assign(GameServer.prototype, {
     }
     if (a.stuckT > 0.8 && !a.nav) { this.animals.crowd.requestPath(a, x, y); a.stuckT = 0; W.stuck = (W.stuck || 0) + 1; }
     if (W.stuck > 6) { W.stuck = 0; return null; }                  // (cannot get there: give it up)
-    a.state = 'wander'; this.animals._steerAlong(a, dx, dy, def.wanderSpeed * WORK_SPEED);
+    a.state = 'wander'; this.animals._steerAlong(a, dx, dy, def.wanderSpeed * WORK_SPEED * (a.runF || 1));   // (runF: racing or chasing bunnies at a town event)
     return false;
   },
 

@@ -237,6 +237,7 @@ class Renderer {
     }
     for (const [pk, p] of Object.entries(this.game.map.projects || {})) { if (bp && bp.key === pk) continue; const sz = StructureDefs[p.type].size || [1, 1]; moving.push({ kind: 'project', depth: p.tx + p.ty + sz[0] + sz[1] - 1, p, gx: (p.tx - p.ty) * TILE_HALF_W, gy: (p.tx + p.ty + 1) * TILE_HALF_H }); }   // building projects (workSystem.js)
     for (const t of Object.values(this.game.map.townInfo || {})) if (t.party && t.party.phase !== 'planned') for (const d of this._partyItems(t.party)) moving.push(d);   // a birthday party's decorations (partySystem.js)
+    if (!this.game.grid) for (const t of Object.values(this.game.map.townInfo || {})) if (t.event && t.event.phase !== 'planned') for (const d of EventSprites.items(t.event)) moving.push(d);   // a town event's decorations (townEvents.js)
     const bats = (this.game.map.townInfo || {}).apple_kingdom;
     if (bats && bats.bats && !this.game.grid) for (const d of this._batItems(bats.bats)) moving.push(d);           // the Apple Kingdom's fruit bats (fruitBatSystem.js)
     if (target) moving.push({ kind: 'ghost', depth: target.tx + target.ty + 1, target, gx: (target.tx - target.ty) * TILE_HALF_W, gy: (target.tx + target.ty + 1) * TILE_HALF_H });
@@ -397,6 +398,7 @@ class Renderer {
     if (item.kind === 'doorLeaf') return StructureSprites.drawDoorLeaf(g, item);
     if (item.kind === 'ghost') return StructureSprites.drawGhost(g, item.target, item.gx, item.gy);
     if (item.kind === 'partyDeco') return this._drawPartyDeco(item, now);
+    if (item.kind === 'eventDeco') return EventSprites.draw(this.ctx, item, now);
     if (item.kind === 'bats') return this._drawBats(item, now);
     if (item.kind === 'project') return StructureSprites.drawProject(g, item.p, item.gx, item.gy);
     if (item.kind === 'animal') {

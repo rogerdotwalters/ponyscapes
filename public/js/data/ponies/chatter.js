@@ -77,6 +77,7 @@ const PonyTalk = Object.freeze({
   wedding: [['Are you going to {x} and {y}\'s wedding?', 'I wouldn\'t miss it!'], ['{x} and {y} are getting married!', 'I knew it! I just knew it!'],
     ['What will you wear to the wedding?', 'My fanciest dress, of course!']],
   birthday: [['It\'s {x}\'s birthday today!', 'I baked a little something.'], ['Are you going to {x}\'s party?', 'Is there cake?', 'There\'s always cake!']],
+  holiday: [['Happy {x}!', 'Happy {x} to you too!'], ['Are you going to {x}?', 'I wouldn\'t miss it!', 'See you there!'], ['I love {x}!', 'Best day of the year!']],
   couple: [['Have you noticed {x} and {y}?', 'Always together! So sweet.'], ['I saw {x} and {y} on a picnic.', 'Aww! Love is in the air.']],
   job: {
     wood: [['Chop many trees today, {b}?', 'My saddlebags are full of logs!'], ['You smell like pine, {b}.', 'Occupational hazard!']],

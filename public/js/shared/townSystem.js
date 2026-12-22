@@ -245,6 +245,8 @@ Object.assign(GameServer.prototype, {
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [], family: this._wedFamily ? this._wedFamily(t, h.key) : '', pantry: this._needsPantry ? this._needsPantry(t, h.key) : 0 })) };
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
       if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, festival: !!P.festival, wedding: !!P.wedding, cake: P.cake || undefined, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
+      const E = this.parties && this.parties['ev:' + t.id];                                      // a town event today (townEvents.js)
+      if (E && this._eventSummary) out[t.id].event = this._eventSummary(E);
       if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));
       if (this._bankSummary) out[t.id].money = this._bankSummary(t, list);
       if (din) out[t.id].dinner = { ate: din.ate, cooked: din.cooked, loved: din.loved, desserts: din.desserts, dishes: Object.entries(din.dishes || {}).sort((p, q) => q[1] - p[1]).slice(0, 4) };   // (townKitchen.js)

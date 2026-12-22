@@ -104,8 +104,11 @@ class AnimalSprite {
       const t = now / 1000 + seed * 0.7;
       sy -= Math.abs(Math.sin(t * 5.2)) * 5; dir = ['right', 'down', 'left', 'down'][Math.floor(t * 1.3) % 4]; moving = true; phase = t * 9;
     }
+    const behind = animal.act && dir === 'up';                                  // (seen from behind, what it holds is drawn first)
+    if (behind && typeof EventSprites !== 'undefined') EventSprites.prop(ctx, animal.act, dir, sx, sy, now, look, animal.facing);
     PixelPony.draw(ctx, look, dir, sx, sy, { moving, phase, now, seed: seed * 0.13, lift: animal.lift, flying: !!animal.flying, dress: AnimalSprite.dressOf(animal.wear, look),
       kind: { wings: !!def.wings, horn: !!def.horn, mystical: !!def.mystical } });
+    if (animal.act && !behind && typeof EventSprites !== 'undefined') EventSprites.prop(ctx, animal.act, dir, sx, sy, now, look, animal.facing);   // a cone, pizza, a rod, a trowel at a town event
   }
 
   /** The procedural artwork for one screen direction. */

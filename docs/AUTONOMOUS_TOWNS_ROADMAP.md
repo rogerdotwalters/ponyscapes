@@ -164,6 +164,19 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
   project nobody has brought anything to can still be moved (✥ Move in the Town window).
 - Paths: every home and workshop door gets a cobbled path to the nearest road (or the town's middle), laid by the town when it is built.
 
+### Town events ✅ done (`townEvents.js`, `eventSprites.js`, tests: `tools/test-events.js`)
+Holidays on the calendar, once a year each, in every town with ponies of yours (Meadowbrook always), 10:00 to 15:00 (setup from 9:00), so a
+birthday party can still be thrown the same evening. They run on the party engine (`this.parties['ev:<town>']`, `P.event`, `P.hours`):
+- 🌱 Farm Day (spring): the ponies plant round the green, every field in town is watered, a visitor gets seeds of the season.
+- 🐰 Bunny Catching Day (spring): bunnies hop on the green; players and ponies run into them to catch them; a coin a bunny, a Blue Ribbon for the best.
+- 🍦 Ice Cream Day (summer): an ice cream cart; the ponies queue for cones and eat them on the grass; a cone for a visitor.
+- 🏆 Game Day (summer): foot races one after another; stand at the start flag to race; every race winner gets a Blue Ribbon.
+- 🎣 Fishing Day (autumn): on the shore nearest town; the ponies fish (their catch goes to the stockpiles); your fish count; most fish wins.
+- 🍕 Pizza Day (autumn): a pizza oven and a long table; everypony sits down to eat (a bigger pizza when the town has flour or wheat).
+- 🍎 The Apple Harvest Festival (appleHarvest.js) is on the calendar too.
+The calendar marks each day with its icon (tap it for what happens), the Town window shows the event and the leaders, ponies hold a cone,
+pizza, a rod or a trowel, and they talk about the day.
+
 ### M10 — Foals and family life
 - A married couple with a bed free in their home can have a foal. The chance is checked each season and is limited by the town's beds and
   food. Genetics come from `PonyGenes.inherit` and `Pedigree`.
