@@ -27,6 +27,7 @@ class TownUI {
       else if (d.act === 'plan') this._plan(d.type);
       else if (d.act === 'deliver') g.townCmd('townDeliver', { key: d.key });
       else if (d.act === 'cancel') g.townCmd('townCancel', { key: d.key });
+      else if (d.act === 'movePlan') { g.planEdit(d.key); if (g.blueprint) this.close(); }             // move or turn a blueprint nothing was brought to yet (blueprintUI.js)
       else if (d.act === 'orderToggle' || d.act === 'orderRemove') g.townCmd('townOrder', { town: d.town, id: d.id, op: d.act === 'orderToggle' ? 'toggle' : 'remove' });     // a town's standing orders (townOrders.js)
       else if (d.act === 'routeToggle' || d.act === 'routeRemove') g.townCmd('townRoute', { town: d.town, id: d.id, op: d.act === 'routeToggle' ? 'toggle' : 'remove' });   // trade routes (townTrade.js)
       else if (d.act === 'craftToggle' || d.act === 'craftRemove') g.townCmd('townCraft', { town: d.town, id: d.id, op: d.act === 'craftToggle' ? 'toggle' : 'remove' });   // workshop queues (workshopSystem.js)
@@ -69,14 +70,11 @@ class TownUI {
   tick(frameMs) { if (this.isOpen && (this.since += frameMs) > 400) { this.since = 0; this._refreshSoon(); } }
 
   /** Plan a building on the nearest free spot round you (the server checks it again). */
+  /** Plan a building: its blueprint appears near you, to move with the arrows, turn, and Build where it should go (blueprintUI.js). */
   _plan(type) {
-    const g = this.game, me = g.local, map = g.map, cx = Math.floor(me.x), cy = Math.floor(me.y);
-    for (let r = 2; r <= 7; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-      const tx = cx + dx, ty = cy + dy;
-      if (BuildSystem.canPlace(map, tx, ty, 'c', [me], null, type).ok && !Projects.overlaps(map, type, tx, ty)) { g.townCmd('townBuild', { structure: type, tx, ty }); return; }
-    }
-    g.events.emit('notice', { to: g.myId, text: 'No room for a ' + StructureDefs[type].name.toLowerCase() + ' here: find a clear spot' });
+    const g = this.game;
+    g.planStart(type);
+    if (g.blueprint) this.close();
   }
 
   _model() {
@@ -315,11 +313,12 @@ class TownUI {
   }
 
   _build(m) {
+    const g = this.game;
     const active = m.projects.map(p => {
       const near = p.dist <= 6, missing = Object.keys(p.missing).length;
       return `<div class="tcard"><div class="thead">${this._icon(StructureDefs[p.type].refundItemId)}<div><b>${p.repair ? 'Repair the ' : ''}${p.name}</b><div class="tsub">${Math.round(p.dist)} tiles away · ${missing ? 'needs materials' : p.work < p.workNeed ? 'being built' : 'almost done'}</div></div></div>` +
         this._bar(p.progress) + `<div class="titems">${this._chips(p.need, p.have)}</div>` +
-        `<div class="tbtns"><button class="tup" data-act="deliver" data-key="${p.key}" ${near && p.carry ? '' : 'disabled'} title="${near ? '' : 'Walk up to it'}">Deliver from bag</button>${p.fixed ? '' : `<button class="tup tno" data-act="cancel" data-key="${p.key}">Call off</button>`}</div></div>`;
+        `<div class="tbtns"><button class="tup" data-act="deliver" data-key="${p.key}" ${near && p.carry ? '' : 'disabled'} title="${near ? '' : 'Walk up to it'}">Deliver from bag</button>${p.fixed || Object.values((g.map.projects[p.key] || {}).have || {}).some(n => n > 0) || (g.map.projects[p.key] || {}).work > 0 ? '' : `<button class="tup" data-act="movePlan" data-key="${p.key}" title="Move or turn it">\u2725 Move</button>`}${p.fixed ? '' : `<button class="tup tno" data-act="cancel" data-key="${p.key}">Call off</button>`}</div></div>`;
     }).join('');
     const plans = m.types.map(t => `<div class="tcard tplan"><div class="thead">${this._icon(StructureDefs[t.type].refundItemId)}<b>${t.name}</b><button class="tup" data-act="plan" data-type="${t.type}">Plan here</button></div><div class="titems">${this._chips(t.need)}</div></div>`).join('');
     return (active ? `<div class="ttitle">Projects</div>${active}` : '<div class="tempty">No projects yet. Plan one below: a blueprint appears next to you, and Builder ponies fetch what it needs from the stockpiles within ' + TOWN_RANGE + ' tiles.</div>') +

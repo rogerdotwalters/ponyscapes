@@ -10,7 +10,18 @@
  * Walls block the EDGE of a tile (pathfinding checks edges), stations block the tile.
  * Open doors block nothing; the type switches between wood_door and wood_door_open. */
 const defineStructure = (layer, extra = {}) => Object.freeze(Object.assign({ layer, blocks: true }, extra));
-const StructureDefs = Object.freeze({
+/** Buildings that can be turned (a blueprint's rotate buttons, townUI.js): each has a twin `<type>_e` with its door on the east face (the front
+ *  right, on screen) and its footprint turned (w x h becomes h x w). The twin is the same building (`base`), painted with the same look. */
+const ROTATABLE = Object.freeze(['pony_cottage', 'family_house', 'sawmill', 'bakery', 'cider_mill', 'workshop', 'greenhouse', 'bank']);
+const StructureDefs = (defs => {
+  for (const t of ROTATABLE) {
+    const d = defs[t], part = defs[t + '_part'];
+    if (!d || !d.size) continue;
+    defs[t + '_e'] = Object.freeze(Object.assign({}, d, { size: [d.size[1], d.size[0]], facing: 'e', base: t }));
+    if (part) defs[t + '_e_part'] = Object.freeze(Object.assign({}, part, { partOf: t + '_e', base: t + '_part' }));
+  }
+  return Object.freeze(defs);
+})({
   wood_wall:      defineStructure('wall',    { name: 'Wood Wall', refundItemId: 'wood_wall', needsFloor: true }),               // walls stand on a floor (foundation)
   wood_window:    defineStructure('wall',    { name: 'Wood Window', refundItemId: 'wood_window', insert: 'wood_wall' }),         // windows and doors only go INTO an existing wall
   wood_door:      defineStructure('wall',    { name: 'Wood Door', refundItemId: 'wood_door', insert: 'wood_wall', toggles: 'wood_door_open', verb: 'Open' }),
@@ -19,6 +30,7 @@ const StructureDefs = Object.freeze({
   wood_gate:      defineStructure('wall',    { name: 'Wood Gate', refundItemId: 'wood_gate', insert: 'wood_fence', toggles: 'wood_gate_open', verb: 'Open', fence: true }),   // gates only go INTO a fence
   wood_gate_open: defineStructure('wall',    { name: 'Wood Gate (open)', refundItemId: 'wood_gate', insert: 'wood_fence', toggles: 'wood_gate', verb: 'Close', blocks: false, fence: true }),
   wood_floor:     defineStructure('floor',   { name: 'Wood Floor', refundItemId: 'wood_floor', blocks: false }),
+  town_path:      defineStructure('floor',   { name: 'Path', refundItemId: 'stone', blocks: false, road: true }),                  // a town's cobbled path to its doors (townPaths.js): a road
   crafting_table: defineStructure('station', { name: 'Crafting Table', refundItemId: 'crafting_table' }),
   clay_furnace:   defineStructure('station', { name: 'Clay Furnace', refundItemId: 'clay_furnace' }),
   barn:           defineStructure('station', { name: 'Barn', refundItemId: 'barn', size: [5, 4], door: 2 }),                       // a barn the size of the General Store: shelters ponies like a stable, with a larger reach and a better apple discount
@@ -80,6 +92,15 @@ function slabBox(tx, ty, slot) {
 }
 
 /** The tiles a station covers when its anchor (north-west corner) is on (tx, ty): [[x, y], ...] (one tile for the small ones). */
+/** The building a type is (a turned twin answers for the building it is a turn of). */
+const baseType = t => (t && StructureDefs[t] && StructureDefs[t].base) || t;
+/** A type turned to face `facing` ('s' or 'e'), or the type itself when it cannot turn. */
+const turnedType = (t, facing) => { const b = baseType(t); return facing === 'e' && StructureDefs[b + '_e'] ? b + '_e' : b; };
+/** Where a big building's door is, from its anchor: { x, y } just outside it (south face, or east for a turned one). */
+function doorOf(type, tx, ty) {
+  const def = StructureDefs[type], [w, h] = (def && def.size) || [1, 1], door = (def && def.door) || 1;
+  return def && def.facing === 'e' ? { x: tx + w + 0.6, y: ty + door + 0.5 } : { x: tx + door + 0.5, y: ty + h + 0.6 };
+}
 function footprintOf(type, tx, ty) {
   const size = StructureDefs[type] && StructureDefs[type].size || [1, 1], out = [];
   for (let y = 0; y < size[1]; y++) for (let x = 0; x < size[0]; x++) out.push([tx + x, ty + y]);
@@ -181,6 +202,7 @@ const BuildSystem = {
     if (slot === 'f') { if (map.floors[key]) return no('Already has a floor'); }
     else if (slot === 'c') {
       if (Object.keys(tile).length) return no('Something is in the way');
+      if (def && def.layer === 'station' && def.size && !def.stockpile && typeof Roads !== 'undefined' && footprintOf(structureId, tx, ty).some(([x, y]) => Roads.at(map, x, y))) return no('Buildings cannot go on a road or path');
       const site = typeof BuildingSites !== 'undefined' ? (x, y) => BuildingSites.at(x, y) : () => null;    // (never inside one of the village's buildings)
       if (site(tx, ty)) return no('A building is in the way');
       for (const [fx, fy] of footprintOf(structureId, tx, ty).slice(1)) {                           // the rest of a big building's footprint must be free ground too
@@ -199,7 +221,7 @@ const BuildSystem = {
       }
     } else {
       if (tile.c) return no('Something is in the way');
-      if (def && def.needsFloor && !map.floors[key]) return no('Walls need a floor to stand on: build a floor first');
+      if (def && def.needsFloor && (!map.floors[key] || map.floors[key] === 'town_path')) return no('Walls need a floor to stand on: build a floor first');
       if (tile[slot]) return no('There is already a wall there');
       if (tile[OPPOSITE_SIDE[slot]]) return no('Parallel walls cannot share a tile');
     }

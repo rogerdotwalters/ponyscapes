@@ -33,7 +33,8 @@ const Towns = {
       if (!def || !def.beds) continue;
       const tx = keyTileX(key), ty = keyTileY(key), [w, h] = def.size;
       if (Math.hypot(tx + w / 2 - town.x, ty + h / 2 - town.y) > town.r) continue;
-      out.push({ key: String(key), type: c, tx, ty, w, h, beds: def.beds, doorX: tx + (def.door || 1) + 0.5, doorY: ty + h + 0.6 });
+      const d = doorOf(c, tx, ty);
+      out.push({ key: String(key), type: baseType(c), tx, ty, w, h, beds: def.beds, doorX: d.x, doorY: d.y });
     }
     return out;
   },
@@ -42,7 +43,8 @@ const Towns = {
     const t = key && map.built[key], c = t && t.c, def = c && StructureDefs[c];
     if (!def || !def.beds) return null;
     const tx = keyTileX(+key), ty = keyTileY(+key), [w, h] = def.size;
-    return { key: String(key), type: c, tx, ty, w, h, beds: def.beds, doorX: tx + (def.door || 1) + 0.5, doorY: ty + h + 0.6 };
+    const d = doorOf(c, tx, ty);
+    return { key: String(key), type: baseType(c), tx, ty, w, h, beds: def.beds, doorX: d.x, doorY: d.y };
   },
   /** A saved town, cleaned (or null). */
   sanitize(id, q) {

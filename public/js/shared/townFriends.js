@@ -150,6 +150,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       for (let i = 0; i < others.length; i++) { r -= w[i]; if (r <= 0) { b = others[i]; break; } }
       done.add(Friends.pairKey(a, b));
       const n = this._bondUp(a, b, why);
+      if (this._rand() < BOND.talk && this._chatConverse && why !== 'play' && !(a.chatQuietT > this.tick) && !(b.chatQuietT > this.tick)) { this._chatConverse(a, b); continue; }   // (a real conversation: ponyChatter.js)
       if (this._rand() < BOND.talk) {
         const nb = Stable.nameOf(b), l = Friends.level(n);
         const say = why === 'play' ? [`Tag, you're it, ${nb}!`, `Let's play, ${nb}!`] : !l || l.id === 'acquaintance' ? [`Nice to meet you, ${nb}!`, `Hi there, ${nb}!`] : l.id === 'friend' ? [`How was your day, ${nb}?`, `Good to see you, ${nb}!`] : [`${nb}, you're the best!`, `There you are, ${nb}!`];

@@ -295,8 +295,8 @@ const StructureSprites = (() => {
     const id = `${a.type}@${a.tx},${a.ty}`;
     let site = farmSites.get(id);
     if (!site) {
-      const def = StructureDefs[a.type], door = def.door || 1;
-      site = { index: 'farm:' + id, id, x0: a.tx, y0: a.ty, x1: a.tx + a.w - 1, y1: a.ty + a.h - 1, w: a.w, h: a.h, facing: 's', doorX: a.tx + door, doorY: a.ty + a.h - 1, def: { name: def.name, exterior: FARM_LOOKS[a.type] } };
+      const def = StructureDefs[a.type], door = def.door || 1, east = def.facing === 'e', base = baseType(a.type);       // (a turned building: its door on the east face)
+      site = { index: 'farm:' + id, id, x0: a.tx, y0: a.ty, x1: a.tx + a.w - 1, y1: a.ty + a.h - 1, w: a.w, h: a.h, facing: east ? 'e' : 's', doorX: east ? a.tx + a.w - 1 : a.tx + door, doorY: east ? a.ty + door : a.ty + a.h - 1, def: { name: def.name, exterior: FARM_LOOKS[base] } };
       farmSites.set(id, site);
     }
     return site;
@@ -307,10 +307,10 @@ const StructureSprites = (() => {
     const site = farmSite(a);
     if (a.tx === tx && a.ty === ty && !info.complete) { for (const [x, y] of footprintOf(a.type, a.tx, a.ty)) PixelBuildings.drawTile(g.ctx, site, x, y); return; }   // (an old, one-tile stable: draw all of it from the anchor)
     PixelBuildings.drawTile(g.ctx, site, tx, ty);
-    if (tx === site.doorX && ty === site.y1) {                                                      // the picture on the hanging sign by the door
+    if (tx === site.doorX && ty === site.doorY) {                                                      // the picture on the hanging sign by the door
       const sg = PixelBuildings.signAt(site), ctx = g.ctx;
       ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#2a1c10';
-      ctx.fillText(WORKSHOP_SIGNS[a.type] || (a.type === 'barn' ? '\u{1F33E}' : a.type === 'farmhouse' ? '\u{1F34E}' : StructureDefs[a.type].beds ? '\u{1F3E0}' : '\u{1F40E}'), sg.x + 5 * PixelBuildings.ART, sg.y + 8 * PixelBuildings.ART);
+      ctx.fillText(WORKSHOP_SIGNS[baseType(a.type)] || (a.type === 'barn' ? '\u{1F33E}' : a.type === 'farmhouse' ? '\u{1F34E}' : StructureDefs[a.type].beds ? '\u{1F3E0}' : '\u{1F40E}'), sg.x + 5 * PixelBuildings.ART, sg.y + 8 * PixelBuildings.ART);
     }
   }
 
@@ -416,7 +416,8 @@ const StructureSprites = (() => {
   }
 
   /** A wood floor tile (drawn with the ground, under everything). */
-  function drawFloor(ctx, cx, cy) {
+  function drawFloor(ctx, cx, cy, type, tx, ty) {
+    if (type === 'town_path') return drawPath(ctx, cx, cy, tx | 0, ty | 0);
     ctx.beginPath(); ctx.moveTo(cx, cy - TILE_HALF_H); ctx.lineTo(cx + TILE_HALF_W, cy); ctx.lineTo(cx, cy + TILE_HALF_H); ctx.lineTo(cx - TILE_HALF_W, cy); ctx.closePath();
     ctx.fillStyle = '#b98e55'; ctx.fill();
     ctx.strokeStyle = 'rgba(70,40,15,.38)'; ctx.lineWidth = 1; ctx.beginPath();
@@ -426,6 +427,19 @@ const StructureSprites = (() => {
     }
     ctx.stroke();
     ctx.strokeStyle = 'rgba(70,40,15,.6)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+
+  /** A town path (townPaths.js): packed earth set with rounded cobbles, a little different on every tile. */
+  function drawPath(ctx, cx, cy, tx, ty) {
+    ctx.beginPath(); ctx.moveTo(cx, cy - TILE_HALF_H); ctx.lineTo(cx + TILE_HALF_W, cy); ctx.lineTo(cx, cy + TILE_HALF_H); ctx.lineTo(cx - TILE_HALF_W, cy); ctx.closePath();
+    ctx.fillStyle = '#b8a68a'; ctx.fill();
+    const cols = ['#cfc3ad', '#c2b59c', '#d8cdb8', '#bcae94'];
+    for (let i = 0; i < 9; i++) {
+      const u = ((i % 3) + 0.5 + (hash2(tx * 7 + i, ty) - 0.5) * 0.5) / 3, v = (Math.floor(i / 3) + 0.5 + (hash2(tx, ty * 7 + i) - 0.5) * 0.5) / 3;
+      const x = cx + (u - v) * TILE_HALF_W, y = cy - TILE_HALF_H + (u + v) * TILE_HALF_H;
+      ctx.fillStyle = 'rgba(80,64,44,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 6.5, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = cols[Math.floor(hash2(tx + i, ty - i) * 4) % 4]; ctx.beginPath(); ctx.ellipse(x, y, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+    }
   }
 
   /** Translucent preview: green = can build here, red = blocked. */

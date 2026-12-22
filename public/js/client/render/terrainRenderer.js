@@ -293,7 +293,7 @@ const TerrainRenderer = (() => {
         }
       }
       if (rings && rings.gateAt(tx, ty) >= 0) drawBarrier(ctx, cx, cy, t, tx, ty);          // a shut gateway's magical wall (the far sea's barrier is invisible)
-      if (anyFloors && map.floors[tileKey(tx, ty)]) StructureSprites.drawFloor(ctx, cx, cy);   // built floors sit on top of the ground
+      if (anyFloors && map.floors[tileKey(tx, ty)]) StructureSprites.drawFloor(ctx, cx, cy, map.floors[tileKey(tx, ty)], tx, ty);   // built floors sit on top of the ground
     }
     ctx.imageSmoothingEnabled = smooth;
   }

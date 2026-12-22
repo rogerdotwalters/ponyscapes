@@ -209,6 +209,7 @@ class CrowdAI {
     for (const a of active) {
       a._leader = true; a._group = null;
       if (!this.crowded[gridOf(a)] || a.captor || a.stall || a.leashed) continue;              // (on a rope or in a pen: the rope and the pen steer it)
+      if (a.work || a.town || a.party || a.trade) continue;                                     // (a pony with somewhere to be goes its own way: never pulled along by a flock)
       const key = this._groupKey(a);
       let g = this.groups.get(key);
       if (!g) this.groups.set(key, g = { key, members: [], leader: null, cx: 0, cy: 0, vx: 0, vy: 0 });
@@ -268,7 +269,8 @@ class CrowdAI {
       if (!this.sys.animals[a.id]) return;
       const pts = findPath(this.sys.mapOf(a), a.x, a.y, gx, gy);
       this.stats.paths++;
-      a.nav = pts && pts.length ? Object.assign(makeNav(pts), { gx, gy, until: this.time + CROWD.PATH_MAX_AGE }) : null;
+      let len = 0; if (pts) for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      a.nav = pts && pts.length ? Object.assign(makeNav(pts), { gx, gy, until: this.time + Math.max(CROWD.PATH_MAX_AGE, len / 1.2) }) : null;   // (a long way is followed long enough to walk it)
     });
   }
   /** Follow a.nav if it is still about the goal: a unit vector, or null (none, done, stale). */

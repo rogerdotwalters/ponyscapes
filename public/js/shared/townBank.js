@@ -16,7 +16,7 @@ const TownBank = {
   /** A town's bank building (the first one inside it), or null. */
   bankOf(map, t) {
     for (const k of Object.keys(map.built || {})) {
-      if (map.built[k].c !== 'bank') continue;
+      if (baseType(map.built[k].c) !== 'bank') continue;
       const tx = keyTileX(k), ty = keyTileY(k);
       if (Math.hypot(tx + 1.5 - t.x, ty + 1.5 - t.y) <= t.r) return { key: k, tx, ty };
     }

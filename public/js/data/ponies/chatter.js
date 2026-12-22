@@ -47,3 +47,49 @@ const PonyChatter = Object.freeze({
     ['Race you to the well!', 'No fair, you started first!']
   ]
 });
+
+/* CONVERSATIONS (shared/ponyChatter.js _chatPick): what two ponies say to each other, picked by what is going on. Each entry is 2 or 3 lines said in
+ * turn: the first pony, the other, then the first again. {a} is the first pony's name, {b} the other's, {x} and {y} the names in a piece of news.
+ * A topic only comes up when it fits (who they are to each other, the job the other pony does, the weather, the season, the hour, the town's news). */
+const PonyTalk = Object.freeze({
+  meet: [["Hi! I don't think we've met. I'm {a}.", 'Nice to meet you, {a}! I\'m {b}.'], ['Are you new around here?', 'Sort of! I\'m {b}.', 'Welcome, {b}!'],
+    ['Hello there!', 'Oh, hi! Lovely mane.', 'Thanks! Yours too!']],
+  friends: [['Good to see you, {b}!', 'You too, {a}! How are you?', 'Never better!'], ['{b}! Got a minute?', 'For you? Always.'],
+    ['Lunch together tomorrow, {b}?', 'It\'s a date! A friend date.'], ['Did you sleep well, {b}?', 'Like a foal!']],
+  best: [['What would I do without you, {b}?', 'Get into twice as much trouble!'], ['Best friends forever, {b}?', 'Forever and ever!'],
+    ['I saved you an apple, {b}.', 'You\'re the best, {a}!'], ['Remember when we got lost in the orchard?', 'I still have leaves in my mane!', 'Ha! So do I!']],
+  sweet: [['You look lovely today, {b}.', 'Oh, stop it... no, keep going.'], ['I was just thinking about you.', 'You were? I was thinking about you!'],
+    ['Walk with me later, {b}?', 'I\'d love that, {a}.'], ['Your eyes sparkle in the sun.', '*blushes*']],
+  married: [['Home for dinner, dear?', 'Wouldn\'t miss it, {a}.'], ['Did you leave the lantern on?', 'I always do. For you.'],
+    ['Happy to be married to you, {b}.', 'Happiest pony in town, that\'s me!']],
+  morning: [['Morning, {b}! Sleep well?', 'Like a log!'], ['Up early, {b}?', 'The early pony gets the apples!'], ['Good morning!', 'Is it? I need breakfast first.']],
+  evening: [['Long day, {b}?', 'My hooves are so sore.', 'Mine too. Rest up!'], ['Pretty sunset tonight.', 'The sky looks like a peach!'], ['Off home soon?', 'Right after one more chat!']],
+  night: [['Can\'t sleep either?', 'Too many stars to count.'], ['Shh, everypony\'s asleep.', '*whispering* Sorry!']],
+  rain: [['Brr, this rain!', 'Good for the crops, though.'], ['I love puddles!', 'You\'re soaked, {a}!', 'Worth it!'], ['Did a pegasus do this?', 'Somepony\'s watering the fields!']],
+  snow: [['Snowball fight?', 'You\'re on, {a}!'], ['My hooves are freezing!', 'Hot cider will fix that.']],
+  spring: [['Look, the flowers are out!', 'Spring at last!'], ['Everything smells so green!', 'Achoo! Sorry. Pollen.']],
+  summer: [['Phew, it\'s hot today.', 'Let\'s go splash in the lake!'], ['Long sunny days!', 'Perfect for napping in the shade.']],
+  autumn: [['The leaves are turning!', 'Red and gold everywhere.'], ['Harvest time soon.', 'Apple pie season!', 'The best season!']],
+  winter: [['So cold this morning!', 'Stay close to the fire.'], ['Is the Granary full enough for winter?', 'I hope so!']],
+  hungry: [['I\'m starving, {b}.', 'Dinner\'s soon. Hang in there!'], ['Is that your tummy rumbling?', 'Hee... maybe.']],
+  dear: [['Have you seen the price of food?', 'The Granary\'s running low.', 'We need more farmers!']],
+  raid: [['Did you see the bats last night?', 'They took a whole basket of apples!'], ['Stay inside after dark!', 'The guards will keep us safe.']],
+  wedding: [['Are you going to {x} and {y}\'s wedding?', 'I wouldn\'t miss it!'], ['{x} and {y} are getting married!', 'I knew it! I just knew it!'],
+    ['What will you wear to the wedding?', 'My fanciest dress, of course!']],
+  birthday: [['It\'s {x}\'s birthday today!', 'I baked a little something.'], ['Are you going to {x}\'s party?', 'Is there cake?', 'There\'s always cake!']],
+  couple: [['Have you noticed {x} and {y}?', 'Always together! So sweet.'], ['I saw {x} and {y} on a picnic.', 'Aww! Love is in the air.']],
+  job: {
+    wood: [['Chop many trees today, {b}?', 'My saddlebags are full of logs!'], ['You smell like pine, {b}.', 'Occupational hazard!']],
+    gather: [['Find anything good today, {b}?', 'A whole basket of berries!'], ['Any ripe bushes left?', 'Over by the hill, I think.']],
+    apples: [['How are the apples, {b}?', 'Sweet as can be!'], ['Save me a good apple?', 'Already did!']],
+    rocks: [['Lots of rocks today, {b}?', 'Enough to build a castle!']],
+    farm: [['How are the crops, {b}?', 'The carrots are coming up nicely!'], ['Need help in the fields?', 'Always! Bring a watering can.']],
+    build: [['When will the new house be done?', 'Soon, if the wood keeps coming!'], ['Building anything fun, {b}?', 'A home for a new family!']],
+    guard: [['Seen any bats, {b}?', 'Not one. They know I\'m here!'], ['Thanks for keeping watch.', 'All part of the job!']],
+    craft: [['What are you making, {b}?', 'Something wonderful. You\'ll see!']],
+    ranch: [['How are the hens, {b}?', 'Laying like champions!'], ['The sheep need shearing?', 'Wool everywhere!']],
+    helper: [['Busy day, {b}?', 'A little of everything!']],
+    sew: [['Is that a new dress?', 'Made it myself, darling!']],
+    balloons: [['More balloons?', 'You can never have too many!']]
+  }
+});

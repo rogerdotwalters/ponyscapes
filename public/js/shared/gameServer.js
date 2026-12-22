@@ -325,7 +325,8 @@ class GameServer {
       case 'ponyJob': this._ponyJob(id, cmd); break;                                                       // a job for one of your ponies (workSystem.js)
       case 'townBuild': this._townBuild(id, cmd); break;                                                   // a building project: lay a blueprint,
       case 'townDeliver': this._townDeliver(id, cmd); break;                                               // hand it what you carry,
-      case 'townCancel': this._townCancel(id, cmd); break;                                                 // call it off
+      case 'townCancel': this._townCancel(id, cmd); break;
+      case 'townMovePlan': this._townMovePlan(id, cmd); break;                                             // move or turn a blueprint nothing has been brought to yet                                                 // call it off
       case 'townBank': if (this._townBank) this._townBank(id, cmd); break;
       case 'townRanch': if (this._townRanch) this._townRanch(id, cmd); break;                               // the town buys livestock for its pasture (townRanch.js)                                 // a player's deposit to / withdrawal from a town's treasury (townBank.js)
       case 'townJoin': this._townJoin(id, cmd); break;                                                     // a pony moves into a town / a home (townSystem.js)                                                       // follow / stay, for one of your ponies (the Pony Book, a tap on the pony)
@@ -690,7 +691,8 @@ class GameServer {
     if (this._wagonTick) this._wagonTick();                                            // the Travelling Merchant's weekly wagon (merchantSystem.js)                                        // cutie marks earned at work, friendship pairs (ponyFlavour.js)                                            // trade routes, towns planning their own cottages (townTrade.js)                                            // town orders, meals, the morning report (townOrders.js)
     if (this._harvestTick) this._harvestTick();                                        // the Apple Silo, the stand and the Harvest Festival (appleHarvest.js)
     if (this._arrivalTick) this._arrivalTick();                                        // new ponies come to healthy towns (arrivalSystem.js)
-    if (this._partyTick) this._partyTick();                                            // pony birthday parties (partySystem.js)                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
+    if (this._partyTick) this._partyTick();
+    if (this._pathsTick) this._pathsTick();                                            // paths from the towns' doors to their roads (townPaths.js)                                            // pony birthday parties (partySystem.js)                                                          // ponies talk: speech bubbles (ponyChatter.js)                                                                 // random town events: bat raids (raidSystem.js)                                                                 // the towns' summary for the Town window (townSystem.js)
     this.weather.update();                                                            // rain, wind, lightning (weather.js)
     if (this.later.length) { const due = this.later.filter(l => l.at <= this.tick); if (due.length) { this.later = this.later.filter(l => l.at > this.tick); due.forEach(l => l.fn()); } }
     this.bots.update();                                                               // (the test bot writes its input first)

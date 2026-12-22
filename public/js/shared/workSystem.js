@@ -69,7 +69,7 @@ const Projects = {
   types() {
     return Object.keys(StructureDefs).filter(t => StructureDefs[t].layer === 'station' && RecipeDefs['make_' + t] && RecipeDefs['make_' + t].ingredients && RecipeDefs['make_' + t].ingredients.length);
   },
-  needOf(type) { const out = {}; for (const i of RecipeDefs['make_' + type].ingredients) out[i.item] = (out[i.item] || 0) + i.count; return out; },
+  needOf(type) { const out = {}; for (const i of RecipeDefs['make_' + baseType(type)].ingredients) out[i.item] = (out[i.item] || 0) + i.count; return out; },
   workNeedOf(need) { return Math.max(8, Math.round(Object.values(need).reduce((n, c) => n + c, 0) * 0.6)); },
   create(type, tx, ty) { const need = Projects.needOf(type); return { type, tx, ty, need, have: {}, work: 0, workNeed: Projects.workNeedOf(need) }; },
   /** What it still lacks: { item: n }. */
@@ -93,7 +93,7 @@ const Projects = {
   },
   /** A saved project, cleaned (or null). */
   sanitize(q) {
-    if (!q || typeof q !== 'object' || !Number.isInteger(q.tx) || !Number.isInteger(q.ty) || !Projects.types().includes(q.type)) return null;
+    if (!q || typeof q !== 'object' || !Number.isInteger(q.tx) || !Number.isInteger(q.ty) || !StructureDefs[q.type] || !Projects.types().includes(baseType(q.type))) return null;   // (a turned blueprint too)
     const p = Projects.create(q.type, q.tx, q.ty);
     for (const item of Object.keys(p.need)) if (q.have && Number.isFinite(q.have[item])) p.have[item] = Math.max(0, Math.min(p.need[item], Math.round(q.have[item])));
     p.work = Number.isFinite(q.work) ? Math.max(0, Math.min(p.workNeed, q.work)) : 0;
@@ -178,6 +178,7 @@ Object.assign(GameServer.prototype, {
     const free = k => (!res[k] || res[k] === a.id || !this.animals.animals[res[k]]) && !(w.bad && w.bad[k] > this.tick);     // (not taken by another pony, and not a place it could not reach just now)
     let best = null, bestD = Infinity;
     const consider = (t, d) => { if (d < bestD && free(t.k)) { best = t; bestD = d; } };
+    const home = (x, y) => S.town ? Math.hypot(x - S.x, y - S.y) * 0.4 : 0;                   // (a gatherer favours what grows near the town and its stockpiles: shorter hauls)
     if (job === 'guard') return LightSources.isDark(this.tick) ? 'On watch for bats' : 'Standing guard';
     if (job === 'craft') return this._craftFind ? this._craftFind(a, free) : 'Idle';
     if (job === 'ranch') return this._ranchFind ? this._ranchFind(a, S, free) : 'Idle';                    // (townRanch.js)
@@ -192,17 +193,21 @@ Object.assign(GameServer.prototype, {
       return { k: 'c' + k + ':' + a.id, ...this._pileStand(k, a), kind: 'craft', pile: k, piles, make: job };
     }
     if (job === 'wood' || GATHER_BY[job]) {
-      for (let ty = cy - R; ty <= cy + R; ty++) for (let tx = cx - R; tx <= cx + R; tx++) {
-        if ((tx - cx) ** 2 + (ty - cy) ** 2 > R * R) continue;
+      for (const RR of [R, Math.min(40, Math.round(R * 1.6))]) {                                        // (nothing left near the town: look farther out before giving up)
+      if (best) break;
+      for (let ty = cy - RR; ty <= cy + RR; ty++) for (let tx = cx - RR; tx <= cx + RR; tx++) {
+        const q = (tx - cx) ** 2 + (ty - cy) ** 2;
+        if (q > RR * RR || (RR !== R && q <= R * R)) continue;
         const prop = map.propAt(tx, ty);
         if (!prop) continue;
-        const d = Math.hypot(prop.x - a.x, prop.y - a.y);
+        const d = Math.hypot(prop.x - a.x, prop.y - a.y) + home(prop.x, prop.y);
         if (job === 'wood') { if (prop.t === 'tree' && prop.alive && !prop.forage) consider({ k: 't' + tx + ',' + ty, x: prop.x, y: prop.y, r: prop.r || 0.4, tx, ty, kind: 'tree' }, d); }
         else {
           const kind = ForageDefs[forageKind(prop)] ? forageKind(prop) : '';
           if (!GATHER_BY[job].includes(kind) || !prop.ripe || !prop.drop || !this._workPilesFor(S, prop.drop).length) continue;
           consider({ k: 'g' + tx + ',' + ty, x: prop.x, y: prop.y, r: 0.4, tx, ty, kind }, d);
         }
+      }
       }
       return best || (job === 'wood' ? 'No trees nearby' : job === 'apples' ? 'No ripe apples nearby' : job === 'rocks' ? 'No rocks nearby' : 'Nothing ripe nearby');
     }
@@ -238,7 +243,7 @@ Object.assign(GameServer.prototype, {
     if (job === 'build') {
       for (const [key, p] of Object.entries(map.projects || {})) {
         if (Math.hypot(p.tx + 0.5 - S.x, p.ty + 0.5 - S.y) > R + 4) continue;
-        const piles = Stockpiles.keysNear(map, p.tx + 0.5, p.ty + 0.5, TOWN_RANGE), supply = new StockSupply(map, piles), lack = Projects.missing(p);
+        const piles = Stockpiles.keysNear(map, p.tx + 0.5, p.ty + 0.5, S.town ? S.range + 4 : TOWN_RANGE), supply = new StockSupply(map, piles), lack = Projects.missing(p);
         const item = Object.keys(lack).find(i => supply.count(i) > 0);
         const size = StructureDefs[p.type].size || [1, 1], px = p.tx + size[0] / 2, py = p.ty + size[1] / 2;
         if (item) { const from = piles.find(k => (map.stockpiles[k].items[item] || 0) > 0); consider({ k: 'p' + key + ':' + item, ...this._pileStand(from, a), project: key, item, pile: from, px, py, pr: Math.max(size[0], size[1]) / 2 + 0.3, kind: 'fetch' }, Math.hypot(px - a.x, py - a.y)); }
@@ -348,6 +353,13 @@ Object.assign(GameServer.prototype, {
     }
     return this._bagCount(w);
   },
+  /** With a part-full bag: is the next job so much farther than the stockpile that it should unload first? */
+  _workHaulFirst(a, t) {
+    const at = this._workDropPoint(a);
+    if (!at || !t || typeof t !== 'object') return false;
+    const toJob = Math.hypot(t.x - a.x, t.y - a.y), toPile = Math.hypot(at.x - a.x, at.y - a.y), pileToJob = Math.hypot(t.x - at.x, t.y - at.y);
+    return toPile + pileToJob < toJob + 4 || toJob > 12;                                             // (the pile is on the way, or the next job is a long walk off)
+  },
   /** Where to carry the bag: the project being supplied, else the stockpile for the first item. */
   _workDropPoint(a) {
     const w = a.work;
@@ -379,6 +391,10 @@ Object.assign(GameServer.prototype, {
     const goal = x.toFixed(1) + ',' + y.toFixed(1);                             // (getting no closer counts as stuck too: sliding round a wall of stockpiles, say)
     if (W.goal !== goal || d < W.best - 0.4) { if (W.goal !== goal) W.stuck = 0; W.goal = goal; W.best = d; W.bestT = 0; } else W.bestT = (W.bestT || 0) + dt;
     if (W.bestT > 3) { W.bestT = 0; W.best = d; a.nav = null; a.stuckT = 1; }
+    if (!a.nav && d > 3 && (W.losAt || 0) <= this.tick) {                                             // (a wall or a house between it and the goal: ask for a way round now, not once it is stuck)
+      W.losAt = this.tick + secondsToTicks(1);
+      if (!lineClear(this.animals.mapOf(a), a.x, a.y, x, y, Math.min(0.3, def.radius || 0.3))) this.animals.crowd.requestPath(a, x, y);
+    }
     if (a.stuckT > 0.8 && !a.nav) { this.animals.crowd.requestPath(a, x, y); a.stuckT = 0; W.stuck = (W.stuck || 0) + 1; }
     if (W.stuck > 6) { W.stuck = 0; return null; }                  // (cannot get there: give it up)
     a.state = 'wander'; this.animals._steerAlong(a, dx, dy, def.wanderSpeed * WORK_SPEED);
@@ -409,8 +425,9 @@ Object.assign(GameServer.prototype, {
     if (w.phase === 'seek' || !w.tgt) {
       w.t -= dt;
       if (w.t > 0) { this.animals._steerAlong(a, 0, 0, 0); a.state = 'idle'; return; }
-      if (this._bagCount(w)) { w.phase = 'haul'; w.dropT = 0; return; }
+      if (this._bagCount(w) >= WORK_BAG || (this._bagCount(w) && (w.carryTo || this._jobNow(w) === 'farm' || this._jobNow(w) === 'ranch'))) { w.phase = 'haul'; w.dropT = 0; return; }
       const t = this._workFind(a);
+      if (this._bagCount(w) && (typeof t === 'string' || this._workHaulFirst(a, t))) { w.phase = 'haul'; w.dropT = 0; return; }   // (nothing near to add to the bag, or the stockpile is on the way: unload first)
       if (typeof t === 'string') {                                              // nothing to do: wait a bit near the site
         this._workSay(a, t); w.t = 3;
         const rest = a.town && a.home && w.job !== 'guard' ? a.home : w;            // (a town pony with nothing to do waits by its home)
@@ -468,10 +485,11 @@ Object.assign(GameServer.prototype, {
   },
 
   /* ------------------------------------------------ projects ------------------------------------------------ */
-  /** Lay a blueprint: { structure, tx, ty }. Any player may, on the overworld, where the building could stand. */
+  /** Lay a blueprint: { structure, tx, ty, facing ('s' or 'e': which face its door is on) }. Any player may, on the overworld, where the building could stand. */
   _townBuild(id, cmd) {
     const p = this.players[id];
     if (!p || !cmd || gridOf(p) || !Projects.types().includes(cmd.structure) || !Number.isInteger(cmd.tx) || !Number.isInteger(cmd.ty)) return;
+    cmd = Object.assign({}, cmd, { structure: turnedType(cmd.structure, cmd.facing) });
     if (Math.hypot(cmd.tx + 0.5 - p.x, cmd.ty + 0.5 - p.y) > 12) { this._notice(id, 'Walk closer to where it should go'); return; }
     if (Object.keys(this.map.projects || {}).length >= 12) { this._notice(id, 'Finish some building projects first'); return; }
     const check = BuildSystem.canPlace(this.map, cmd.tx, cmd.ty, 'c', [], null, cmd.structure);
@@ -482,6 +500,21 @@ Object.assign(GameServer.prototype, {
     (this.map.projects || (this.map.projects = {}))[tileKey(cmd.tx, cmd.ty)] = Object.assign(Projects.create(cmd.structure, cmd.tx, cmd.ty), { by: id });
     this.stockRev++;
     this._notice(id, `${StructureDefs[cmd.structure].name} planned: builder ponies will fetch what it needs from the stockpiles`);
+    this.pendingEvents.push({ type: 'built', tx: cmd.tx, ty: cmd.ty, side: 'c', by: id });
+  },
+  /** Move or turn a blueprint: { key, tx, ty, facing }. Only while nothing has been brought to it or built on it. */
+  _townMovePlan(id, cmd) {
+    const p = this.players[id], proj = cmd && (this.map.projects || {})[cmd.key];
+    if (!p || !proj || !Number.isInteger(cmd.tx) || !Number.isInteger(cmd.ty)) return;
+    if (proj.fixed) { this._notice(id, `The ${StructureDefs[proj.type].name} is the town's own: it stays where it is`); return; }
+    if (Object.values(proj.have || {}).some(n => n > 0) || proj.work > 0) { this._notice(id, 'The builders have started on it: it can no longer be moved'); return; }
+    const type = turnedType(proj.type, cmd.facing || (StructureDefs[proj.type].facing || 's'));
+    if (Math.hypot(cmd.tx + 0.5 - p.x, cmd.ty + 0.5 - p.y) > 14) { this._notice(id, 'Walk closer to where it should go'); return; }
+    const was = this.map.projects[cmd.key]; delete this.map.projects[cmd.key];                       // (it is not in its own way)
+    const check = BuildSystem.canPlace(this.map, cmd.tx, cmd.ty, 'c', [], null, type), clash = Projects.overlaps(this.map, type, cmd.tx, cmd.ty);
+    if (!check.ok || clash) { this.map.projects[cmd.key] = was; this._notice(id, check.ok ? 'Another project is in the way' : check.reason); return; }
+    this.map.projects[tileKey(cmd.tx, cmd.ty)] = Object.assign(was, { type, tx: cmd.tx, ty: cmd.ty });
+    this.stockRev++;
     this.pendingEvents.push({ type: 'built', tx: cmd.tx, ty: cmd.ty, side: 'c', by: id });
   },
   /** Hand over what you carry that a project still needs: { key }. */
@@ -501,7 +534,7 @@ Object.assign(GameServer.prototype, {
     const proj = cmd && (this.map.projects || {})[cmd.key];
     if (!proj || !this.players[id]) return;
     if (proj.fixed) { this._notice(id, `The ${StructureDefs[proj.type].name} is the town's own: it can only be repaired`); return; }
-    const supply = new StockSupply(this.map, Stockpiles.keysNear(this.map, proj.tx + 0.5, proj.ty + 0.5, TOWN_RANGE));
+    const town = Towns.at(this.map, proj.tx + 0.5, proj.ty + 0.5), supply = new StockSupply(this.map, Stockpiles.keysNear(this.map, proj.tx + 0.5, proj.ty + 0.5, town ? Math.max(TOWN_RANGE, town.r) : TOWN_RANGE));
     for (const [item, n] of Object.entries(proj.have)) { const left = supply.put(item, n); if (left) this._dropOnGround(item, left, proj.tx + 0.5, proj.ty + 0.5, ''); }
     delete this.map.projects[cmd.key];
     this.stockRev++;

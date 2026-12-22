@@ -1452,3 +1452,16 @@ body.itemDragging #tbRow .slot[data-bar]{outline:1px dashed rgba(255,230,150,.55
 .tgrow{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}.tgrow button{padding:2px 8px}.tgrow button.on{background:#3d6b3a;color:#e8ffe0}
 .tshop{margin:4px 0 6px;padding-bottom:4px;border-bottom:1px dashed rgba(255,255,255,.12)}.tshophead{margin:2px 0}.tshelf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}.tcraftadd select[name=recipe]{max-width:210px}
 .tmark{color:#ffe79a;margin:2px 0}
+
+/* a blueprint being placed (blueprintUI.js) */
+#bpPanel{position:fixed;z-index:40;width:178px;padding:8px 8px 9px;border-radius:12px;background:rgba(28,38,58,.92);border:2px solid #7fd6a0;color:#f3f6ff;font:600 13px/1.25 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4);user-select:none;touch-action:none}
+#bpPanel.bad{border-color:#ef7a6a}
+#bpPanel .bpName{font-size:14px;margin-right:22px}
+#bpPanel .bpWhy{font-size:11.5px;font-weight:500;opacity:.85;margin:2px 0 6px;min-height:15px}
+#bpPanel.bad .bpWhy{color:#ffb4a8;opacity:1}
+#bpPanel .bpPad{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:4px}
+#bpPanel .bpPad button{height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:#3a4d72;color:#fff;font-size:16px;cursor:pointer}
+#bpPanel .bpPad button:active{background:#5670a0}
+#bpPanel .bpPad .bpBuild{background:#3f9a5f;font-size:14px;font-weight:700}
+#bpPanel .bpPad button:disabled{opacity:.4;cursor:default}
+#bpPanel .bpX{position:absolute;right:6px;top:5px;width:24px;height:24px;border-radius:6px;border:0;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}

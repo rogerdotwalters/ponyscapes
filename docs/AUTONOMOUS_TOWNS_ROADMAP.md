@@ -151,6 +151,19 @@ Each milestone ships on its own and comes with a `tools/test-*.js` suite, docs, 
   under one roof shares its food money at the market.
 - Married ponies never court anyone else. Marriages, engagements and courting days are saved by pedigree id.
 
+### Between M9 and M10: work flow, conversations, blueprints and paths ✅ done (`townPaths.js`, `blueprintUI.js`, tests: `tools/test-blueprints.js`)
+- Work flow: working ponies ask for a way round a wall as soon as one is in the way, not once they are stuck; they are never pulled into a flock;
+  a long path is followed long enough to walk it. A gatherer prefers what grows near the town, looks farther out before saying "nothing ripe",
+  and unloads a part-full bag first when the next job is far. Builders fetch from any stockpile in their town. Measured: about 60% more
+  deliveries from gatherers in the same time.
+- Conversations: two ponies talk in 2 or 3 lines, in turn, about what fits (`PonyTalk` in `data/ponies/chatter.js`, `_chatPick`): meeting,
+  friends, best friends, sweethearts, married couples, the other pony's job, the hour, the weather, the season, hunger, dear food, a raid, a
+  coming wedding or birthday, a couple in town. Names are filled in and the same talk is not heard again soon.
+- Blueprints: a planned building is a ghost you move with the arrows and turn with Q/E (the big buildings have east-facing types: `<type>_e`),
+  then set with Build. Red, with the reason, when it is blocked. Nothing big goes on a road or a path, nor into another building or project. A
+  project nobody has brought anything to can still be moved (✥ Move in the Town window).
+- Paths: every home and workshop door gets a cobbled path to the nearest road (or the town's middle), laid by the town when it is built.
+
 ### M10 — Foals and family life
 - A married couple with a bed free in their home can have a foal. The chance is checked each season and is limited by the town's beds and
   food. Genetics come from `PonyGenes.inherit` and `Pedigree`.

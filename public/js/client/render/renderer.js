@@ -230,7 +230,12 @@ class Renderer {
     for (const item of this._staticSorted(tiles)) if (visible(item)) still.push(item);       // (filtering keeps the order)
     const moving = [];
     const target = this.game.buildTarget;
-    for (const p of Object.values(this.game.map.projects || {})) { const sz = StructureDefs[p.type].size || [1, 1]; moving.push({ kind: 'project', depth: p.tx + p.ty + sz[0] + sz[1] - 1, p, gx: (p.tx - p.ty) * TILE_HALF_W, gy: (p.tx + p.ty + 1) * TILE_HALF_H }); }   // building projects (workSystem.js)
+    const bp = this.game.blueprint;
+    if (bp) {                                                                                     // a blueprint being placed (clientGame.js planStart): green where it can go, red where not
+      const type = this.game.planType(), sz = StructureDefs[type].size || [1, 1], ok = this.game.planCheck().ok;
+      moving.push({ kind: 'ghost', depth: bp.tx + bp.ty + sz[0] + sz[1] - 1, target: { layer: 'station', structure: type, tx: bp.tx, ty: bp.ty, valid: ok }, gx: (bp.tx - bp.ty) * TILE_HALF_W, gy: (bp.tx + bp.ty + 1) * TILE_HALF_H });
+    }
+    for (const [pk, p] of Object.entries(this.game.map.projects || {})) { if (bp && bp.key === pk) continue; const sz = StructureDefs[p.type].size || [1, 1]; moving.push({ kind: 'project', depth: p.tx + p.ty + sz[0] + sz[1] - 1, p, gx: (p.tx - p.ty) * TILE_HALF_W, gy: (p.tx + p.ty + 1) * TILE_HALF_H }); }   // building projects (workSystem.js)
     for (const t of Object.values(this.game.map.townInfo || {})) if (t.party && t.party.phase !== 'planned') for (const d of this._partyItems(t.party)) moving.push(d);   // a birthday party's decorations (partySystem.js)
     const bats = (this.game.map.townInfo || {}).apple_kingdom;
     if (bats && bats.bats && !this.game.grid) for (const d of this._batItems(bats.bats)) moving.push(d);           // the Apple Kingdom's fruit bats (fruitBatSystem.js)

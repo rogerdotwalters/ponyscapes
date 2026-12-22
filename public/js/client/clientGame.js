@@ -398,6 +398,67 @@ class ClientGame {
   /** Hour of day (0..24) for the lighting and the clock. */
   hour() { return DayCycle.hourAt(this.clockTick); }
 
+  /* ---- a building blueprint being placed (townUI.js "Plan", blueprintUI.js): moved with the arrows, turned, then built ---- */
+  /** Start placing a new blueprint of `type` at a clear spot near you (or `at` { tx, ty, facing }); or edit a laid one (`key`). */
+  planStart(type, at = null, key = null) {
+    const me = this.local; if (!me || this.grid) return;
+    let spot = at;
+    if (!spot) {
+      const cx = Math.floor(me.x), cy = Math.floor(me.y);
+      search: for (let r = 2; r <= 8; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (BuildSystem.canPlace(this.map, cx + dx, cy + dy, 'c', [me], null, type).ok && !Projects.overlaps(this.map, type, cx + dx, cy + dy)) { spot = { tx: cx + dx, ty: cy + dy }; break search; }
+      }
+      spot = spot || { tx: cx + 2, ty: cy + 2 };
+    }
+    this.blueprint = { type: baseType(type), tx: spot.tx, ty: spot.ty, facing: spot.facing || 's', key };
+    this.events.emit('blueprint', this.blueprint);
+  }
+  /** Edit a laid blueprint (one nothing has been brought to yet). */
+  planEdit(key) {
+    const p = (this.map.projects || {})[key]; if (!p) return;
+    if (Object.values(p.have || {}).some(n => n > 0) || p.work > 0) { this.events.emit('notice', { to: this.myId, text: 'The builders have started on it: it can no longer be moved' }); return; }
+    this.planStart(p.type, { tx: p.tx, ty: p.ty, facing: StructureDefs[p.type].facing || 's' }, key);
+  }
+  /** The type as it is turned now. */
+  planType() { const b = this.blueprint; return b ? turnedType(b.type, b.facing) : null; }
+  /** Move by whole tiles (dx, dy in world tiles). */
+  planMove(dx, dy) { const b = this.blueprint; if (!b) return; b.tx += dx; b.ty += dy; this.events.emit('blueprint', b); }
+  /** Turn it (its door to the other front face). Buildings without a turned twin cannot turn. */
+  planTurn() {
+    const b = this.blueprint; if (!b) return;
+    if (!StructureDefs[b.type + '_e']) { this.events.emit('notice', { to: this.myId, text: `A ${StructureDefs[b.type].name.toLowerCase()} cannot be turned` }); return; }
+    const [w0, h0] = StructureDefs[this.planType()].size;
+    b.facing = b.facing === 'e' ? 's' : 'e';
+    const [w1, h1] = StructureDefs[this.planType()].size;
+    b.tx += Math.floor((w0 - w1) / 2); b.ty += Math.floor((h0 - h1) / 2);                                   // (it turns about its middle)
+    this.events.emit('blueprint', b);
+  }
+  /** Can it go where it is? { ok, reason }. */
+  planCheck() {
+    const b = this.blueprint, me = this.local; if (!b || !me) return { ok: false, reason: '' };
+    const type = this.planType(), size = StructureDefs[type].size || [1, 1];
+    if (Math.hypot(b.tx + size[0] / 2 - me.x, b.ty + size[1] / 2 - me.y) > 12) return { ok: false, reason: 'Walk closer to where it should go' };
+    const check = BuildSystem.canPlace(this.map, b.tx, b.ty, 'c', [me], null, type);
+    if (!check.ok) return check;
+    const others = Object.assign({}, this.map.projects || {}); if (b.key) delete others[b.key];
+    if (Projects.overlaps({ projects: others }, type, b.tx, b.ty)) return { ok: false, reason: 'Another project is in the way' };
+    const need = StructureDefs[type].tier || 0, town = need && Towns.at(this.map, b.tx + 0.5, b.ty + 0.5), info = town && (this.map.townInfo || {})[town.id];
+    if (need && (!info || info.tier < need)) return { ok: false, reason: `Needs a town that is a ${TownTiers[need].name} (${TownTiers[need].residents} ponies living there)` };
+    return { ok: true, reason: '' };
+  }
+  /** Build: lay the blueprint (or move the laid one) and stop placing. */
+  planBuild() {
+    const b = this.blueprint; if (!b) return false;
+    const check = this.planCheck();
+    if (!check.ok) { this.events.emit('notice', { to: this.myId, text: check.reason }); return false; }
+    if (b.key) this.townCmd('townMovePlan', { key: b.key, tx: b.tx, ty: b.ty, facing: b.facing });
+    else this.townCmd('townBuild', { structure: b.type, tx: b.tx, ty: b.ty, facing: b.facing });
+    this.blueprint = null; this.events.emit('blueprint', null);
+    return true;
+  }
+  planCancel() { this.blueprint = null; this.events.emit('blueprint', null); }
+
   /* ---- building: ghost preview, aiming, committing ---- */
   holdingPlaceable() { return !this.riding && !!ItemDB.getPlaceable(this.heldItemId()); }
   setBuildCursor(tx, ty) { this.buildCursor = { tx, ty }; this._refreshBuildTarget(); }

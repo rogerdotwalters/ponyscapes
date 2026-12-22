@@ -3,7 +3,8 @@
  *   - when something happens to one of yours: fed, petted, told to follow or stay, called back, made your main pony, moved into a town, given a job,
  *     gentled (the systems that do those call _ponySay)
  *   - now and then on its own, when a player is near: what it is doing (its job), how it feels (hungry), the time of day, a bat raid
- *   - and two ponies standing together sometimes chat: one says something, the other answers a moment later
+ *   - and two ponies standing together sometimes chat: a short conversation (2 or 3 lines, in turn) about whatever fits: who they are to each
+ *     other, the job the other one does, the weather, the season, the hour, the town's news (a wedding, a birthday, a raid, dear food) (_chatPick)
  * A line goes out as a 'ponySay' event { id, text }; the client shows it above that pony for a few seconds (renderer.js _drawBubble). */
 const CHATTER = {
   every: 1,                     // seconds between looks round
@@ -13,7 +14,8 @@ const CHATTER = {
   chatRange: 3,                 // tiles: two ponies this close may chat
   chatChance: 0.25,             // when a pony speaks on its own beside another, the chance it is a chat instead
   reply: 2.2,                   // seconds before the answer
-  bubble: 4                     // seconds a line stays up (client)
+  bubble: 4,                    // seconds a line stays up (client)
+  recent: 16                    // conversations remembered, so the same one is not heard again soon
 };
 
 Object.assign(GameServer.prototype, {
@@ -48,15 +50,58 @@ Object.assign(GameServer.prototype, {
     for (const a of ponies) {
       if (a.chatQuietT > this.tick || this._chatRand() > CHATTER.chance) continue;
       const friend = ponies.find(b => b !== a && sameGrid(a, b) && !(b.chatQuietT > this.tick) && Math.hypot(a.x - b.x, a.y - b.y) < CHATTER.chatRange);
-      if (friend && this._chatRand() < CHATTER.chatChance) {                                             // a little chat between two ponies
-        const pair = PonyChatter.chats[Math.floor(this._chatRand() * PonyChatter.chats.length)];
-        this._ponySay(a, pair[0], true);
-        friend.chatQuietT = this.tick + secondsToTicks(CHATTER.reply + 1);
-        queue.push({ id: friend.id, text: pair[1], at: this.tick + secondsToTicks(CHATTER.reply) });
-        continue;
-      }
+      if (friend && this._chatRand() < CHATTER.chatChance) { this._chatConverse(a, friend); continue; }   // a little chat between two ponies
       this._ponySay(a, this._ponyMood(a, night, hour));
     }
+  },
+
+  /** Two ponies talk: the lines of a conversation that fits (_chatPick), said in turn, a few seconds apart. Returns the lines. */
+  _chatConverse(a, b) {
+    const lines = this._chatPick(a, b), queue = this.chatQueue || (this.chatQueue = []);
+    if (!lines.length) return [];
+    this._ponySay(a, lines[0], true);
+    lines.slice(1).forEach((text, i) => queue.push({ id: (i % 2 ? a : b).id, text, at: this.tick + secondsToTicks(CHATTER.reply * (i + 1)) }));
+    for (const x of [a, b]) x.chatQuietT = this.tick + secondsToTicks(CHATTER.reply * lines.length + CHATTER.quiet[0]);
+    if (!a.work && !b.work) { a.facing = Math.atan2(b.y - a.y, b.x - a.x); b.facing = Math.atan2(a.y - b.y, a.x - b.x); }   // (they turn to each other)
+    const recent = this.chatRecent || (this.chatRecent = []);
+    recent.push(lines.tpl || lines[0]); if (recent.length > CHATTER.recent) recent.shift();   // (by its template: the same talk with other names is still the same talk)
+    return lines;
+  },
+  /** What two ponies would talk about now (PonyTalk, data/ponies/chatter.js): every topic that fits, the ones about them and their day weighed
+   *  above small talk, nothing said lately. Returns the lines, names filled in. */
+  _chatPick(a, b) {
+    if (typeof PonyTalk === 'undefined') { const p = PonyChatter.chats[Math.floor(this._chatRand() * PonyChatter.chats.length)]; return p.slice(); }
+    const na = Stable.nameOf(a), nb = Stable.nameOf(b), out = [], add = (list, w, x = '', y = '') => { if (list) for (const l of list) out.push({ l, w, x, y }); };
+    const bond = (a.pals || {})[b.id] || 0, rel = a.spouse === b.id ? 'married' : a.heart === b.id ? 'sweet' : typeof Friends !== 'undefined' ? (Friends.level(bond) || {}).id : '';
+    if (rel === 'married' || rel === 'sweet') add(PonyTalk[rel], 3);
+    else if (rel === 'best') add(PonyTalk.best, 2.5);
+    else if (rel === 'friend') add(PonyTalk.friends, 2);
+    else if (a.town && b.town && bond < 1) add(PonyTalk.meet, 3);
+    const hour = DayCycle.hourAt(this.tick), w = this.weather || {}, S = Seasons.at(this.tick);
+    if (hour >= 6 && hour < 9) add(PonyTalk.morning, 1.5); else if (hour >= 18 && hour < 21) add(PonyTalk.evening, 1.5); else if (hour >= 21 || hour < 6) add(PonyTalk.night, 1.5);
+    if (w.target && w.target.snow > 0.2) add(PonyTalk.snow, 2); else if (w.target && w.target.rain > 0.2) add(PonyTalk.rain, 2);
+    add(PonyTalk[S.season.id], 1);
+    if ((a.belly !== undefined && a.belly < 35) || (a.hunger !== undefined && a.hunger < 30)) add(PonyTalk.hungry, 2.5);
+    const job = b.work && (this._jobNow ? this._jobNow(b.work) : b.work.job);
+    if (job && PonyTalk.job[job]) add(PonyTalk.job[job], 2);
+    const t = a.town && this._ensureTowns()[a.town.id], info = t && (this.map.townInfo || {})[t.id];
+    if (t) {
+      const all = Object.values(this.animals.animals).filter(x => x.town && x.town.id === t.id && x !== a && x !== b);
+      const eng = all.find(x => x.wed && x.heart && this.animals.animals[x.heart]);
+      if (eng) add(PonyTalk.wedding, 3, Stable.nameOf(eng), Stable.nameOf(this.animals.animals[eng.heart]));
+      const P = this.parties && this.parties[t.id];
+      if (P && !P.wedding && !P.festival && P.honorees.length) { const h = this.animals.animals[P.honorees[0]]; if (h && h !== a && h !== b) add(PonyTalk.birthday, 3, Stable.nameOf(h)); }
+      const cp = all.find(x => x.heart && !x.wed && this.animals.animals[x.heart]);
+      if (cp) add(PonyTalk.couple, 1.2, Stable.nameOf(cp), Stable.nameOf(this.animals.animals[cp.heart]));
+      if (info && info.market && info.market.factor >= 1.5) add(PonyTalk.dear, 2);
+      if (this.raids && Object.values(this.raids.live || {}).some(r => r && r.town === t.id)) add(PonyTalk.raid, 3);
+    }
+    add(PonyChatter.chats, 0.6);
+    const recent = new Set(this.chatRecent || []), fresh = out.filter(c => !recent.has(c.l[0])), pool = fresh.length ? fresh : out;
+    let r = this._chatRand() * pool.reduce((n, c) => n + c.w, 0), pick = pool[pool.length - 1];
+    for (const c of pool) { r -= c.w; if (r <= 0) { pick = c; break; } }
+    const fill = text => text.replace(/\{a\}/g, na).replace(/\{b\}/g, nb).replace(/\{x\}/g, pick.x).replace(/\{y\}/g, pick.y);
+    return Object.assign(pick.l.map(fill), { tpl: pick.l[0] });                                                                       // ({a} is always the pony who began, {b} the other)
   },
 
   /** What a pony would talk about right now (a key of PonyChatter). */

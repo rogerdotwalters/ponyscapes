@@ -61,7 +61,8 @@ const Workshops = {
       if (!def || !def.workshop) continue;
       const tx = keyTileX(key), ty = keyTileY(key), [w, h] = def.size;
       if (Math.hypot(tx + w / 2 - town.x, ty + h / 2 - town.y) > town.r) continue;
-      out.push({ key: String(key), type: c, tx, ty, w, h, doorX: tx + (def.door || 1) + 0.5, doorY: ty + h + 0.6 });
+      const d = doorOf(c, tx, ty);
+      out.push({ key: String(key), type: baseType(c), tx, ty, w, h, doorX: d.x, doorY: d.y });
     }
     return out;
   },
