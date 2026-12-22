@@ -64,7 +64,7 @@ class WardrobeUI {
     const wearable = [];
     g.inventory.slots.forEach((s, i) => { if (s && Wardrobe.slotFor(s.id)) wearable.push({ i, id: s.id, fits: Wardrobe.fits(s.id, appearance) }); });
     this.body.innerHTML =
-      `<div class="gtitle">Tool slots (they sit on the item bar: drag anything else there from your Bag)</div><div class="ggrid">${ToolSlots.map(slotHtml).join('')}</div>` +
+      `<div class="gtitle">\u{1F6E0}\uFE0F Tools</div><div class="ggrid">${ToolSlots.map(slotHtml).join('')}</div>` +
       `<div class="gpreview"><canvas id="wardrobePreview" width="120" height="152"></canvas><div><div class="gsum">${WardrobeUI.worn(gear)}</div><small class="gwho">${PLAYER_PONY.on ? (L => CharacterPalette.ponyKinds[L.pony.kind] + (L.princess ? ' mare' : ' stallion'))(CharacterLook.describe(appearance)) : CharacterLook.describe(appearance).body}${gear.cape ? ` &middot; Power ${Math.round(Wardrobe.power(gear) * 100)}% &middot; Def ${Wardrobe.def(gear)} (${Math.round(Wardrobe.damageReduction(gear) * 100)}% less damage)` : ''}</small></div></div>` +
       `<div class="ggrid">${WardrobeSlots.concat('bag').map(slotHtml).join('')}</div>` +
       `<small class="gwho">${WardrobeUI.lassoLine(gear.lasso)} ${WardrobeUI.bagLine(gear.bag)}</small>` +

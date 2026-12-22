@@ -31,8 +31,8 @@ class ControlsUI {
   close() { this._stopWaiting(); this.panel.hidden = true; }
   /** The tabs of the Options window: Controls (keys), Mouse & touch, Controller, Sound, Soundtrack, Graphics and, for the host, Dev settings. */
   _buildTabs() {
-    const tabs = [['keys', 'Controls'], ['pointer', 'Mouse & touch'], ['pad', 'Controller'], ['sound', 'Sound'], ['music', 'Soundtrack'], ['graphics', 'Graphics']];
-    if (this.hooks.isHost && this.hooks.isHost()) tabs.push(['dev', 'Dev settings']);
+    const tabs = [['keys', '\u2328\uFE0F Keys'], ['pointer', '\u{1F446} Touch'], ['pad', '\u{1F3AE} Pad'], ['sound', '\u{1F50A} Sound'], ['music', '\u{1F3B5} Music'], ['graphics', '\u2728 Looks']];
+    if (this.hooks.isHost && this.hooks.isHost()) tabs.push(['dev', '\u{1F527} Dev']);
     this.tabs.innerHTML = tabs.map(([id, name]) => `<button data-tab="${id}">${name.replace('&', '&amp;')}</button>`).join('');
   }
   show(tab) {

@@ -3,13 +3,13 @@
  * Character (tools, clothes, bag), Pony Book, Town, Journal, Map and Options; at the bottom Save, Load and Exit.
  * Options (the Controls window) holds Controls, Sound, Soundtrack, Graphics and, for the host, Dev settings. */
 const MENU_SECTIONS = [
-  { id: 'inventory', label: 'Inventory' },
-  { id: 'gear',      label: 'Character' },
-  { id: 'ponies',    label: 'Pony Book' },
-  { id: 'town',      label: 'Town' },                                                   // the Town window: ponies' jobs and homes, towns, building projects, storage (townUI.js)
-  { id: 'journal',   label: 'Journal' },
-  { id: 'map',       label: 'Map' },
-  { id: 'options',   label: 'Options' }
+  { id: 'inventory', label: 'Bag',      icon: '\u{1F392}' },
+  { id: 'gear',      label: 'Me',       icon: '\u{1F984}' },
+  { id: 'ponies',    label: 'Ponies',   icon: '\u{1F4D6}' },
+  { id: 'town',      label: 'Town',     icon: '\u{1F3D8}\uFE0F' },                       // the Town window: ponies' jobs and homes, towns, building projects, storage (townUI.js)
+  { id: 'journal',   label: 'Quests',   icon: '\u{1F4DC}' },
+  { id: 'map',       label: 'Map',      icon: '\u{1F5FA}\uFE0F' },
+  { id: 'options',   label: 'Settings', icon: '\u2699\uFE0F' }
 ];
 
 class MenuUI {
@@ -30,19 +30,19 @@ class MenuUI {
   /** The room line: "Room · ABCDE" when the game is open to friends, "Offline" (with a Go online button for the host) when it is not. */
   _room() {
     const s = this.game.session, info = s && s.getSessionInfo(), host = s instanceof HostAdapter;
-    if (info && info.online) return { text: `Room · ${info.code}`, online: true, host };
-    return { text: 'Room · offline', online: false, host, canGo: !!s && host };
+    if (info && info.online) return { text: `\u{1F465} Room ${info.code}`, online: true, host };
+    return { text: '\u2630 Menu', online: false, host, canGo: !!s && host };
   }
 
   refresh() {
     const room = this._room(), hasSession = !!this.game.session;
     this.title.textContent = room.text;
     this.body.innerHTML =
-      (room.canGo ? '<div class="menuOnline"><button data-act="online" tabindex="-1">Go online</button><small>Let up to 3 friends join with a room code</small></div>' : '') +
-      '<div class="menuList">' + MENU_SECTIONS.map(s => `<button data-section="${s.id}" tabindex="-1">${s.label}</button>`).join('') + '</div>' +
+      (room.canGo ? '<div class="menuOnline"><button data-act="online" tabindex="-1">\u{1F465} Play with friends</button><small class="menuHelp">Up to 3 friends join with a room code</small></div>' : '') +
+      '<div class="menuList">' + MENU_SECTIONS.map(s => `<button data-section="${s.id}" tabindex="-1"><span class="mIcon">${s.icon}</span><span class="mLabel">${s.label}</span></button>`).join('') + '</div>' +
       '<div class="menuFoot">' +
-        `<button data-act="save" tabindex="-1"${hasSession ? '' : ' disabled'}>Save</button>` +
-        `<button data-act="load" tabindex="-1"${hasSession ? '' : ' disabled'}>Load</button>` +
-        '<button data-act="exit" class="danger" tabindex="-1">Exit</button></div>';
+        `<button data-act="save" tabindex="-1"${hasSession ? '' : ' disabled'}>\u{1F4BE} Save</button>` +
+        `<button data-act="load" tabindex="-1"${hasSession ? '' : ' disabled'}>\u{1F4C2} Load</button>` +
+        '<button data-act="exit" class="danger" tabindex="-1">\u{1F6AA} Exit</button></div>';
   }
 }

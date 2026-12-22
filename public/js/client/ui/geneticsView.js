@@ -16,7 +16,7 @@ const GeneticsView = (() => {
     set(v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* private mode */ } for (const f of listeners) f(on); },
     onChange(f) { listeners.push(f); },
     /** The switch itself (a checkbox with the id gtog; the owner of the panel listens for its change). */
-    toggleHtml() { return `<label class="gtoggle" title="Show the numbers behind the diversity rating: inbreeding, kinship, heterozygosity and the genes themselves"><input type="checkbox" class="gtog"${on ? ' checked' : ''}> Show background genetics</label>`; },
+    toggleHtml() { return `<label class="gtoggle" title="Show the numbers behind the diversity rating: inbreeding, kinship, heterozygosity and the genes themselves"><input type="checkbox" class="gtog"${on ? ' checked' : ''}> \u{1F9EC} Genes</label>`; },
     chip,
 
     /** What a pony's card in the Pony Book adds: the parents, the rating chip, and (switch on) the numbers and its genes. */

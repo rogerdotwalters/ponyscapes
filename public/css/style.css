@@ -1564,3 +1564,13 @@ button{font-family:var(--kid-font)}
 #townBody .tbar i{border-radius:9px}
 #townBody .tplantile .tchip{padding:1px 4px;font-size:12px;gap:2px;min-height:0}
 #townBody .tplantile .tchip img{width:18px;height:18px}
+/* Menu: a grid of big picture tiles */
+#menuBody .menuList{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+#menuBody .menuList button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:96px;padding:8px;border-radius:20px;font:900 17px var(--kid-font);letter-spacing:0;text-transform:none}
+#menuBody .mIcon{font-size:40px;line-height:1}
+#menuBody .menuFoot button{min-height:46px;border-radius:16px;font:800 16px var(--kid-font)}
+#menuBody .menuOnline button{min-height:48px;border-radius:16px;font:900 17px var(--kid-font)}
+.gsum{display:flex;align-items:center;gap:8px;font:800 16px var(--kid-font)}
+.gsumbar{flex:1;height:14px;border-radius:7px;background:rgba(0,0,0,.35);overflow:hidden;max-width:220px}
+.gsumbar i{display:block;height:100%;background:linear-gradient(90deg,#ffb347,#ffd24a);border-radius:7px}
+.panTabs button{border-radius:14px}
