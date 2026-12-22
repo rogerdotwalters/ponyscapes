@@ -79,7 +79,8 @@ class PlayerSprite {
     else this._drawGroundMarkers(p, sx, sy, pose);
     const moving = p.state !== 'idle' && !mounted && !p.boat;
     const worn = p.gear && p.gear.outfit, dress = worn ? AnimalSprite.dressOf(worn, { markColor: P.markColor }) : null;     // (your dress, on your pony)
-    const at = PixelPony.drawPlayer(ctx, P, dir, sx, y, { moving, phase: pose.phase * 1.2, now, seed: (p.slot | 0) * 0.37, flying: !!p.flying, scale, noShadow: mounted || !!p.boat, dress });
+    const crown = p.gear && p.gear.crown && ItemDefs[p.gear.crown] ? ItemDefs[p.gear.crown].look : null;                     // (and your crown, on your pony's head)
+    const at = PixelPony.drawPlayer(ctx, P, dir, sx, y, { moving, phase: pose.phase * 1.2, now, seed: (p.slot | 0) * 0.37, flying: !!p.flying, scale, noShadow: mounted || !!p.boat, dress, crown });
     if (p.hurtT > 0) { ctx.fillStyle = `rgba(255,60,60,${Math.min(0.35, p.hurtT).toFixed(2)})`; ctx.beginPath(); ctx.ellipse(sx, y - at.h * 0.45, 16 * scale, at.h * 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
     const side = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
     pose.headY = at.top + 2; pose.torsoTop = at.top + at.h * 0.42; pose.pixelBody = false;
@@ -550,7 +551,7 @@ function renderCharacterPortrait(canvas, appearance, facing = Math.PI / 4, now =
     const dir = opts.dir || SpriteRegistry.dirOf(facing), crop = !!opts.crop, size = PixelPony.W * PixelPony.PX;     // (the sprite's square, in world px)
     const k = crop ? canvas.height / (size * 0.5) : Math.min(canvas.height / (size * 0.95), canvas.width / (size * 0.95));
     ctx.setTransform(k, 0, 0, k, canvas.width / 2, crop ? size * 0.86 * k : canvas.height - size * 0.04 * k);
-    PixelPony.drawPlayer(ctx, L.pony, dir, crop ? (dir === 'left' ? size * 0.16 : dir === 'right' ? -size * 0.16 : 0) : 0, 0, { moving: !!opts.moving, phase: opts.phase || now / 90, now, seed: 0.5, noShadow: crop });
+    PixelPony.drawPlayer(ctx, L.pony, dir, crop ? (dir === 'left' ? size * 0.16 : dir === 'right' ? -size * 0.16 : 0) : 0, 0, { moving: !!opts.moving, phase: opts.phase || now / 90, now, seed: 0.5, noShadow: crop, crown: gear && gear.crown && ItemDefs[gear.crown] ? ItemDefs[gear.crown].look : null });
     ctx.setTransform(1, 0, 0, 1, 0, 0); return;
   }
   const images = !opts.procedural && ContentPack.character(body);

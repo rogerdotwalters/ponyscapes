@@ -693,6 +693,7 @@ const PixelPony = (() => {
   /** Draws the side view with the show-style sprite (the same caching and per-frame building budget as below). */
   /** The part of a picture's cache key for what the pony wears (anim.dress: { style, color, trim } or nothing). */
   const dressKey = d => (d ? `|d${d.style}.${d.color || ''}.${d.trim || ''}` : '');
+  const crownKey = c => (c ? `|c${c.style}.${c.color || ''}.${c.gem || ''}` : '');            // (and its crown: anim.crown = { style, color, gem })
   function drawMlp(ctx, look, dir, sx, sy, anim, o) {
     const key = 'mlp|' + o.key, seen = lookKey(look) + '|mlp', s = MLP_S, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
     let canvas = cache.get(key), drawKey = key;
@@ -769,14 +770,14 @@ const PixelPony = (() => {
     const two = Math.PI * 2, phase = (((anim.phase || 0) % two) + two) % two;
     const frame = anim.moving ? Math.floor(phase / (Math.PI / 2)) % 4 : Math.floor((now / 420 + (anim.seed || 0)) % 4);
     const F = POSES[flying ? 'S0' : (anim.moving ? 'T' : 'S') + frame], blink = !anim.moving && ((now + (anim.seed || 0) * 1311) % 4200) < 150, view = dir === 'left' ? 'right' : dir;
-    const key = `pp|${P.key}${dressKey(anim.dress)}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${anim.moving ? 't' : 's'}${frame}|${blink ? 1 : 0}`;
+    const key = `pp|${P.key}${dressKey(anim.dress)}${crownKey(anim.crown)}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${anim.moving ? 't' : 's'}${frame}|${blink ? 1 : 0}`;
     const k = anim.scale || 1, s = MLP_S * k, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
     let canvas = cache.get(key);
     if (!canvas) {
       const rows = MARKS[P.mark] || MARKS.star;
       canvas = MlpPony.render({
         coat: P.coat, mane: P.mane, tail: P.mane, wings, horn, sex: P.sex, eye: P.eye, blink, shifter: !!P.shifter, hornColor: P.hornColor,
-        mark: P.noMark ? null : { rows, colors: { '#': P.markColor, o: mix(P.markColor, '#ffffff', 0.6) } }, maneStyle: P.style || 'straight', view, flying, wing: flying ? WING_BEAT[wf] : 0, dress: anim.dress || null,
+        mark: P.noMark ? null : { rows, colors: { '#': P.markColor, o: mix(P.markColor, '#ffffff', 0.6) } }, maneStyle: P.style || 'straight', view, flying, wing: flying ? WING_BEAT[wf] : 0, dress: anim.dress || null, crown: anim.crown || null,
         frame: flying ? { a: 3, b: -3, lift: [9, 8, 9, 8], bob: [0, -1, -2, -1][wf], sway: 1 }
           : { a: F.A[0] * 2.5, b: F.B[0] * 2.5, lift: [F.B[1] * 2.5, F.A[1] * 2.5, F.A[1] * 2.5, F.B[1] * 2.5], bob: F.bob * 2, sway: F.sway || 0 },
       });

@@ -6,7 +6,8 @@
  * (a part touching empty space, or a part drawn before it). Hair styles: 'straight', 'swoop' (straight with big curls), 'curly', 'spiky'.
  *   MlpPony.render(spec) -> a 64 x 64 canvas. spec: { coat, mane: [hex], tail: [hex] (defaults to mane), wings, horn, sex: 'f'|'m', maneStyle, eye,
  *     mark: { rows, colors } (one letter a colour; '.' is coat), blink, frame: { a, b, lift: [farFront, farHind, nearFront, nearHind], bob, sway },
- *     view: 'right' | 'down' (facing the camera) | 'up' (facing away), flying, wing (the wingbeat: radians above level), dress: { style, color, trim }
+ *     view: 'right' | 'down' (facing the camera) | 'up' (facing away), flying, wing (the wingbeat: radians above level), dress: { style, color, trim },
+ *     crown: { style, color, gem } (a wardrobe crown: crown / royal, tiara, circlet or spiked, between the ears)
  *     (style 'armor': plate barding and a plumed helmet, the town guards' kit), shifter (a Shapeshifter's true shape: glowing slit eyes, a jagged horn and
  *     mouth, a mottled coat), hornColor, stripes (a zebra: the stripes' colour, banded across the coat) }
  *   MlpPony.GROUND_ROW: the sprite row the hooves stand on; MlpPony.MARK7: the 7 x 7 cutie marks that have show-style art. */
@@ -195,6 +196,19 @@ const MlpPony = (() => {
       hair = save; hn = sn;
       if (front) fill(B, ...ellipse(cx, brim - 1, 2, 2), () => tr.l, tr.o);    // a badge on the brow
     };
+    /** A crown from the wardrobe (spec.crown = { style, color, gem }), on the head between the ears: a crown with points, a tiara rising to the
+     *  middle, a plain circlet or a spiked crown, in its colour, with its gem at the front (not seen from behind). Never over the guard's helmet. */
+    const crown = () => {
+      const C = spec.crown; if (!C || (spec.dress && spec.dress.style === 'armor')) return;
+      const side = view === 'right', t = tones(C.color || '#f2c14e'), g = C.gem && view !== 'up' ? tones(C.gem) : null;
+      const cx = side ? 74 : 52, b = (side ? 16 : 15) + hy, w = side ? 10 : 11, st = C.style === 'royal' ? 'crown' : C.style;
+      const pts = st === 'tiara' ? [[cx - w, b], [cx - w + 2, b - 3.9], [cx - 3, b - 6.5], [cx, b - 11.7], [cx + 3, b - 6.5], [cx + w - 2, b - 3.9], [cx + w, b]]
+        : st === 'circlet' ? [[cx - w, b], [cx - w, b - 4.5], [cx + w, b - 4.5], [cx + w, b]]
+        : st === 'spiked' ? [[cx - w, b], [cx - w, b - 11.7], [cx - w + 3, b - 5.2], [cx - w + 5, b - 14.3], [cx - 1.5, b - 5.2], [cx, b - 16.9], [cx + 1.5, b - 5.2], [cx + w - 5, b - 14.3], [cx + w - 3, b - 5.2], [cx + w, b - 11.7], [cx + w, b]]
+        : [[cx - w, b], [cx - w, b - 13.0], [cx - w + 4, b - 6.5], [cx, b - 14.3], [cx + w - 4, b - 6.5], [cx + w, b - 13.0], [cx + w, b]];
+      fill(B, ...poly(pts), (px, py, ny) => (ny > 0.78 ? t.d : ny < 0.3 ? t.l : t.b), t.o);
+      if (g) fill(B, ...ellipse(cx, st === 'circlet' ? b - 2.3 : b - 4.6, 2.8, 2.8), () => g.b, g.o);
+    };
     if (view === 'down' || view === 'up') { drawFacing(); } else {
     // far legs, behind the body
     if (spec.wings && beat !== null) spread(58, 58 + yb, 58 - 12 - 14 * Math.cos(beat), 54 + yb - 38 * Math.sin(beat), 44, 58 + yb, wfar);
@@ -272,7 +286,7 @@ const MlpPony = (() => {
       fill(B, ...poly(spec.shifter ? [[81, 22 + hy], [85, 15 + hy], [83.5, 13 + hy], [90, 6 + hy], [88.5, 4 + hy], [98, -2 + hy], [94, 23 + hy]] : [[81, 22 + hy], [98, -2 + hy], [94, 23 + hy]]), (x, y) => ((y * 2 - x) % 4 === 0 ? g.d : g.b), g.o, B.next()); }
     B.xf = null;
     if (spec.wings && beat !== null) spread(54, 61 + yb, 54 - 14 - 14 * Math.cos(beat), 58 + yb - 38 * Math.sin(beat), 38, 64 + yb, wt);   // the near wing, over the mane
-    B.xf = { cx: 72, cy: 47 + hy, k: HEAD }; helmet(); B.xf = null;
+    B.xf = { cx: 72, cy: 47 + hy, k: HEAD }; helmet(); crown(); B.xf = null;
     }
 
     /** The FRONT ('down': walking toward the camera) and BACK ('up') views, centred on x = 52. */
@@ -331,7 +345,7 @@ const MlpPony = (() => {
           else { R([66, 12 + hy], [56, 3 + hy], [38, 7 + hy], [35, 24 + hy], 13, 3, fp, { bulge: 0.5 }); R([60, 14 + hy], [52, 9 + hy], [45, 13 + hy], [43, 22 + hy], 7, 1.5, B.next(), { bands: [n > 1 ? 1 : 0], soft: true });
             if (style === 'swoop') R([36, 22 + hy], [32, 30 + hy], [40, 33 + hy], [40, 26 + hy], 6, 1.5, B.next()); } }
         if (spec.horn) { const g = tones(spec.hornColor || light(spec.coat, 0.1)); fill(B, ...poly(spec.shifter ? [[48, 17 + hy], [50, 10 + hy], [48.5, 9 + hy], [52, -1 + hy], [55.5, 9 + hy], [54, 10 + hy], [56, 17 + hy]] : [[48, 17 + hy], [52, -1 + hy], [56, 17 + hy]]), (x, y) => (y % 3 === 0 ? g.d : g.b), g.o, B.next()); }
-        helmet(); B.xf = null;
+        helmet(); crown(); B.xf = null;
       } else {
         leg(45, 72 + yb, far, B.next(), 0, F.lift[2], false, -0.7); leg(59, 72 + yb, far, B.next(), 0, F.lift[0], false, -0.7);       // the front legs, beyond
         B.xf = { cx: 52, cy: 52 + hy, k: HEAD };
@@ -350,7 +364,7 @@ const MlpPony = (() => {
         leg(44, 74 + yb, coat, B.next(), 0, F.lift[3], true, -0.7); leg(60, 74 + yb, coat, B.next(), 0, F.lift[1], true, -0.7);   // the hind legs, nearest
         if (spec.dress) { dress(); if (spec.wings && beat === null) { fold(35); fold(69); } }
         tailDown();
-        B.xf = { cx: 52, cy: 52 + hy, k: HEAD }; helmet(); B.xf = null;
+        B.xf = { cx: 52, cy: 52 + hy, k: HEAD }; helmet(); crown(); B.xf = null;
       }
     }
     // outline: a filled pixel touching empty space, or a part drawn earlier, takes its part's outline colour (a darker shade of itself)
