@@ -1911,7 +1911,7 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 #lobby .lobbyCard button.playBig{background:linear-gradient(#7ee07a,#46b85a);color:#fff;border-color:#2f8a44;box-shadow:0 7px 0 #2f7a3c;font-size:30px;padding:16px 0;text-shadow:2px 2px 0 rgba(0,60,20,.35);animation:playPulse 1.8s ease-in-out infinite}
 #lobby .lobbyCard button.playBig:active{box-shadow:0 2px 0 #2f7a3c}
 #lobby .playIcon{display:inline-block;margin-right:6px;font-size:.85em}
-@keyframes playPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes playPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.12) saturate(1.15)}}
 #lobby .friendRow{display:flex;gap:10px;margin-top:4px}
 #lobby .lobbyCard button.friendBtn{flex:1;font-size:16px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;background:#d8efff;border-color:#6aaee0;box-shadow:0 5px 0 #4a8ac0;color:#2a4a6a}
 #lobby .fIcon{font-size:30px;line-height:1}
