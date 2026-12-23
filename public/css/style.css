@@ -1807,10 +1807,41 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 }
 
 /* the party button inside your home (homePartyUI.js) */
-#homePartyBtn { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); z-index: 30; display: flex; align-items: center; gap: 6px;
+#homeBtns { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); z-index: 30; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+#homeBtns:not([style*="none"]) { display: flex; }
+#homePartyBtn, #homeMenuBtn { position: relative; display: flex; align-items: center; gap: 6px;
   padding: 10px 16px; border-radius: 999px; border: 3px solid #fff; background: linear-gradient(#ff8fc4, #ff5fa2); color: #fff; font: 800 20px/1 inherit;
   font-family: inherit; box-shadow: 0 4px 0 #c23d7c, 0 6px 14px rgba(0,0,0,.25); cursor: pointer; animation: hpBob 2.4s ease-in-out infinite; }
 #homePartyBtn span { font-size: 18px; }
-#homePartyBtn:active { transform: translateY(calc(-50% + 3px)); box-shadow: 0 1px 0 #c23d7c; }
+#homePartyBtn:active, #homeMenuBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #c23d7c; }
 #homePartyBtn.hpEnd { background: linear-gradient(#b9c2d0, #8a95a8); box-shadow: 0 4px 0 #5f6a7c, 0 6px 14px rgba(0,0,0,.25); animation: none; }
 @keyframes hpBob { 0%, 100% { margin-top: 0 } 50% { margin-top: -4px } }
+#homeMenuBtn { padding: 10px 16px; border-radius: 999px; border: 3px solid #fff; background: linear-gradient(#8fd0ff, #4fa3e8); color: #fff; font: 800 20px/1 inherit;
+  font-family: inherit; box-shadow: 0 4px 0 #2f78b8, 0 6px 14px rgba(0,0,0,.25); cursor: pointer; align-items: center; gap: 6px; }
+#homeMenuBtn span { font-size: 18px; }
+#homePanel { position: fixed; right: 160px; top: 50%; transform: translateY(-50%); z-index: 31; width: min(440px, calc(100vw - 190px)); max-height: 82vh; overflow-y: auto;
+  background: #fff8ef; border: 4px solid #f2b8d2; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.3); color: #5a3a48; font-family: inherit; padding: 0 14px 14px; }
+#homePanel .hpHead { position: sticky; top: 0; background: #fff8ef; font-size: 22px; font-weight: 800; padding: 12px 0 8px; display: flex; justify-content: space-between; align-items: center; }
+#homePanel .hpClose { border: 0; background: #f2b8d2; color: #fff; border-radius: 50%; width: 34px; height: 34px; font-size: 18px; cursor: pointer; }
+#homePanel .hpSec { background: #fff; border-radius: 16px; padding: 10px 12px; margin-top: 10px; box-shadow: 0 2px 0 #f0dce4; }
+#homePanel .hpSecHead { font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+#homePanel .hpCount { background: #ff8fc4; color: #fff; border-radius: 999px; padding: 1px 10px; font-size: 15px; }
+#homePanel p { margin: 6px 0; font-size: 14px; line-height: 1.35; }
+#homePanel .hpHint { color: #a07a8a; }
+#homePanel button[data-card], #homePanel button[data-build] { border: 0; border-radius: 999px; padding: 8px 16px; font: 800 16px/1 inherit; font-family: inherit; color: #fff;
+  background: linear-gradient(#7fd66f, #4cae3e); box-shadow: 0 3px 0 #2f7d25; cursor: pointer; white-space: nowrap; }
+#homePanel button:disabled { background: #d4cfcc; box-shadow: 0 3px 0 #aaa39f; cursor: default; }
+#homePanel .hpCardRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#homePanel .hpCost { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; font-weight: 800; border-radius: 10px; padding: 2px 7px 2px 3px; margin: 2px 4px 0 0; }
+#homePanel .hpCost img { width: 22px; height: 22px; image-rendering: pixelated; }
+#homePanel .hpCost i { font-style: normal; font-weight: 600; font-size: 12px; opacity: .8; }
+#homePanel .hpCost.ok { background: #e3f6dc; color: #2f7d25; }
+#homePanel .hpCost.no { background: #fde3e3; color: #b8403a; }
+#homePanel .hpMod { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 2px dashed #f5e3ea; }
+#homePanel .hpMod:first-of-type { border-top: 0; }
+#homePanel .hpModIcon { font-size: 30px; width: 40px; text-align: center; }
+#homePanel .hpModBody { flex: 1; min-width: 0; }
+#homePanel .hpModBody b { font-size: 16px; }
+#homePanel .hpMod.built { opacity: .85; }
+#homePanel .hpBuilt { font-weight: 800; color: #2f7d25; white-space: nowrap; }
+@media (max-width: 640px), (max-height: 480px) { #homePanel { right: 12px; left: 12px; width: auto; top: 12px; transform: none; max-height: calc(100vh - 24px); } }

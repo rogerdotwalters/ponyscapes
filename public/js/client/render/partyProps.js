@@ -12,7 +12,7 @@ const PartyProps = (() => {
   /** The props of a party or a town event: [{ kind: 'partyProp', what, depth, gx, gy, ... }]. While the ponies set up, they appear one by one. */
   function items(P, from = 0) {
     if (typeof PartyLayout === 'undefined' || !P) return [];
-    const key = `${P.x}|${P.y}|${P.r}|${P.venue}|${P.event}|${P.wedding}|${P.festival}|${P.deco}|${P.phase}|${from}`;
+    const key = `${P.x}|${P.y}|${P.r}|${P.venue}|${P.event}|${P.wedding}|${P.festival}|${P.deco}|${P.phase}|${P.longTable ? 1 : 0}|${from}`;
     if (cache.has(key)) return cache.get(key);
     const L = PartyLayout.of(P), list = [];
     L.props.forEach((p, i) => {

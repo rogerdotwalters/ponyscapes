@@ -237,7 +237,8 @@ class Renderer {
     }
     for (const [pk, p] of Object.entries(this.game.map.projects || {})) { if (bp && bp.key === pk) continue; const sz = StructureDefs[p.type].size || [1, 1]; moving.push({ kind: 'project', depth: p.tx + p.ty + sz[0] + sz[1] - 1, p, gx: (p.tx - p.ty) * TILE_HALF_W, gy: (p.tx + p.ty + 1) * TILE_HALF_H }); }   // building projects (workSystem.js)
     for (const t of Object.values((this.game.worldMap || this.game.map).townInfo || {})) if (t.party && t.party.phase !== 'planned' && (t.party.grid || '') === (this.game.grid || '')) for (const d of this._partyItems(t.party)) moving.push(d);   // a birthday party's decorations (partySystem.js)
-    if (this.game.grid) { const hp = ((this.game.worldMap || this.game.map).homeParties || {})[this.game.grid]; if (hp && hp.phase !== 'planned') for (const d of this._partyItems(hp)) moving.push(d); }   // a party thrown at home (homeParty.js)
+    if (this.game.grid) { const W = this.game.worldMap || this.game.map, hp = (W.homeParties || {})[this.game.grid]; if (hp && hp.phase !== 'planned') for (const d of this._partyItems(hp)) moving.push(d);
+      const mods = (W.homeMods || {})[this.game.grid]; if (mods && typeof HomeModulesArt !== 'undefined') for (const d of HomeModulesArt.items(this.game.map, mods, !!(hp && hp.phase === 'party'))) moving.push(d); }   // its upgrades (homeModules.js)   // a party thrown at home (homeParty.js)
     if (!this.game.grid) for (const t of Object.values(this.game.map.townInfo || {})) if (t.event && t.event.phase !== 'planned') { for (const d of EventSprites.items(t.event)) moving.push(d); if (typeof PartyProps !== 'undefined') for (const d of PartyProps.items(Object.assign({}, t.event, { event: t.event.id }))) moving.push(d); }   // a town event's decorations (townEvents.js)
     const bats = (this.game.map.townInfo || {}).apple_kingdom;
     if (bats && bats.bats && !this.game.grid) for (const d of this._batItems(bats.bats)) moving.push(d);           // the Apple Kingdom's fruit bats (fruitBatSystem.js)
@@ -268,7 +269,7 @@ class Renderer {
   /** A birthday party's decorations round its spot: four bunting poles with streamers between them, two bunches of balloons, the cake table in the
    *  middle. While the ponies set up (deco 0..1) they appear one by one. */
   _partyItems(P) {
-    const key = `${P.x},${P.y},${P.deco},${P.wedding ? 1 : 0},${P.venue},${P.phase}`;
+    const key = `${P.x},${P.y},${P.deco},${P.wedding ? 1 : 0},${P.venue},${P.phase},${P.longTable ? 1 : 0}`;
     if (this._partyCache && this._partyCache[key]) return this._partyCache[key];
     const at = (x, y, what, extra) => Object.assign({ kind: 'partyDeco', what, wed: !!P.wedding, depth: x + y, gx: isoX(x, y), gy: isoY(x, y) }, extra || {});
     const props = typeof PartyProps !== 'undefined' ? PartyProps.items(Object.assign({}, P, { phase: 'party' })) : [];   // (tables, chairs, food, games, presents: partyProps.js)
@@ -413,6 +414,7 @@ class Renderer {
     if (item.kind === 'partyDeco') return this._drawPartyDeco(item, now);
     if (item.kind === 'eventDeco') return EventSprites.draw(this.ctx, item, now);
     if (item.kind === 'partyProp') return PartyProps.draw(this.ctx, item, now);
+    if (item.kind === 'homeModule') return HomeModulesArt.draw(this.ctx, item, now);
     if (item.kind === 'bats') return this._drawBats(item, now);
     if (item.kind === 'project') return StructureSprites.drawProject(g, item.p, item.gx, item.gy);
     if (item.kind === 'animal') {
@@ -497,6 +499,7 @@ class Renderer {
     else if (prop.t === 'loot') { if (prop.ripe) this._drawLoot(item.gx, item.gy, prop, now); }
     else if (prop.t === 'cave') PropSprites.drawCave(g, item.gx, item.gy, prop.ring, now);
     else if (prop.t === 'portal') PropSprites.drawPortal(g, item.gx, item.gy, now);
+    else if (prop.t === 'furniture' && prop.id === 'torn_rug' && (((this.game.worldMap || this.game.map).homeMods || {})[this.game.grid] || []).includes('cozy_rug')) { /* the Cozy Rug replaces the old torn rug (homeModules.js) */ }
     else if (prop.t === 'furniture') {
       const def = FurnitureDefs.get(prop.id);
       if (def && def.store) {                                                               // a bin: how full it is, and a label with its count

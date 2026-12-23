@@ -58,6 +58,7 @@ class InteriorSystem {
   clearHome(key) {
     const site = this.homeOf(key), n = this.homes[key];
     if (site >= 0) delete this.owners[site];
+    if (this.modules && this.modules[key]) { delete this.modules[key]; this.server._homeModsDirty = true; }   // (its upgrades go with it)
     if (n === undefined) return;
     delete this.homes[key];
     const prefix = Grids.room(site >= 0 ? site : this.homeSites()[0].index, n) + '|', all = this.homeSites().map(h => Grids.room(h.index, n) + '|');
@@ -165,7 +166,7 @@ class InteriorSystem {
   }
 
   /** For the world save: whose home is which room. */
-  exportState() { const chests = {}; for (const [k, inv] of Object.entries(this.chests)) if (inv.used) chests[k] = inv.toJSON(); return { homes: Object.assign({}, this.homes), nextHome: this.nextHome, chests, owners: JSON.parse(JSON.stringify(this.owners)), stableAcl: Object.assign({}, this.stableAcl), restored: BuildingVersions.wire(), care: JSON.parse(JSON.stringify(this.server.care || {})), stallNames: JSON.parse(JSON.stringify(this.server.stallNames || {})) }; }
+  exportState() { const chests = {}; for (const [k, inv] of Object.entries(this.chests)) if (inv.used) chests[k] = inv.toJSON(); return { modules: this.modules && Object.keys(this.modules).length ? JSON.parse(JSON.stringify(this.modules)) : undefined, homes: Object.assign({}, this.homes), nextHome: this.nextHome, chests, owners: JSON.parse(JSON.stringify(this.owners)), stableAcl: Object.assign({}, this.stableAcl), restored: BuildingVersions.wire(), care: JSON.parse(JSON.stringify(this.server.care || {})), stallNames: JSON.parse(JSON.stringify(this.server.stallNames || {})) }; }
   restore(state) {
     if (!state || typeof state !== 'object') return;
     BuildingVersions.apply(state.restored); this.versionsRev++; this._syncSettings();
@@ -181,6 +182,7 @@ class InteriorSystem {
     const sites = new Set(this.homeSites().map(h => h.index));
     for (const [site, o] of Object.entries(state.owners || {})) if (sites.has(Number(site)) && o && typeof o.key === 'string' && /^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(o.key) && this.homes[o.key] !== undefined) this.owners[site] = { key: o.key, name: String(o.name || '').slice(0, 24), seen: Number.isFinite(o.seen) ? o.seen : 0 };
     for (const [k, v] of Object.entries(state.stableAcl || {})) if (/^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(k) && (v === 'none' || v === 'full')) (this.stableAcl = this.stableAcl || {})[k] = v;
+    for (const [k, v] of Object.entries(state.modules || {})) if (/^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(k) && Array.isArray(v) && typeof HomeModules !== 'undefined') { const ok = [...new Set(v.filter(m => HomeModules.get(m)))]; if (ok.length) (this.modules = this.modules || {})[k] = ok; this.server._homeModsDirty = true; }   // (home upgrades: homeModules.js)
     if (!state.owners) this._adoptOldHomes();                                    // a world saved before homes had owners
     this.nextHome = Math.max(Number.isInteger(state.nextHome) ? state.nextHome : 0, ...Object.values(this.homes).map(n => n + 1), 0);
   }

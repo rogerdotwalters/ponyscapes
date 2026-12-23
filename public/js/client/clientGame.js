@@ -126,6 +126,9 @@ class ClientGame {
   wrapGift(slot) { this.net.sendCommand({ type: 'wrapGift', slot }); }
   /** Throw a party at home, or end it (homeParty.js). */
   homeParty(stop = false) { this.net.sendCommand({ type: 'homeParty', stop: !!stop }); }
+  /** Build a home upgrade; make a party card (homeModules.js). */
+  homeBuild(module) { this.net.sendCommand({ type: 'homeBuild', module }); }
+  makeCard() { this.net.sendCommand({ type: 'makeCard' }); }
   feedPonyFrom(animalId, slot) { this.net.sendCommand({ type: 'feedPony', animal: animalId, slot }); }
   /** Take an item out of the Bag into your hand (seeds, food, building pieces, the shovel...): the next tool you select puts it away. */
   holdFromBag(index) {

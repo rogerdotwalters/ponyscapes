@@ -188,10 +188,11 @@ const Stockpiles = {
     map.projects = JSON.parse(JSON.stringify(data.projects || {}));               // building projects (workSystem.js)
     map.towns = JSON.parse(JSON.stringify(data.towns || {}));                     // towns (townSystem.js), and the server's summary of them
     map.townInfo = data.townInfo || map.townInfo || null;
-    map.homeParties = data.homeParties || null;                                   // parties thrown at home (homeParty.js)
+    map.homeParties = data.homeParties || null;
+    map.homeMods = data.homeMods || null;                                         // upgrades built in the homes (homeModules.js)                                   // parties thrown at home (homeParty.js)
     map.craftXp = Object.assign({}, data.craftXp || {});                         // building levels (craftLevels.js)
   },
-  exportState: map => ({ piles: JSON.parse(JSON.stringify(map.stockpiles)), levels: Object.assign({}, map.buildingLevels), rooms: Object.assign({}, map.roomStores || {}), projects: JSON.parse(JSON.stringify(map.projects || {})), towns: JSON.parse(JSON.stringify(map.towns || {})), townInfo: map.townInfo || null, homeParties: map.homeParties || null, craftXp: Object.assign({}, map.craftXp || {}) })
+  exportState: map => ({ piles: JSON.parse(JSON.stringify(map.stockpiles)), levels: Object.assign({}, map.buildingLevels), rooms: Object.assign({}, map.roomStores || {}), projects: JSON.parse(JSON.stringify(map.projects || {})), towns: JSON.parse(JSON.stringify(map.towns || {})), townInfo: map.townInfo || null, homeParties: map.homeParties || null, homeMods: map.homeMods || null, craftXp: Object.assign({}, map.craftXp || {}) })
 };
 
 const Buildings = {

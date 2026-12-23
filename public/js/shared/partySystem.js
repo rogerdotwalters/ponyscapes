@@ -136,7 +136,7 @@ Object.assign(GameServer.prototype, {
   },
   _partyPhase(P) {
     if (P.event) { if (this._eventPhase) this._eventPhase(P); return; }
-    if (P.homeParty) { if (P.phase === 'party') this._notice(P.host, '\u{1F389} Your guests are here. Let the party begin!'); return; }
+    if (P.homeParty) { if (P.phase === 'party') { this._notice(P.host, '\u{1F389} Your guests are here. Let the party begin!'); if (this._homeModsParty) this._homeModsParty(P, 'start'); } return; }
     const t = this._ensureTowns()[P.town], names = Birthdays.names(P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)));
     if (!t) return;
     if (P.festival) {                                                                                     // the Apple Harvest Festival (appleHarvest.js): for everyone
@@ -172,8 +172,8 @@ Object.assign(GameServer.prototype, {
     if (P.phase === 'party') this._partyPlay(P, near);                                                  // a player at a game or a table of food (partyFun.js)
     if (guests.length && rand() < PARTY.talk * 0.6) {                                                                          // someone says something
       const a = guests[Math.floor(rand() * guests.length)], hon = guests.filter(g => g.partyHonor);
-      const line = P.wedding && this._wedLine ? this._wedLine(P, a, rand) : P.festival && P.phase !== 'setup' && rand() < 0.5 ? FESTIVAL_LINES[Math.floor(rand() * FESTIVAL_LINES.length)] : P.phase === 'setup' ? 'setup' : a.partyHonor ? 'birthday' : hon.length && rand() < PARTY.wish ? `Happy birthday, ${Stable.nameOf(hon[Math.floor(rand() * hon.length)])}!` : a.dance ? 'dance' : 'party';
-      this._ponySay(a, line);
+      const line = P.wedding && this._wedLine ? this._wedLine(P, a, rand) : P.festival && P.phase !== 'setup' && rand() < 0.5 ? FESTIVAL_LINES[Math.floor(rand() * FESTIVAL_LINES.length)] : P.phase === 'setup' ? 'setup' : a.partyHonor ? 'birthday' : hon.length && (P.phase === 'party' && !(P.wished || (P.wished = {}))[a.id] || rand() < PARTY.wish) && (P.wished[a.id] = 1) ? `Happy birthday, ${Stable.nameOf(hon[Math.floor(rand() * hon.length)])}!` : a.dance ? 'dance' : 'party';
+      this._ponySay(a, line);                                                                           // (each guest wishes the birthday pony the first time it speaks at the party)
     }
     if (P.phase !== 'party') return;
     for (const [h, p] of near) {                                                                          // you came to the party: a slice of cake, and the birthday pony is glad
@@ -199,7 +199,7 @@ Object.assign(GameServer.prototype, {
   _partyEnd(P) {
     for (const a of this._partyPonies()) if (a.party === (P.key || P.town)) this._partyLeave(a);
     if (P.event) { if (this._eventEnd) this._eventEnd(P); return; }
-    if (P.homeParty) { if (P.phase === 'party') this._notice(P.host, 'The party is over. What fun! Your guests are heading home.'); return; }
+    if (P.homeParty) { if (P.phase === 'party') { this._notice(P.host, 'The party is over. What fun! Your guests are heading home.'); if (this._homeModsParty) this._homeModsParty(P, 'end'); } return; }
     if (P.festival && P.phase === 'party' && this._festivalEnd) this._festivalEnd();
     const t = this._ensureTowns()[P.town];
     if (P.wedding && !P.married && this._wedVows && P.phase !== 'planned') this._wedVows(P);            // (a wedding cut short still ends in vows)

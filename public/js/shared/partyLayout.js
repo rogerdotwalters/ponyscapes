@@ -19,7 +19,7 @@ const PartyLayout = {
   /** The props of a party (P: { x, y, r, venue, wedding, festival, event, w, h }): { props, chairs, games, food, cake, dance }. */
   of(P) {
     if (!P) return { props: [], chairs: [], games: [], food: [], cake: null, dance: null };
-    const key = [P.x, P.y, P.r, P.venue || '', P.wedding ? 1 : 0, P.festival ? 1 : 0, P.event || '', P.w || 0, P.h || 0, P.homeParty ? 1 : 0].join('|');
+    const key = [P.x, P.y, P.r, P.venue || '', P.wedding ? 1 : 0, P.festival ? 1 : 0, P.event || '', P.w || 0, P.h || 0, P.homeParty ? 1 : 0, P.longTable ? 1 : 0].join('|');
     let L = PartyLayout._cache.get(key);
     if (!L) {
       L = P.event ? PartyLayout._event(P) : P.venue === 'home' ? PartyLayout._home(P) : PartyLayout._outdoor(P);
@@ -63,8 +63,9 @@ const PartyLayout = {
   /** In a home (P.w, P.h: half the room's floor): a table in the middle with the cake on it, chairs round it, a piñata in a corner, balloons. */
   _home(P) {
     const x = P.x, y = P.y, w = P.w || 3, h = P.h || 2.5, out = [];
-    PartyLayout._table(out, x - 1, y, 'x', 3, ['cupcakes', 'cake', 'punch'], 'pink');
-    out.push({ what: 'chair', x: x - 1.85, y, face: 0 }, { what: 'chair', x: x + 1.85, y, face: Math.PI });
+    const n = P.longTable && w >= 3.4 ? 4 : 3, x0 = x - (n - 1) / 2;                       // (the Long Table: a longer table, more chairs: homeModules.js)
+    PartyLayout._table(out, x0, y, 'x', n, n === 4 ? ['cupcakes', 'cake', 'sandwiches', 'punch'] : ['cupcakes', 'cake', 'punch'], 'pink');
+    out.push({ what: 'chair', x: x0 - 0.85, y, face: 0 }, { what: 'chair', x: x0 + n - 0.15, y, face: Math.PI });
     PartyLayout._game(out, x + w - 1.6, y + h - 1.6, 'pinata');
     out[out.length - 1].spots = [[x + w - 1.6 - 0.9, y + h - 1.6 + 0.2], [x + w - 1.6 + 0.2, y + h - 1.6 - 0.9]];
     out.push({ what: 'balloons', x: x - w + 0.6, y: y + h - 0.6, seed: 1 }, { what: 'balloons', x: x + w - 0.6, y: y - h + 0.6, seed: 2 }, ...(P.homeParty ? [] : [{ what: 'gifts', x: x - w + 1.1, y: y + 0.1 }]));

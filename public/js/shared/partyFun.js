@@ -21,7 +21,7 @@ Object.assign(GameServer.prototype, {
     for (const a of guests) { const t = a.pAct; if (!t || t.until <= now) continue; if (t.k === 'eat') chairs.add(t.i); if (t.k === 'game') games[t.i] = (games[t.i] || 0) + 1; }
     for (const a of guests) {
       if (fixed(a) || !free(a) || a.party !== (P.key || P.town)) continue;
-      const opts = [['dance', P.grid ? 1 : 3]];
+      const opts = [['dance', P.grid ? (P.music ? 3 : 1) : 3]];                                           // (the Music Box: homeModules.js)
       const ch = L.chairs.map((c, i) => i).filter(i => !chairs.has(i));
       if (ch.length) opts.push(['eat', a.partyHonor ? 4 : 3]);
       const gs = P.festival ? [] : L.games.map((g, i) => i).filter(i => (games[i] || 0) < L.games[i].spots.length);
@@ -81,7 +81,7 @@ Object.assign(GameServer.prototype, {
 
   /** Now and then two guests standing near each other have a conversation about the party (or the town event). */
   _partyChat(P, guests) {
-    if (guests.length < 2 || this._chatRand() > (P.event ? PARTY_FUN.eventChat : PARTY_FUN.chat) || !this._partyHeard(P)) return null;
+    if (guests.length < 2 || this._chatRand() > (P.event ? PARTY_FUN.eventChat : PARTY_FUN.chat) * (P.cozy ? 2 : 1) || !this._partyHeard(P)) return null;
     const a = guests[Math.floor(this._chatRand() * guests.length)];
     if (a.chatQuietT > this.tick) return null;
     let b = null, bd = PARTY_FUN.chatNear;

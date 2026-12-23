@@ -18,11 +18,14 @@ Object.assign(GameServer.prototype, {
     if (Object.values(parties).some(P => P.grid === H.grid)) { this._notice(id, '\u{1F389} There is already a party in your home!'); return null; }
     const hour = DayCycle.hourAt(this.tick);
     if (hour < HOME_PARTY.from || hour >= HOME_PARTY.until) { this._notice(id, '\u{1F319} It is too late for a party. Throw one in the morning!'); return null; }
-    const invited = this._homeInvite(id, H.grid);
-    if (!invited.length) { this._notice(id, '\u{1F984} Make friends with a pony first, then throw a party for it!'); return null; }
+    const invited = this._homeInvite(id, H.grid), mods = this._homeMods ? this._homeMods(id) : [], key0 = this._homeKey ? this._homeKey(id) : id;
+    if (!invited.length) { this._notice(id, '\u{1F984} Make friends with a pony first, or give a party card to a town pony!'); return null; }
+    const carded = invited.filter(i => { const a = this.animals.animals[i]; return a.cards && a.cards.includes(key0) && (a.owner !== id || a.town); });
+    for (const i of carded) { const a = this.animals.animals[i]; a.cards = a.cards.filter(k => k !== key0); if (!a.cards.length) delete a.cards; }   // (a card is used up: homeModules.js)
+    const music = mods.includes('music_box');
     const near = this._partyNearestTown ? this._partyNearestTown({ x: H.out.x, y: H.out.y }) : null;
     const P = parties[key] = Object.assign({ key, town: near ? near.id : 'meadows', homeParty: true, day: Seasons.at(this.tick).day, honorees: [], phase: 'planned', deco: 0, came: { [id]: true }, played: {},
-      host: id, hostName: p.name || '', invited, hours: { setup: hour, start: Math.min(HOME_PARTY.until, hour + HOME_PARTY.setup), end: Math.min(23.5, hour + HOME_PARTY.lasts) } },
+      host: id, hostName: p.name || '', invited, hours: { setup: hour, start: Math.min(HOME_PARTY.until, hour + HOME_PARTY.setup), end: Math.min(23.5, hour + HOME_PARTY.lasts + (music ? 1 : 0)) }, music, cozy: mods.includes('cozy_rug'), longTable: mods.includes('long_table'), carded },
       { venue: 'home', grid: H.grid, x: +H.x.toFixed(2), y: +H.y.toFixed(2), r: H.r, w: H.w, h: H.h, out: H.out });
     const names = invited.map(i => Stable.nameOf(this.animals.animals[i]));
     this._notice(id, `\u{1F389} You're throwing a party! ${Birthdays.names(names.slice(0, 3))}${names.length > 3 ? ` and ${names.length - 3} more` : ''} ${names.length === 1 ? 'is' : 'are'} coming over.`);
@@ -31,15 +34,17 @@ Object.assign(GameServer.prototype, {
   },
   /** Who comes: your ponies, best first (the one at your side, then the ones following you, then the fondest of you), not one at another party. */
   _homeInvite(id, grid) {
-    const fond = a => (a.main ? 1000 : 0) + (ponyFollows(a) ? 500 : 0) + ((a.friends && a.friends[id] && (a.friends[id].points || a.friends[id].xp || 0)) || 0);
-    return this._partyPonies().filter(a => a.owner === id && !a.stall && !a.leashed && !a.party && !a.adv && (!gridOf(a) || gridOf(a) === grid))
-      .sort((x, y) => fond(y) - fond(x) || (x.id < y.id ? -1 : 1)).slice(0, PartyVenues.HOME_GUESTS).map(a => a.id);
+    const key = this._homeKey ? this._homeKey(id) : id, card = a => !!(a.cards && a.cards.includes(key)), cap = typeof HomeModules !== 'undefined' ? HomeModules.guests(this._homeMods(id)) : PartyVenues.HOME_GUESTS;
+    const fond = a => (a.main ? 1000 : 0) + (card(a) ? 700 : 0) + (ponyFollows(a) ? 500 : 0) + ((a.friends && a.friends[id] && (a.friends[id].points || a.friends[id].xp || 0)) || 0);
+    return this._partyPonies().filter(a => ((a.owner === id && !a.town) || card(a)) && !a.stall && !a.leashed && !a.party && !a.adv && (!gridOf(a) || gridOf(a) === grid))
+      .sort((x, y) => fond(y) - fond(x) || (x.id < y.id ? -1 : 1)).slice(0, cap).map(a => a.id);
   },
   /** What the clients see of the home parties (map.homeParties, by room). */
   _homePartySync() {
     const out = {};
-    for (const P of Object.values(this._parties())) if (P.homeParty) out[P.grid] = { x: P.x, y: P.y, r: P.r, w: P.w, h: P.h, venue: 'home', grid: P.grid, host: P.host, phase: P.phase, deco: P.deco, homeParty: 1, balloons: 0, end: P.hours.end };
+    for (const P of Object.values(this._parties())) if (P.homeParty) out[P.grid] = { x: P.x, y: P.y, r: P.r, w: P.w, h: P.h, venue: 'home', grid: P.grid, host: P.host, phase: P.phase, deco: P.deco, homeParty: 1, balloons: 0, end: P.hours.end, longTable: P.longTable ? 1 : 0 };
     const json = JSON.stringify(out);
     if (json !== this._homePartyJson) { this._homePartyJson = json; this.map.homeParties = Object.keys(out).length ? out : null; this.stockRev++; }
+    if (this._homeModsSync && (this._homeModsDirty || this._homeModsJson === undefined)) this._homeModsSync();     // (home upgrades: homeModules.js)
   }
 });

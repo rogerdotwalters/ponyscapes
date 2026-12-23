@@ -63,6 +63,10 @@ Object.assign(GameServer.prototype, {
       if (Math.hypot(a.x - p.x, a.y - p.y) > FEED_REACH + def.radius) { this._notice(id, `Get closer to ${name}`); return; }
       this._giveGift(id, a); return;
     }
+    if (item === 'party_card') {                                                        // a party invitation (homeModules.js)
+      if (Math.hypot(a.x - p.x, a.y - p.y) > FEED_REACH + def.radius) { this._notice(id, `Get closer to ${name}`); return; }
+      this._giveCard(id, a); return;
+    }
     if (Wardrobe.slotFor(item) === 'outfit') {                                          // a dress (or a suit): your own pony puts it on
       if (Math.hypot(a.x - p.x, a.y - p.y) > FEED_REACH + def.radius) { this._notice(id, `Get closer to ${name}`); return; }
       if (a.owner !== id || !def.pony) { this._notice(id, 'Only your own ponies try on your clothes'); return; }

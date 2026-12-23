@@ -102,6 +102,14 @@
     for (const [x, y] of [[8, 13], [11, 13], [10, 16], [13, 10], [14, 7], [7, 18]]) g.px(x, y, '#ffffff');   // its pattern
     g.fill(ell(18, 5, 3.4, 3.4), T(shade(d.color || '#ff8fc8', 0.8))); g.fill(ell(18, 5, 1.4, 1.4), flat('#efe0c8'));   // the rolled end
   }));
+  family((id) => id === 'party_card', (id, d) => ctx => icon(ctx, g => {                               // a party invitation: a pink envelope with a heart seal
+    const e = T(d.color || '#ff8fc8', 0.4, 0.75);
+    g.fill(R(3, 7, 21, 19), e);
+    g.fill(poly([[3, 7], [21, 7], [12, 14]]), T(light(d.color || '#ff8fc8', 0.18)));                      // the flap
+    g.line(3, 19, 10, 13, shade(d.color || '#ff8fc8', 0.75)); g.line(21, 19, 14, 13, shade(d.color || '#ff8fc8', 0.75));
+    g.fill(or(ell(10.8, 13, 1.9, 1.9), ell(13.2, 13, 1.9, 1.9)), flat('#e0304f')); g.fill(poly([[9, 13.6], [15, 13.6], [12, 17]]), flat('#e0304f'));   // the heart
+    g.px(10, 12, '#ffffff');
+  }));
   family((id) => id === 'wrapped_gift', (id, d) => ctx => icon(ctx, g => {
     const b = T(d.color || '#e5483a', 0.35, 0.7), rib = T('#f2c94c', 0.4, 0.7);
     g.fill(R(4, 10, 20, 21), b); g.fill(R(3, 7, 21, 10), T(light(d.color || '#e5483a', 0.1)));          // the box and its lid
