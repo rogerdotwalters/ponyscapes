@@ -52,8 +52,8 @@ const AutoTile = (() => {
       if ((edges & E) && u > 1 - depth(v, 1, variant, f)) return true;
       if ((edges & S) && v > 1 - depth(u, 2, variant, f)) return true;
       if ((edges & W) && u < depth(v, 3, variant, f)) return true;
-      if (soft) {                                                             // SOFT (a pool's edge): where two edges meet, the WATER's corner is rounded off, a fillet that starts at the inner edge of the fringe
-        const R = 0.34 * step / 20, o = f + R, lo = o, hi = 1 - o;
+      if (soft || variant >= 0) {                                             // where two edges meet, the inner corner is ROUNDED off (a fillet that starts at the inner edge of the fringe), so a shore or a path bends in a curve, not a right angle (curbs stay square)
+        const R = (soft ? 0.34 : 0.42) * step / 20, o = f + R, lo = o, hi = 1 - o;
         const round = (cu, cv, inCorner) => inCorner && (u - cu) * (u - cu) + (v - cv) * (v - cv) > R * R;
         if ((edges & N) && (edges & E) && round(hi, lo, u > hi && v < lo)) return true;
         if ((edges & E) && (edges & S) && round(hi, hi, u > hi && v > hi)) return true;

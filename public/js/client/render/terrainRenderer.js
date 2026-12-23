@@ -119,8 +119,8 @@ const TerrainRenderer = (() => {
     if (type === TILE.CAVE) return look('cave', CAVE_FLOOR, false);
     if (type === TILE.CAVE_WALL) return look('cave', CAVE_WALL, false);
     if (type === TILE.STONE) return look('stone', STONE, false);
-    if (type === TILE.WATER) { const w = WATER_OF[map.kind === 'world' ? map.waterBiome(tx, ty) : '']; return look('water', w ? w.deep : WATER, false); }                        // (lakes take their zone's colours: syrup, molten rock...)
-    if (type === TILE.SHALLOW) { const w = WATER_OF[map.kind === 'world' ? map.waterBiome(tx, ty) : '']; return look('shallow', map.kind === 'dungeon' ? CAVE_POOL : w ? w.shallow : SHALLOW, false); }
+    if (type === TILE.WATER) { const wb = map.kind === 'world' ? map.waterBiome(tx, ty) : '', w = WATER_OF[wb]; return look('water', w ? w.deep : WATER, false, w ? wb : ''); }   // (a zone's own water outranks the sea's: it laps over it at the border, not a staircase)                        // (lakes take their zone's colours: syrup, molten rock...)
+    if (type === TILE.SHALLOW) { const wb = map.kind === 'world' ? map.waterBiome(tx, ty) : '', w = WATER_OF[wb]; return look('shallow', map.kind === 'dungeon' ? CAVE_POOL : w ? w.shallow : SHALLOW, false, w && map.kind !== 'dungeon' ? wb : ''); }
     return null;
   }
   const scratch = document.createElement('canvas'), tint = document.createElement('canvas');
@@ -213,16 +213,16 @@ const TerrainRenderer = (() => {
   /** The patchiness of the ground at a world tile position, 0..1 (0.5 is plain). */
   const patch = (x, y) => vnoise(x, y, 9, 1) * 0.65 + vnoise(x, y, 3.5, 2) * 0.35;
   const depthOf = new WeakMap();
-  /** How far a water tile is from land, 0 (by the shore) to 1 (3 tiles out or more). Remembered per map. */
+  /** How far a water tile is from land, 0 (by the shore) to 1 (5 tiles out or more). Remembered per map. */
   function depth(map, tx, ty) {
     let m = depthOf.get(map); if (!m) { m = new LruCache(60000); depthOf.set(map, m); }
     const key = tileKey(tx, ty); let d = m.get(key);
     if (d !== undefined) return d;
     d = 1;
-    for (let r = 1; r <= 3 && d === 1; r++) for (let dy = -r; dy <= r && d === 1; dy++) for (let dx = -r; dx <= r; dx++) {
+    for (let r = 1; r <= 5 && d === 1; r++) for (let dy = -r; dy <= r && d === 1; dy++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       const t = map.tile(tx + dx, ty + dy);
-      if (t !== TILE.WATER && t !== TILE.SHALLOW) { d = (r - 1) / 3; break; }
+      if (t !== TILE.WATER && t !== TILE.SHALLOW) { d = (r - 1) / 5; break; }
     }
     m.set(key, d); return d;
   }
@@ -234,7 +234,11 @@ const TerrainRenderer = (() => {
     if (type === TILE.GRASS) return n > 0.55 ? [...SUN, Math.min(0.26, (n - 0.55) * 0.9)] : n < 0.45 ? [...LUSH, Math.min(0.3, (0.45 - n) * 1.0)] : null;
     if (type === TILE.STONE) return n > 0.57 ? [...BRIGHT, Math.min(0.18, (n - 0.57) * 0.65)] : n < 0.43 ? [...WORN, Math.min(0.26, (0.43 - n) * 0.9)] : null;
     if (type === TILE.DIRT || type === TILE.SAND || type === TILE.CLAY) return n > 0.6 ? [...BRIGHT, Math.min(0.1, (n - 0.6) * 0.4)] : n < 0.4 ? [...WORN, Math.min(0.12, (0.4 - n) * 0.45)] : null;
-    if (type === TILE.WATER) { const d = depth(map, tx, ty), l = lookOf(map, tx, ty, type); return d > 0 ? [...rgb(l.dark), Math.min(0.42, d * 0.42 + (n - 0.5) * 0.08)] : null; }
+    if (type === TILE.WATER) {                                                     // deep water darkens smoothly away from the shore (blended between tile centres, no steps)
+      const gx = fx - 0.5, gy = fy - 0.5, ix = Math.floor(gx), iy = Math.floor(gy), u = gx - ix, v = gy - iy, D = (x, y) => (map.tile(x, y) === TILE.WATER ? depth(map, x, y) : 0);
+      const d = (D(ix, iy) * (1 - u) + D(ix + 1, iy) * u) * (1 - v) + (D(ix, iy + 1) * (1 - u) + D(ix + 1, iy + 1) * u) * v, l = lookOf(map, tx, ty, type);
+      return d > 0.02 ? [...rgb(l.dark), Math.max(0, Math.min(0.42, d * 0.42 + (n - 0.5) * 0.08))] : null;
+    }
     return null;
   }
   const PATCH_STEP = 8;                                                             // a sample every 8 world pixels, drawn smoothly between them
