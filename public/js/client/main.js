@@ -108,6 +108,7 @@ function launch(choice, query) {
 
     /* ui */
     new ToolbarUI({ root: $('tbRow'), game });
+    const homePartyUI = typeof HomePartyUI !== 'undefined' ? new HomePartyUI({ game }) : null;          // the party button inside your home
     const healthBar = new VitalBar({ root: $('healthBar'), fill: $('healthFill'), label: $('healthLabel'), config: { max: CONFIG.sim.health.max, lowThreshold: 30 }, words: { ok: 'Healthy', low: 'Hurt', empty: 'Down' } });
     const hungerBar = new VitalBar({ root: $('hungerBar'), fill: $('hungerFill'), label: $('hungerLabel'), config: CONFIG.sim.hunger, words: { ok: 'Fed', low: 'Hungry', empty: 'Starving!' } });
     Sleep.now = () => game.hour();                                                    // (the Camp button shows at bedtime: sleepSystem.js)
@@ -290,7 +291,7 @@ function launch(choice, query) {
         if (!mapUI.isOpen || worldMs >= 100) { renderer.render(game.getRenderState(alpha), worldMs, now); waypointOverlay.draw(now); worldMs = 0; }   // (behind the open Map the world is drawn 10 times a second: the frame is the map's)
         blueprintUI.draw(); padHints.update(frameMs);
         debug.update(frameMs);
-        healthBar.config.max = game.local.maxHp; journalUI.tick(frameMs); mapUI.tick(frameMs); gearUI.tick(frameMs); if (sessionUI) sessionUI.tick(frameMs);
+        healthBar.config.max = game.local.maxHp; journalUI.tick(frameMs); mapUI.tick(frameMs); if (homePartyUI) homePartyUI.tick(frameMs); gearUI.tick(frameMs); if (sessionUI) sessionUI.tick(frameMs);
         const anyPanel = panels.anyOpen(); if (anyPanel === backdrop.hidden) backdrop.hidden = !anyPanel;                      // Constitution raises maximum health
         healthBar.update(game.local.down > 0 ? game.local.downHp : game.local.hp); hungerBar.update(game.local.hunger, game.local.hungerMode); thirstBar.update(game.local.thirst, game.local.thirstMode); clockUI.update(game.hour()); seasonUI.update(Seasons.at(game.clockTick), game.weather); sleepUI.update(); downedUI.update(); roundupUI.update(); appleButton.update();
         toolWheel.update(); padSetup.update(); craftingUI.tick(frameMs); townUI.tick(frameMs); dialogueUI.tick(frameMs); puzzleUI.tick(frameMs); shopUI.tick(frameMs); posterUI.tick(); showAbilities();

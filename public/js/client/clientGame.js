@@ -124,6 +124,8 @@ class ClientGame {
   }
   /** Food from the Bag (its slot) for one of your ponies: dragged onto it, or from the item bar. The server checks the reach. */
   wrapGift(slot) { this.net.sendCommand({ type: 'wrapGift', slot }); }
+  /** Throw a party at home, or end it (homeParty.js). */
+  homeParty(stop = false) { this.net.sendCommand({ type: 'homeParty', stop: !!stop }); }
   feedPonyFrom(animalId, slot) { this.net.sendCommand({ type: 'feedPony', animal: animalId, slot }); }
   /** Take an item out of the Bag into your hand (seeds, food, building pieces, the shovel...): the next tool you select puts it away. */
   holdFromBag(index) {

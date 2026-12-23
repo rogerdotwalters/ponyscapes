@@ -19,7 +19,7 @@ const PartyLayout = {
   /** The props of a party (P: { x, y, r, venue, wedding, festival, event, w, h }): { props, chairs, games, food, cake, dance }. */
   of(P) {
     if (!P) return { props: [], chairs: [], games: [], food: [], cake: null, dance: null };
-    const key = [P.x, P.y, P.r, P.venue || '', P.wedding ? 1 : 0, P.festival ? 1 : 0, P.event || '', P.w || 0, P.h || 0].join('|');
+    const key = [P.x, P.y, P.r, P.venue || '', P.wedding ? 1 : 0, P.festival ? 1 : 0, P.event || '', P.w || 0, P.h || 0, P.homeParty ? 1 : 0].join('|');
     let L = PartyLayout._cache.get(key);
     if (!L) {
       L = P.event ? PartyLayout._event(P) : P.venue === 'home' ? PartyLayout._home(P) : PartyLayout._outdoor(P);
@@ -67,7 +67,7 @@ const PartyLayout = {
     out.push({ what: 'chair', x: x - 1.85, y, face: 0 }, { what: 'chair', x: x + 1.85, y, face: Math.PI });
     PartyLayout._game(out, x + w - 1.6, y + h - 1.6, 'pinata');
     out[out.length - 1].spots = [[x + w - 1.6 - 0.9, y + h - 1.6 + 0.2], [x + w - 1.6 + 0.2, y + h - 1.6 - 0.9]];
-    out.push({ what: 'balloons', x: x - w + 0.6, y: y + h - 0.6, seed: 1 }, { what: 'balloons', x: x + w - 0.6, y: y - h + 0.6, seed: 2 }, { what: 'gifts', x: x - w + 1.1, y: y + 0.1 });
+    out.push({ what: 'balloons', x: x - w + 0.6, y: y + h - 0.6, seed: 1 }, { what: 'balloons', x: x + w - 0.6, y: y - h + 0.6, seed: 2 }, ...(P.homeParty ? [] : [{ what: 'gifts', x: x - w + 1.1, y: y + 0.1 }]));
     return { props: out, cake: { x, y, onTable: true }, dance: { x: x - 0.4, y: y + h - 1, r: 0.9 } };
   },
   /** A town event: picnic tables that suit the day. */

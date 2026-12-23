@@ -1805,3 +1805,12 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 @media (max-height:520px) and (orientation:landscape){
   #craftPanel:not([hidden]),#mapPanel:not([hidden]){max-height:calc(100dvh - 16px);box-sizing:border-box;overflow-y:auto}
 }
+
+/* the party button inside your home (homePartyUI.js) */
+#homePartyBtn { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); z-index: 30; display: flex; align-items: center; gap: 6px;
+  padding: 10px 16px; border-radius: 999px; border: 3px solid #fff; background: linear-gradient(#ff8fc4, #ff5fa2); color: #fff; font: 800 20px/1 inherit;
+  font-family: inherit; box-shadow: 0 4px 0 #c23d7c, 0 6px 14px rgba(0,0,0,.25); cursor: pointer; animation: hpBob 2.4s ease-in-out infinite; }
+#homePartyBtn span { font-size: 18px; }
+#homePartyBtn:active { transform: translateY(calc(-50% + 3px)); box-shadow: 0 1px 0 #c23d7c; }
+#homePartyBtn.hpEnd { background: linear-gradient(#b9c2d0, #8a95a8); box-shadow: 0 4px 0 #5f6a7c, 0 6px 14px rgba(0,0,0,.25); animation: none; }
+@keyframes hpBob { 0%, 100% { margin-top: 0 } 50% { margin-top: -4px } }

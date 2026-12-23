@@ -237,6 +237,7 @@ class Renderer {
     }
     for (const [pk, p] of Object.entries(this.game.map.projects || {})) { if (bp && bp.key === pk) continue; const sz = StructureDefs[p.type].size || [1, 1]; moving.push({ kind: 'project', depth: p.tx + p.ty + sz[0] + sz[1] - 1, p, gx: (p.tx - p.ty) * TILE_HALF_W, gy: (p.tx + p.ty + 1) * TILE_HALF_H }); }   // building projects (workSystem.js)
     for (const t of Object.values((this.game.worldMap || this.game.map).townInfo || {})) if (t.party && t.party.phase !== 'planned' && (t.party.grid || '') === (this.game.grid || '')) for (const d of this._partyItems(t.party)) moving.push(d);   // a birthday party's decorations (partySystem.js)
+    if (this.game.grid) { const hp = ((this.game.worldMap || this.game.map).homeParties || {})[this.game.grid]; if (hp && hp.phase !== 'planned') for (const d of this._partyItems(hp)) moving.push(d); }   // a party thrown at home (homeParty.js)
     if (!this.game.grid) for (const t of Object.values(this.game.map.townInfo || {})) if (t.event && t.event.phase !== 'planned') { for (const d of EventSprites.items(t.event)) moving.push(d); if (typeof PartyProps !== 'undefined') for (const d of PartyProps.items(Object.assign({}, t.event, { event: t.event.id }))) moving.push(d); }   // a town event's decorations (townEvents.js)
     const bats = (this.game.map.townInfo || {}).apple_kingdom;
     if (bats && bats.bats && !this.game.grid) for (const d of this._batItems(bats.bats)) moving.push(d);           // the Apple Kingdom's fruit bats (fruitBatSystem.js)

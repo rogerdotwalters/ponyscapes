@@ -96,6 +96,7 @@ Object.assign(GameServer.prototype, {
     const hon = P.honorees.map(i => this.animals.animals[i]).filter(Boolean), hn = Birthdays.names(hon.map(h => Stable.nameOf(h)));
     if (P.event) { const ev = typeof Holidays !== 'undefined' && Holidays.get(P.event); add(T.eventTalk && T.eventTalk[P.event], 3); add(T.holiday, 1, ev ? ev.name : ''); }
     else if (P.festival) add(T.festivalTalk, 3);
+    else if (P.homeParty) { add(T.homeParty, 3, P.hostName || 'you'); add(T.partyFood, 1.5); add(T.partyGames, 1.5); add(T.partyFun, 1.5); }
     else {
       if (P.wedding) add(T.weddingTalk, 3, hn);
       else if (a.partyHonor) add(T.partyHonor, 3);

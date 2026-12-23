@@ -88,8 +88,10 @@ test('a birthday at home: the birthday pony and its best friends go inside your 
     friends.slice(0, 3).forEach(f => { b.pals = b.pals || {}; b.pals[f.id] = 30; });
     const at = birthday(b); S.partyVenue = 'home';
     const picks = S._venuePick('birthday', T, 'x', A);
+    const elsewhere = Object.values(S.animals.animals).filter(q => q.owner === A && !(q.town && q.town.id === 'meadows')); elsewhere.forEach(q => { q.owner = 'away'; });   // (one party per home: keep other towns' birthdays out of it)
     at(10); S.partyDay = -1; S.pendingEvents = []; for (let i = 0; i < 40; i++) S.step();
     for (const k of Object.keys(S.parties)) if (k !== 'meadows') delete S.parties[k];
+    elsewhere.forEach(q => { q.owner = A; });
     const Pt = S.parties.meadows, note = (P.notices || []).concat(S.pendingEvents.filter(e => e.type === 'notice').map(e => e.text)).join(' | ');
     at(15.3); for (let i = 0; i < 40; i++) S.step();
     const inside = Object.values(S.animals.animals).filter(a => a.party === 'meadows');
@@ -107,6 +109,7 @@ test('a birthday at home: the birthday pony and its best friends go inside your 
     delete S.partyVenue;
     return { picks, venue: Pt.venue, grid: !!Pt.grid, n: inside.length, allIn, best, home, cake: INV.count('cake_slice') - cake, prize: INV.count('cupcake') - cup, busy, savedOut, back, note };
   })()`);
+
   assert.strictEqual(out.picks, 'home'); assert.strictEqual(out.venue, 'home'); assert(out.grid);
   assert(/party at your home at 16:00. Go home to join in/.test(out.note), out.note);
   assert(out.n >= 2 && out.n <= 6, 'as many as fit: ' + out.n); assert(out.allIn, 'everypony is inside'); assert(out.best, 'its best friends were asked');
@@ -129,6 +132,37 @@ test('town events pick their venue too: the notice says where, and the clients g
   assert.deepStrictEqual(out.ice_cream_day, ['square', 'square', true]);
   assert.deepStrictEqual(out.bunny_day, ['field', 'field', true]);
   assert.deepStrictEqual(out.game_day, ['green', 'green', true]);
+});
+
+test('the party button: refused outside your home and late at night; inside, your ponies come over, the clients see it, it runs, and ending it sends them home', () => {
+  const out = J(`(() => {
+    for (const k of Object.keys(S.parties)) { S._partyEnd(S.parties[k]); delete S.parties[k]; }
+    S.interiors.claimHome('venuekey', 'Robin');
+    const site = BuildingSites.list[S.interiors.homeOf('venuekey')];
+    const day = Math.floor(GameSettings.totalHours(S.tick) / 24) * 24 + 24 * 3, at = h => GameSettings.setClock(S.tick, day + h);
+    const mine = [pony(P.x + 1, P.y), pony(P.x + 2, P.y), pony(P.x + 3, P.y)];
+    at(10); S._moveToGrid(A, P, '', site.x0 + 1, site.y1 + 2); S.pendingEvents = [];
+    const outside = !S._homeParty(A, {}), why = S.pendingEvents.filter(e => e.type === 'notice').map(e => e.text).join(' | ');
+    S.interiors.enter(A, P, site.index);
+    at(23); const late = !S._homeParty(A, {});
+    at(10); S.pendingEvents = [];
+    const Pt = S._homeParty(A, {}), guests = Pt.invited.map(i => S.animals.animals[i]), said = S.pendingEvents.filter(e => e.type === 'notice').map(e => e.text).join(' | ');
+    for (let i = 0; i < 30 * 3; i++) S.step();
+    const seen = S.map.homeParties && S.map.homeParties[Pt.grid], sent = Stockpiles.exportState(S.map).homeParties;
+    at(10.5); for (let i = 0; i < 30 * 20; i++) S.step();
+    const inside = guests.filter(a => a.grid === Pt.grid && a.party === Pt.key).length, busy = guests.filter(a => a.pAct).length;
+    const twice = !S._homeParty(A, {});
+    S._homeParty(A, { stop: true }); for (let i = 0; i < 40; i++) S.step();
+    const door = BuildingSites.doorFront(site), home = guests.every(a => ponyFollows(a) ? (a.grid === Pt.grid && !a.party) : !a.grid && !a.party && Math.hypot(a.x - door.x, a.y - door.y) < 3);
+    return { outside, why, late, venue: Pt.venue, n: Pt.invited.length, said, seen: seen && [seen.venue, seen.host === A, seen.phase], sent: !!(sent && sent[Pt.grid]), inside, busy, twice, home,
+      gone: !S.parties[Pt.key] && !S.map.homeParties, gifts: PartyLayout.of(Pt).props.some(p => p.what === 'gifts') };
+  })()`);
+  assert(out.outside && /inside your home/.test(out.why), out.why); assert(out.late, 'not late at night');
+  assert.strictEqual(out.venue, 'home'); assert(out.n >= 3, 'your ponies are asked'); assert(/throwing a party/.test(out.said), out.said);
+  assert.deepStrictEqual(out.seen.slice(0, 2), ['home', true]); assert(['setup', 'party'].includes(out.seen[2]), out.seen[2]); assert(out.sent, 'sent to the clients');
+  assert.strictEqual(out.inside, out.n, 'they all came in'); assert(out.busy >= 1, 'and are partying'); assert(out.twice, 'one party at a time');
+  assert(!out.gifts, 'no birthday presents at a party for no reason');
+  assert(out.home && out.gone, 'ended: the guests walked out (the pony at your side stays with you) and it is gone');
 });
 
 console.log(passed + ' passed');

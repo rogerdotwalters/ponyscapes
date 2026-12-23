@@ -103,6 +103,8 @@ const PonyTalk = Object.freeze({
     ['Let\'s play musical chairs next!', 'There are so many chairs, nopony would lose!']],
   partyFun: [['I love this song!', 'Let\'s dance!'], ['Look at all the balloons!', 'I want to take one home!'], ['Best party ever!', 'You say that at every party!', 'And I mean it every time!'],
     ['Do you want to dance, {b}?', 'I thought you\'d never ask!'], ['My hooves are tired from dancing.', 'Have a sit and a cupcake!']],
+  homeParty: [['Thanks for inviting us, {x}!', 'Best idea ever!'], ['What are we celebrating?', 'Being friends! Do we need a reason?'],
+    ['{x} has the cosiest home.', 'And the best snacks!'], ['A party for no reason at all!', 'The best kind of party!'], ['Should we help {x} tidy up after?', 'After one more cupcake.']],
   partyAt_square: [['A party right in the town square!', 'Everypony who walks by can join in!'], ['The well looks so pretty with streamers on it.', 'Let\'s make a wish in it later!']],
   partyAt_green: [['The green is perfect for a party.', 'So much room to dance!'], ['The grass is so soft here.', 'Perfect for a picnic!']],
   partyAt_field: [['A party out in the meadow!', 'Look at all the wildflowers!'], ['I can hear the birds singing.', 'They came to the party too!'],

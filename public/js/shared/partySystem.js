@@ -53,6 +53,7 @@ Object.assign(GameServer.prototype, {
       if (deco !== P.deco) { P.deco = deco; this._townsChanged(); }
       if (phase !== 'planned') this._partyRun(P);
     }
+    if (this._homePartySync) this._homePartySync();                                                      // (parties thrown at home: homeParty.js)
     if (this.tick % secondsToTicks(5) === 0) for (const a of this._partyPonies()) if (a.party && !parties[a.party]) this._partyLeave(a);   // (a party that is gone, after a reload: home from it, out of a room too)
   },
 
@@ -116,7 +117,7 @@ Object.assign(GameServer.prototype, {
     const out = [];
     if (P.grid && !P.invited) P.invited = this._partyInvite(P);                                         // (a party at home: only the birthday pony's best friends, as many as fit)
     for (const a of this._partyPonies()) {
-      if (P.invited) { if (P.invited.includes(a.id) && !a.stall && !a.leashed && (!gridOf(a) || gridOf(a) === P.grid)) out.push(a); continue; }
+      if (P.invited) { if (P.invited.includes(a.id) && (!a.party || a.party === (P.key || P.town)) && !a.stall && !a.leashed && (!gridOf(a) || gridOf(a) === P.grid)) out.push(a); continue; }
       if (a.stall || a.leashed || gridOf(a)) continue;
       const hon = P.honorees.includes(a.id), res = a.town && a.town.id === P.town, d = Math.hypot(a.x - P.x, a.y - P.y);
       let come = hon || res;
@@ -135,6 +136,7 @@ Object.assign(GameServer.prototype, {
   },
   _partyPhase(P) {
     if (P.event) { if (this._eventPhase) this._eventPhase(P); return; }
+    if (P.homeParty) { if (P.phase === 'party') this._notice(P.host, '\u{1F389} Your guests are here. Let the party begin!'); return; }
     const t = this._ensureTowns()[P.town], names = Birthdays.names(P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)));
     if (!t) return;
     if (P.festival) {                                                                                     // the Apple Harvest Festival (appleHarvest.js): for everyone
@@ -177,6 +179,7 @@ Object.assign(GameServer.prototype, {
     for (const [h, p] of near) {                                                                          // you came to the party: a slice of cake, and the birthday pony is glad
       if (P.came[h] || Math.hypot(p.x - P.x, p.y - P.y) > PARTY.near) continue;
       P.came[h] = true;
+      if (P.homeParty) { this._notice(h, '\u{1F389} Welcome to the party!'); continue; }
       if (P.festival) { this._festivalGift(h); continue; }
       if (P.wedding) {
         const inv = this.inventories[h];
@@ -196,6 +199,7 @@ Object.assign(GameServer.prototype, {
   _partyEnd(P) {
     for (const a of this._partyPonies()) if (a.party === (P.key || P.town)) this._partyLeave(a);
     if (P.event) { if (this._eventEnd) this._eventEnd(P); return; }
+    if (P.homeParty) { if (P.phase === 'party') this._notice(P.host, 'The party is over. What fun! Your guests are heading home.'); return; }
     if (P.festival && P.phase === 'party' && this._festivalEnd) this._festivalEnd();
     const t = this._ensureTowns()[P.town];
     if (P.wedding && !P.married && this._wedVows && P.phase !== 'planned') this._wedVows(P);            // (a wedding cut short still ends in vows)

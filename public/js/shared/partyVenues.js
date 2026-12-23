@@ -80,7 +80,8 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** Which venue a party picks today (kind: 'birthday' | 'wedding' | a holiday id; list: the holiday's own venues). */
   _venuePick(kind, t, seed, owner, list) {
     let opts = list || (kind === 'wedding' ? ['green', 'field', 'square'] : ['square', 'green', 'field']);
-    if (kind === 'birthday' && this._venueHome(owner)) opts = opts.concat('home');
+    const home = kind === 'birthday' && this._venueHome(owner);
+    if (home && !Object.values(this._parties()).some(P => P.grid === home.grid)) opts = opts.concat('home');   // (not while a party is on in that home)
     if (this.partyVenue && opts.includes(this.partyVenue)) return this.partyVenue;          // (a test or the dev tools can choose)
     return PartyVenues.pick(opts, seed);
   },
