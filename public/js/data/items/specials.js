@@ -19,6 +19,10 @@ SpecialItems.registerAll([
   { id: 'jar_garden_snake', name: 'Garden Snake (in a jar)', maxStack: 6, kind: 'creature', creature: 'garden_snake', jar: true },
   { id: 'jar_gecko', name: 'Gecko (in a jar)', maxStack: 6, kind: 'creature', creature: 'gecko', jar: true },
   { id: 'jar_chameleon', name: 'Chameleon (in a jar)', maxStack: 6, kind: 'creature', creature: 'chameleon', jar: true },
+  { id: 'jar_anole', name: 'Anole (in a jar)', maxStack: 6, kind: 'creature', creature: 'anole', jar: true },               // the closed-terrarium reptiles: let them go on a Terrarium Rack
+  { id: 'jar_skink', name: 'Blue-tailed Skink (in a jar)', maxStack: 6, kind: 'creature', creature: 'skink', jar: true },
+  { id: 'jar_crested_gecko', name: 'Crested Gecko (in a jar)', maxStack: 6, kind: 'creature', creature: 'crested_gecko', jar: true },
+  { id: 'jar_corn_snake', name: 'Corn Snake (in a jar)', maxStack: 6, kind: 'creature', creature: 'corn_snake', jar: true },
   { id: 'jar_frog', name: 'Frog (in a bucket)', maxStack: 6, kind: 'creature', creature: 'frog', jar: true },                    // tank dwellers go in a bucket of water: let them go into a tank
   { id: 'jar_newt', name: 'Newt (in a bucket)', maxStack: 6, kind: 'creature', creature: 'newt', jar: true },
   { id: 'jar_turtle', name: 'Turtle (in a bucket)', maxStack: 6, kind: 'creature', creature: 'turtle', jar: true },

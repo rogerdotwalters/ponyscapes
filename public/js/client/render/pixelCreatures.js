@@ -530,13 +530,16 @@ const PixelCreatures = (() => {
         if (v === 'chameleon') { P.poly([[20, 9], [23, 6.5], [25, 9]], C.body.d); for (const x of [13, 16, 19]) P.px(x, 7.6, C.mark); }   // the crest
         else if (v === 'gecko') { for (const [x, y] of [[11, 10], [14, 9.4], [17, 9.4], [20, 9.6], [15, 11], [18, 11]]) P.px(x, y, C.mark); }
         else if (v === 'newt') { for (const x of [14, 17, 20]) P.px(x, 12.8, '#2a1c14'); }
+        else if (v === 'anole') { P.shape([[22, 13.4, 1.8, 1.3]], tones('#ff6a8a'), { texture: false }); P.line(13, 10, 20, 9.6, C.body.l); }   // the pink throat fan, a light stripe
+        else if (v === 'skink') { P.poly([[1, 11.4], [8, 10.6], [8, 11.8], [1, 12]], '#3a6ad8'); P.line(12, 10, 21, 9.6, '#e8d08a'); P.line(12, 11.4, 21, 11.2, shade('#e8d08a', 0.8)); }   // the blue tail, gold stripes
+        else if (v === 'crested') { for (const x of [13, 15, 17, 19, 21, 23]) P.px(x, x > 20 ? 8.4 : 8.8, '#f2c94c'); P.px(25, 9, '#f2c94c'); P.px(26, 9.2, '#f2c94c'); }   // the eyelash crests
         else if (v === 'axolotl') {
           for (const [x, y] of [[21, 7], [22, 6], [23, 7], [21, 13.5], [22, 14.5]]) P.px(x, y, '#e8576a');   // the frilly gills
           P.line(21, 8, 23, 7, '#e8576a'); P.px(27, 11.8, shade(C.body.b, 0.6));
         } else for (const x of [12, 15, 18, 21]) P.px(x, 9.5, C.mark);
       }
       P.eye(v === 'gator' ? 25 : 25, 10.5, F);
-      if (v === 'gecko') P.px(24, 10, '#141414');
+      if (v === 'gecko' || v === 'crested') P.px(24, 10, '#141414');
       for (const [x, d] of [[15, -sw], [23, sw]]) { P.line(x, 12, x + 1 + d * 2, G, C.body.d); P.px(x + 2 + d * 2, G, C.body.d); }   // the near legs
     },
   });

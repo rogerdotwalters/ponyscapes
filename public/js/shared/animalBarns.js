@@ -21,19 +21,19 @@ const Barns = {
   REACH: 2.4,                                                // how close to a pen (tiles, from its edge) the key reaches it
   GATE_REACH: 2.2,                                           // ... to the pasture's gate
   POST_REACH: 2.2,                                           // ... to a Caretaker's Post
-  BREED: { butterfly: 90, lizard: 120, garden_snake: 120, gecko: 120, chameleon: 150, frog: 100, newt: 110, turtle: 200, axolotl: 160, gator: 240, chicken: 120, duck: 140 },  // seconds a pair takes to have young (with a caretaker)
+  BREED: { butterfly: 90, lizard: 120, garden_snake: 120, gecko: 120, chameleon: 150, anole: 110, skink: 120, crested_gecko: 140, corn_snake: 160, frog: 100, newt: 110, turtle: 200, axolotl: 160, gator: 240, chicken: 120, duck: 140 },  // seconds a pair takes to have young (with a caretaker)
   BREED_DEFAULT: 160,
   GROW_SECONDS: 300,                                         // how long the young stay small (as a foal: Stable.FOAL_SECONDS)
   PRODUCE: { sheep: { item: 'wool', every: 180 }, goat: { item: 'milk', every: 180 }, pig: { item: 'truffle', every: 300 }, chicken: { item: 'egg', every: 150 }, duck: { item: 'egg', every: 200 },
-    lizard: { item: 'shed_skin', every: 400 }, gecko: { item: 'shed_skin', every: 400 }, chameleon: { item: 'shed_skin', every: 400 }, garden_snake: { item: 'shed_skin', every: 360 } },   // what each animal gives into the bin, every so many seconds
+    lizard: { item: 'shed_skin', every: 400 }, gecko: { item: 'shed_skin', every: 400 }, chameleon: { item: 'shed_skin', every: 400 }, garden_snake: { item: 'shed_skin', every: 360 }, anole: { item: 'shed_skin', every: 420 }, skink: { item: 'shed_skin', every: 420 }, crested_gecko: { item: 'shed_skin', every: 420 }, corn_snake: { item: 'shed_skin', every: 360 } },   // what each animal gives into the bin, every so many seconds
   /** The treat each kind loves (data/items/materials.js `treat`): fed at its pen, the pen is happy for TREAT_SECONDS: babies and the bin come twice as fast. */
   TREATS: { dog: 'dog_biscuit', pig: 'veggie_mash', sheep: 'clover_cake', goat: 'clover_cake', chicken: 'chicken_scratch', duck: 'chicken_scratch', butterfly: 'flower_nectar',
-    lizard: 'critter_chow', gecko: 'critter_chow', chameleon: 'critter_chow', garden_snake: 'critter_chow', frog: 'pond_pellets', newt: 'pond_pellets', turtle: 'pond_pellets', axolotl: 'pond_pellets', gator: 'pond_pellets' },
+    lizard: 'critter_chow', gecko: 'critter_chow', chameleon: 'critter_chow', garden_snake: 'critter_chow', anole: 'critter_chow', skink: 'critter_chow', crested_gecko: 'critter_chow', corn_snake: 'critter_chow', frog: 'pond_pellets', newt: 'pond_pellets', turtle: 'pond_pellets', axolotl: 'pond_pellets', gator: 'pond_pellets' },
   TREAT_SECONDS: 600,
   TANKS: ['', 'small', 'medium', 'large'],
   BIN_MAX: 40,
   YOUNG: { dog: 'puppy', pig: 'piglet', sheep: 'lamb', goat: 'kid', chicken: 'chick', duck: 'duckling', butterfly: 'young', lizard: 'hatchling', garden_snake: 'hatchling', gecko: 'hatchling',
-    chameleon: 'hatchling', frog: 'tadpole', newt: 'eft', turtle: 'hatchling', axolotl: 'young', gator: 'hatchling' },   // what the young are called (their name tag)
+    chameleon: 'hatchling', anole: 'hatchling', skink: 'hatchling', crested_gecko: 'hatchling', corn_snake: 'hatchling', frog: 'tadpole', newt: 'eft', turtle: 'hatchling', axolotl: 'young', gator: 'hatchling' },   // what the young are called (their name tag)
   PASTURE: 'pasture',
   PASTURE_KINDS: ['sheep', 'goat', 'pig', 'dog'],
   PASTURE_CAP: 10,
@@ -56,13 +56,17 @@ const Barns = {
     return plan && plan.layout ? plan.layout.furniture.find(f => f.x === k.x && f.y === k.y && (FurnitureDefs.get(f.id) || {}).pen) || null : null;
   },
   /** A creature's home: 'terrarium', { tank: size }, or null (a farm animal, or not kept at all). */
-  habitatOf(type) { const h = (AnimalDefs[type] || {}).habitat; return h === 'terrarium' ? h : h && h.tank ? { tank: h.tank } : null; },
+  habitatOf(type) { const h = (AnimalDefs[type] || {}).habitat; return h === 'terrarium' || h === 'closed' ? h : h && h.tank ? { tank: h.tank } : null; },
+  /** A Terrarium Rack's six little boxes: [col, shelf] for slot 0..5 (two on each shelf, bottom shelf first). */
+  RACK_SLOTS: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]],
+  /** Is this pen key a rack (its critters sit in their own little box, one each)? */
+  isRack(key) { const f = key && key !== Barns.PASTURE && Barns.pieceOfKey(key), def = f && FurnitureDefs.get(f.id); return !!(def && def.pen && def.pen.rack); },
   /** Who a pen takes: its `kinds`, or (a terrarium or a tank, `habitat`) every critter that lives in one like it (cached per piece of furniture). */
   kindsOf(def) {
     if (!def || !def.pen) return [];
     if (def.pen.kinds) return def.pen.kinds;
     const C = Barns._kinds || (Barns._kinds = {});
-    return C[def.id] || (C[def.id] = Object.keys(AnimalDefs).filter(t => { const h = Barns.habitatOf(t); return h && (def.pen.habitat === 'terrarium' ? h === 'terrarium' : def.pen.habitat === 'tank' && h.tank && h.tank <= (def.pen.size || 1)); }));
+    return C[def.id] || (C[def.id] = Object.keys(AnimalDefs).filter(t => { const h = Barns.habitatOf(t); return h && (def.pen.habitat === 'terrarium' || def.pen.habitat === 'closed' ? h === def.pen.habitat : def.pen.habitat === 'tank' && h.tank && h.tank <= (def.pen.size || 1)); }));
   },
   /** The rules of a pen key: { kinds, cap, one, name, habitat, size }. */
   rulesOf(key) {
@@ -74,6 +78,10 @@ const Barns = {
   habitatWhy(rules, type) {
     const h = Barns.habitatOf(type), name = ((AnimalDefs[type] || {}).name || 'animal').toLowerCase(), many = name.endsWith('s') ? name : name + 's';
     if (!h || !rules.habitat) return '';
+    const Many = many[0].toUpperCase() + many.slice(1);
+    if (h === 'closed' && rules.habitat !== 'closed') return `${Many} need a little closed terrarium: let it go on a Terrarium Rack`;
+    if (h === 'terrarium' && rules.habitat === 'closed') return `${Many} need more room: let it go in a big terrarium`;
+    if (h.tank && rules.habitat === 'closed') return `${Many} need water: let it go in a ${Barns.TANKS[h.tank]} tank${h.tank < 3 ? ' or bigger' : ''}`;
     if (h === 'terrarium' && rules.habitat === 'tank') return `${many[0].toUpperCase() + many.slice(1)} live in a dry terrarium, not in water`;
     if (h.tank && rules.habitat === 'terrarium') return `${many[0].toUpperCase() + many.slice(1)} need water: let it go in a ${Barns.TANKS[h.tank]} tank${h.tank < 3 ? ' or bigger' : ''}`;
     if (h.tank && h.tank > rules.size) return `This tank is too small: a ${name} needs a ${Barns.TANKS[h.tank]} tank${h.tank < 3 ? ' or bigger' : ''}`;
@@ -220,9 +228,17 @@ Object.assign(GameServer.prototype, {
   },
   /** Put an animal into a pen: it keeps to the pen's box from now on. */
   _penIn(a, key) {
-    const box = Stable.boxOfKey(key);
+    let box = Stable.boxOfKey(key);
     if (!box) return;
-    const r = (AnimalDefs[a.type] || {}).radius || 0.3, x = box.x0 + r + Math.random() * Math.max(0.01, box.x1 - box.x0 - 2 * r), y = box.y0 + r + Math.random() * Math.max(0.01, box.y1 - box.y0 - 2 * r);
+    const r = (AnimalDefs[a.type] || {}).radius || 0.3;
+    let x = box.x0 + r + Math.random() * Math.max(0.01, box.x1 - box.x0 - 2 * r), y = box.y0 + r + Math.random() * Math.max(0.01, box.y1 - box.y0 - 2 * r);
+    delete a.perch;
+    if (Barns.isRack(key)) {                                                                            // a rack: its own little box on a shelf, and it stays in it
+      const used = new Set(this._penAnimals(key).filter(o => o !== a).map(o => o.perch));
+      const i = Math.max(0, Barns.RACK_SLOTS.findIndex((q, k) => !used.has(k + 1)));
+      const f = Barns.pieceOfKey(key), [col] = Barns.RACK_SLOTS[i];
+      a.perch = i + 1; x = f.x + col + 0.5; y = f.y + 0.5; box = { x0: x, y0: y, x1: x, y1: y };
+    }
     if (this.animals.unleash && a.leashed) this.animals.unleash(a.id);
     Object.assign(a, { stall: key, stallAt: { x, y }, stallBox: box, x, y, vx: 0, vy: 0, leashed: false, follow: false, stay: false, roam: false, home: { x, y }, state: 'idle' });
     if (key === Barns.PASTURE) delete a.grid;
@@ -239,7 +255,7 @@ Object.assign(GameServer.prototype, {
       this.animals.pickup(a.id); inv.add(jar, 1); this.inventoryRev[id]++;
       this._notice(id, `The ${AnimalDefs[a.type].name.toLowerCase()} is back in its jar`);
     } else {
-      delete a.stall; delete a.stallAt; delete a.stallBox;
+      delete a.stall; delete a.stallAt; delete a.stallBox; delete a.perch;
       if (gridOf(p)) a.grid = gridOf(p); else delete a.grid;
       a.x = p.x + Math.cos(p.facing || 0) * 0.8; a.y = p.y + Math.sin(p.facing || 0) * 0.8; a.vx = a.vy = 0;
       a.leashed = true; a.home = { x: a.x, y: a.y }; a.state = 'idle';
@@ -293,6 +309,7 @@ Object.assign(GameServer.prototype, {
     if (this._ponySay) this._ponySay(a, 'job', true);
   },
   _keeperOff(a) {
+    if (a.keeper === 'farmstand' && this._standOff) { this._standOff(a); return; }
     const site = a.keeper, S = site && this._barnState(site);
     if (S && S.keeper === a.id) S.keeper = '';
     delete a.keeper; a._kt = null;
@@ -313,6 +330,7 @@ Object.assign(GameServer.prototype, {
   /** A caretaker that a player can see: walks from pen to pen, stops to feed each, back to its post. (animalSystem._thinkPet) */
   keeperThink(a, def, dt) {
     a.hurt = false;
+    if (a.keeper === 'farmstand' && this._standThink) { this._standThink(a, def, dt); return; }      // (the farm stand's seller: farmStand.js)
     const site = a.keeper, S = (this.barns || {})[site];
     if (!S || S.keeper !== a.id) { this._keeperOff(a); return; }
     const k = a._kt || (a._kt = { i: 0, t: 0, at: null });
@@ -338,6 +356,7 @@ Object.assign(GameServer.prototype, {
       if (!S.keeper) continue;
       for (const key of Barns.penKeysOf(site)) {
         const inside = this._penAnimals(key), rules = Barns.rulesOf(key), fed = S.fed && S.fed[key] > 0, step = fed ? 2 : 1;
+        if (inside.some(a => !a.perch) && Barns.isRack(key)) for (const a of inside) if (!a.perch) this._penIn(a, key);   // (back from a save: each into its own little box)
         if (fed && --S.fed[key] <= 0) { delete S.fed[key]; this._barnDirty = true; }
         for (const a of inside) {
           if (a.foal > 0) a.foal = Math.max(0, a.foal - 1);                                                // the young grow up
@@ -358,6 +377,7 @@ Object.assign(GameServer.prototype, {
     }
     S_MAKE_GC(B, this.animals.animals);
     if (this._barnDirty) this._barnSync();
+    if (this._standTick) this._standTick();                                                                // (the farm stand sells, farmStand.js)
   },
   /** A male and a female of one kind, both grown, with room for a baby: { type, mum } or null. */
   _penPair(inside, rules) {
@@ -420,6 +440,7 @@ Object.assign(GameServer.prototype, {
   },
   /** A caretaker pony restored from the save takes its slot back. */
   _barnAdopt(a) {
+    if (a.keeper === 'farmstand' && this._standAdopt) { this._standAdopt(a); return; }
     if (!a.keeper || !Barns.isSite(a.keeper)) { delete a.keeper; return; }
     const S = this._barnState(a.keeper), old = this.animals.animals[S.keeper];
     if (old && old !== a && old.keeper === a.keeper) { delete a.keeper; return; }

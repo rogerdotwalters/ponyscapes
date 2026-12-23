@@ -244,7 +244,7 @@ class Renderer {
     const bats = (this.game.map.townInfo || {}).apple_kingdom;
     if (bats && bats.bats && !this.game.grid) for (const d of this._batItems(bats.bats)) moving.push(d);           // the Apple Kingdom's fruit bats (fruitBatSystem.js)
     if (target) moving.push({ kind: 'ghost', depth: target.tx + target.ty + 1, target, gx: (target.tx - target.ty) * TILE_HALF_W, gy: (target.tx + target.ty + 1) * TILE_HALF_H });
-    for (const id in state.animals) { const a = state.animals[id]; moving.push({ kind: 'animal', depth: a.x + a.y + (a.rider ? (SpriteRegistry.dirOf(a.facing) === 'down' ? 0.05 : -0.05) : 0) + (a.lift || 0) * 4, id, animal: a }); }   // a ridden pony is drawn just under its rider (but over it when it faces the camera: its head and chest come before the rider)
+    for (const id in state.animals) { const a = state.animals[id]; moving.push({ kind: 'animal', depth: a.x + a.y + (a.rider ? (SpriteRegistry.dirOf(a.facing) === 'down' ? 0.05 : -0.05) : 0) + (a.lift || 0) * 4 + (a.perch ? 0.6 : 0), id, animal: a }); }   // a ridden pony is drawn just under its rider (but over it when it faces the camera: its head and chest come before the rider)
     for (const id in (state.npcs || {})) { const n = state.npcs[id]; moving.push({ kind: 'npc', depth: n.x + n.y, id, npc: n }); }
     for (const gr of this.nearGrass || []) moving.push({ kind: 'grass', depth: gr.depth, draw: gr.draw });   // the grass around people's feet
     for (const piece of RainbowTrail.items(performance.now())) moving.push(piece);                           // the rainbows ponies leave behind them, in pieces sorted by depth (rainbowTrail.js)
@@ -424,10 +424,13 @@ class Renderer {
       const close = Math.hypot(a.x - me.x, a.y - me.y), friend = this.game.friendOf(item.id);
       const view = { friend, invite: !friend && close < 2.8 && canBefriendAnimal(a.type) && !a.captor && a.state !== 'flee', near: close < 9, wantNear: close < (def.boss ? 16 : 9), holding: this.game.heldItemId(), ref: def.pony || def.tameable ? (lvs.horsemanship || 1) : (lvs.hunting || 1) };   // level colours compare with the skill you would use on it
       if (a.rs) { view.near = false; view.invite = false; view.wantNear = false; if (a.rs.g) RoundupSprites.goldAura(this.ctx, sx, sy, now); if (a.rs.s !== 'free') RoundupSprites.ring(this.ctx, sx, sy, 15, 6, a.rs.t); }      // a Round-Up sheep: no name tag, a ring in the colour of the side that has it
-      const lift = a.lift || 0;
+      if (a.perch) { view.near = false; view.wantNear = false; view.invite = false; view.noTag = true; }                      // a critter in its little box on a Terrarium Rack: no tag, drawn up on its shelf
+      const lift = a.lift || 0, perchY = a.perch && typeof PixelDecor !== 'undefined' && PixelDecor.RACK_SHELF ? (PixelDecor.RACK_SHELF.z0 + PixelDecor.RACK_SHELF.step * [0, 0, 1, 1, 2, 2][a.perch - 1] + 2.5) * PixelDecor.ART : 0;
       if (lift > 0) g.ellipse(sx, sy + 3, 20 * (1 - 0.3 * lift), 7 * (1 - 0.3 * lift), `rgba(0,0,0,${(0.3 * (1 - 0.4 * lift)).toFixed(2)})`);        // the shadow stays on the ground as the pair climbs
       if (a.foal > 0 || a.young) { const k = a.young || 0.62 + 0.38 * (1 - a.foal); this.ctx.save(); this.ctx.translate(sx, sy); this.ctx.scale(k, k); this.ctx.translate(-sx, -sy); }          // a foal is smaller until it has grown
+      if (perchY) { this.ctx.save(); this.ctx.translate(sx, sy - perchY); this.ctx.scale(0.72, 0.72); this.ctx.translate(-sx, -sy); }
       this.animalSprite.draw(a, item.id, sx, sy - lift * FLY_HEIGHT, now, view);
+      if (perchY) this.ctx.restore();
       if (a.foal > 0 || a.young) this.ctx.restore();
       if (a.rs) { this._drawRoundupRope(a, sx, sy, now); if (a.rs.g) RoundupSprites.goldSparkle(this.ctx, sx, sy, now); }
       const holder = a.owner || a.captor;
@@ -486,6 +489,7 @@ class Renderer {
     else if (prop.t === 'stalagmite') PixelBuildings.drawSpire(g.ctx, prop.v | 0, item.gx, item.gy);
     else if (prop.t === 'old_fence') RoundupSprites.fence(this.ctx, item.gx, item.gy, prop.v);
     else if (prop.t === 'pasture_fence' && typeof BarnArt !== 'undefined') BarnArt.fence(this.ctx, item.gx, item.gy, prop);
+    else if (prop.t === 'farm_stand' && typeof BarnArt !== 'undefined') BarnArt.stand(this.ctx, item.gx, item.gy, prop, (this.game.worldMap || this.game.map || {}).farmStand);
     else if (prop.t === 'roundup_sign') RoundupSprites.sign(this.ctx, item.gx, item.gy);
     else if (prop.t === 'flowers') RoundupSprites.flowers(this.ctx, item.gx, item.gy, prop.v, now);
     else if (prop.t === 'roundup_pole') {

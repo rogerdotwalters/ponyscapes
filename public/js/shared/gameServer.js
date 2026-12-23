@@ -325,6 +325,7 @@ class GameServer {
       case 'homeParty': if (this._homeParty) this._homeParty(id, cmd || {}); break;
       case 'homeBuild': if (this._homeBuild && typeof cmd.module === 'string') this._homeBuild(id, cmd); break;    // build a home upgrade (homeModules.js)
       case 'makeCard': if (this._makeCard) this._makeCard(id); break;
+      case 'stand': if (this._standCmd) this._standCmd(id, cmd); break;                                                  // the Farm Stand's window (farmStand.js)
       case 'barn': if (this._barnCmd) this._barnCmd(id, cmd); break;                                        // the Barn, the Pasture and the Critter House (animalBarns.js)                                       // make a party card at home                       // throw (or end) a party at home (homeParty.js)                                                   // wrap a present at home (giftSystem.js)
       case 'townRoute': if (this._townRoute) this._townRoute(id, cmd); break;                             // trade routes, a town planning its own cottages (townTrade.js)
       case 'townCraft': if (this._townCraft) this._townCraft(id, cmd); break;                             // workshop queues (workshopSystem.js)

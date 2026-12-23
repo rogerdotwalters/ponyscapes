@@ -39,6 +39,37 @@ const BarnArt = (() => {
   }
 
   /* ---- icons (pixelIcons.js kit): the Bug Net and the jars ---- */
+  /** The Farm Stand (farmStand.js), drawn by its first tile (sx, sy: that tile's middle; it spans two tiles along x): a plank counter with a striped
+   *  awning on four posts, a green sign board, and on the counter the things it has for sale (map.farmStand's shelf: up to four kinds, as their icons). */
+  function stand(ctx, sx, sy, prop, info) {
+    if (prop.v) return;                                                                              // (the second tile is only there to be solid)
+    const wood = '#b07a3a', dark = '#6d4c2f';
+    stamp(ctx, art('stand', s => {
+      const plank = M.wood(wood, { dir: 'h', pw: 4, seed: 7 }), postM = M.wood(dark, { dir: 'v', pw: 3 });
+      s.box(-0.42, -0.05, 1.42, 0.42, 0, 19, plank);                                                 // the counter
+      s.box(-0.47, -0.1, 1.47, 0.47, 19, 21.5, M.wood('#c89a5e', { dir: 'h', pw: 5 }));               // its top board
+      s.box(-0.2, 0.42, 1.2, 0.46, 5, 14, M.solid('#4f8a3a'));                                        // the sign board on its front
+      s.decal((g, P, px, rect) => { const [x, y] = P(0.5, 0.46, 8); for (const [dx, c] of [[-9, '#f2c94c'], [-3, '#fff8e8'], [3, '#f6f2e6'], [9, '#d9b45a']]) { rect(x + dx - 1, y - 2, 3, 3, c); } });   // cheese, an egg, milk, a truffle
+      for (const [x, y, z] of [[-0.44, -0.44, 44], [1.36, -0.44, 44], [-0.44, 0.36, 36], [1.36, 0.36, 36]]) s.box(x, y, x + 0.08, y + 0.08, 0, z, postM);   // the posts
+      for (let i = 0; i < 6; i++) {                                                                  // the striped awning, high at the back, low at the front
+        const x0 = -0.5 + i * 0.333, x1 = x0 + 0.333, col = i % 2 ? '#fff4f0' : '#d9463a';
+        s.box(x0, -0.5, x1, -0.1, 43, 46, M.solid(col)); s.box(x0, -0.1, x1, 0.25, 39.5, 42.5, M.solid(col)); s.box(x0, 0.25, x1, 0.5, 36, 39, M.solid(col));
+        s.box(x0, 0.48, x1, 0.52, 33, 36, M.solid(i % 2 ? '#d9463a' : '#fff4f0'));                    // its scalloped edge
+      }
+      s.box(-0.44, -0.44, -0.3, 0.4, 0, 3, M.wood(dark, { pw: 2 }));                                  // a crate underneath
+      s.box(1.0, 0.0, 1.35, 0.35, 21.5, 26, M.wood('#a8763f', { pw: 2 })); s.box(1.03, 0.03, 1.32, 0.32, 26, 27, M.hay('#e8cf74'));   // a basket on the counter
+    }), sx, sy);
+    const items = info && Array.isArray(info.shelf) ? [...new Set(info.shelf.filter(e => e.n > 0).map(e => e.item))].slice(0, 4) : [];
+    if (!items.length || typeof ItemIcons === 'undefined') return;
+    const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    items.forEach((id, i) => {
+      const img = ItemIcons.image(id); if (!img || !img.complete || !img.naturalWidth) return;
+      const dx = -0.2 + i * 0.36, dy = 0.15, x = sx + (dx - dy) * 48, y = sy + (dx + dy) * 24 - 21.5 * ART;
+      ctx.drawImage(img, Math.round(x - 11), Math.round(y - 19), 22, 22);
+    });
+    ctx.imageSmoothingEnabled = smooth;
+  }
+
   if (typeof PixelIcons !== 'undefined') {
     const { icon, T, add } = PixelIcons, { light, shade } = PixelIcons.util, { poly, ell, cap, and, or, not } = PixelIcons.shapes;
     const ring = (cx, cy, rx, ry, w) => and(ell(cx, cy, rx, ry), not(ell(cx, cy, rx - w, ry - w)));
@@ -74,6 +105,10 @@ const BarnArt = (() => {
       g.fill(ring(9, 16, 2.4, 2.4, 1), T('#5aa83a')); g.fill(ell(13, 14, 3.8, 2.4), T('#7ac24a')); g.fill(poly([[15, 12], [18, 13.5], [16, 16]]), T('#7ac24a'));
       g.fill(poly([[13, 11], [15, 9.5], [16, 12]]), T('#5aa83a')); g.px(16, 13, '#141414'); g.line(12, 16, 12, 18, '#4a8a2e');
     });
+    jar('jar_anole', g => { g.fill(cap(7, 17, 11, 15, 0.8), T('#4f9a3a')); g.fill(ell(13, 14, 3.2, 1.6), T('#6ac24a')); g.fill(poly([[15, 13], [18, 13], [18, 15], [15, 15]]), T('#6ac24a')); g.fill(ell(15.5, 16.4, 1.4, 1.2), T('#ff6a8a')); g.px(17, 13, '#141414'); });
+    jar('jar_skink', g => { g.fill(cap(6, 17, 11, 15, 1), T('#3a6ad8')); g.fill(ell(13, 14, 3.6, 1.8), T('#6a5a3a')); g.fill(poly([[15, 13], [18, 13], [18, 15], [15, 15.5]]), T('#6a5a3a')); g.line(10, 14, 16, 13, '#e8d08a'); g.px(17, 13, '#141414'); });
+    jar('jar_crested_gecko', g => { g.fill(cap(7, 18, 11, 15, 1), T('#b8682a')); g.fill(ell(13, 14, 3.6, 2), T('#d9883a')); g.fill(poly([[15, 12.5], [18.5, 13], [18, 15.5], [15, 15.5]]), T('#d9883a')); for (const x of [12, 14, 16]) g.px(x, 11.6, '#f2c94c'); g.px(17, 13, '#141414'); });
+    jar('jar_corn_snake', g => { g.fill(ring(12, 15, 5, 3.4, 1.6), T('#e8743a')); g.fill(ell(15.5, 12, 2, 1.5), T('#e8743a')); for (const [x, y] of [[8, 15], [12, 18], [16, 15], [12, 12]]) g.px(x, y, '#c0392b'); g.px(16, 11.5, '#141414'); });
     // tank dwellers come in a bucket of water
     const bucket = (id, draw) => add(id, ctx => icon(ctx, g => {
       g.fill(poly([[4, 8], [20, 8], [18, 21], [6, 21]]), T('#9aa4aa'));                                     // the bucket
@@ -133,5 +168,5 @@ const BarnArt = (() => {
     add('shed_skin', ctx => icon(ctx, g => { g.fill(and(cap(4, 18, 19, 6, 3.2), not(cap(4, 18, 19, 6, 1.4))), T('#e6dcc0', 0.15, 0.8)); g.fill(ell(19.5, 5.5, 2.6, 2.2), T('#e6dcc0', 0.15, 0.8)); for (const [x, y] of [[8, 13], [11, 11], [14, 9], [9, 16], [16, 8]]) g.px(x, y, '#c9bc98'); }));
   }
 
-  return { fence };
+  return { fence, stand };
 })();

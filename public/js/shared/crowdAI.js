@@ -305,7 +305,7 @@ class CrowdAI {
       const p = this._followPath(a); if (p) { ux = p.x; uy = p.y; }
     }
     if (follower) [ux, uy] = this._flock(a, g, ux, uy);
-    [ux, uy] = this._weigh(a, def, ux, uy, dt, follower);
+    if (!def.flies) [ux, uy] = this._weigh(a, def, ux, uy, dt, follower);                       // (a flier goes over trees, walls and water: nothing to steer round)
     a._wx = ux; a._wy = uy;
   }
 

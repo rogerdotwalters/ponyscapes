@@ -117,6 +117,7 @@ const Village = (() => {
     if (tx >= PADDOCK.x0 - 1 && tx <= PADDOCK.x1 + 1 && ty >= PADDOCK.y0 - 1 && ty <= PADDOCK.y1 + 1) return true;   // ...and the paddock
     if (tx >= ROUNDUP.area.x0 && tx <= ROUNDUP.area.x1 && ty >= ROUNDUP.area.y0 && ty <= ROUNDUP.area.y1) return true;   // ...and the old fence
     if (tx >= 10 && tx <= 19 && ty >= 37 && ty <= 46) return true;                                         // ...and the pasture
+    if (tx >= 7 && tx <= 12 && ty >= 45 && ty <= 48) return true;                                          // ...and the farm stand
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (obj(tx + dx, ty + dy)) return true;
     return spurAt(tx, ty);                                                                  // (the concrete paths stay clear)
   }
@@ -148,10 +149,14 @@ const Village = (() => {
     const v = tx === PASTURE.gate.tx && ty === PASTURE.gate.ty ? 3 : edgeX && edgeY ? 2 : edgeY ? 0 : 1;            // 0 rails along x, 1 along y, 2 a corner post, 3 the gate
     props.set(tileKey(tx, ty), { t: 'pasture_fence', x: tx + 0.5, y: ty + 0.5, r: 0.46, v, rot: 0 });
   }
+  // THE FARM STAND (farmStand.js): a little wooden stand with a striped awning on the road beside the pasture. Two tiles: the first draws it, both are solid.
+  // Its counter faces south (toward the camera); the pony you choose to run it stands behind it, on the road side. Walk up to it from either side to stock it.
+  const FARM_STAND = { tx: 9, ty: 46, w: 2, mid: { x: 10, y: 46.5 }, front: { x: 10, y: 47.5 }, back: { x: 10, y: 45.35 } };
+  for (let i = 0; i < FARM_STAND.w; i++) props.set(tileKey(FARM_STAND.tx + i, FARM_STAND.ty), { t: 'farm_stand', x: FARM_STAND.tx + i + 0.5, y: FARM_STAND.ty + 0.5, r: 0.46, v: i, rot: 0 });
   const propAtTile = (tx, ty) => props.get(tileKey(tx, ty)) || null;
 
   /** Chunks that contain the lake / pond always get a boat. */
   const hasBoatFeature = (cx, cy) => (cx === (LAKE.cx >> CHUNK_SHIFT) && cy === (LAKE.cy >> CHUNK_SHIFT)) || (cx === (POND.cx >> CHUNK_SHIFT) && cy === (POND.cy >> CHUNK_SHIFT));
 
-  return { tile, obj, influence, blocksTrees, propAtTile, hasBoatFeature, spawns: SPAWNS, home: HOME, workshop: WORKSHOP, paddock: PADDOCK, area: AREA, roundup: ROUNDUP, pasture: PASTURE, square: PLAZA, green: GREEN, onGreen };
+  return { tile, obj, influence, blocksTrees, propAtTile, hasBoatFeature, spawns: SPAWNS, home: HOME, workshop: WORKSHOP, paddock: PADDOCK, area: AREA, roundup: ROUNDUP, pasture: PASTURE, farmStand: FARM_STAND, square: PLAZA, green: GREEN, onGreen };
 })();

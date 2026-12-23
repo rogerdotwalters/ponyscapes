@@ -16,7 +16,8 @@ const PixelDecor = (() => {
   const OUTLINE = '#1c140e';
   const hash = (a, b, c = 0) => { let h = (Math.floor(a) * 374761393 + Math.floor(b) * 668265263 + Math.floor(c) * 2246822519) | 0; h = (h ^ (h >> 13)) * 1274126177; return ((h ^ (h >> 16)) >>> 0) / 4294967296; };
   const sh = (c, k) => { k = Math.round(k * 12) / 12; return k === 1 ? c : k < 1 ? shade(c, k) : light(c, k - 1); };
-  const A = px => px / ART;                                                     // world pixels -> art pixels (heights in the data are in world pixels)
+  const A = px => px / ART;
+  const RACK_SHELF = { z0: 5, step: 15, box: 11 };                              // a Terrarium Rack's shelves, in art pixels: the first shelf's top, the gap between shelves, a box's height                                                     // world pixels -> art pixels (heights in the data are in world pixels)
   const rgbMemo = new Map();
   const rgbOf = c => { let v = rgbMemo.get(c); if (!v) { v = hex(c); if (rgbMemo.size > 6000) rgbMemo.clear(); rgbMemo.set(c, v); } return v; };
 
@@ -578,6 +579,26 @@ const PixelDecor = (() => {
         if (w >= 3) { const [mx, my] = P(w * 0.25, h * 0.35, A(6)); rect(mx - 1, my, 4, 1, '#6abf4a'); px(mx + 1, my - 1, '#ff9ccc'); }
       });
     },
+    /** A Terrarium Rack (animalBarns.js): a dark wooden shelf unit, three shelves of two little closed terrariums each (soil, moss, a sprout, glass all
+     *  round and a black lid). Its critters are drawn sitting in their boxes (renderer: `perch`, PixelDecor.RACK_SHELF). */
+    rack(s, def, w, h) {
+      const c = def.colors, wood = M.wood(c.wood, { dir: 'v', pw: 3 }), board = M.wood(light(c.wood, 0.12), { dir: 'h', pw: 4 }), SH = RACK_SHELF;
+      const pane = hh => { const d = (hh.u + hh.v * 0.6) % 16; return sh(d < 1.2 ? light(c.glass, 0.45) : c.glass, hh.k); };
+      const top = SH.z0 + 3 * SH.step;
+      for (const [x, y] of [[0, 0.05], [w - 0.1, 0.05], [0, h - 0.15], [w - 0.1, h - 0.15]]) s.box(x, y, x + 0.1, y + 0.1, 0, top, wood);   // the posts
+      for (let k = 0; k < 3; k++) {
+        const z = SH.z0 + k * SH.step;
+        s.box(0.02, 0.06, w - 0.02, h - 0.06, z - 1.6, z, board);                                          // the shelf
+        for (let col = 0; col < w; col++) {
+          const x0 = col + 0.1, x1 = col + 0.9, y0 = 0.18, y1 = h - 0.18, zt = z + SH.box;
+          s.box(x0, y0, x1, y1, z, z + 2, M.plaster(c.soil));                                              // soil
+          s.box(x0 + 0.05, y0 + 0.05, x1 - 0.05, y0 + 0.3, z + 2, z + 3, M.plaster(c.moss));               // moss along the back
+          s.box(x0, y0, x1, y0 + 0.05, z, zt, pane); s.box(x0, y0, x0 + 0.05, y1, z, zt, pane); s.box(x1 - 0.05, y0, x1, y1, z, zt, pane);   // the glass
+          s.box(x0 - 0.02, y0 - 0.02, x1 + 0.02, y1 + 0.02, zt, zt + 1.2, M.solid(c.lid));                 // the lid
+          s.decal((g, P, px) => { const [x, y] = P(x0 + 0.18, y0 + 0.2, z + 3); for (let i = 0; i < 5; i++) px(x + (i > 2 ? 1 : 0), y - i, i % 2 ? c.moss : shade(c.moss, 0.7)); px(x - 1, y - 3, c.moss); px(x + 2, y - 4, c.moss); });   // a sprout
+        }
+      }
+    },
     /** The Dairy Churn (station 'dairy'): a wooden bench with a tall butter churn and its plunger, a cheese wheel and a milk pail. */
     dairy(s, def, w, h) {
       const c = def.colors, z = A(def.height || 30), wood = M.wood(c.wood, { dir: 'h', pw: 4 });
@@ -882,5 +903,5 @@ const PixelDecor = (() => {
     ctx.imageSmoothingEnabled = smooth;
   }
 
-  return { ART, scene, render, M, hash, blob, tones, furnitureArt, drawFurniture, drawWall, drawFloor, stampProp, drawProp, drawWell, drawChest, drawStockpile, styles: Object.keys(BUILD) };
+  return { ART, RACK_SHELF, scene, render, M, hash, blob, tones, furnitureArt, drawFurniture, drawWall, drawFloor, stampProp, drawProp, drawWell, drawChest, drawStockpile, styles: Object.keys(BUILD) };
 })();

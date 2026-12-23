@@ -176,6 +176,7 @@ class AnimalSystem {
       if (ex) { a.x = ex[0] + 0.5; a.y = ex[1] - 1.5; a.home = { x: a.x, y: a.y }; }
       return;
     }
+    if (a.perch) { a.hurt = false; a.state = 'idle'; a.vx = a.vy = 0; if (a.stallAt) { a.x = a.stallAt.x; a.y = a.stallAt.y; } if (Math.random() < dt / 6) a.facing = Math.random() < 0.5 ? 0 : Math.PI; return; }   // in a little closed terrarium on a rack: it stays in its box (animalBarns.js)
     a.hurt = false; this._wander(a, def, dt);
   }
   /** Keep up with someone: trot after them, stop a little way off, and catch up at once if left far behind or stuck behind something. */
@@ -274,6 +275,7 @@ class AnimalSystem {
   }
 
   _move(a, def, dt) {
+    if (a.perch && a.stallAt) { a.x = a.stallAt.x; a.y = a.stallAt.y; a.vx = a.vy = 0; return; }   // in its little closed terrarium on a Terrarium Rack (animalBarns.js): it stays in the box
     let pace = def.pony ? 1 : AnimalLevels.speedFactor(a.level);          // higher-level animals are a little quicker (a pony's level is already in its speed curve)
     pace *= GameSettings.speed();                                        // (the Admin page's global speed)
     if (a.slowT > 0) { a.slowT -= dt; pace *= a.slowF || 1; }             // chilled by a Frost Nova
@@ -302,7 +304,7 @@ class AnimalSystem {
     const CELL = 2, SX = 65536 * 64, SY = 64, head = this._sepHead || (this._sepHead = new Map()), gids = this._gids || (this._gids = new Map()), items = this._sepItems || (this._sepItems = []), hit = this._sepHit || (this._sepHit = []);
     head.clear(); items.length = 0; hit.length = 0;
     for (let i = 0; i < list.length; i++) {
-      const a = list[i]; if (a.rider) continue;
+      const a = list[i]; if (a.rider || a.perch) continue;                                  // (a critter in its little box on a rack is not pushed about)
       const g = gridOf(a); let gid = gids.get(g); if (gid === undefined) { gid = gids.size % 64; gids.set(g, gid); }
       const cx = Math.floor(a.x / CELL), cy = Math.floor(a.y / CELL), key = (cx + 32768) * SX + (cy + 32768) * SY + gid;
       a._si = items.length; items.push(a); a._sg = g; a._sr = AnimalDefs[a.type].radius; a._sp = !!(a.leashed || a.captor || a.state === 'follow'); a._sk = key; a._px = 0; a._py = 0; a._ph = false;
@@ -328,7 +330,7 @@ class AnimalSystem {
     for (let i = 0; i < hit.length; i++) {                                                  // (gathered first so the order does not matter)
       const a = hit[i];
       a.x += a._px; a.y += a._py;
-      resolveCollisions(this.mapOf(a), a, a._sr);
+      if (!AnimalDefs[a.type].flies) resolveCollisions(this.mapOf(a), a, a._sr);              // (a flier is over the water and the trees)
     }
     for (let i = 0; i < items.length; i++) items[i]._nx = null;                              // (do not keep animals alive through each other)
   }
@@ -612,7 +614,8 @@ class AnimalSystem {
         if (a.captor) { out[id].tame = Math.round(this.tameProgress(a) * 100) / 100; out[id].rope = Math.round((a.rope === undefined ? 1 : a.rope) * 100) / 100; }   // a caught pony's calm bar and its rope's integrity (0..1)
         if (a.breedP !== undefined) out[id].breed = Math.round(a.breedP * 100) / 100;           // breeding in a stall: the same rainbow bar (0..1)
         if (a.foal > 0) out[id].foal = Math.round(a.foal / Stable.FOAL_SECONDS * 100) / 100;     // a foal: how much of its growing up is left (1 = just born)
-        if (a.stall) out[id].stall = true;                                                    // in a stall of the stable: it stays put and cannot be ridden
+        if (a.stall) out[id].stall = true; if (a.perch) out[id].perch = a.perch;     // (perch: which little box of a Terrarium Rack it sits in, 1-6: drawn up on its shelf)
+                                                          // in a stall of the stable: it stays put and cannot be ridden
         if (a.rs) out[id].rs = { s: a.rs.st, t: a.rs.team, by: a.rs.by, p: Math.round(a.rs.tame * 100) / 100, k: a.rs.slot };
         if (a.rs && a.rs.gold) out[id].rs.g = 1;
         if (a.rs && a.rs.ct) { out[id].rs.c = Math.round(a.rs.ct.bar * 100) / 100; out[id].rs.cb = a.rs.ct.by; }   // a minigame sheep: where it stands in the round (roundupSystem.js)

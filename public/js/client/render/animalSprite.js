@@ -61,7 +61,7 @@ class AnimalSprite {
     }
     else if (!drawn) { ctx.save(); ctx.translate(sx, sy); this._drawFacing(dir, animal, st, speed, now, seed); ctx.restore(); }
     const tagY = drawn ? drawn.h + 10 : def.pony || disguised ? 64 : def.shifter ? 78 : 40 * Math.max(1, scale);
-    if (!animal.rider && ((animal.owner || animal.captor) || (view && view.near))) this._nameTag(animal, sx, sy, view, tagY);   // your pets carry their name; every animal shows its level up close
+    if (!animal.rider && !(view && view.noTag) && ((animal.owner || animal.captor) || (view && view.near))) this._nameTag(animal, sx, sy, view, tagY);   // your pets carry their name; every animal shows its level up close
     const enemy = !disguised && !animal.owner && !animal.captor && (def.hostile || def.boss), bar = enemy && view && (view.near || (def.boss && view.wantNear));
     if (bar) this._hpBar(animal, def, sx, sy - tagY - 13);                                  // an enemy's health, above its name
     const hearts = !animal.rider && view && (view.friend || view.invite);

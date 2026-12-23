@@ -223,7 +223,7 @@ window.PONYSCAPES_INTERIORS = {
       { "id": "glass_rail", "x": 20, "y": 3, "rot": 0 }, { "id": "tank_small", "x": 2, "y": 9, "rot": 0 }, { "id": "tank_small", "x": 5, "y": 9, "rot": 0 }, { "id": "tank_medium", "x": 14, "y": 9, "rot": 0 },
       { "id": "tank_small", "x": 18, "y": 9, "rot": 0 }, { "id": "glass_rail", "x": 2, "y": 8, "rot": 0 }, { "id": "glass_rail", "x": 3, "y": 8, "rot": 0 }, { "id": "glass_rail", "x": 5, "y": 8, "rot": 0 },
       { "id": "glass_rail", "x": 6, "y": 8, "rot": 0 }, { "id": "glass_rail", "x": 14, "y": 8, "rot": 0 }, { "id": "glass_rail", "x": 15, "y": 8, "rot": 0 }, { "id": "glass_rail", "x": 16, "y": 8, "rot": 0 },
-      { "id": "glass_rail", "x": 18, "y": 8, "rot": 0 }, { "id": "glass_rail", "x": 19, "y": 8, "rot": 0 }, { "id": "keeper_post", "x": 9, "y": 6, "rot": 0 }, { "id": "lamp", "x": 1, "y": 6, "rot": 0 },
+      { "id": "glass_rail", "x": 18, "y": 8, "rot": 0 }, { "id": "glass_rail", "x": 19, "y": 8, "rot": 0 }, { "id": "keeper_post", "x": 9, "y": 6, "rot": 0 }, { "id": "terrarium_rack", "x": 3, "y": 6, "rot": 0 }, { "id": "terrarium_rack", "x": 6, "y": 6, "rot": 0 }, { "id": "terrarium_rack", "x": 13, "y": 6, "rot": 0 }, { "id": "terrarium_rack", "x": 16, "y": 6, "rot": 0 }, { "id": "lamp", "x": 1, "y": 6, "rot": 0 },
       { "id": "lamp", "x": 20, "y": 6, "rot": 0 }, { "id": "potted_plant", "x": 8, "y": 10, "rot": 0 }, { "id": "potted_plant", "x": 12, "y": 10, "rot": 0 }, { "id": "potted_plant", "x": 20, "y": 5, "rot": 0 }
     ],
     "exit": [10, 11]

@@ -9,6 +9,7 @@ const J = code => JSON.parse(run(`JSON.stringify((() => { ${code} })())`));
 
 run(`globalThis.S = new GameServer(11); globalThis.A = S.addPlayer(); globalThis.P = S.players[A];
   globalThis.BARN = BuildingSites.list.find(s => s.id === 'village_barn'); globalThis.CRIT = BuildingSites.list.find(s => s.id === 'critter_house');
+  globalThis.at = h => GameSettings.setClock(S.tick, Math.floor(GameSettings.totalHours(S.tick) / 24) * 24 + 24 + h);
   globalThis.step = n => { for (let i = 0; i < n; i++) S.step(); };
   globalThis.secs = n => { for (let i = 0; i < n; i++) { S.tick += secondsToTicks(1) - (S.tick % secondsToTicks(1)); S._barnTick(); } };
   globalThis.events = type => S.pendingEvents.filter(e => e.type === type);
@@ -19,7 +20,7 @@ test('the barn and the critter house stand in the village, with pens, terrariums
     return { barn: Barns.penKeysOf(B).map(k => Barns.rulesOf(k).name), crit: Barns.penKeysOf(C).map(k => Barns.rulesOf(k).name), sites: [Barns.isSite(B), Barns.isSite(C), Barns.isSite('pasture'), Barns.isSite('room:0')],
       post: !!Grids.plan(B).layout.furniture.find(f => FurnitureDefs.get(f.id).keeper), front: S.map.tile(BARN.doorX, BARN.doorY + 1) };`);
   assert.deepStrictEqual(r.barn, ['Kennel', 'Sheep Pen', 'Pig Pen', 'Chicken Coop']);
-  assert.deepStrictEqual(r.crit, ['Terrarium', 'Terrarium', 'Terrarium', 'Large Tank', 'Medium Tank', 'Small Tank', 'Small Tank', 'Medium Tank', 'Small Tank']);
+  assert.deepStrictEqual(r.crit, ['Terrarium', 'Terrarium', 'Terrarium', 'Large Tank', 'Medium Tank', 'Small Tank', 'Small Tank', 'Medium Tank', 'Small Tank', 'Terrarium Rack', 'Terrarium Rack', 'Terrarium Rack', 'Terrarium Rack']);
   assert.deepStrictEqual(r.sites, [true, true, true, false]);
   assert.ok(r.post);
 });
@@ -246,6 +247,62 @@ test('chickens and ducks can be lassoed and led to the chicken coop', () => {
     const act = Interactions.list(S.mapOf(P), [], P, P.held = null, S.animals.animals, A).find(a => a.kind === 'pen'); InteractionHandlers.pen(S, A, P, act);
     return { tame: AnimalDefs.chicken.tameable && AnimalDefs.duck.tameable, act: act && act.label, stall: hen.stall };`);
   assert.ok(r.tame); assert.ok(/Chicken Coop: Put the duck in/.test(r.act), r.act); assert.ok(/\|2,7$/.test(r.stall), r.stall);
+});
+
+test('terrarium racks: the small reptiles live in little closed boxes, one each, and stay on their shelf', () => {
+  const r = J(`S.dungeons.portalAt[A] = -999; if (gridOf(P)) S.interiors.leave(A, P); S.dungeons.portalAt[A] = -999; S.interiors.enter(A, P, CRIT.index); const grid = gridOf(P), inv = S.inventories[A];
+    const key = grid + '|3,6'; for (const a of S._penAnimals(key)) delete S.animals.animals[a.id];
+    P.x = 4; P.y = 5.3; const put = jar => { inv.add(jar, 1); P.held = jar; S.pendingEvents.length = 0; InteractionHandlers.pen(S, A, P, { fx: 3, fy: 6 }); return events('notice').map(e => e.text).join(' / '); };
+    const kinds = Barns.kindsOf(FurnitureDefs.get('terrarium_rack')).slice().sort();
+    const anoles = []; for (let i = 0; i < 3; i++) put('jar_anole');
+    const frog = put('jar_frog'), skinkHere = put('jar_skink');
+    const inside = S._penAnimals(key), perches = inside.map(a => a.perch).sort(), at = inside.map(a => [a.x, a.y]);
+    const T = gridOf(P); P.x = 2; P.y = 4.9; const terr = (() => { inv.add('jar_anole', 1); P.held = 'jar_anole'; S.pendingEvents.length = 0; InteractionHandlers.pen(S, A, P, { fx: 1, fy: 1 }); return events('notice').map(e => e.text).join(' / '); })();
+    step(90); const still = inside.every((a, i) => Math.abs(a.x - at[i][0]) < 1e-6 && Math.abs(a.y - at[i][1]) < 1e-6);
+    const view = S.animals.states([P])[inside[0].id];
+    return { moved: inside.map((a, i) => [a.x - at[i][0], a.y - at[i][1], a.state]), kinds, n: inside.length, perches, frog, skinkHere, terr, still, perch: view && view.perch, xs: [...new Set(inside.map(a => a.x))].sort() };`);
+  assert.deepStrictEqual(r.kinds, ['anole', 'corn_snake', 'crested_gecko', 'skink']);
+  assert.strictEqual(r.n, 3); assert.deepStrictEqual(r.perches, [1, 2, 3]);
+  assert.ok(/Frogs need water/.test(r.frog), r.frog);
+  assert.ok(/has anoles in it/.test(r.skinkHere), r.skinkHere);
+  assert.ok(/Anoles need a little closed terrarium: let it go on a Terrarium Rack/.test(r.terr), r.terr);
+  assert.ok(r.still, 'they stay in their boxes ' + JSON.stringify(r.moved)); assert.ok(r.perch >= 1);
+  assert.deepStrictEqual(r.xs, [3.5, 4.5]);
+});
+
+test('the farm stand: stock it, a pony of yours runs it, village ponies buy while it is open, and Collect pays you', () => {
+  const r = J(`S.dungeons.portalAt[A] = -999; if (gridOf(P)) S.interiors.leave(A, P); delete P.grid; const F = Village.farmStand, inv = S.inventories[A];
+    P.x = F.front.x; P.y = F.front.y; P.held = null;
+    const act = Interactions.list(S.mapOf(P), [], P, null, S.animals.animals, A).find(a => a.kind === 'farmStand');
+    S.pendingEvents.length = 0; InteractionHandlers.farmStand(S, A, P, act); const menu = events('standMenu')[0];
+    inv.add('cheese', 3); inv.add('egg', 2); inv.add('apple', 2);
+    S._standCmd(A, { act: 'stock', item: 'cheese', n: 3 }); S._standCmd(A, { act: 'stock', item: 'egg', n: 9 }); S._standCmd(A, { act: 'stock', item: 'apple', n: 2 });
+    const shelf = S.stand.shelf.map(e => e.item + ':' + e.n).sort();
+    at(10); secs(FarmStand.SALE_SECONDS * 2); const noSeller = S.stand.shelf.reduce((n, e) => n + e.n, 0);
+    const k = pony(); S._standCmd(A, { act: 'keeper', animal: k.id });
+    at(22); secs(FarmStand.SALE_SECONDS + 1); const night = S.stand.shelf.reduce((n, e) => n + e.n, 0);
+    at(10); secs(FarmStand.SALE_SECONDS * 2 + 1); const day = S.stand.shelf.reduce((n, e) => n + e.n, 0);
+    const till = S.stand.till[S._standKey(A)] || 0, purse0 = inv.purse;
+    S._standSync(); const seen = S.map.farmStand && S.map.farmStand.keeper && S.map.farmStand.keeper.name;
+    S._standCmd(A, { act: 'collect' }); const got = inv.purse - purse0;
+    S._standCmd(A, { act: 'take', item: 'egg' }); const back = inv.count('egg');
+    return { act: act && act.label, menu: !!menu, ponies: menu && menu.ponies.length, shelf, noSeller, night, day, till, got, seen: !!seen, keeper: k.keeper, back, apples: inv.count('apple'),
+      price: [FarmStand.priceOf('cheese'), FarmStand.priceOf('egg') > 0] };`);
+  assert.strictEqual(r.act, 'Farm Stand'); assert.ok(r.menu);
+  assert.deepStrictEqual(r.shelf, ['cheese:3', 'egg:2']); assert.strictEqual(r.apples, 2, 'apples are not farm goods');
+  assert.strictEqual(r.noSeller, 5, 'nothing sells without a seller');
+  assert.strictEqual(r.night, 5, 'closed at night');
+  assert.strictEqual(r.day, 3, 'two sales in two sale times');
+  assert.ok(r.till > 0 && r.got === r.till, JSON.stringify(r));
+  assert.ok(r.seen); assert.strictEqual(r.keeper, 'farmstand');
+  assert.strictEqual(r.price[0], 60); assert.ok(r.price[1]);
+});
+
+test('the farm stand is saved: its shelf, the till and the seller', () => {
+  const r = J(`const S0 = S; S0.stand.till[S0._standKey(A)] = 120; const w = SaveData.sanitizeWorld(JSON.parse(JSON.stringify(SaveData.exportWorld(S0)))); const S2 = new GameServer(11, { world: w });
+    const k = Object.values(S2.animals.animals).find(a => a.keeper === 'farmstand');
+    return { shelf: (S2.stand && S2.stand.shelf.reduce((n, e) => n + e.n, 0)) || 0, n0: S0.stand.shelf.reduce((n, e) => n + e.n, 0), till: S2.stand && Object.values(S2.stand.till)[0], keeper: !!k && S2.stand.keeper === k.id };`);
+  assert.strictEqual(r.shelf, r.n0); assert.strictEqual(r.till, 120); assert.ok(r.keeper, JSON.stringify(r));
 });
 
 if (failed) { console.log(`\n${failed} FAILED`); process.exitCode = 1; } else console.log('\nall passed');
