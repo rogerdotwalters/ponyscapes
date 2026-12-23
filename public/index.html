@@ -19,46 +19,57 @@
 <div id="lobby" hidden>
   <div class="lobbyCard scrollable">
     <h1>Ponyscapes</h1>
-    <div class="lobbySub">A small fantasy world, for up to four friends</div>
+    <div class="lobbySub">Make friends with ponies!</div>
     <section id="lobbyHome" class="lobbyPane">
-      <button id="lobbyPlay" class="big">Play</button>
-      <button id="lobbyEditor" class="big alt">Editor</button>
-      <button id="lobbyCoinDemo" class="big alt" type="button" onclick="location.href='coin-rotation-demo.html'">Coin rotation demo</button>
-      <div id="lobbyEditorLock" hidden>
-        <div class="lobbyNote">The editor needs the developer code.</div>
-        <div class="lockRow"><input id="lobbyEditorCode" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Code"><button id="lobbyEditorGo" type="button">Unlock</button></div>
-      </div>
-      <div id="lobbySound" class="lobbyNote">Tap anywhere to start the music.</div>
+      <canvas id="homePony" width="168" height="200" aria-hidden="true"></canvas>
+      <button id="lobbyPlay" class="big playBig" aria-label="Play"><span class="playIcon">&#9654;</span> Play</button>
+      <div id="lobbySound" class="lobbyNote">&#127925; Tap to hear the music</div>
+      <details class="grownups"><summary>For grown-ups</summary>
+        <button id="lobbyEditor" class="big alt">Editor</button>
+        <button id="lobbyCoinDemo" class="big alt" type="button" onclick="location.href='coin-rotation-demo.html'">Coin rotation demo</button>
+        <div id="lobbyEditorLock" hidden>
+          <div class="lobbyNote">The editor needs the developer code.</div>
+          <div class="lockRow"><input id="lobbyEditorCode" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Code"><button id="lobbyEditorGo" type="button">Unlock</button></div>
+        </div>
+      </details>
     </section>
-    <label class="lobbyField" id="nameField">Character name<input id="lobbyName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+    <label class="lobbyField" id="nameField"><span>&#128172; My name</span><span class="nameRow"><input id="lobbyName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"><button id="lobbyDice" type="button" title="Another name" aria-label="Another name">&#127922;</button></span></label>
     <div id="lobbyError" hidden role="alert"></div>
     <section id="lobbyMain" class="lobbyPane">
-      <div id="charCard"><canvas id="charMini" width="60" height="64"></canvas><div class="charInfo"><b id="charCardName"></b><span id="charCardDesc"></span></div><button id="charEdit" type="button">Edit character</button></div>
-      <button id="lobbySolo" class="big">Play solo</button>
-      <button id="lobbyHost" class="big">Host a game</button>
-      <button id="lobbyJoin" class="big">Join a game</button>
-      <button id="lobbyMenu" type="button" class="textBtn">← Main menu</button>
-      <div class="lobbyNote">Hosting keeps the world and every player's character in <b>your</b> browser's database.</div>
+      <div id="charCard"><canvas id="charMini" width="60" height="64"></canvas><div class="charInfo"><b id="charCardName"></b><span id="charCardDesc"></span></div><button id="charEdit" type="button">&#9999;&#65039; Change my pony</button></div>
+      <button id="lobbySolo" class="big playBig"><span class="playIcon">&#9654;</span> Play</button>
+      <div class="friendRow">
+        <button id="lobbyHost" class="big friendBtn"><span class="fIcon">&#127984;</span>Friends come to me</button>
+        <button id="lobbyJoin" class="big friendBtn"><span class="fIcon">&#127915;</span>Visit a friend</button>
+      </div>
+      <button id="lobbyMenu" type="button" class="textBtn">&#8592; Back</button>
+      <details class="grownups"><summary>For grown-ups</summary>
+        <div class="lobbyNote"><b>Friends come to me</b> hosts a game: the world and every player's character are kept in <b>your</b> browser's database. <b>Visit a friend</b> joins with their 5-letter room code.</div>
+        <div id="lobbyAdvanced"><div class="lobbyNote">Relay address</div>
+          <input id="lobbyRelay" placeholder="wss://your-worker.workers.dev/ws" autocomplete="off" spellcheck="false">
+          <div id="lobbyRelayNote"></div>
+        </div>
+      </details>
     </section>
     <section id="lobbyCreator" class="lobbyPane" hidden>
-      <h2>Create your pony</h2>
+      <h2>&#127912; Make your pony</h2>
       <div class="creatorTop">
         <div class="charStage">
           <canvas id="charPreview" width="168" height="200"></canvas>
           <div class="stageCtl"><button id="charTurnL" type="button" aria-label="Turn left">&#9664;</button><button id="charWalk" type="button">Walk</button><button id="charTurnR" type="button" aria-label="Turn right">&#9654;</button></div>
           <div class="charViews"><canvas width="60" height="88" data-view="down"></canvas><canvas width="60" height="88" data-view="left"></canvas><canvas width="60" height="88" data-view="up"></canvas></div>
         </div>
-        <div class="creatorSide"><div class="seg" id="bodySeg"></div><button id="charRandom" type="button" class="alt small">Surprise me</button></div>
+        <div class="creatorSide"><div class="seg" id="bodySeg"></div><button id="charRandom" type="button" class="alt small">&#10024; Surprise me</button></div>
       </div>
       <div id="ponyOpts">
-      <div class="optRow"><span>Kind</span><div class="chips" id="ponyKinds"></div></div>
-      <div class="optRow"><span>Mane style</span><div class="chips" id="maneStyles"></div></div>
-      <div class="optRow"><span>Coat</span><div class="swatches" id="coatColors"></div></div>
-      <div class="optRow"><span>Mane &amp; tail</span><div class="swatches" id="maneColors"></div></div>
-      <div class="optRow"><span>Mane streak</span><div class="swatches" id="streakColors"></div></div>
+      <div class="optRow"><span>&#129412; Kind</span><div class="chips" id="ponyKinds"></div></div>
+      <div class="optRow"><span>&#128135; Mane style</span><div class="chips" id="maneStyles"></div></div>
+      <div class="optRow"><span>&#127912; Coat</span><div class="swatches" id="coatColors"></div></div>
+      <div class="optRow"><span>&#127752; Mane &amp; tail</span><div class="swatches" id="maneColors"></div></div>
+      <div class="optRow"><span>&#10024; Mane streak</span><div class="swatches" id="streakColors"></div></div>
       <div class="optRow"><span>Eyes</span><div class="swatches" id="ponyEyeColors"></div></div>
-      <div class="optRow"><span>Cutie mark</span><div class="chips markChips" id="markShapes"></div></div>
-      <div class="optRow"><span>Cutie mark colour</span><div class="swatches" id="markColors"></div></div>
+      <div class="optRow"><span>&#11088; Cutie mark</span><div class="chips markChips" id="markShapes"></div></div>
+      <div class="optRow"><span>&#128396;&#65039; Cutie mark colour</span><div class="swatches" id="markColors"></div></div>
       </div>
       <div id="humanOpts">
       <div class="optRow"><span>Hair style</span><div class="chips" id="hairChips"></div></div>
@@ -72,7 +83,7 @@
       <div class="optRow"><span>Shoes</span><div class="swatches" id="shoeColors"></div></div>
       <div class="optRow"><span>Trim</span><div class="swatches" id="trimColors"></div></div>
       </div>
-      <button id="charDone" class="big">Done</button>
+      <button id="charDone" class="big playBig">&#10004;&#65039; Done</button>
     </section>
     <section id="lobbyHostPane" class="lobbyPane" hidden>
       <h2>Host a game</h2>
@@ -89,10 +100,6 @@
       <button class="back" data-back type="button">&larr; Back</button>
     </section>
     <section id="lobbyBusy" class="lobbyPane" hidden><div class="spinner"></div><div id="lobbyBusyText"></div></section>
-    <details id="lobbyAdvanced"><summary>Relay address</summary>
-      <input id="lobbyRelay" placeholder="wss://your-worker.workers.dev/ws" autocomplete="off" spellcheck="false">
-      <div id="lobbyRelayNote"></div>
-    </details>
   </div>
 </div>
 <div id="sessionBadge" hidden></div>

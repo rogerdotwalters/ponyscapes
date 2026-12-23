@@ -1894,3 +1894,50 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 #standPanel img, #standPanel .bnEmoji img { width: 24px; height: 24px; image-rendering: pixelated; vertical-align: middle; }
 #standPanel .bnTill { font-size: 20px; font-weight: 800; color: #8a6420; }
 #standPanel .bnAnimal button + button { margin-left: 4px; }
+
+/* ---- the front door for little players (index.html #lobby): a sunny sky, a cream card, one big Play button, the grown-up bits folded away ---- */
+#lobby{background:linear-gradient(#8fd3ff 0%,#c9ecff 48%,#a8e08a 48.2%,#7cc464 100%)}
+#lobby::before,#lobby::after{content:'';position:absolute;border-radius:50%;background:#fff;opacity:.85;filter:blur(1px);pointer-events:none}
+#lobby::before{width:180px;height:56px;left:8%;top:9%;box-shadow:60px -18px 0 6px #fff,120px 4px 0 -4px #fff}
+#lobby::after{width:150px;height:46px;right:10%;top:20%;box-shadow:-50px -14px 0 4px #fff}
+#lobby .lobbyCard{position:relative;background:#fff8ec;border:4px solid #f2a7c8;border-radius:28px;box-shadow:0 10px 0 #e48ab3,0 18px 40px rgba(40,60,90,.28);color:#5a3a4a}
+#lobby .lobbyCard h1{color:#ff6fae;text-shadow:3px 3px 0 #ffd84a,5px 5px 0 rgba(90,58,74,.18);font-size:44px;letter-spacing:1px}
+#lobby .lobbyCard h2{color:#e2508f;text-shadow:none}
+#lobby .lobbySub{color:#7a5a6a;font-size:18px;font-weight:700}
+#lobby .lobbyNote{color:#8a6a7a}
+#lobby #homePony{display:block;margin:0 auto 6px;width:168px;height:200px;image-rendering:pixelated;border-radius:24px;background:radial-gradient(circle at 50% 70%,#c8f0b0 0 45%,transparent 46%)}
+#lobby .lobbyCard button.big{background:#ffe9a8;color:#6a3a1a;border:3px solid #e0a83a;border-radius:20px;box-shadow:0 5px 0 #c98a20;font:800 20px var(--kid-font);text-shadow:none}
+#lobby .lobbyCard button.big:active{transform:translateY(4px);box-shadow:0 1px 0 #c98a20}
+#lobby .lobbyCard button.playBig{background:linear-gradient(#7ee07a,#46b85a);color:#fff;border-color:#2f8a44;box-shadow:0 7px 0 #2f7a3c;font-size:30px;padding:16px 0;text-shadow:2px 2px 0 rgba(0,60,20,.35);animation:playPulse 1.8s ease-in-out infinite}
+#lobby .lobbyCard button.playBig:active{box-shadow:0 2px 0 #2f7a3c}
+#lobby .playIcon{display:inline-block;margin-right:6px;font-size:.85em}
+@keyframes playPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+#lobby .friendRow{display:flex;gap:10px;margin-top:4px}
+#lobby .lobbyCard button.friendBtn{flex:1;font-size:16px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;background:#d8efff;border-color:#6aaee0;box-shadow:0 5px 0 #4a8ac0;color:#2a4a6a}
+#lobby .fIcon{font-size:30px;line-height:1}
+#lobby .grownups{margin-top:14px;font-size:13px;color:#8a6a7a}
+#lobby .grownups summary{cursor:pointer;text-align:center;opacity:.75}
+#lobby .grownups[open] summary{margin-bottom:8px}
+#lobby .grownups button.big{background:#efe4d8;border-color:#c8b098;box-shadow:0 3px 0 #a89078;font-size:15px;color:#5a4a3a}
+#lobby #lobbyAdvanced{margin-top:8px}
+#lobby #lobbyAdvanced input{width:100%;margin-top:4px}
+#lobby .lobbyField{color:#7a5a6a;font-weight:800;font-size:16px}
+#lobby .nameRow{display:flex;gap:8px;align-items:stretch;margin-top:4px}
+#lobby .nameRow input{flex:1;min-width:0;background:#fff;color:#5a3a4a;border:3px solid #f2c0d8;border-radius:16px;font:800 22px var(--kid-font);padding:8px 12px}
+#lobby #lobbyDice{font-size:28px;width:58px;border-radius:16px;background:#fff;border:3px solid #f2c0d8;box-shadow:0 4px 0 #e0a0c0;padding:0}
+#lobby #lobbyDice:active{transform:translateY(3px) rotate(40deg);box-shadow:0 1px 0 #e0a0c0}
+#lobby #charCard{background:#fff;border:3px solid #f2c0d8;border-radius:20px;color:#5a3a4a}
+#lobby #charCard .charInfo span{color:#8a6a7a}
+#lobby #charEdit{background:#ffe0ef;color:#a0306a;border:2px solid #f2a7c8;border-radius:14px;font-weight:800}
+#lobby .textBtn{color:#a0306a}
+#lobby #lobbyError{background:#ffe0e0;color:#a02a2a;border-radius:14px}
+#lobby .optRow > span{color:#7a5a6a;font-weight:800}
+#lobby .chips button{background:#fff3df;color:#6a3a1a;border:3px solid #f0d0a0;border-radius:16px}
+#lobby .chips button.on{background:#ffe9a8;border-color:#ff8fbf;box-shadow:0 0 0 3px #ffd0e4}
+#lobby .charStage canvas,#lobby .charViews canvas{background:#d8f2c8;border-radius:16px}
+#lobby #bodySeg button{background:#fff3df;color:#6a3a1a;border:3px solid #f0d0a0}
+#lobby #bodySeg button.on{background:#ffe9a8;border-color:#ff8fbf}
+#lobby .stageCtl button{background:#fff3df;color:#6a3a1a;border:2px solid #f0d0a0}
+#lobby #worldList{color:#5a3a4a}
+#lobby .lobbyCard button.textBtn,#lobby .lobbyCard button.back{background:#fff;color:#a0306a;border:2px solid #f2c0d8;border-radius:14px;box-shadow:0 3px 0 #e0a0c0;font:800 15px var(--kid-font);text-shadow:none;padding:6px 16px}
+#lobby .lobbyCard button#charRandom{background:#ffe0ef;color:#a0306a;border:3px solid #f2a7c8;border-radius:16px;box-shadow:0 4px 0 #e48ab3;font:800 16px var(--kid-font)}

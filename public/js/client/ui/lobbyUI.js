@@ -26,8 +26,9 @@ class LobbyUI {
       this.$('#lobbyName').oninput = () => { if (this.look && !this.$('#lobbyMain').hidden) this._renderCard(); };
       this.$('#lobbyRelayNote').textContent = 'Using ' + RelayConnection.baseUrl();
       this.$('#lobbyPlay').onclick = () => this._enter();
+      this.$('#lobbyDice').onclick = () => { this.$('#lobbyName').value = LobbyUI.suggestName(); if (this.look && !this.$('#lobbyMain').hidden) this._renderCard(); };   // a name without typing: roll the dice
       this.$('#lobbyEditor').onclick = () => this._editor();
-      this.$('#lobbyMenu').onclick = () => this._pane('lobbyHome');
+      this.$('#lobbyMenu').onclick = () => this._home();
       this.$('#lobbyEditorGo').onclick = () => this._editor(this.$('#lobbyEditorCode').value);
       this.$('#lobbyEditorCode').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') this._editor(this.$('#lobbyEditorCode').value); };
       if (this.query.has('join') && this.query.has('rejoin') && this._rejoin()) return;            // the connection was lost: straight back in, trying again until the host answers
@@ -39,8 +40,21 @@ class LobbyUI {
   /* ---------------------------- the main menu: Play or Editor, with "Harmony Hooves" (the last tune of the soundtrack) as its theme ---------------------------- */
   _home() {
     this._pane('lobbyHome');
+    this._homePony();
     if (!this.music && typeof PonyMusic !== 'undefined') this.music = new PonyMusic({ theme: 'harmony' });          // (sound starts on the first tap: browsers keep it off until then)
     if (typeof GameAudio !== 'undefined') GameAudio.onReady(() => { this.$('#lobbySound').hidden = true; });
+  }
+  /** The title screen's pony: yours if you have one, else a surprise pony, walking round and round. */
+  _homePony() {
+    const canvas = this.$('#homePony');
+    if (!canvas || typeof renderCharacterPortrait !== 'function') return;
+    const look = this.look || CharacterLook.random(), DIRS = ['down', 'left', 'up', 'right'];
+    const loop = now => {
+      if (this.$('#lobbyHome').hidden || this.root.hidden) { this.homeSpin = null; return; }
+      renderCharacterPortrait(canvas, look, 0, now, { crown: 'crown_simple' }, { dir: DIRS[Math.floor(now / 1800) % 4], moving: true, phase: now / 160 });
+      this.homeSpin = requestAnimationFrame(loop);
+    };
+    if (!this.homeSpin) this.homeSpin = requestAnimationFrame(loop);
   }
   /** Play: a new player makes their character first; then solo / host / join. */
   _enter() {

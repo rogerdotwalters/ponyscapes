@@ -50,7 +50,7 @@ function layoutTouchControls({ k, left, right, bottom, m, w, h, topUsed }) {
  * @param {{w:number, h:number, insets?:{top,right,bottom,left}, touch:boolean, host?:boolean}} screen  CSS pixels
  * @returns {{k, topButtons, toolbar, health, hunger, thirst, clock, season, emote, touch, panels, debug, hint}} every rect is { x, y, w, h }
  */
-function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0 }, touch, host = false, bigTools = false }) {
+function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0 }, touch, host = false, bigTools = false, dev = false }) {
   const k = clamp(Math.min(w, h) / 380, 0.8, 1.25);          // phones ~1, tablets / desktop a little larger
   const m = Math.round(10 * k), gap = Math.round(6 * k);
   const left = insets.left + m, right = w - insets.right - m, top = insets.top + m, bottom = h - insets.bottom - m;
@@ -63,7 +63,7 @@ function computeUiLayout({ w, h, insets = { top: 0, right: 0, bottom: 0, left: 0
   season.compact = season.tiny = false;
 
   /* ---- system buttons: a row between the season bar and the mini map (shrinking to fit, wrapping onto a second row on the narrowest screens) ---- */
-  const buttons = SYSTEM_BUTTONS.filter(b => host || !b.hostOnly);
+  const buttons = SYSTEM_BUTTONS.filter(b => (host || !b.hostOnly) && (b.id !== 'btnDbg' || dev));   // (the debug button only for a grown-up who unlocked the developer code)
   const rowLeft = season.x + season.w + m, rowRight = minimap.x - m;
   const placeButtons = shrink => {
     const bh = Math.round(34 * k * shrink), out = {};
@@ -176,7 +176,7 @@ class UiLayout {
   get isHost() { return !!this.dom.isHost(); }
 
   update() {
-    this.layout = computeUiLayout({ w: window.innerWidth, h: window.innerHeight, insets: this._readSafeInsets(), touch: this.touchActive, host: this.isHost, bigTools: !!this.bigTools() });
+    this.layout = computeUiLayout({ w: window.innerWidth, h: window.innerHeight, insets: this._readSafeInsets(), touch: this.touchActive, host: this.isHost, dev: typeof DevLock !== 'undefined' && DevLock.unlocked, bigTools: !!this.bigTools() });
     document.body.classList.toggle('bigTools', !!this.bigTools());
     this._apply(this.layout);
   }
@@ -195,6 +195,7 @@ class UiLayout {
     const { dom } = this, place = (el, r) => { el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; };
 
     if (dom.miniMap) place(dom.miniMap, L.minimap);
+    if (dom.btnDbg) dom.btnDbg.hidden = !L.topButtons.btnDbg;                                       // (no debug button for the children: only with the developer code)
     for (const id in L.topButtons) { place(dom[id], L.topButtons[id]); dom[id].style.fontSize = Math.round(12 * L.k * (L.buttonScale || 1)) + 'px'; }
 
     const bar = dom.toolbar, t = L.toolbar;
