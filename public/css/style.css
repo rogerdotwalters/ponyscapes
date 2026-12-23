@@ -2001,3 +2001,34 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 @keyframes spIn{from{transform:translate(-50%,60px) scale(.5);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
 @keyframes spSpin{from{transform:rotate(-200deg) scale(.2)}to{transform:rotate(0) scale(1)}}
 @keyframes spBurst{from{transform:scale(.4);opacity:1}to{transform:scale(1.4);opacity:0}}
+
+/* ---- pony care games (careGamesUI.js) ---- */
+#careBtn{position:fixed;left:16px;bottom:104px;z-index:13;display:flex;align-items:center;gap:6px;padding:6px 16px 6px 8px;border-radius:26px;border:4px solid #fff;background:linear-gradient(#ffb8d8,#ff8fc0);box-shadow:0 5px 0 #d86a9e,0 8px 18px rgba(40,30,50,.3);color:#fff;font:900 20px var(--kid-font);text-shadow:0 2px 0 #c0508a;cursor:pointer;animation:cbGlow 1.8s ease-in-out infinite}
+#careBtn[hidden]{display:none}
+#careBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #d86a9e}
+#careBtn .cbArt canvas{display:block;width:46px;height:40px;image-rendering:pixelated;background:#fff6fb;border-radius:12px}
+@keyframes cbGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.12) drop-shadow(0 0 8px #ffd6ea)}}
+#carePanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:32;width:min(560px,calc(100vw - 24px));max-height:94vh;overflow-y:auto;padding:10px 14px 12px;border-radius:26px;background:#fff8ec;border:4px solid #f2a7c8;box-shadow:0 6px 0 #e48ab3,0 14px 40px rgba(40,30,50,.35);color:#5a3a4a;font:800 15px/1.2 var(--kid-font);touch-action:none}
+#carePanel .cgHead{display:flex;align-items:center;margin-bottom:6px}
+#carePanel .cgName{flex:1;font-size:24px;padding-left:4px}
+#carePanel .cgName::before{content:'\1F496  '}
+#carePanel .cgClose{width:44px;height:44px;border-radius:14px;border:2px solid #f2c0d8;background:#fff;font-size:20px;box-shadow:0 3px 0 #e0a0c0;cursor:pointer}
+#carePanel .cgTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+#carePanel .cgTab{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:70px;border-radius:18px;border:3px solid #f2c0d8;background:#fff;box-shadow:0 4px 0 #e8b8d0;font:900 15px var(--kid-font);color:#8a5a7a;cursor:pointer}
+#carePanel .cgTab .cgIcon{font-size:32px;line-height:1.1}
+#carePanel .cgTab.on{background:#ffd6ea;border-color:#e48ab3;color:#6a2a4a}
+#carePanel .cgTab i{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:#5fd16a;color:#fff;font-style:normal;font-size:14px;line-height:24px;border:2px solid #fff}
+#carePanel .cgStageWrap{position:relative}
+#carePanel .cgStage{display:block;width:100%;aspect-ratio:480/340;border-radius:18px;border:3px solid #f6d6e6;cursor:pointer;touch-action:none}
+#carePanel .cgPick{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#fff;border-radius:16px;padding:6px 14px;font-size:18px;box-shadow:0 3px 0 #ead8e4;pointer-events:none;animation:hfBob 1.6s ease-in-out infinite}
+#carePanel .cgPick[hidden]{display:none}
+#carePanel .cgUnder{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+#carePanel .cgUnder:empty{display:none}
+#carePanel .cgBows{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+#carePanel .cgSw{width:40px;height:40px;border-radius:50%;border:3px solid #fff;background:var(--c);box-shadow:0 0 0 2px #e0c0d0;cursor:pointer}
+#carePanel .cgSw.on{box-shadow:0 0 0 4px #e48ab3;transform:scale(1.1)}
+#carePanel .cgKind{width:46px;height:46px;border-radius:14px;border:3px solid #f2c0d8;background:#fff;font-size:24px;cursor:pointer}
+#carePanel .cgKind.on{background:#ffd6ea;border-color:#e48ab3}
+#carePanel .cgSep{width:8px}
+#carePanel .cgDone,#carePanel .cgAgain{min-width:64px;height:48px;border-radius:16px;border:3px solid #fff;background:linear-gradient(#7ee08a,#4fbf5c);box-shadow:0 4px 0 #3a9a46;color:#fff;font:900 20px var(--kid-font);cursor:pointer;padding:0 14px}
+#carePanel .cgDone:disabled{filter:grayscale(1);opacity:.5}

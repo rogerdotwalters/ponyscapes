@@ -3,7 +3,7 @@
  *   Animals   one sticker for every kind of animal you meet: walk up close to one (a couple of steps) and it is yours.
  *   Colours   one for every colour morph (data/creatures/morphs.js) of an animal that is YOURS: catch one wearing it, or breed one. The rare
  *             mutations (albino, golden, shadow, blue...) are stickers too, with a gold edge.
- *   I did it  one for each of Twinkle's ideas you have done (helperFriend.js).
+ *   I did it  one for each pony care game (careGamesUI.js) and each of Twinkle's ideas you have done (helperFriend.js).
  * A new sticker pops up at the bottom of the screen, with a sparkle, and is said out loud ("A sandy lizard sticker!"). Tap a sticker in the book
  * to hear its name, or a missing one to hear a hint. The book is kept in this browser ({ id: when }). Each animal sticker is the game's own pixel
  * creature, in its colour, cut out with a white edge; a missing one is a grey shape with a question mark. */
@@ -18,7 +18,7 @@ const Stickers = (() => {
   const nameOf = t => AnimalDefs[t] ? AnimalDefs[t].name : t;
   const article = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
   const ideas = () => (typeof HelperFriend !== 'undefined' ? HelperFriend.IDEAS : []);
-  const IDEA_NAMES = { hug: 'Pony hug', hello: 'Said hello', apple: 'Picked an apple', snack: 'Pony snack', barn: 'Barn visit', butterfly: 'Butterfly catcher', critters: 'Critter House', sheep: 'Sheep catcher', stand: 'Farm stand', home: 'Home sweet home' };
+  const IDEA_NAMES = { care: 'Pony care', hug: 'Pony hug', hello: 'Said hello', apple: 'Picked an apple', snack: 'Pony snack', barn: 'Barn visit', butterfly: 'Butterfly catcher', critters: 'Critter House', sheep: 'Sheep catcher', stand: 'Farm stand', home: 'Home sweet home' };
 
   /** Every sticker on a page: { id, name, hint, draw: { type, morph } | { emoji, bg }, rare } */
   function list(which) {
@@ -32,7 +32,10 @@ const Stickers = (() => {
       }
       return out;
     }
-    return ideas().map(i => ({ id: 'idea_' + i.id, name: IDEA_NAMES[i.id] || i.id, hint: i.say, draw: { emoji: i.icon } }));
+    const care = [['bath', '\u{1F6C1}', 'Bath time', 'Give your pony a bath!'], ['brush', '\u{1FAAE}', 'Brushing', 'Brush the tangles out of your pony\u2019s mane!'],
+      ['snack', '\u{1F955}', 'Snack time', 'Give your pony the snacks it wants!'], ['bows', '\u{1F380}', 'Pretty bows', 'Put bows on your pony!']]
+      .map(([id, e, name, hint]) => ({ id: 'care_' + id, name, hint: hint + ' Stand by your pony and press the Care button.', draw: { emoji: e } }));
+    return care.concat(ideas().map(i => ({ id: 'idea_' + i.id, name: IDEA_NAMES[i.id] || i.id, hint: i.say, draw: { emoji: i.icon } })));
   }
   const all = () => ['animals', 'colours', 'did'].flatMap(list);
 

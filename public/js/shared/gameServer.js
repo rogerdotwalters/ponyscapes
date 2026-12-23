@@ -314,7 +314,7 @@ class GameServer {
       case 'vendorPick': this._vendorPick(id, cmd); break;                                                    // the pony vendor's menu (ponyTrade.js)
       case 'openStall': this._openStall(id, cmd); break;                                                      // the stall button: open that stall's menu (stableSystem.js)
       case 'stableAccess': this._setStableAccess(id, cmd); if (this.players[id]) { const p = this.players[id], hit = this._deskNear(p, cmd.fx, cmd.fy); if (hit) this._useDesk(id, p, { fx: cmd.fx, fy: cmd.fy }); } break;      // the host's stable access list (stableSystem.js)
-      case 'deskPick': this._deskPick(id, cmd); break;                                                        // a button in the stable desk's menu (ponyCare.js)
+      case 'deskPick': this._deskPick(id, cmd); break;                                                        // a button in the stable desk's menu (careGames.js)
       case 'lineage': if (typeof cmd.animal === 'string') this._lineage(id, cmd.animal); break;                  // a pony's family tree and genes (stableSystem.js)
       case 'herdGenetics': this._herdGenetics(id); break;                                                      // the herd's diversity (stableSystem.js)
       case 'stallPick': if (typeof cmd.animal === 'string') this._stallPick(id, cmd); break;                  // a choice in the stable's menu
@@ -372,6 +372,7 @@ class GameServer {
       case 'emote': this._handleEmote(id, cmd.id); break;
       case 'release': this._handleRelease(id, cmd); break;
       case 'talkTo': this._talkTo(id, cmd.npc, cmd.act === 'gift' ? 'gift' : 'talk'); break;                                                       // a click / tap on a villager (tapActions.js)
+      case 'careGame': if (this._careGame) this._careGame(id, cmd); break;                                            // a care game with your pony finished (careGames.js)
       case 'undressPony': this._undressPony(id, cmd); break;                                                        // (tapActions.js)
       case 'feedPony': this._feedPonyItem(id, cmd.animal, Number.isInteger(cmd.slot) ? cmd.slot : -1); break;     // food dragged from the bag onto a pony (tapActions.js)
       case 'animalAct': this._animalAct(id, cmd.animal, cmd.act === 'feed' ? 'feed' : 'pet'); break;       // ...and on an animal
@@ -984,7 +985,7 @@ class GameServer {
   applySetting(key, value) {
     if (key === 'hostilesOff') { this.settings.hostilesOff = value; this.animals.hostilesOff = value; }
     else if (key === 'testPony') { this.settings.testPony = value; this._setTestPony(value); }
-    else if (key === 'ponyCare') this.settings.ponyCare = !!value;                         // food, water, happiness and running away (ponyCare.js)
+    else if (key === 'ponyCare') this.settings.ponyCare = !!value;                         // food, water, happiness and running away (careGames.js)
     else if (key === 'botPlayer') this.settings.botPlayer = this.bots.set(value);
     else if (key === 'bearDefeated') this._setBearDefeated(value);
     else if (key === 'castleRestored') this.interiors.setRestored('castle', !!value);        // (a testing aid: the village restores the castle for everyone, or lets it fall to ruin again)

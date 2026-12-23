@@ -1,7 +1,7 @@
 'use strict';
 /* CLIENT - THE HELPER FRIEND: Twinkle, a little pixel fairy who flies beside your pony and always has an idea of something fun to do next, for
  * players too small to read a quest log (the game is for 4 to 6 year olds first).
- *   - An idea is one simple thing (IDEAS below): hug your pony, say hello to a villager, pick an apple, give your pony a snack, catch a butterfly or
+ *   - An idea is one simple thing (IDEAS below): hug your pony, look after it (careGamesUI.js), say hello to a villager, pick an apple, give your pony a snack, catch a butterfly or
  *     a sheep, visit the barn, the critter house, the farm stand or your house. Twinkle says it out loud (readAloud.js) and shows it on a small
  *     card at the top of the screen (tap it to hear it again, or the arrow button for another idea).
  *   - Where it can, she points the way: sparkle dots from your pony towards it, and a bouncing arrow over it once it is on the screen.
@@ -48,6 +48,9 @@ const HelperFriend = (() => {
     { id: 'snack', icon: '\u{1F955}', say: 'Your pony is hungry! Hold an apple and tap your pony to give it a snack.',
       can: g => has(g, ItemDB.isApple) && mine(g).some(a => a.owner === g.myId && isPony(a)), target: g => near(g, mine(g).filter(a => a.owner === g.myId && isPony(a))),
       done: (g, e) => (e.type === 'apple' && e.to === g.myId) || (e.type === 'animalReact' && e.to === g.myId && e.mood === 'feed') },
+    { id: 'care', icon: '\u{1FAE7}', say: 'Your pony wants some love! Stand next to your pony and press the Care button.',
+      can: g => typeof CareGamesUI !== 'undefined' && mine(g).some(a => a.owner === g.myId && isPony(a)), target: g => near(g, mine(g).filter(a => a.owner === g.myId && isPony(a))),
+      done: (g, e) => e.type === 'ponyCared' && e.to === g.myId },
     { id: 'barn', icon: '\u{1F437}', say: 'Let\u2019s visit the barn and meet the animals!',
       can: overworld, target: () => door('village_barn'), done: (g, e) => e.type === 'enteredBuilding' && e.to === g.myId && e.building === 'village_barn' },
     { id: 'butterfly', icon: '\u{1F98B}', say: 'Catch a butterfly! Hold your bug net and swing it right beside a butterfly.',
@@ -80,7 +83,7 @@ const HelperFriend = (() => {
       card.querySelector('.hfAgain').addEventListener('click', e => { e.stopPropagation(); if (cur) ReadAloud.say(cur.say, { now: true, force: true }); });
       card.querySelector('.hfNext').addEventListener('click', e => { e.stopPropagation(); api.pick(true); });
       card.addEventListener('click', () => { if (cur) ReadAloud.say(cur.say, { now: true, force: true }); });
-      const watch = ['animalReact', 'friend', 'gain', 'apple', 'enteredBuilding', 'netted', 'caught', 'tamed'];
+      const watch = ['animalReact', 'friend', 'gain', 'apple', 'enteredBuilding', 'netted', 'caught', 'tamed', 'ponyCared'];
       for (const type of watch) g.events.on(type, e => api.event(Object.assign({ type }, e)));
       setInterval(() => api.tick(), 400);
     },

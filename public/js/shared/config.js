@@ -30,8 +30,8 @@ const CONFIG = {
       heartsPerLevel: 3, heartCost: 12, heartCostPerLevel: 3,   // points for ONE heart at level 1, and how much more each later level asks
       skillPerLevel: 3,                                         // skill levels per friendship level: Friendship / Animal Friendship 1 allows level 1, 4 allows 2 ... 70 allows 24
       reach: 1.9, petReach: 1.7,                                // how close you must stand to talk / to pet
-      gains: { pet: 6, groom: 10, feed: 4, feedLiked: 14, feedLoved: 30, talk: 5, gift: 6, giftLiked: 18, giftLoved: 36, giftDisliked: -8, together: 1 },
-      cooldowns: { pet: 15, groom: 20, talk: 45, feed: 4, gift: 3 },       // seconds before the same act with the same one counts again
+      gains: { pet: 6, groom: 10, care: 10, feed: 4, feedLiked: 14, feedLoved: 30, talk: 5, gift: 6, giftLiked: 18, giftLoved: 36, giftDisliked: -8, together: 1 },
+      cooldowns: { pet: 15, groom: 20, care: 8, talk: 45, feed: 4, gift: 3 },       // seconds before the same act with the same one counts again
       togetherSeconds: 20, togetherRange: 6,                    // a pet near you slowly grows fonder
       xpPerPoint: 1.5, minXp: 2                                 // skill XP for a friendly act (it trains the skill even when you are at the cap)
     },          // a cape's DEF: each point soaks 2% of damage, never more than half
