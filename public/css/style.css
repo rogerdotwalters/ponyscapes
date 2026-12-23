@@ -1876,8 +1876,9 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 #barnPanel .bnAnimal:first-of-type, #standPanel .bnAnimal:first-of-type { border-top: 0; }
 #barnPanel .bnAnimal.young .bnEmoji, #standPanel .bnAnimal.young .bnEmoji { font-size: 18px; }
 #barnPanel .bnEmoji, #standPanel .bnEmoji { font-size: 24px; width: 30px; text-align: center; }
-#barnPanel .bnSex, #standPanel .bnSex { font-weight: 800; font-size: 16px; }
-#barnPanel .bnSex.f, #standPanel .bnSex.f { color: #e0609a; } #barnPanel .bnSex.m { color: #4a8ad8; }
+#barnPanel .bnMorph { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #6a5040; flex: none; }
+#barnPanel .bnMorph.none { border-color: transparent; }
+#barnPanel .bnMorph.rare { box-shadow: 0 0 0 2px #ffd84a, 0 0 6px #ffd84a; }
 #barnPanel .bnWho, #standPanel .bnWho { flex: 1; font-weight: 700; }
 #barnPanel .bnWho i, #standPanel .bnWho i { font-style: normal; background: #ffe6a8; color: #8a6420; border-radius: 8px; padding: 0 6px; font-size: 12px; }
 #barnPanel .bnBreed, #standPanel .bnBreed { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; font-weight: 700; color: #c2558a; }

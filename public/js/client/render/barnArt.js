@@ -127,6 +127,35 @@ const BarnArt = (() => {
     jar('jar_skink', g => { g.fill(cap(6, 17, 11, 15, 1), T('#3a6ad8')); g.fill(ell(13, 14, 3.6, 1.8), T('#6a5a3a')); g.fill(poly([[15, 13], [18, 13], [18, 15], [15, 15.5]]), T('#6a5a3a')); g.line(10, 14, 16, 13, '#e8d08a'); g.px(17, 13, '#141414'); });
     jar('jar_crested_gecko', g => { g.fill(cap(7, 18, 11, 15, 1), T('#b8682a')); g.fill(ell(13, 14, 3.6, 2), T('#d9883a')); g.fill(poly([[15, 12.5], [18.5, 13], [18, 15.5], [15, 15.5]]), T('#d9883a')); for (const x of [12, 14, 16]) g.px(x, 11.6, '#f2c94c'); g.px(17, 13, '#141414'); });
     jar('jar_corn_snake', g => { g.fill(ring(12, 15, 5, 3.4, 1.6), T('#e8743a')); g.fill(ell(15.5, 12, 2, 1.5), T('#e8743a')); for (const [x, y] of [[8, 15], [12, 18], [16, 15], [12, 12]]) g.px(x, y, '#c0392b'); g.px(16, 11.5, '#141414'); });
+    /* a jar (or a carried hen) of a colour morph (morphs.js): the plain jar's icon with the critter recoloured. Pixels near the critter's usual
+     * colour in hue take the morph's colour at the same relative lightness; a critter with no usual colour (a hen) gets a coloured dot. */
+    const hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+      if (!d) return [0, 0, l]; const s = d / (1 - Math.abs(2 * l - 1)); const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, s, l]; };
+    const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    PixelIcons.family((id, d) => !!d.baseJar, (id, d) => {
+      const base = PixelIcons.painter(d.baseJar, ItemDefs[d.baseJar] || {});
+      if (!base || !d.color) return null;
+      const def = AnimalDefs[d.creature], from = def && def.sprite && def.sprite.color;
+      return ctx => {
+        base(ctx);
+        const W = ctx.canvas.width, H = ctx.canvas.height, to = rgb(d.color);
+        if (from) {
+          const img = ctx.getImageData(0, 0, W, H), px = img.data, [fh, fs] = hsl(...rgb(from)), fl = hsl(...rgb(from))[2] || 0.5;
+          for (let i = 0; i < px.length; i += 4) {
+            if (px[i + 3] < 200) continue;
+            const [h, s, l] = hsl(px[i], px[i + 1], px[i + 2]), dh = Math.min(Math.abs(h - fh), 360 - Math.abs(h - fh));
+            if (s < 0.22 || dh > 32 || fs < 0.15) continue;
+            const k = Math.max(0.35, Math.min(1.6, l / fl));
+            for (let c = 0; c < 3; c++) px[i + c] = Math.max(0, Math.min(255, Math.round(k <= 1 ? to[c] * k : to[c] + (255 - to[c]) * (k - 1) * 0.8)));
+          }
+          ctx.putImageData(img, 0, 0);
+        } else {
+          const r = W / 9, x = W - r * 1.4, y = H - r * 1.4;
+          ctx.fillStyle = '#4a3428'; ctx.fillRect(Math.round(x - r - 2), Math.round(y - r - 2), Math.round(2 * r + 4), Math.round(2 * r + 4));
+          ctx.fillStyle = d.color; ctx.fillRect(Math.round(x - r), Math.round(y - r), Math.round(2 * r), Math.round(2 * r));
+        }
+      };
+    });
     // tank dwellers come in a bucket of water
     const bucket = (id, draw) => add(id, ctx => icon(ctx, g => {
       g.fill(poly([[4, 8], [20, 8], [18, 21], [6, 21]]), T('#9aa4aa'));                                     // the bucket

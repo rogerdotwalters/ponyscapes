@@ -7,7 +7,7 @@
  *                            jar beside a terrarium and press the key: it is let go inside. A pen takes only its own kinds (furniture `pen`), up to its `cap`;
  *                            a terrarium holds one kind of critter at a time.
  *   The CARETAKER does the rest: choose one of your ponies at the site's Caretaker's Post (the pasture's: at its gate). It moves in, walks round the pens feeding
- *                            the animals, and every pen (and the pasture) with a male and a female of one kind, room to spare and a caretaker, has young: the
+ *                            the animals, and every pen (and the pasture) with two grown animals of one kind, room to spare and a caretaker, has young: the
  *                            breeding bar fills over BREED seconds and a baby is born in the pen, its mother's owner's. Sheep give wool and goats milk into the
  *                            site's BIN (Collect, in the site's window). Without a caretaker nothing is fed, and nothing breeds or is made.
  *   The site's window (BarnUI) lists the pens and who is in them (Take out: a farm animal comes out on your rope, a critter back into its jar), the caretaker, and the bin.
@@ -42,7 +42,6 @@ const Barns = {
   /** Where you stand to use the pasture's gate (just outside it). */
   gateFront() { const g = Village.pasture.gate; return { x: g.tx + 0.5, y: g.ty + 1.35 }; },
   boxOfKey: key => (key === Barns.PASTURE ? Barns.pastureBox() : null),
-  sex: a => (typeof Ranch !== 'undefined' ? Ranch.sex(a) : (a.id.length % 2 ? 'f' : 'm')),
   /** The barn-like building this room is (a site with `barn`), or null. */
   siteOfMap: map => (map && map.kind === 'room' && map.plan && map.plan.site && map.plan.site.def.barn ? map.plan.site : null),
   /** Every pen in a room's layout: [{ f, def }]. */
@@ -163,7 +162,7 @@ class NetHandler {
   }
   isValid(p, target, tool) { const a = this.animals.animals[target.ref]; return !!a && !a.owner && Math.hypot(a.x - p.x, a.y - p.y) <= tool.reach + 0.8; }
   apply(id, target) {
-    const a = this.animals.animals[target.ref], inv = this.getInventory(id), item = Object.keys(ItemDefs).find(k => ItemDefs[k].jar && ItemDefs[k].creature === a.type);
+    const a = this.animals.animals[target.ref], inv = this.getInventory(id), item = Morphs.itemOf(a.type, a.morph, true);
     if (!item) return;
     if (!inv.canAdd(item, 1)) { this.emit({ type: 'notice', to: id, text: 'Your bag is full' }); return; }
     const x = a.x, y = a.y;
@@ -171,7 +170,8 @@ class NetHandler {
     inv.add(item, 1); this.markInventoryChanged(id);
     this.award(id, 'animal_friendship', 4);
     this.emit({ type: 'netted', to: id, x, y, animal: a.type });
-    this.emit({ type: 'notice', to: id, text: `Caught a ${AnimalDefs[a.type].name.toLowerCase()}! Take it to the Critter House` });
+    const what = Morphs.nameOf(a.type, a.morph).toLowerCase();
+    this.emit({ type: 'notice', to: id, text: `Caught ${/^[aeiou]/.test(what) ? 'an' : 'a'} ${what}! Take it to the Critter House` });
   }
 }
 
@@ -191,9 +191,9 @@ Object.assign(GameServer.prototype, {
       if (!inv || inv.count(p.held) < 1) return;
       inv.remove(p.held, 1); this.inventoryRev[id]++;
       const f = Barns.pieceOfKey(key), grid = Barns.siteOfPen(key);
-      const a = this.animals.release(held, f.x + f.w / 2, f.y + f.h / 2, id, undefined, { level: 1, grid });
+      const a = this.animals.release(held, f.x + f.w / 2, f.y + f.h / 2, id, undefined, { level: 1, grid, morph: ItemDefs[p.held].morph || '' });
       this._penIn(a, key);
-      this._notice(id, `The ${AnimalDefs[held].name.toLowerCase()} is in the ${rules.name.toLowerCase()}`);
+      this._notice(id, `The ${Morphs.nameOf(held, a.morph).toLowerCase()} is in the ${rules.name.toLowerCase()}`);
       this._barnDirty = true; this._barnMenu(id, site, true);
       return;
     }
@@ -249,11 +249,11 @@ Object.assign(GameServer.prototype, {
   _penOut(id, a) {
     const p = this.players[id];
     if (!p || !a || !a.stall || a.owner !== id) return;
-    const jar = Object.keys(ItemDefs).find(k => ItemDefs[k].jar && ItemDefs[k].creature === a.type), inv = this.inventories[id];
+    const jar = Morphs.itemOf(a.type, a.morph, true), inv = this.inventories[id];
     if (jar) {
       if (!inv.canAdd(jar, 1)) { this._notice(id, 'Your bag is full'); return; }
       this.animals.pickup(a.id); inv.add(jar, 1); this.inventoryRev[id]++;
-      this._notice(id, `The ${AnimalDefs[a.type].name.toLowerCase()} is back in its jar`);
+      this._notice(id, `The ${Morphs.nameOf(a.type, a.morph).toLowerCase()} is back in its jar`);
     } else {
       delete a.stall; delete a.stallAt; delete a.stallBox; delete a.perch;
       if (gridOf(p)) a.grid = gridOf(p); else delete a.grid;
@@ -379,30 +379,31 @@ Object.assign(GameServer.prototype, {
     if (this._barnDirty) this._barnSync();
     if (this._standTick) this._standTick();                                                                // (the farm stand sells, farmStand.js)
   },
-  /** A male and a female of one kind, both grown, with room for a baby: { type, mum } or null. */
+  /** Any two grown animals of one kind, with room for a baby: { type, mum, dad } (the two parents) or null. */
   _penPair(inside, rules) {
     if (!rules || inside.length >= rules.cap) return null;
     for (const type of new Set(inside.map(a => a.type))) {
       const grown = inside.filter(a => a.type === type && !(a.foal > 0));
-      const mum = grown.find(a => Barns.sex(a) === 'f');
-      if (mum && grown.some(a => Barns.sex(a) === 'm')) return { type, mum };
+      if (grown.length >= 2) return { type, mum: grown[0], dad: grown[1] };
     }
     return null;
   },
   _penBirth(key, pair) {
     const mum = pair.mum, box = Stable.boxOfKey(key);
     if (!box) return;
-    const kid = this.animals.release(mum.type, mum.x, mum.y, mum.owner, undefined, { level: 1, grid: key === Barns.PASTURE ? '' : Barns.siteOfPen(key) });
+    const look = Morphs.child(mum.type, mum.morph || '', (pair.dad && pair.dad.morph) || '', this.rng ? () => this.rng() : Math.random);   // its colour: one parent's, or now and then a mutation (morphs.js)
+    const kid = this.animals.release(mum.type, mum.x, mum.y, mum.owner, undefined, { level: 1, morph: look.morph, grid: key === Barns.PASTURE ? '' : Barns.siteOfPen(key) });
     this._penIn(kid, key);
     kid.foal = Barns.GROW_SECONDS;
     if (mum.owner) {
       if (this._remember) this._remember(mum.owner, kid);
-      this._notice(mum.owner, `A baby ${AnimalDefs[mum.type].name.toLowerCase()} was born in the ${Barns.rulesOf(key).name.toLowerCase()}!`);
+      const what = Morphs.nameOf(kid.type, kid.morph).toLowerCase(), where = Barns.rulesOf(key).name.toLowerCase();
+      this._notice(mum.owner, look.mutated ? `A rare ${what} was born in the ${where}! A mutation!` : `A baby ${what} was born in the ${where}!`);
     }
-    this.pendingEvents.push({ type: 'born', x: kid.x, y: kid.y, grid: gridOf(kid), animal: kid.type });
+    this.pendingEvents.push({ type: 'born', x: kid.x, y: kid.y, grid: gridOf(kid), animal: kid.type, morph: kid.morph || '', mutated: look.mutated || undefined });
     this._barnDirty = true;
   },
-  /** What the clients see of every site (map.barns): { <site>: { name, keeper: { id, name, owner }, bin, pens: [{ key, name, kinds, cap, n, breed (0-100), animals: [{ id, type, sex, young, owner }] }] } }. */
+  /** What the clients see of every site (map.barns): { <site>: { name, keeper: { id, name, owner }, bin, pens: [{ key, name, kinds, cap, n, breed (0-100), animals: [{ id, type, morph, young, owner }] }] } }. */
   _barnSync() {
     const out = {}, sites = new Set(Object.keys(this.barns || {}));
     for (const a of Object.values(this.animals.animals)) if (a.stall && Barns.rulesOf(a.stall) && (a.stall === Barns.PASTURE || Barns.pieceOfKey(a.stall))) sites.add(Barns.siteOfPen(a.stall));
@@ -413,7 +414,7 @@ Object.assign(GameServer.prototype, {
         const r = Barns.rulesOf(key), inside = this._penAnimals(key), pair = S.breed[key] ? this._penPair(inside, r) : null;
         const want = inside.length ? Barns.TREATS[inside[0].type] || '' : '';
         return { key, name: r.name, kinds: r.kinds, cap: r.cap, n: inside.length, habitat: r.habitat || '', size: r.size || 0, treat: want, fed: S.fed && S.fed[key] > 0 ? Math.ceil(S.fed[key] / 60) : 0, breed: pair ? Math.floor(S.breed[key] * 10 / (Barns.BREED[pair.type] || Barns.BREED_DEFAULT)) * 10 : 0,
-          animals: inside.slice(0, 12).map(a => ({ id: a.id, type: a.type, sex: Barns.sex(a), young: a.foal > 0 ? 1 : 0, owner: a.owner || '' })) };
+          animals: inside.slice(0, 12).map(a => ({ id: a.id, type: a.type, morph: a.morph || '', young: a.foal > 0 ? 1 : 0, owner: a.owner || '' })) };
       });
       out[site] = { name: Barns.siteName(site), keeper: k ? { id: k.id, name: Stable.nameOf(k), owner: k.owner || '' } : null, bin: Object.assign({}, S.bin), pens };
     }

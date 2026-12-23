@@ -23,10 +23,16 @@ class AnimalSprite {
     if (!look) { look = PonyLook.describe(numbers); if (mk) look = Object.assign({}, look, { mark: mk }); this.looks.set(k, look); }      // (an earned cutie mark, or a blank flank: ponyFlavour.js)
     return look;
   }
-  /** A creature's sprite spec (its data's sprite, defaulting to a sheep), made once per creature type. */
-  _spec(def) {
-    let spec = this.specs.get(def);
-    if (!spec) { spec = Object.assign({ kind: 'sheep' }, def.sprite || {}); this.specs.set(def, spec); }
+  /** A creature's sprite spec (its data's sprite, defaulting to a sheep), made once per creature type and colour (a morph's colour: morphs.js). */
+  _spec(def, morph) {
+    const key = morph ? def.id + '|' + morph : def, map = morph ? (this.morphSpecs || (this.morphSpecs = new Map())) : this.specs;
+    let spec = map.get(key);
+    if (!spec) {
+      spec = Object.assign({ kind: 'sheep' }, def.sprite || {});
+      const c = morph && typeof Morphs !== 'undefined' ? Morphs.colorOf(def.id, morph) : null;
+      if (c) spec.color = c;
+      map.set(key, spec);
+    }
     return spec;
   }
 
@@ -55,7 +61,7 @@ class AnimalSprite {
     }
     else if (!drawn && PixelPony.covers(animal.type)) this._drawPixelPony(animal, st, dir, sx, sy, speed, now, seed);
     else if (!drawn && PixelCreatures.has((def.sprite && def.sprite.kind) || 'sheep')) {                // the retro pixel-art creatures (pixelCreatures.js)
-      const spec = this._spec(def);
+      const spec = this._spec(def, animal.morph);
       PixelCreatures.draw(ctx, spec, sx, sy, st.flip, { moving: speed > 0.2, phase: st.phase, now, seed: (seed % 7) * 0.13, hunting: animal.state === 'chase',
         extra: spec.kind === 'deer' && seed % 2 === 0 ? 'stag' : animal.shorn ? 'shorn' : '' });
     }

@@ -42,7 +42,7 @@ class AnimalSystem {
   constructor(deps) { Object.assign(this, deps); this.animals = {}; this.away = {}; this.nodes = {}; this.hostilesOff = false; this.nextId = 1; this.respawns = []; this.active = null; if (!this.mapOf) this.mapOf = () => this.map; this.crowd = new CrowdAI(this); }
 
   /** @param {number} [gene] decides a pony's look (a chunk's herd always looks the same)
-   *  @param {{level?:number, variant?:number, grid?:string, nodeId?:string}} [opts] born level (default: from the distance to the origin), pony variety (default: from the biome here), grid ('' = overworld) */
+   *  @param {{level?:number, variant?:number, grid?:string, nodeId?:string, morph?:string}} [opts] born level (default: from the distance to the origin), pony variety (default: from the biome here), grid ('' = overworld) */
   spawn(type, x, y, gene, opts = {}) {
     const def = AnimalDefs[type], id = 'a' + this.nextId++, grid = opts.grid || '', map = this.mapOf({ grid });
     const level = opts.level !== undefined ? opts.level : AnimalLevels.roll(type, x, y, this.rng(), map.layers);
@@ -52,6 +52,10 @@ class AnimalSystem {
     const maxHp = Math.max(1, Math.round(def.hp * AnimalLevels.hpFactor(level)));
     this.animals[id] = new Animal(id, type, x, y, { level, maxHp, facing: this.rng() * Math.PI * 2, timer: 1 + this.rng() * 4, look, nodeId: opts.nodeId });
     if (grid) this.animals[id].grid = grid;
+    if (typeof Morphs !== 'undefined' && Morphs.list(type).length) {                                     // its colour (morphs.js): given, else a wild one may wear its biome's colours
+      const m = opts.morph !== undefined ? opts.morph : Morphs.wild(type, typeof map.biome === "function" ? map.biome(Math.floor(x), Math.floor(y)) : "", Morphs.seeded(this.nextId * 7919 + Math.floor(x * 31 + y * 17)));
+      if (m && Morphs.valid(type, m)) this.animals[id].morph = m;
+    }
     return id;
   }
 
@@ -476,7 +480,7 @@ class AnimalSystem {
   pickup(id) { const a = this.animals[id]; this._vacate(a); delete this.animals[id]; return a.type; }
   /** Set a carried animal down as somebody's pet. */
   release(type, x, y, ownerId, gene, opts) {
-    const id = this.spawn(type, x, y, gene, opts), a = this.animals[id];
+    const id = this.spawn(type, x, y, gene, Object.assign({ morph: '' }, opts)), a = this.animals[id];   // (an animal given to you is the usual colour unless a morph is passed)
     a.owner = ownerId; a.home = { x, y };
     return a;
   }
@@ -601,7 +605,7 @@ class AnimalSystem {
       const a = this.animals[id];
       if (a.inside) continue;                                                            // asleep in its home (townSystem.js): not seen
       if (humans.some(h => sameGrid(h, a) && Math.hypot(h.x - a.x, h.y - a.y) < ANIMAL_SYNC_RADIUS)) {
-        out[id] = { id, type: a.type, level: a.level, x: a.x, y: a.y, vx: a.vx, vy: a.vy, facing: a.facing, hp: a.hp, state: a.state, look: a.look, owner: a.owner, captor: a.captor, leashed: a.leashed, rider: a.rider };
+        out[id] = { id, type: a.type, level: a.level, x: a.x, y: a.y, vx: a.vx, vy: a.vy, facing: a.facing, hp: a.hp, state: a.state, look: a.look, morph: a.morph, owner: a.owner, captor: a.captor, leashed: a.leashed, rider: a.rider };
         if (a.grid) out[id].grid = a.grid;
         if (a.jumpLift) out[id].lift = Math.round(a.jumpLift * 100) / 100;                     // the Slime King mid-leap: how high (0..1; drawn like a flying pony's lift)
         if (a.main) out[id].main = true;

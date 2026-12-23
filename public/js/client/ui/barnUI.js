@@ -53,10 +53,11 @@ class BarnUI {
     else keeper = '<p class="bnWarn">No caretaker yet: nobody feeds the animals, and no babies come.</p>' +
       (this.ponies.length ? '<div class="bnPick">' + this.ponies.map(p => `<button data-act="keeper" data-id="${esc(p.id)}">\u{1F434} ${esc(p.name)}${p.job ? ` <small>(${esc(p.job)})</small>` : ''}</button>`).join('') + '</div>'
         : '<p class="bnHint">Bring one of your ponies along (not your main pony) to choose it here.</p>');
+    const morphDot = a => { const q = Morphs.get(a.type, a.morph); return q ? `<span class="bnMorph${q.mutation ? ' rare' : ''}" style="background:${q.color}" title="${q.mutation ? 'A rare mutation' : 'A colour from ' + esc(q.biomes.join(', ').replace(/_/g, ' '))}"></span>` : '<span class="bnMorph none"></span>'; };
     const pens = info.pens.map(p => {
       const kinds = p.kinds.map(t => `<span title="${esc(animalName(t))}">${EMOJI[t] || '\u{1F43E}'}</span>`).join('');
-      const list = p.animals.length ? p.animals.map(a => `<div class="bnAnimal${a.young ? ' young' : ''}"><span class="bnEmoji">${EMOJI[a.type] || '\u{1F43E}'}</span><span class="bnSex ${a.sex}">${a.sex === 'f' ? '\u2640' : '\u2642'}</span>` +
-        `<span class="bnWho">${esc(animalName(a.type))}${a.young ? ' <i>baby</i>' : ''}</span>${a.owner === me ? `<button data-act="out" data-id="${esc(a.id)}" class="bnSoft">Take out</button>` : ''}</div>`).join('')
+      const list = p.animals.length ? p.animals.map(a => `<div class="bnAnimal${a.young ? ' young' : ''}"><span class="bnEmoji">${EMOJI[a.type] || '\u{1F43E}'}</span>${morphDot(a)}` +
+        `<span class="bnWho">${esc(Morphs.nameOf(a.type, a.morph))}${a.young ? ' <i>baby</i>' : ''}</span>${a.owner === me ? `<button data-act="out" data-id="${esc(a.id)}" class="bnSoft">Take out</button>` : ''}</div>`).join('')
         : `<p class="bnHint">Empty. ${p.kinds.some(t => AnimalDefs[t] && AnimalDefs[t].net) ? 'Catch one with a Bug Net and bring the jar here.' : 'Lasso one and lead it here on the rope.'}</p>`;
       const home = p.habitat === 'tank' ? `<p class="bnHint">\u{1F4A7} Water and an island${p.size < 3 ? `: for ${p.kinds.map(t => animalName(t).toLowerCase() + 's').join(', ')}` : ': even a gator fits'}</p>` : p.habitat === 'terrarium' ? '<p class="bnHint">\u{1F335} Dry, warm and sandy</p>' : '';
       const treat = p.treat && ItemDefs[p.treat] ? (p.fed ? `<div class="bnFed">\u{1F60B} Happy! (${p.fed} min) twice as fast</div>` : `<p class="bnHint">Treat: ${icon(p.treat)} ${esc(ItemDefs[p.treat].name)} makes them extra happy</p>`) : '';

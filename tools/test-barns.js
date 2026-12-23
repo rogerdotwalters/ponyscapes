@@ -66,17 +66,15 @@ test('nothing breeds without a caretaker; the post opens the window with your po
     const act = Interactions.list(S.mapOf(P), [], P, P.held, S.animals.animals, A).find(a => a.kind === 'barnPost');
     InteractionHandlers.barnPost(S, A, P, act);
     const m = events('barnMenu')[0];
-    return { sexes: S._penAnimals(grid + '|1,1').map(a => Barns.sex(a)), pair: !!pair, kids, menu: m && { site: m.site, name: m.name, ponies: m.ponies.map(p => p.id) }, grid };`);
+    return { pair: !!pair, kids, menu: m && { site: m.site, name: m.name, ponies: m.ponies.map(p => p.id) }, grid };`);
   assert.strictEqual(r.kids, 2, 'no young without a caretaker');
   assert.ok(r.menu && r.menu.site === r.grid && r.menu.name === 'Barn', JSON.stringify(r.menu));
   assert.ok(r.menu.ponies.length >= 1);
 });
 
-test('a caretaker moves in, and a male and female pair has a baby in the pen', () => {
+test('a caretaker moves in, and any two grown animals of a kind have a baby in the pen (no sexes)', () => {
   const r = J(`const grid = gridOf(P), key = grid + '|1,1', dogs = S._penAnimals(key);
-    if (Barns.sex(dogs[0]) === Barns.sex(dogs[1])) { const d3 = S.animals.release('dog', 3, 3, A, undefined, { level: 1, grid }); let tries = 0; while (Barns.sex(d3) === Barns.sex(dogs[0]) && tries++ < 50) { S.animals.pickup(d3.id); } }
-    let cand = S.animals.release('dog', 3, 3, A, undefined, { level: 1, grid }); let n = 0;
-    while (S._penAnimals(key).filter(a => Barns.sex(a) !== Barns.sex(cand)).length === 0 && n++ < 40) { S.animals.pickup(cand.id); cand = S.animals.release('dog', 3, 3, A, undefined, { level: 1, grid }); }
+    const cand = S.animals.release('dog', 3, 3, A, undefined, { level: 1, grid });
     S._penIn(cand, key);
     S._barnCmd(A, { site: grid, act: 'keeper', animal: KEEPER });
     const k = S.animals.animals[KEEPER], before = S._penAnimals(key).length;
@@ -147,8 +145,7 @@ test('a critter taken out goes back into its jar', () => {
 
 test('the pasture: a leashed pig goes in at the gate, keeps inside the fence; a pasture caretaker breeds a pair', () => {
   const r = J(`S.dungeons.portalAt[A] = -999; S.interiors.leave(A, P); delete P.grid; if (S.animals.animals[DOG]) S.animals.pickup(DOG); const g = Barns.gateFront(); P.x = g.x; P.y = g.y + 0.2;
-    const pigs = []; for (let i = 0; i < 12 && (pigs.length < 2 || pigs.every(p => Barns.sex(p) === Barns.sex(pigs[0]))); i++) { const p = S.animals.release('pig', P.x + 0.5, P.y, A, undefined, { level: 1 }); p.leashed = true; pigs.push(p); }
-    const keep = [pigs[0], pigs.find(p => Barns.sex(p) !== Barns.sex(pigs[0]))]; pigs.filter(p => !keep.includes(p)).forEach(p => S.animals.pickup(p.id));
+    for (let i = 0; i < 2; i++) { const p = S.animals.release('pig', P.x + 0.5, P.y, A, undefined, { level: 1 }); p.leashed = true; }
     const act = Interactions.list(S.map, [], P, '', S.animals.animals, A).find(a => a.kind === 'pasture');
     InteractionHandlers.pasture(S, A, P, act);
     const kp = pony(); S._barnCmd(A, { site: 'pasture', act: 'keeper', animal: kp.id });
@@ -210,8 +207,8 @@ test('habitats: terrarium critters stay dry, tank critters need water and a tank
 test('treats: the wrong one is refused with a hint; the right one makes the pen happy and babies come twice as fast', () => {
   const r = J(`S.dungeons.portalAt[A] = -999; if (gridOf(P)) S.interiors.leave(A, P); S.dungeons.portalAt[A] = -999; S.interiors.enter(A, P, BARN.index); const grid = gridOf(P), inv = S.inventories[A], key = grid + '|12,1';
     for (const a of S._penAnimals(key)) delete S.animals.animals[a.id];
-    const pig = sex => { for (let i = 0; i < 40; i++) { const a = S.animals.release('pig', 13, 3, A, undefined, { level: 1, grid }); if (Barns.sex(a) === sex) return a; delete S.animals.animals[a.id]; } };
-    S._penIn(pig('m'), key); S._penIn(pig('f'), key);
+    const pig = () => S.animals.release('pig', 13, 3, A, undefined, { level: 1, grid });
+    S._penIn(pig(), key); S._penIn(pig(), key);
     const St = S._barnState(grid); if (!St.keeper) { const k = pony(); k.grid = grid; S._barnCmd(A, { site: grid, act: 'keeper', animal: k.id }); }
     delete St.breed[key]; P.x = 13; P.y = 6.3; inv.add('dog_biscuit', 1); inv.add('veggie_mash', 1);
     P.held = 'dog_biscuit'; S.pendingEvents.length = 0; InteractionHandlers.pen(S, A, P, { fx: 12, fy: 1 }); const wrong = events('notice').map(e => e.text).join(' / ');
@@ -303,6 +300,72 @@ test('the farm stand is saved: its shelf, the till and the seller', () => {
     const k = Object.values(S2.animals.animals).find(a => a.keeper === 'farmstand');
     return { shelf: (S2.stand && S2.stand.shelf.reduce((n, e) => n + e.n, 0)) || 0, n0: S0.stand.shelf.reduce((n, e) => n + e.n, 0), till: S2.stand && Object.values(S2.stand.till)[0], keeper: !!k && S2.stand.keeper === k.id };`);
   assert.strictEqual(r.shelf, r.n0); assert.strictEqual(r.till, 120); assert.ok(r.keeper, JSON.stringify(r));
+});
+
+test('morphs: wild colours belong to their biomes, mutations are never wild, a baby takes a parent\'s colour or now and then mutates', () => {
+  const r = J(`const rolls = n => Array.from({ length: n }, (_, i) => Morphs.wild('lizard', 'beach', Morphs.seeded(i * 31 + 7)));
+    const beach = rolls(600), kinds = [...new Set(beach)].sort(), plain = Array.from({ length: 200 }, (_, i) => Morphs.wild('lizard', 'normal', Morphs.seeded(i))).filter(Boolean).length;
+    let r1 = 1; const rng = () => (r1 = (r1 * 16807) % 2147483647) / 2147483647;
+    const kids = Array.from({ length: 3000 }, () => Morphs.child('sheep', 'pink', 'black', rng)), muts = kids.filter(k => k.mutated);
+    const every = Object.entries(Morphs.DATA).every(([t, l]) => AnimalDefs[t] && l.every(q => /^#[0-9a-f]{6}$/.test(q.color) && (q.mutation || (q.biomes && q.biomes.length))));
+    const mutWild = Object.entries(Morphs.DATA).some(([t, l]) => l.some(q => q.mutation && q.biomes));
+    return { kinds, share: beach.filter(Boolean).length / 600, plain, pink: kids.filter(k => k.morph === 'pink').length, black: kids.filter(k => k.morph === 'black').length,
+      mut: muts.length / 3000, mutKinds: [...new Set(muts.map(k => k.morph))].sort(), every, mutWild, jars: ['jar_lizard_sandy', 'jar_corn_snake_albino', 'captured_chicken_golden'].map(k => ItemDefs[k] && ItemDefs[k].name) };`);
+  assert.deepStrictEqual(r.kinds, ['', 'sandy']);
+  assert.ok(r.share > 0.5 && r.share < 0.7, r.share);
+  assert.strictEqual(r.plain, 0);
+  assert.ok(r.pink > 1300 && r.black > 1300, JSON.stringify(r));
+  assert.ok(r.mut > 0.04 && r.mut < 0.08, r.mut);
+  assert.deepStrictEqual(r.mutKinds, ['blue', 'golden']);
+  assert.ok(r.every); assert.ok(!r.mutWild);
+  assert.deepStrictEqual(r.jars, ['Sandy Lizard (in a jar)', 'Albino Corn Snake (in a jar)', 'Golden Chicken (carried)']);
+});
+
+test('morphs: a lizard spawned on the beach may be sandy; netting it, letting it go in a terrarium and taking it out keep its colour', () => {
+  const r = J(`S.dungeons.portalAt[A] = -999; if (gridOf(P)) S.interiors.leave(A, P); delete P.grid;
+    const real = S.map.biome; S.map.biome = () => 'beach';
+    const spawned = Array.from({ length: 40 }, (_, i) => S.animals.animals[S.animals.spawn('lizard', 60 + i, 60)]); S.map.biome = real;
+    const colours = [...new Set(spawned.map(a => a.morph || ''))].sort(); spawned.forEach(a => S.animals.pickup(a.id));
+    P.x = 30; P.y = 30; P.facing = 0; const inv = S.inventories[A]; if (!inv.count('bug_net')) inv.add('bug_net', 1);
+    const liz = S.animals.animals[S.animals.spawn('lizard', 31, 30, undefined, { morph: 'sandy' })], state = S.animals.states([P])[liz.id];
+    const H = S.tools.handlers.net, tool = ItemDefs.bug_net.tool; S.pendingEvents.length = 0; H.apply(A, H.find(P, tool));
+    const caught = events('notice').map(e => e.text).join(' / '), jar = inv.count('jar_lizard_sandy'), plain0 = inv.count('jar_lizard');
+    S.dungeons.portalAt[A] = -999; S.interiors.enter(A, P, CRIT.index); const grid = gridOf(P), key = grid + '|5,1';
+    for (const a of S._penAnimals(key)) S.animals.pickup(a.id);
+    P.x = 6.5; P.y = 5.5; P.held = 'jar_lizard_sandy'; InteractionHandlers.pen(S, A, P, { fx: 5, fy: 1 });
+    const inside = S._penAnimals(key).map(a => a.morph || '');
+    S._barnSync(); const shown = S.map.barns[grid].pens.find(p => p.key === key).animals.map(a => a.morph);
+    S._barnCmd(A, { site: grid, act: 'out', animal: S._penAnimals(key)[0].id });
+    return { colours, state: state && state.morph, caught, jar, inside, shown, back: inv.count('jar_lizard_sandy'), plain: inv.count('jar_lizard') - plain0 };`);
+  assert.deepStrictEqual(r.colours, ['', 'sandy']);
+  assert.strictEqual(r.state, 'sandy');
+  assert.ok(/Caught a sandy lizard/.test(r.caught), r.caught);
+  assert.strictEqual(r.jar, 1);
+  assert.deepStrictEqual(r.inside, ['sandy']); assert.deepStrictEqual(r.shown, ['sandy']);
+  assert.strictEqual(r.back, 1); assert.strictEqual(r.plain, 0);
+});
+
+test('morphs: two pink sheep have a pink lamb, a rare one mutates, and the save keeps the colours', () => {
+  const r = J(`S.dungeons.portalAt[A] = -999; if (gridOf(P)) S.interiors.leave(A, P); S.dungeons.portalAt[A] = -999; S.interiors.enter(A, P, BARN.index);
+    const grid = gridOf(P), key = grid + '|6,1'; for (const a of S._penAnimals(key)) delete S.animals.animals[a.id];
+    const ewe = () => { const a = S.animals.release('sheep', 8, 3, A, undefined, { level: 1, grid, morph: 'pink' }); S._penIn(a, key); return a; };
+    const mum = ewe(), dad = ewe(), rng = S.rng;
+    S.rng = () => 0.9; S._penBirth(key, { type: 'sheep', mum, dad });
+    S.rng = () => 0.01; S.pendingEvents.length = 0; S._penBirth(key, { type: 'sheep', mum, dad }); S.rng = rng;
+    const note = events('notice').map(e => e.text).join(' / '), born = events('born')[0];
+    const kids = S._penAnimals(key).filter(a => a.foal > 0).map(a => a.morph || '');
+    S.playerKeys[A] = 'barnkeeper';
+    const w = SaveData.sanitizeWorld(JSON.parse(JSON.stringify(SaveData.exportWorld(S)))), S2 = new GameServer(11, { world: w });
+    const saved = Object.values(S2.animals.allOwned()).filter(a => a.stall === key).map(a => a.morph || '').sort();
+    const bad = SaveData.sanitizeWorld(JSON.parse(JSON.stringify(Object.assign(SaveData.exportWorld(S), { pets: SaveData.exportWorld(S).pets.map(q => Object.assign(q, { morph: 'sparkly' })) })))).pets.filter(q => q.morph).length;
+    return { kids, note, born: born && [born.morph, born.mutated], saved, bad };`);
+  assert.strictEqual(r.kids.length, 2);
+  assert.strictEqual(r.kids[0], 'pink');
+  assert.ok(['golden', 'blue'].includes(r.kids[1]), JSON.stringify(r.kids));
+  assert.ok(/A rare (golden|blue) sheep was born in the sheep pen! A mutation!/i.test(r.note), r.note);
+  assert.ok(r.born && r.born[1] === true, JSON.stringify(r.born));
+  assert.deepStrictEqual(r.saved, ['pink', 'pink', 'pink', r.kids[1]].sort());
+  assert.strictEqual(r.bad, 0);
 });
 
 if (failed) { console.log(`\n${failed} FAILED`); process.exitCode = 1; } else console.log('\nall passed');

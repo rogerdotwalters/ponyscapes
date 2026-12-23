@@ -653,7 +653,7 @@ const PixelCreatures = (() => {
         return;
       }
       if (v === 'duck') {                                                                                // a mallard drake: green head, white collar, chestnut breast, grey body
-        const grey = tones('#b6b0a2'), chest = tones('#704030'), head = tones('#24704a'), back = tones('#6a5844');
+        const c = C.col, grey = tones(c || '#b6b0a2'), chest = tones(c ? shade(c, 0.86) : '#704030'), head = tones(c ? shade(c, 0.93) : '#24704a'), back = tones(c ? shade(c, 0.78) : '#6a5844');   // (a coloured duck, morphs.js: all one colour)
         leg(10, 20, F.swing, up(1), '#e88a28'); leg(13, 20, -F.swing, up(3), '#f09a38');
         P.at(0, bob, () => {
           P.shape([[11, 17, 7.6, 3.8], [5.5, 16, 3, 2.8]], grey);

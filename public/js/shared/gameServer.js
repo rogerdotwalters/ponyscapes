@@ -863,7 +863,7 @@ class GameServer {
 
   /** A small animal (a rabbit) is simply picked up. */
   _carryAnimal(id, animal) {
-    const type = animal.type, item = Object.keys(ItemDefs).find(k => ItemDefs[k].creature === type), inventory = this.inventories[id], w = Wants.of(type), name = AnimalDefs[type].name.toLowerCase();
+    const type = animal.type, item = Morphs.itemOf(type, animal.morph), inventory = this.inventories[id], w = Wants.of(type), name = AnimalDefs[type].name.toLowerCase();
     if (animal.delivered) { this._notice(id, `The ${name} is home with its mother`); return; }
     if (w && w.unlocks === 'pickup' && !animal.fed) { this._notice(id, `The ${name} squirms away: it wants ${ItemDefs[w.items[0]].name.toLowerCase()} first`); return; }   // (a lost cub: feed it a fish)
     const wild = !animal.owner && !Wants.isQuestCreature(type) && AnimalLevels.tooWild(animal, this.players[id].lv);   // (your own pet, or a lost cub, always comes)
@@ -888,7 +888,7 @@ class GameServer {
       this.pendingEvents.push({ type: 'released', to: id, x, y, animal: def.creature });
       return;
     }
-    const pet = this.animals.release(def.creature, x, y, id, undefined, { grid: gridOf(p) });
+    const pet = this.animals.release(def.creature, x, y, id, undefined, { grid: gridOf(p), morph: def.morph || '' });
     this.pendingEvents.push({ type: 'released', to: id, x: pet.x, y: pet.y, animal: def.creature });
   }
 
