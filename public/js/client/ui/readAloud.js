@@ -55,7 +55,9 @@ const ReadAloud = (() => {
     stop() { if (ok) { speechSynthesis.cancel(); queue = 0; } },
     /** Wire the game up: notices, villagers' answers, your ponies' words, and press-and-hold on any window text. */
     attach(game) {
-      game.events.on('notice', e => { if (e && e.to === game.myId && e.text) api.say(e.text); });
+      const near = e => !Number.isFinite(e.x) || !game.local || Math.hypot(e.x - game.local.x, e.y - game.local.y) < 14;
+      const dull = /A new pony came to|moved into a free bed|camps; build|treasury|wage|profession|Lv ?\d|XP\b|\bstall\b/i;   // (town bookkeeping far away: shown, not read out)
+      game.events.on('notice', e => { if (e && e.to === game.myId && e.text && near(e) && !dull.test(e.text)) api.say(e.text); });
       game.events.on('ponySay', e => {                                                  // your own pony talking to you
         const a = e && game.latestAnimals && game.latestAnimals()[e.id];
         if (a && a.owner === game.myId && e.text) api.say(e.text);
