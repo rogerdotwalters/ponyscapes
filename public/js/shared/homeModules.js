@@ -108,20 +108,23 @@ const HomeModules = {
     const B = HomeModules._bounds(L);
     if (!B) return {};
     const { x0, y0, x1, y1 } = B, free = (x, y) => x >= 0 && y >= 0 && x < L.w && y < L.h && !L.solid[y * L.w + x] && !(L.walls && L.walls[y * L.w + x]);
-    const used = new Set(typeof HomeWings !== 'undefined' ? HomeWings.KEYS.flatMap(k => HomeWings.ROOMS[k].doors.map(([dx, dy]) => (dx >= L.w - 1 || dx > x1 ? dx - 1 : dx) + ',' + (dy > y1 ? dy - 1 : dy))) : []), near = (tx, ty) => {   // the free tile nearest (tx, ty), not taken yet (never in front of a doorway to a built-on room)
+    const used = new Set(typeof HomeWings !== 'undefined' ? HomeWings.KEYS.flatMap(k => HomeWings.ROOMS[k].doors.map(([dx, dy]) => (dx > x1 ? dx - 1 : dx) + ',' + (dy > y1 ? dy - 1 : dy))) : []);   // (never in front of a doorway to a built-on room...)
+    if (L.exit) used.add(L.exit[0] + ',' + Math.min(L.exit[1], y1));                                           // (...or the front door)
+    const near = (tx, ty) => {                                                                                  // the free tile nearest (tx, ty), not taken yet
       let best = null, bd = Infinity;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const d = Math.hypot(x - tx, y - ty); if (free(x, y) && !used.has(x + ',' + y) && d < bd) { bd = d; best = [x, y]; } }
       if (best) used.add(best.join(','));
       return best;
     };
-    const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, out = {};
-    const put = (id, tx, ty, dx = 0.5, dy = 0.5) => { const t = near(tx, ty); if (t) out[id] = { x: t[0] + dx, y: t[1] + dy }; };
-    put('music_box', Math.floor(cx) - 1, y0, 0.5, 0.4);                                     // against the back wall (top right)
-    put('card_desk', x0, Math.floor(cy) - 1, 0.42, 0.5);                                    // against the other back wall (top left)
-    put('kitchen', x0, Math.floor(cy) + 1, 0.42, 0.5);                                      // (and the kitchen beside it, where nothing tall stands in front)
-    put('flower_boxes', x0 + 1, y1, 0.5, 0.5);                                              // (by the front wall)
-    put('long_table', x1, Math.floor(cy) + 1, 0.55, 0.5);                                  // (folded up by the front wall until a party)
-    out.cozy_rug = { x: cx, y: cy + 0.4, flat: true };                                       // (a big round rug on the floor in the middle)
+    const out = {}, put = (id, tx, ty, dx = 0.5, dy = 0.5, extra) => { const t = near(tx, ty); if (t) out[id] = Object.assign({ x: t[0] + dx, y: t[1] + dy }, extra); return t; };
+    // Each in a corner or along a back wall, a tile clear of the house's own furniture and of each other (they are drawn bigger than a tile)
+    put('music_box', x1, y0, 0.5, 0.45);                                                    // the back corner by the Sunroom side
+    put('card_desk', x0, y0 + 3, 0.42, 0.5);                                                // along the left wall, a tile past the bed
+    put('kitchen', x0, y1, 0.42, 0.5);                                                      // the front corner (its counter stands behind the stove)
+    const f = put('flower_boxes', x0 + 1, y1, 1, 0.55, { along: 'x' });                     // along the front wall, by the window side of the door
+    if (f) used.add((f[0] + 1) + ',' + f[1]);
+    put('long_table', x1, y0 + 3, 0.45, 0.5);                                               // folded up by the right wall until a party
+    out.cozy_rug = { x: (x0 + x1 + 1) / 2, y: (y0 + y1 + 1) / 2 + 0.2, flat: true };       // a round rug in the middle
     return out;
   },
   /** Where the add-ons stand outside a home site: { lanterns: [{ x, y }, { x, y }], garden: { x, y, along }, mailbox: { x, y } }, `along` the wall ('x' or 'y'). */

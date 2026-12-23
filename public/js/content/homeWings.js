@@ -13,11 +13,11 @@ const HomeWings = (() => {
   /** Where each room stands, in the house's own tiles: its outer corner (walls included), size, and the doorways into it. */
   const ROOMS = {
     sunroom: { x: W - 1, y: 0, w: 8, h: H, floor: 't', wall: 'P', win: 'Q', doors: [[W - 1, 2], [W - 1, 3]],
-      furniture: [['lamp', 1, 1], ['potted_plant', 2, 1], ['potted_plant', 4, 1], ['potted_plant', 6, 1], ['potted_plant', 1, 6], ['rug', 3, 3], ['table', 5, 5], ['chair', 4, 5], ['chair', 5, 6]],
-      spots: [[2.5, 2.4, 2.5, 1.5, 'flower'], [4.5, 2.4, 4.5, 1.5, 'flower'], [6.5, 2.4, 6.5, 1.5, 'flower'], [2.4, 6.5, 1.5, 6.5, 'flower'], [5.5, 6.5, 5.5, 5.5, 'punch'], [4.5, 5.5, 5.5, 5.5, 'cupcake'], [3.6, 3.6, 4.4, 4.4, ''], [4.4, 4.4, 3.6, 3.6, '']] },
-    playroom: { x: EX + 1, y: H - 1, w: 8, h: 7, floor: 'b', wall: 'P', win: 'Q', doors: [[EX + 2, H - 1], [EX + 3, H - 1]],
-      furniture: [['bookshelf', 1, 3], ['bookshelf', 1, 4], ['memory_table', 3, 3], ['connect4_table', 5, 4], ['lamp', 1, 5], ['crate', 2, 5], ['potted_plant', 6, 2]],   // (nothing tall along the house's low front wall: it would hide the house)
-      spots: [[2.4, 3.6, 3.5, 4, 'card'], [3.5, 2.4, 3.6, 3.5, 'card'], [5.4, 3.4, 4.6, 3.8, 'card'], [4.4, 5.4, 5.5, 5, 'card'], [6.5, 3.4, 6, 4.5, 'card'], [2.3, 4.5, 1.5, 4.5, ''], [4.6, 1.6, 4, 3, '']] },
+      furniture: [['lamp', 1, 1], ['potted_plant', 2, 1], ['potted_plant', 4, 1], ['potted_plant', 6, 1], ['potted_plant', 1, 6], ['rug', 2, 2], ['table', 4, 4], ['chair', 3, 4], ['chair', 6, 4]],
+      spots: [[2.5, 2.4, 2.5, 1.5, 'flower'], [4.5, 2.4, 4.5, 1.5, 'flower'], [6.5, 2.4, 6.5, 1.5, 'flower'], [2.4, 6.5, 1.5, 6.5, 'flower'], [4.5, 5.5, 4.5, 4.5, 'punch'], [5.5, 5.5, 5.5, 4.5, 'cupcake'], [2.6, 3.6, 3.4, 3.4, ''], [3.5, 2.6, 2.6, 3.4, '']] },
+    playroom: { x: EX + 1, y: H - 1, w: 10, h: 8, floor: 'b', wall: 'P', win: 'Q', doors: [[EX + 2, H - 1], [EX + 3, H - 1]],
+      furniture: [['lamp', 1, 3], ['bookshelf', 1, 4], ['bookshelf', 1, 5], ['potted_plant', 8, 1], ['memory_table', 3, 2], ['connect4_table', 6, 4]],   // (a tile of floor round every table, nothing tall along the house's low front wall)
+      spots: [[2.5, 2.6, 3.5, 2.8, 'card'], [3.5, 1.5, 3.6, 2.5, 'card'], [5.4, 2.8, 4.6, 3, 'card'], [3.6, 4.5, 3.8, 3.6, 'card'], [5.5, 5, 6.5, 5, 'card'], [6.5, 6.5, 6.6, 5.6, 'card'], [8.4, 4.6, 7.5, 4.8, 'card'], [2.5, 6, 1.5, 5.5, '']] },
   };
   /** Where you can walk between the Sunroom and the Playroom when the home has both. */
   const LINK = [[W + 1, H - 1], [W + 2, H - 1]];
