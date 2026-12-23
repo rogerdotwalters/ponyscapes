@@ -118,12 +118,12 @@ const HomeModules = {
     };
     const out = {}, put = (id, tx, ty, dx = 0.5, dy = 0.5, extra) => { const t = near(tx, ty); if (t) out[id] = Object.assign({ x: t[0] + dx, y: t[1] + dy }, extra); return t; };
     // Each in a corner or along a back wall, a tile clear of the house's own furniture and of each other (they are drawn bigger than a tile)
-    put('music_box', x1, y0, 0.5, 0.45);                                                    // the back corner by the Sunroom side
+    put('music_box', x1, y0 + 3, 0.5, 0.3);                                                 // by the right wall, clear of the poster and the wardrobe on the back wall
     put('card_desk', x0, y0 + 3, 0.42, 0.5);                                                // along the left wall, a tile past the bed
     put('kitchen', x0, y1, 0.42, 0.5);                                                      // the front corner (its counter stands behind the stove)
     const f = put('flower_boxes', x0 + 1, y1, 1, 0.55, { along: 'x' });                     // along the front wall, by the window side of the door
     if (f) used.add((f[0] + 1) + ',' + f[1]);
-    put('long_table', x1, y0 + 3, 0.45, 0.5);                                               // folded up by the right wall until a party
+    put('long_table', x1, y0 + 4, 0.45, 0.75);                                              // folded up by the right wall until a party
     out.cozy_rug = { x: (x0 + x1 + 1) / 2, y: (y0 + y1 + 1) / 2 + 0.2, flat: true };       // a round rug in the middle
     return out;
   },

@@ -39,6 +39,6 @@ FurnitureDefs.registerAll([
   /* a gate in the front wall of a stall (it blocks while shut; the stall menu opens and closes it: js/shared/stableSystem.js) */
   { id: 'stall_gate', name: 'Stall Gate', size: [1, 1], solid: true, gate: true, height: 22, style: 'stall_gate', colors: { wood: '#a8763f', post: '#6d4c2f' } },
   /* ---- the Coin Poster (shared/ponyPoster.js): hangs on a wall; open it and press the pony coins you have found onto it, one per pony variety ---- */
-  { id: 'coin_poster', name: 'Coin Poster', size: [2, 1], solid: false, height: 64, style: 'poster', poster: true, colors: { frame: '#6d4c2f', paper: '#e8d9b0', ink: '#7a5a2a' } },
+  { id: 'coin_poster', name: 'Coin Poster', size: [2, 1], solid: false, height: 52, style: 'poster', poster: true, colors: { frame: '#6d4c2f', paper: '#e8d9b0', ink: '#7a5a2a' } },
   { id: 'wool_bin', name: 'Wool Bin', size: [2, 1], solid: true, height: 20, style: 'bin', store: { item: 'wool', capacity: 500 }, colors: { wood: '#9a6a3c', band: '#5b3e24', fill: '#f2efe6' } }
 ]);
