@@ -39,39 +39,22 @@ const BarnArt = (() => {
   }
 
   /* ---- icons (pixelIcons.js kit): the Bug Net and the jars ---- */
-  /** The glass of one little box of a Terrarium Rack (pixelDecor.js `rack`), drawn over the critter inside it: the reflection texture
-   *  (assets/props/glass_reflection.png) warped onto the box's two front panes and its lid, so the glass looks see-through. */
-  const glassImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'assets/props/glass_reflection.png' }) : null;
+  /** The glass of one little box of a Terrarium Rack (pixelDecor.js `rack`), drawn over the critter inside it: pixel-art glass (PixelDecor.glassArt), faint,
+   *  on its front pane, its side pane and its lid, so the critter shows through. (x0, y0): the rack's footprint corner. */
   function rackGlass(ctx, x0, y0, col, shelf, h = 1) {
-    if (!glassImg || !glassImg.complete || !glassImg.naturalWidth) return;
-    const B = PixelDecor.RACK_BOX, SH = PixelDecor.RACK_SHELF, z = (SH.z0 + shelf * SH.step + 2) * ART, zt = (SH.z0 + shelf * SH.step + SH.box) * ART;
-    const ax = x0 + col + B.x0, bx = x0 + col + B.x1, ay = y0 + B.y0, by = y0 + h - B.y0;
-    const P = (x, y, zz) => [isoX(x, y), isoY(x, y) - zz];
-    const pane = (o, u, v, alpha) => {                                                               // the texture's square onto the parallelogram o, o + u, o + v
-      const n = glassImg.naturalWidth;
-      ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
-      ctx.transform((u[0] - o[0]) / n, (u[1] - o[1]) / n, (v[0] - o[0]) / n, (v[1] - o[1]) / n, o[0], o[1]);
-      ctx.drawImage(glassImg, 0, 0); ctx.restore();
-    };
-    pane(P(ax, by, zt), P(bx, by, zt), P(ax, by, z), 1);                                             // the front pane (south)
-    pane(P(bx, by, zt), P(bx, ay, zt), P(bx, by, z), 0.8);                                           // the side pane (east)
-    pane(P(ax, ay, zt), P(bx, ay, zt), P(ax, by, zt), 0.55);                                         // the lid
+    const B = PixelDecor.RACK_BOX, SH = PixelDecor.RACK_SHELF, z = SH.z0 + shelf * SH.step + 2, zt = SH.z0 + shelf * SH.step + SH.box;
+    const ax = col + B.x0, bx = col + B.x1, ay = B.y0, by = h - B.y0, bxW = Math.floor(x0), byW = Math.floor(y0), dx = x0 - bxW, dy = y0 - byW;
+    PixelDecor.drawGlass(ctx, bxW, byW, { a: [ax + dx, by + dy], b: [bx + dx, by + dy], z0: z, z1: zt });                // the front pane (south)
+    PixelDecor.drawGlass(ctx, bxW, byW, { a: [bx + dx, by + dy], b: [bx + dx, ay + dy], z0: z, z1: zt, alpha: 0.8 });   // the side pane (east)
+    PixelDecor.drawGlass(ctx, bxW, byW, { top: [ax + dx, ay + dy, bx + dx, by + dy], z: zt, alpha: 0.7 });               // the lid
   }
 
   /** One strip of a see-through pane of a tank or terrarium (PixelDecor.GLASS_FACES): the vertical face from tile (ax, ay) to (bx, by), from z0 to z1 world px
-   *  high, cut to its part t0..t1 (0..1 along it: the renderer sorts each tile's strip on its own); the texture runs on across the strips. */
+   *  high, cut to its part t0..t1 (0..1 along it: the renderer sorts each tile's strip on its own); its streaks run on across the strips. */
   function glassFace(ctx, ax, ay, bx, by, z0, z1, t0, t1, alpha) {
-    if (!glassImg || !glassImg.complete || !glassImg.naturalWidth) return;
-    const n = glassImg.naturalWidth, len = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay))), at = t => [ax + (bx - ax) * t, ay + (by - ay) * t];
-    const [px, py] = at(t0), [qx, qy] = at(t1), o = [isoX(px, py), isoY(px, py) - z1], u = [isoX(qx, qy), isoY(qx, qy) - z1], v = [isoX(px, py), isoY(px, py) - z0];
-    const sx = t0 * len * n, sw = Math.max(1, (t1 - t0) * len * n);                                     // (the texture repeats once a tile along the pane)
-    ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
-    ctx.transform((u[0] - o[0]) / sw, (u[1] - o[1]) / sw, (v[0] - o[0]) / n, (v[1] - o[1]) / n, o[0], o[1]);
-    for (let x = Math.floor(sx / n) * n; x < sx + sw; x += n) {                                        // (in whole-tile pieces of the texture)
-      const s0 = Math.max(x, sx), s1 = Math.min(x + n, sx + sw);
-      if (s1 > s0) ctx.drawImage(glassImg, s0 - x, 0, s1 - s0, n, s0 - sx, 0, s1 - s0, n);
-    }
-    ctx.restore();
+    const at = t => [ax + (bx - ax) * t, ay + (by - ay) * t], [px, py] = at(t0), [qx, qy] = at(t1), X = Math.floor(Math.min(px, qx)), Y = Math.floor(Math.min(py, qy));
+    const r = v => Math.round(v * 1000) / 1000;
+    PixelDecor.drawGlass(ctx, X, Y, { a: [r(px - X), r(py - Y)], b: [r(qx - X), r(qy - Y)], z0: r(z0 / ART), z1: r(z1 / ART), u0: r(t0 * Math.hypot(bx - ax, by - ay)), alpha });
   }
 
   /** The Farm Stand (farmStand.js), drawn by its first tile (sx, sy: that tile's middle; it spans two tiles along x): a plank counter with a striped

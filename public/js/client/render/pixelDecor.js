@@ -23,6 +23,57 @@ const PixelDecor = (() => {
     for (const [x0, y0] of [[0, 0], [w - 0.18, 0], [0, h - 0.18], [w - 0.18, h - 0.18]]) s.box(x0, y0, x0 + 0.18, y0 + 0.18, A(4), z + 1, frame);
     s.box(0.02, 0.02, w - 0.02, 0.16, z, z + 1.2, frame); s.box(0.02, 0.02, 0.16, h - 0.02, z, z + 1.2, frame); s.box(w - 0.16, 0.02, w - 0.02, h - 0.02, z, z + 1.2, frame); s.box(0.02, h - 0.16, w - 0.02, h - 0.02, z, z + 1.2, frame);
   }
+  /** A pane of see-through GLASS as pixel art, on the same art-pixel grid as everything else (cached): { canvas, minX, minY } like render(), drawn OVER
+   *  what is behind it. `g`: { a: [x, y], b: [x, y] } a vertical pane from a to b (x or y the same at both ends), from z0 to z1 (art px), or { top: [x0, y0, x1, y1], z }
+   *  a lid; `u0`: how far along the whole pane (tiles) this piece starts, so its streaks run on across pieces; `alpha` scales it all. Every pixel is a faint
+   *  pale tint; the top edge and the corner are bright, and two diagonal streaks of light cross it: a reflection, kept faint. */
+  const glassCache = new LruCache(400);
+  function glassArt(g) {
+    const key = JSON.stringify(g); let art = glassCache.get(key);
+    if (art) return art;
+    const pts = g.top ? [[g.top[0], g.top[1], g.z], [g.top[2], g.top[1], g.z], [g.top[0], g.top[3], g.z], [g.top[2], g.top[3], g.z]] : [[g.a[0], g.a[1], g.z0], [g.a[0], g.a[1], g.z1], [g.b[0], g.b[1], g.z0], [g.b[0], g.b[1], g.z1]];
+    const Xs = pts.map(([x, y]) => (x - y) * HWa), Ys = pts.map(([x, y, z]) => (x + y) * HHa - z);
+    const minX = Math.floor(Math.min(...Xs)) - 1, minY = Math.floor(Math.min(...Ys)) - 1, w = Math.ceil(Math.max(...Xs)) + 1 - minX, h = Math.ceil(Math.max(...Ys)) + 1 - minY;
+    const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+    const cx = canvas.getContext('2d'), img = cx.createImageData(w, h), d = img.data, A0 = g.alpha === undefined ? 1 : g.alpha, U0 = (g.u0 || 0) * LEN;
+    const S = !g.top && g.a[1] === g.b[1], len = g.top ? 0 : Math.abs(S ? g.b[0] - g.a[0] : g.b[1] - g.a[1]), dir = g.top ? 0 : Math.sign(S ? g.b[0] - g.a[0] : g.b[1] - g.a[1]);
+    for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+      const X = px + minX + 0.5, Y = py + minY + 0.5;
+      let u, v, H, edge = false;
+      if (g.top) {
+        const yy = (g.z + Y - X * HHa / HWa) / (2 * HHa), xx = X / HWa + yy, [x0, y0, x1, y1] = g.top;
+        if (xx < x0 || xx > x1 || yy < y0 || yy > y1) continue;
+        u = (xx - x0) * LEN; v = (yy - y0) * LEN; H = (y1 - y0) * LEN;
+        edge = u < 1 || v < 1 || (x1 - xx) * LEN < 1 || (y1 - yy) * LEN < 1;
+      } else {
+        let t, z;
+        if (S) { const xx = X / HWa + g.a[1]; z = (xx + g.a[1]) * HHa - Y; t = (xx - g.a[0]) * dir; }
+        else { const yy = g.a[0] - X / HWa; z = (g.a[0] + yy) * HHa - Y; t = (yy - g.a[1]) * dir; }
+        if (t < 0 || t > len || z < g.z0 || z > g.z1) continue;
+        u = t * LEN + U0; v = g.z1 - z; H = g.z1 - g.z0;
+      }
+      let r = 222, gg = 240, b = 250, a = 0.1;                                                         // the pale tint
+      const s = ((u + v * 0.8) % 28 + 28) % 28;
+      if (s >= 4 && s < 7) { r = gg = b = 255; a = 0.34; }                                            // a streak of light
+      else if (s >= 10 && s < 11) { r = gg = b = 255; a = 0.22; }                                     // ...and a thin one
+      if (!g.top && v < 1) { r = gg = b = 255; a = 0.6; }                                             // the bright top edge
+      else if (!g.top && H - v < 1) { a = 0.22; }                                                     // where it meets the floor of the box
+      else if (!g.top && (u - U0) < 1 && !g.u0) { r = gg = b = 255; a = 0.42; }                       // the corner where two panes meet
+      if (edge) { r = gg = b = 255; a = 0.4; }
+      const i4 = (py * w + px) * 4; d[i4] = r; d[i4 + 1] = gg; d[i4 + 2] = b; d[i4 + 3] = Math.round(255 * a * A0);
+    }
+    cx.putImageData(img, 0, 0);
+    art = { canvas, minX, minY }; glassCache.set(key, art);
+    return art;
+  }
+  /** Draw glassArt(g) with its tile coordinates counted from tile (bx, by) of the world. */
+  function drawGlass(ctx, bx, by, g) {
+    const art = glassArt(g), smooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(art.canvas, isoX(bx, by) + art.minX * ART, isoY(bx, by) + art.minY * ART, art.canvas.width * ART, art.canvas.height * ART);
+    ctx.imageSmoothingEnabled = smooth;
+  }
+
   /** The see-through panes of a furniture style, drawn over what is inside it (renderer: 'glassFace' items, BarnArt.glassFace): for each, the face's
    *  ends in tiles (relative to the footprint, w and h its size) and its bottom and top in world pixels. */
   const GLASS_FACES = {
@@ -915,5 +966,5 @@ const PixelDecor = (() => {
     ctx.imageSmoothingEnabled = smooth;
   }
 
-  return { ART, RACK_SHELF, RACK_BOX, GLASS_FACES, scene, render, M, hash, blob, tones, furnitureArt, drawFurniture, drawWall, drawFloor, stampProp, drawProp, drawWell, drawChest, drawStockpile, styles: Object.keys(BUILD) };
+  return { ART, RACK_SHELF, RACK_BOX, GLASS_FACES, glassArt, drawGlass, scene, render, M, hash, blob, tones, furnitureArt, drawFurniture, drawWall, drawFloor, stampProp, drawProp, drawWell, drawChest, drawStockpile, styles: Object.keys(BUILD) };
 })();
