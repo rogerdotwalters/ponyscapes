@@ -17,7 +17,8 @@ const PixelDecor = (() => {
   const hash = (a, b, c = 0) => { let h = (Math.floor(a) * 374761393 + Math.floor(b) * 668265263 + Math.floor(c) * 2246822519) | 0; h = (h ^ (h >> 13)) * 1274126177; return ((h ^ (h >> 16)) >>> 0) / 4294967296; };
   const sh = (c, k) => { k = Math.round(k * 12) / 12; return k === 1 ? c : k < 1 ? shade(c, k) : light(c, k - 1); };
   const A = px => px / ART;
-  const RACK_SHELF = { z0: 5, step: 15, box: 11 };                              // a Terrarium Rack's shelves, in art pixels: the first shelf's top, the gap between shelves, a box's height                                                     // world pixels -> art pixels (heights in the data are in world pixels)
+  const RACK_SHELF = { z0: 5, step: 15, box: 11 };                              // (art pixels)
+  const RACK_BOX = { x0: 0.08, x1: 0.92, y0: 0.14 };                             // a rack box's footprint in its column (tiles): x0..x1, y0..1-y0                              // a Terrarium Rack's shelves, in art pixels: the first shelf's top, the gap between shelves, a box's height                                                     // world pixels -> art pixels (heights in the data are in world pixels)
   const rgbMemo = new Map();
   const rgbOf = c => { let v = rgbMemo.get(c); if (!v) { v = hex(c); if (rgbMemo.size > 6000) rgbMemo.clear(); rgbMemo.set(c, v); } return v; };
 
@@ -579,23 +580,25 @@ const PixelDecor = (() => {
         if (w >= 3) { const [mx, my] = P(w * 0.25, h * 0.35, A(6)); rect(mx - 1, my, 4, 1, '#6abf4a'); px(mx + 1, my - 1, '#ff9ccc'); }
       });
     },
-    /** A Terrarium Rack (animalBarns.js): a dark wooden shelf unit, three shelves of two little closed terrariums each (soil, moss, a sprout, glass all
-     *  round and a black lid). Its critters are drawn sitting in their boxes (renderer: `perch`, PixelDecor.RACK_SHELF). */
+    /** A Terrarium Rack (animalBarns.js): a dark wooden shelf unit, three shelves of two little closed terrariums each. Drawn here: the frame, the shelves, and in
+     *  each box its soil, a mossy back wall, a sprout and the thin black rims of its glass. The glass itself is drawn OVER the critter inside, as a see-through
+     *  reflection (BarnArt.rackGlass, assets/props/glass_reflection.png), so the critter shows through it. The box sizes: RACK_BOX. */
     rack(s, def, w, h) {
-      const c = def.colors, wood = M.wood(c.wood, { dir: 'v', pw: 3 }), board = M.wood(light(c.wood, 0.12), { dir: 'h', pw: 4 }), SH = RACK_SHELF;
-      const pane = hh => { const d = (hh.u + hh.v * 0.6) % 16; return sh(d < 1.2 ? light(c.glass, 0.45) : c.glass, hh.k); };
+      const c = def.colors, wood = M.wood(c.wood, { dir: 'v', pw: 3 }), board = M.wood(light(c.wood, 0.12), { dir: 'h', pw: 4 }), SH = RACK_SHELF, B = RACK_BOX, rim = M.solid(c.lid);
       const top = SH.z0 + 3 * SH.step;
       for (const [x, y] of [[0, 0.05], [w - 0.1, 0.05], [0, h - 0.15], [w - 0.1, h - 0.15]]) s.box(x, y, x + 0.1, y + 0.1, 0, top, wood);   // the posts
       for (let k = 0; k < 3; k++) {
         const z = SH.z0 + k * SH.step;
         s.box(0.02, 0.06, w - 0.02, h - 0.06, z - 1.6, z, board);                                          // the shelf
         for (let col = 0; col < w; col++) {
-          const x0 = col + 0.1, x1 = col + 0.9, y0 = 0.18, y1 = h - 0.18, zt = z + SH.box;
+          const x0 = col + B.x0, x1 = col + B.x1, y0 = B.y0, y1 = h - B.y0, zt = z + SH.box;
           s.box(x0, y0, x1, y1, z, z + 2, M.plaster(c.soil));                                              // soil
-          s.box(x0 + 0.05, y0 + 0.05, x1 - 0.05, y0 + 0.3, z + 2, z + 3, M.plaster(c.moss));               // moss along the back
-          s.box(x0, y0, x1, y0 + 0.05, z, zt, pane); s.box(x0, y0, x0 + 0.05, y1, z, zt, pane); s.box(x1 - 0.05, y0, x1, y1, z, zt, pane);   // the glass
-          s.box(x0 - 0.02, y0 - 0.02, x1 + 0.02, y1 + 0.02, zt, zt + 1.2, M.solid(c.lid));                 // the lid
-          s.decal((g, P, px) => { const [x, y] = P(x0 + 0.18, y0 + 0.2, z + 3); for (let i = 0; i < 5; i++) px(x + (i > 2 ? 1 : 0), y - i, i % 2 ? c.moss : shade(c.moss, 0.7)); px(x - 1, y - 3, c.moss); px(x + 2, y - 4, c.moss); });   // a sprout
+          s.box(x0, y0, x1, y0 + 0.06, z + 2, zt, M.plaster(shade(c.moss, 0.55)));                         // the mossy back wall
+          s.box(x0, y0 + 0.06, x0 + 0.06, y1, z + 2, zt, M.plaster(shade(c.moss, 0.7)));                   // ...and its left wall
+          s.box(x0 + 0.07, y0 + 0.07, x1 - 0.3, y0 + 0.25, z + 2, z + 3, M.plaster(c.moss));               // moss along the back
+          for (const [ax, ay, bx, by] of [[x0, y1 - 0.04, x1, y1], [x1 - 0.04, y0, x1, y1], [x0, y0, x1, y0 + 0.04], [x0, y0, x0 + 0.04, y1]]) s.box(ax, ay, bx, by, zt - 0.8, zt + 0.6, rim);   // the lid's rim
+          s.box(x1 - 0.04, y1 - 0.04, x1, y1, z + 2, zt, rim);                                             // the front corner of the glass
+          s.decal((g, P, px) => { const [x, y] = P(x0 + 0.2, y0 + 0.2, z + 3); for (let i = 0; i < 5; i++) px(x + (i > 2 ? 1 : 0), y - i, i % 2 ? c.moss : shade(c.moss, 0.7)); px(x - 1, y - 3, c.moss); px(x + 2, y - 4, c.moss); });   // a sprout
         }
       }
     },
@@ -903,5 +906,5 @@ const PixelDecor = (() => {
     ctx.imageSmoothingEnabled = smooth;
   }
 
-  return { ART, RACK_SHELF, scene, render, M, hash, blob, tones, furnitureArt, drawFurniture, drawWall, drawFloor, stampProp, drawProp, drawWell, drawChest, drawStockpile, styles: Object.keys(BUILD) };
+  return { ART, RACK_SHELF, RACK_BOX, scene, render, M, hash, blob, tones, furnitureArt, drawFurniture, drawWall, drawFloor, stampProp, drawProp, drawWell, drawChest, drawStockpile, styles: Object.keys(BUILD) };
 })();

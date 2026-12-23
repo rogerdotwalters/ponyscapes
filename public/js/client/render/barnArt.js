@@ -39,6 +39,25 @@ const BarnArt = (() => {
   }
 
   /* ---- icons (pixelIcons.js kit): the Bug Net and the jars ---- */
+  /** The glass of one little box of a Terrarium Rack (pixelDecor.js `rack`), drawn over the critter inside it: the reflection texture
+   *  (assets/props/glass_reflection.png) warped onto the box's two front panes and its lid, so the glass looks see-through. */
+  const glassImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'assets/props/glass_reflection.png' }) : null;
+  function rackGlass(ctx, x0, y0, col, shelf, h = 1) {
+    if (!glassImg || !glassImg.complete || !glassImg.naturalWidth) return;
+    const B = PixelDecor.RACK_BOX, SH = PixelDecor.RACK_SHELF, z = (SH.z0 + shelf * SH.step + 2) * ART, zt = (SH.z0 + shelf * SH.step + SH.box) * ART;
+    const ax = x0 + col + B.x0, bx = x0 + col + B.x1, ay = y0 + B.y0, by = y0 + h - B.y0;
+    const P = (x, y, zz) => [isoX(x, y), isoY(x, y) - zz];
+    const pane = (o, u, v, alpha) => {                                                               // the texture's square onto the parallelogram o, o + u, o + v
+      const n = glassImg.naturalWidth;
+      ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
+      ctx.transform((u[0] - o[0]) / n, (u[1] - o[1]) / n, (v[0] - o[0]) / n, (v[1] - o[1]) / n, o[0], o[1]);
+      ctx.drawImage(glassImg, 0, 0); ctx.restore();
+    };
+    pane(P(ax, by, zt), P(bx, by, zt), P(ax, by, z), 1);                                             // the front pane (south)
+    pane(P(bx, by, zt), P(bx, ay, zt), P(bx, by, z), 0.8);                                           // the side pane (east)
+    pane(P(ax, ay, zt), P(bx, ay, zt), P(ax, by, zt), 0.55);                                         // the lid
+  }
+
   /** The Farm Stand (farmStand.js), drawn by its first tile (sx, sy: that tile's middle; it spans two tiles along x): a plank counter with a striped
    *  awning on four posts, a green sign board, and on the counter the things it has for sale (map.farmStand's shelf: up to four kinds, as their icons). */
   function stand(ctx, sx, sy, prop, info) {
@@ -168,5 +187,5 @@ const BarnArt = (() => {
     add('shed_skin', ctx => icon(ctx, g => { g.fill(and(cap(4, 18, 19, 6, 3.2), not(cap(4, 18, 19, 6, 1.4))), T('#e6dcc0', 0.15, 0.8)); g.fill(ell(19.5, 5.5, 2.6, 2.2), T('#e6dcc0', 0.15, 0.8)); for (const [x, y] of [[8, 13], [11, 11], [14, 9], [9, 16], [16, 8]]) g.px(x, y, '#c9bc98'); }));
   }
 
-  return { fence, stand };
+  return { fence, stand, rackGlass };
 })();

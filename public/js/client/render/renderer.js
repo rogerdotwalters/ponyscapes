@@ -52,6 +52,9 @@ class Renderer {
         else if (def && def.poster) depth -= prop.h / 2 - 0.06;                         // a wall poster sorts by the wall it hangs on (the back edge of its tile), so anyone standing in front of it is drawn over it
       }
       items.push({ kind: 'prop', depth, prop, key: tileKey(Math.floor(prop.x), Math.floor(prop.y)), gx: isoX(prop.x, prop.y), gy: isoY(prop.x, prop.y) });
+      const rack = prop.t === 'furniture' && FurnitureDefs.get(prop.id);
+      if (rack && rack.pen && rack.pen.rack) for (let col = 0; col < prop.w; col++) for (let shelf = 0; shelf < 3; shelf++)   // a Terrarium Rack: the glass of each little box, drawn over the critter in it
+        items.push({ kind: 'rackGlass', depth: depth + 0.02 + col * 0.001, x0: prop.x - prop.w / 2, y0: prop.y - prop.h / 2, h: prop.h, col, shelf, gx: isoX(prop.x - prop.w / 2 + col + 0.5, prop.y), gy: isoY(prop.x - prop.w / 2 + col + 0.5, prop.y) });
     }
     items.sort((a, b) => a.depth - b.depth);                                          // (sorted once here: the frame only merges sorted lists)
     return (chunk.renderItems = items);
@@ -244,7 +247,7 @@ class Renderer {
     const bats = (this.game.map.townInfo || {}).apple_kingdom;
     if (bats && bats.bats && !this.game.grid) for (const d of this._batItems(bats.bats)) moving.push(d);           // the Apple Kingdom's fruit bats (fruitBatSystem.js)
     if (target) moving.push({ kind: 'ghost', depth: target.tx + target.ty + 1, target, gx: (target.tx - target.ty) * TILE_HALF_W, gy: (target.tx + target.ty + 1) * TILE_HALF_H });
-    for (const id in state.animals) { const a = state.animals[id]; moving.push({ kind: 'animal', depth: a.x + a.y + (a.rider ? (SpriteRegistry.dirOf(a.facing) === 'down' ? 0.05 : -0.05) : 0) + (a.lift || 0) * 4 + (a.perch ? 0.6 : 0), id, animal: a }); }   // a ridden pony is drawn just under its rider (but over it when it faces the camera: its head and chest come before the rider)
+    for (const id in state.animals) { const a = state.animals[id]; moving.push({ kind: 'animal', depth: a.x + a.y + (a.rider ? (SpriteRegistry.dirOf(a.facing) === 'down' ? 0.05 : -0.05) : 0) + (a.lift || 0) * 4 + (a.perch ? 0.5 - (a.perch - 1) % 2 + 0.01 : 0), id, animal: a });  }   // (a critter on a Terrarium Rack sorts just after its rack, under its glass) a ridden pony is drawn just under its rider (but over it when it faces the camera: its head and chest come before the rider)
     for (const id in (state.npcs || {})) { const n = state.npcs[id]; moving.push({ kind: 'npc', depth: n.x + n.y, id, npc: n }); }
     for (const gr of this.nearGrass || []) moving.push({ kind: 'grass', depth: gr.depth, draw: gr.draw });   // the grass around people's feet
     for (const piece of RainbowTrail.items(performance.now())) moving.push(piece);                           // the rainbows ponies leave behind them, in pieces sorted by depth (rainbowTrail.js)
@@ -417,6 +420,7 @@ class Renderer {
     if (item.kind === 'partyProp') return PartyProps.draw(this.ctx, item, now);
     if (item.kind === 'homeModule') return HomeModulesArt.draw(this.ctx, item, now);
     if (item.kind === 'bats') return this._drawBats(item, now);
+    if (item.kind === 'rackGlass') return typeof BarnArt !== 'undefined' && BarnArt.rackGlass(this.ctx, item.x0, item.y0, item.col, item.shelf, item.h);
     if (item.kind === 'project') return StructureSprites.drawProject(g, item.p, item.gx, item.gy);
     if (item.kind === 'animal') {
       const a = item.animal, sx = isoX(a.x, a.y), sy = isoY(a.x, a.y);
@@ -428,7 +432,7 @@ class Renderer {
       const lift = a.lift || 0, perchY = a.perch && typeof PixelDecor !== 'undefined' && PixelDecor.RACK_SHELF ? (PixelDecor.RACK_SHELF.z0 + PixelDecor.RACK_SHELF.step * [0, 0, 1, 1, 2, 2][a.perch - 1] + 2.5) * PixelDecor.ART : 0;
       if (lift > 0) g.ellipse(sx, sy + 3, 20 * (1 - 0.3 * lift), 7 * (1 - 0.3 * lift), `rgba(0,0,0,${(0.3 * (1 - 0.4 * lift)).toFixed(2)})`);        // the shadow stays on the ground as the pair climbs
       if (a.foal > 0 || a.young) { const k = a.young || 0.62 + 0.38 * (1 - a.foal); this.ctx.save(); this.ctx.translate(sx, sy); this.ctx.scale(k, k); this.ctx.translate(-sx, -sy); }          // a foal is smaller until it has grown
-      if (perchY) { this.ctx.save(); this.ctx.translate(sx, sy - perchY); this.ctx.scale(0.72, 0.72); this.ctx.translate(-sx, -sy); }
+      if (perchY) { this.ctx.save(); this.ctx.translate(sx, sy - perchY); this.ctx.scale(1, 1); this.ctx.translate(-sx, -sy); }
       this.animalSprite.draw(a, item.id, sx, sy - lift * FLY_HEIGHT, now, view);
       if (perchY) this.ctx.restore();
       if (a.foal > 0 || a.young) this.ctx.restore();
