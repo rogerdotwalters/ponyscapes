@@ -96,7 +96,7 @@ class Renderer {
   }
 
   render(state, frameMs, now) {
-    this.players = state.players; this.npcsNow = state.npcs; PixelPony.beginFrame();
+    this.players = state.players; this.npcsNow = state.npcs; PixelPony.beginFrame(); SpriteCache.resetTags();
     const me = state.players[this.game.myId], ctx = this.ctx;
     this.camera.follow(isoX(me.x, me.y), isoY(me.x, me.y) - 18, frameMs);
 
@@ -402,7 +402,7 @@ class Renderer {
     const g = this.g, kind = PonyVillagers.kind(def.pony), cache = this._ponyLooks || (this._ponyLooks = {});
     const look = cache[def.pony] || (cache[def.pony] = PonyVillagers.look(def.pony) || PonyLook.fromGene(9100, 0));
     this.animalSprite.draw({ type: kind, look, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', level: 1, wear: Renderer.villagerWear(def), dance: n.dance }, item.id, sx, sy, now, null);
-    const tag = sy - 63, top = tag - 40, label = n.name, width = NameArt.width(label, n.type, 13, (f, t) => SpriteCache.textWidth(f, t)) + 18;   // (just the name, its capitals big, round and in the pony's colours: nameArt.js)
+    const label = n.name, width = NameArt.width(label, n.type, 13, (f, t) => SpriteCache.textWidth(f, t)) + 18, lift = SpriteCache.liftTag(sx, sy - 63 - 25, width, 20), tag = sy - 63 + lift, top = tag - 40;   // (just the name, its capitals big, round and in the pony's colours: nameArt.js)
     SpriteCache.stamp(this.ctx, `v|${label}`, width, 32, width / 2, 30, g2 => {                                         // (the tag is painted once, then stamped)
       const c = g2.ctx;
       g2.roundRect(-width / 2, -25, width, 20, 10); c.fillStyle = 'rgba(255,250,238,.9)'; c.fill();

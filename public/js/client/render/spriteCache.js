@@ -14,6 +14,20 @@ const SpriteCache = {
   _ruler: null,
 
   /** Draw what `paint(g)` draws (with `g` a Gfx whose origin is (ox, oy) inside a w x h box) so that the origin lands on (x, y). Baked once per key. */
+  /** Name tags never sit on each other: each tag drawn this frame (top-left box in world px) is lifted above any earlier tag it would cover.
+   *  Returns how far to move it (0 or less). The renderer clears the list at the start of every frame. */
+  tags: [],
+  resetTags() { this.tags.length = 0; },
+  liftTag(x, top, w, h) {
+    let dy = 0;
+    for (let pass = 0; pass < 8; pass++) {
+      let hit = false;
+      for (const t of this.tags) if (Math.abs(t.x - x) < (t.w + w) / 2 + 2 && top + dy < t.top + t.h + 1 && top + dy + h > t.top - 1) { dy = t.top - 2 - h - top; hit = true; }
+      if (!hit) break;
+    }
+    if (this.tags.length < 200) this.tags.push({ x, top: top + dy, w, h });
+    return dy;
+  },
   stamp(ctx, key, w, h, ox, oy, paint, x, y) {
     const s = this.scale, k = key + '@' + s;
     let c = this.stamps.get(k);

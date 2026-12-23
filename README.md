@@ -244,6 +244,17 @@ tools/bundle.py       packs the game into one self-contained HTML file
 
 `public/js/shared/hedges.js`. Buy or craft a **Hedge Cutter** (General Store, or stone + string + plank). **Use** it beside a berry bush to cut it down: you get a **Hedge Bush** (and the berries, if it was ripe) and the wild bush is a low stub for a few minutes. Hold the Hedge Bush and press the interact key on open grass or dirt (next to your home, along a path) to plant it as a solid, **trimmed** hedge. **Use** the cutter on a planted hedge to trim it into the next shape (block, ball, tiers); a **shovel** digs it up again. Hedges are saved with the farm table (`h<tx>,<ty>` keys) and sent to every player.
 
+## For little players (4 to 6)
+
+The game is made first for children who can't read yet:
+
+* **The front door.** The title screen shows your pony trotting about, with one big green **Play** button and a dice for a random name. Below it are a big ▶ Play, "Friends come to me" and "Visit a friend". The editor, the relay address and the other grown-up things sit in a folded "For grown-ups" box. The Dev button only shows once the dev code is entered.
+* **Read aloud** (`client/ui/readAloud.js`). The browser's own voice reads out messages to you (as long as they're nearby and not town bookkeeping), what a villager says when you talk to them, and your ponies' words. Press and hold any words in a window to hear them. **Menu > Settings > 🌟 For me** has big picture switches: Read to me, Slow voice, Music, Sounds and Helper friend.
+* **Twinkle, the helper friend** (`client/ui/helperFriend.js`). A pixel fairy flies by your pony and always has an idea: hug your pony, say hello to a villager, pick an apple, give your pony a snack, visit the barn or the critter house, catch a butterfly or a sheep, see the farm stand, go home. She says it out loud and shows it on a card (tap it to hear it again, 🔀 for another idea). Sparkle dots and a bouncing arrow show the way. Doing it gives a burst of stars, "Yay!" and a star.
+* **The sticker book** (`client/ui/stickers.js`, **Menu > Stickers**). Animals: walk up close to a kind of animal. Colours: own an animal in that colour; rare mutations have a gold edge. I did it: Twinkle's ideas. Each sticker is the game's own pixel creature with a white die-cut edge. A new one pops up and is said out loud. Tap a sticker to hear its name, or a hint for a missing one.
+* Stars, stickers and the switches are kept in the browser (localStorage). Name tags move up so they never cover each other (`SpriteCache.liftTag`).
+* `node tools/test-kids.js` checks the text cleaning, Twinkle's ideas and the sticker book.
+
 ## Look and feel
 
 * **Retro medieval UI.** The panels, buttons, slots and HUD plaques share one theme at the end of `public/css/style.css` (oak, iron-and-gold stepped borders, parchment text).
