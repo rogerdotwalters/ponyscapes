@@ -3,7 +3,7 @@
  * a key already used by another action moves to this one) and a MOUSE & TOUCH tab with what clicks and taps do and the tap-to-walk switch. */
 class ControlsUI {
   constructor({ panel, tabs, body, closeButton, pad = null, hooks = {} }) {
-    this.pad = pad; this.hooks = hooks; this.panel = panel; this.tabs = tabs; this.body = body; this.tab = 'keys'; this.waiting = null; this.tick = 0; this.note = ''; this.scrubbing = false;       // waiting: { id, index } while a key is awaited
+    this.pad = pad; this.hooks = hooks; this.panel = panel; this.tabs = tabs; this.body = body; this.tab = 'me'; this.waiting = null; this.tick = 0; this.note = ''; this.scrubbing = false;       // waiting: { id, index } while a key is awaited
     this._buildTabs();
     tabs.addEventListener('click', e => { const t = e.target.closest('button'); if (t) this.show(t.dataset.tab); });
     closeButton.addEventListener('click', () => this.close());
@@ -31,7 +31,7 @@ class ControlsUI {
   close() { this._stopWaiting(); this.panel.hidden = true; }
   /** The tabs of the Options window: Controls (keys), Mouse & touch, Controller, Sound, Soundtrack, Graphics and, for the host, Dev settings. */
   _buildTabs() {
-    const tabs = [['keys', '\u2328\uFE0F Keys'], ['pointer', '\u{1F446} Touch'], ['pad', '\u{1F3AE} Pad'], ['sound', '\u{1F50A} Sound'], ['music', '\u{1F3B5} Music'], ['graphics', '\u2728 Looks']];
+    const tabs = [['me', '\u{1F31F} For me'], ['keys', '\u2328\uFE0F Keys'], ['pointer', '\u{1F446} Touch'], ['pad', '\u{1F3AE} Pad'], ['sound', '\u{1F50A} Sound'], ['music', '\u{1F3B5} Music'], ['graphics', '\u2728 Looks']];
     if (this.hooks.isHost && this.hooks.isHost()) tabs.push(['dev', '\u{1F527} Dev']);
     this.tabs.innerHTML = tabs.map(([id, name]) => `<button data-tab="${id}">${name.replace('&', '&amp;')}</button>`).join('');
   }
@@ -81,6 +81,7 @@ class ControlsUI {
 
   refresh() {
     clearInterval(this.tick); this.tick = 0;
+    if (this.tab === 'me' && typeof KidSwitches !== 'undefined') { this.body.innerHTML = ''; this.body.appendChild(KidSwitches.build()); return; }
     this.body.innerHTML = this.tab === 'keys' ? this._keys() : this.tab === 'music' ? this._music() : this.tab === 'pad' ? this._pad() : this.tab === 'sound' ? this._sound() : this.tab === 'graphics' ? this._graphics() : this.tab === 'dev' ? this._dev() : this._pointer();
     if (this.tab === 'music') this._nowPlaying();
     if (this.tab === 'music') this.tick = setInterval(() => { if (!this.isOpen || this.tab !== 'music') { clearInterval(this.tick); return; } this._nowPlaying(); }, 250);
