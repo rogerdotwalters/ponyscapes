@@ -165,6 +165,7 @@ function launch(choice, query) {
     let sessionUI = null;
     if (game.session) sessionUI = new SessionUI({ panel: $('sessionPanel'), body: $('sessionBody'), closeButton: $('sessionClose'), badge: $('sessionBadge'), endOverlay: $('endOverlay'), adapter, toasts, confirm: confirmUI });
     if (typeof ReadAloud !== 'undefined') ReadAloud.attach(game);                                // messages, villagers' answers and your ponies' words are read out (readAloud.js)
+    if (typeof HelperFriend !== 'undefined') HelperFriend.attach(game);                          // Twinkle the fairy: an idea of something to do, with the way to it (helperFriend.js)
     const dialogueUI = new DialogueUI({ panel: $('dialoguePanel'), title: $('dialogueTitle'), body: $('dialogueBody'), closeButton: $('dialogueClose'), game, requestOpen: () => panels.open('dialogue') });
     bus.on('talkTo', npc => { dialogueUI.talk(npc); worldSfx.talk(npc); });
     const challengeUI = new ChallengeUI({ game, panels });                                     // the daily spelling and counting puzzles

@@ -307,6 +307,7 @@ class Effects {
         this._pixelCoin(ctx, c.x, c.y, c.a, c.gold, Math.min(1, (c.life - c.age) / 0.35));
       }
     }
+    if (typeof HelperFriend !== 'undefined') HelperFriend.draw(ctx, dt, this);                     // Twinkle the fairy and the way to her idea (helperFriend.js)
     if (this.twinkles && this.twinkles.length) {                                                      // a mutation's twinkling stars (_onBorn)
       this.twinkles = this.twinkles.filter(t => (t.age += dt) < t.life);
       for (const t of this.twinkles) if (t.age >= 0) this._pixelStar(ctx, t.x, t.y, t.size, Math.sin(Math.PI * t.age / t.life), t.col);

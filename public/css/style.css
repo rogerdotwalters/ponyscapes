@@ -1954,3 +1954,17 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 .grownupLock summary{cursor:pointer;opacity:.7;font-size:13px;margin:6px 0}
 /* a press-and-hold being read aloud (readAloud.js) */
 .readingAloud{outline:3px solid #ffd84a !important;outline-offset:2px;border-radius:8px;background-color:rgba(255,216,74,.18) !important;transition:outline-color .2s}
+
+/* ---- the helper friend's card (helperFriend.js): Twinkle's idea, at the top of the screen ---- */
+#helperCard{position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:8px;max-width:min(560px,52vw);padding:8px 10px 8px 12px;border-radius:22px;background:#fff8ec;border:3px solid #f2a7c8;box-shadow:0 5px 0 #e48ab3,0 8px 20px rgba(40,30,50,.25);color:#5a3a4a;font:800 15px/1.25 var(--kid-font);cursor:pointer;animation:hfIn .35s ease-out}
+#helperCard[hidden]{display:none}
+#helperCard .hfFairy{font-size:28px;animation:hfBob 1.6s ease-in-out infinite}
+#helperCard .hfIcon{font-size:28px}
+#helperCard .hfText{flex:1}
+#helperCard button{flex:none;width:40px;height:40px;border-radius:14px;border:2px solid #f2c0d8;background:#fff;font-size:20px;box-shadow:0 3px 0 #e0a0c0;padding:0;cursor:pointer}
+#helperCard button:active{transform:translateY(2px);box-shadow:0 1px 0 #e0a0c0}
+#helperCard .hfStars{flex:none;font-size:14px;font-weight:900;color:#b07a10;background:#fff3c0;border-radius:12px;padding:3px 8px}
+#helperCard.yay{background:#fff6c8;border-color:#ffd84a;box-shadow:0 5px 0 #e0b030,0 0 24px #ffe066}
+#helperCard.yay .hfText{font-size:20px;color:#b06a10}
+@keyframes hfBob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-4px) rotate(6deg)}}
+@keyframes hfIn{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translateX(-50%)}}
