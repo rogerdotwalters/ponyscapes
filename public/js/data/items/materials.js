@@ -31,6 +31,15 @@ Materials.registerAll([
   { id: 'string', name: 'String', maxStack: 40 },
   { id: 'ribbon_blue', name: 'Blue Ribbon', maxStack: 99, color: '#3a7bd5' },                                                         // a prize at a town event (townEvents.js): a keepsake
   { id: 'balloon', name: 'Balloon', maxStack: 30, color: '#ff6fa8' },
+  /* ---- animal treats (made at the Barn's Dairy Churn): hold one by a pen and press the key, and that pen's animals are happy for a while: with a caretaker, babies and wool, milk and eggs come twice as fast (animalBarns.js Barns.TREATS) ---- */
+  { id: 'dog_biscuit', name: 'Dog Biscuit', maxStack: 20, color: '#c98a3e', treat: true },
+  { id: 'veggie_mash', name: 'Veggie Mash', maxStack: 20, color: '#e8873a', treat: true },
+  { id: 'clover_cake', name: 'Clover Cake', maxStack: 20, color: '#8ac24a', treat: true },
+  { id: 'chicken_scratch', name: 'Corn Scratch', maxStack: 20, color: '#f2c94c', treat: true },
+  { id: 'flower_nectar', name: 'Flower Nectar', maxStack: 20, color: '#ff8fc8', treat: true },
+  { id: 'critter_chow', name: 'Critter Chow', maxStack: 20, color: '#a8763f', treat: true },
+  { id: 'pond_pellets', name: 'Pond Pellets', maxStack: 20, color: '#5a9ab0', treat: true },
+  { id: 'shed_skin', name: 'Shed Skin', maxStack: 20, color: '#e6dcc0', price: [['silver_coin', 3]] },                                    // lizards and snakes leave their old skin behind (the caretaker's bin)
   { id: 'wrapping_paper', name: 'Wrapping Paper', maxStack: 20, color: '#ff8fc8', price: [['silver_coin', 2]] },          // wrap a present at home (giftSystem.js): sold at the General Store
   { id: 'party_card', name: 'Party Invitation', maxStack: 20, color: '#ff8fc8' },                       // made at home from Wrapping Paper: give it to a town pony to invite it to your party (homeModules.js)
   { id: 'wrapped_gift', name: 'Wrapped Gift', maxStack: 10, color: '#e5483a' },                       // a present: give it to one of your ponies, best on its birthday (giftSystem.js)                 // made by a Balloon Maker pony from string and dye (workSystem.js); a party puts them up

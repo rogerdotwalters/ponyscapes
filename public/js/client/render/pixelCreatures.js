@@ -509,19 +509,71 @@ const PixelCreatures = (() => {
     },
   });
 
-  /* ---- LIZARD: low on splayed legs, a long tail tapering behind, a wedge of a head, a speckled back; the legs scurry in pairs ---- */
+  /* ---- LIZARD: low on splayed legs, a long tail tapering behind, a wedge of a head, a speckled back; the legs scurry in pairs.
+   *  Its `variant`s: gecko (big eyes, dotted), chameleon (a curled tail and a crest), newt (smooth, a spotted belly), axolotl (frilly gills, a smile)
+   *  and gator (a long snout and a ridged back; drawn bigger with the sprite's scale) ---- */
   PixelCreatures.register({
-    id: 'lizard', W: 32, H: 14, ground: 12, anchor: 14, shadow: [9, 1.6],
-    palette: s => { const c = s.color || '#5aa84a'; return { body: tones(c), belly: light(c, 0.4), mark: shade(c, 0.55), outline: shade(c, 0.35) }; },
+    id: 'lizard', W: 34, H: 16, ground: 14, anchor: 15, shadow: [9, 1.6],
+    palette: s => { const c = s.color || '#5aa84a'; return { v: s.variant || '', body: tones(c), belly: light(c, 0.4), mark: shade(c, 0.55), outline: shade(c, 0.35) }; },
     paint(P, C, F) {
-      const G = 12, sw = F.moving ? F.swing : 0, legs = shade(C.body.b, 0.75);
-      for (const [x, d] of [[13, sw], [21, -sw]]) { P.line(x, 9, x - 2 + d * 2, G, legs); P.px(x - 3 + d * 2, G, legs); }   // the far legs
-      P.poly([[1, 9 + (F.moving ? F.bob : 0)], [8, 8.2], [13, 7.6], [13, 10.4], [8, 10]], C.body.d);      // the tail
-      P.shape([[17, 9, 5.5, 2.4]], C.body, { texture: false, belly: C.belly });                            // the body
-      P.poly([[21, 7.2], [26, 7.4], [29, 9], [26, 10.6], [21, 10.6]], C.body.b); P.line(22, 7.2, 26, 7.4, C.body.l);   // the head
-      for (const x of [12, 15, 18, 21]) P.px(x, 7.5, C.mark);
-      P.eye(25, 8.5, F);
-      for (const [x, d] of [[15, -sw], [23, sw]]) { P.line(x, 10, x + 1 + d * 2, G, C.body.d); P.px(x + 2 + d * 2, G, C.body.d); }   // the near legs
+      const G = 14, sw = F.moving ? F.swing : 0, legs = shade(C.body.b, 0.75), v = C.v, b = F.moving ? F.bob : 0;
+      for (const [x, d] of [[13, sw], [21, -sw]]) { P.line(x, 11, x - 2 + d * 2, G, legs); P.px(x - 3 + d * 2, G, legs); }   // the far legs
+      if (v === 'chameleon') { P.line(13, 11, 9, 11, C.body.d); P.px(8, 10, C.body.d); P.px(7, 9, C.body.d); P.px(7, 8, C.body.d); P.px(8, 7, C.body.d); P.px(9, 8, C.body.d); }   // the tail, curled up
+      else P.poly([[v === 'gator' ? 0 : 1, 11 + b], [8, 10.2], [13, 9.6], [13, 12.4], [8, 12]], C.body.d);   // the tail
+      P.shape([[17, 11, 5.5, v === 'chameleon' ? 3.2 : 2.4]], C.body, { texture: false, belly: C.belly });   // the body
+      if (v === 'gator') {
+        P.poly([[21, 9.4], [26, 9.6], [33, 10.6], [33, 12.4], [21, 12.6]], C.body.b); P.line(22, 9.4, 26, 9.6, C.body.l);   // the long snout
+        P.line(26, 11.6, 33, 11.6, C.mark); P.px(28, 11, '#fff8e8'); P.px(31, 11, '#fff8e8');                // the smile and two little teeth
+        for (const x of [6, 9, 12, 15, 18]) P.px(x, x < 13 ? 9 : 8.4, C.mark);                              // the ridges
+      } else {
+        P.poly([[21, 9.2], [26, 9.4], [29, 11], [26, 12.6], [21, 12.6]], C.body.b); P.line(22, 9.2, 26, 9.4, C.body.l);   // the head
+        if (v === 'chameleon') { P.poly([[20, 9], [23, 6.5], [25, 9]], C.body.d); for (const x of [13, 16, 19]) P.px(x, 7.6, C.mark); }   // the crest
+        else if (v === 'gecko') { for (const [x, y] of [[11, 10], [14, 9.4], [17, 9.4], [20, 9.6], [15, 11], [18, 11]]) P.px(x, y, C.mark); }
+        else if (v === 'newt') { for (const x of [14, 17, 20]) P.px(x, 12.8, '#2a1c14'); }
+        else if (v === 'axolotl') {
+          for (const [x, y] of [[21, 7], [22, 6], [23, 7], [21, 13.5], [22, 14.5]]) P.px(x, y, '#e8576a');   // the frilly gills
+          P.line(21, 8, 23, 7, '#e8576a'); P.px(27, 11.8, shade(C.body.b, 0.6));
+        } else for (const x of [12, 15, 18, 21]) P.px(x, 9.5, C.mark);
+      }
+      P.eye(v === 'gator' ? 25 : 25, 10.5, F);
+      if (v === 'gecko') P.px(24, 10, '#141414');
+      for (const [x, d] of [[15, -sw], [23, sw]]) { P.line(x, 12, x + 1 + d * 2, G, C.body.d); P.px(x + 2 + d * 2, G, C.body.d); }   // the near legs
+    },
+  });
+
+  /* ---- FROG: a squat body with big back legs folded beside it, a wide mouth and two eyes on top; it hops when it moves ---- */
+  PixelCreatures.register({
+    id: 'frog', W: 22, H: 18, ground: 16, anchor: 11, shadow: [6, 1.6],
+    palette: s => { const c = s.color || '#5ab04a'; return { body: tones(c), belly: light(c, 0.45), mark: shade(c, 0.6), outline: shade(c, 0.35) }; },
+    paint(P, C, F) {
+      const hop = F.moving ? [0, -2, -3, -1][F.i % 4] : 0;
+      P.at(0, hop, () => {
+        P.shape([[9, 13, 3, 2.2]], C.body, { texture: false });                                            // the folded back leg
+        P.shape([[12, 11.5, 5, 3.6]], C.body, { texture: false, belly: C.belly });                         // the body
+        P.shape([[16, 9.5, 3.4, 2.8]], C.body, { texture: false });                                       // the head
+        P.px(15, 7, C.body.l); P.px(18, 7, C.body.l); P.eye(15, 7.5, F); P.eye(18, 7.5, F);                // the eyes on top
+        P.line(16, 11, 19, 10.6, C.mark);                                                                   // the mouth
+        P.line(15, 14, 17, 15, C.body.d); P.px(18, 15, C.body.d); P.line(7, 14.5, 9, 15, C.body.d);        // the feet
+        for (const [x, y] of [[10, 10], [12, 9.4], [9, 12]]) P.px(x, y, C.mark);
+      });
+    },
+  });
+
+  /* ---- TURTLE: a high domed shell with a ring pattern, a little head and stubby legs poking out ---- */
+  PixelCreatures.register({
+    id: 'turtle', W: 26, H: 16, ground: 14, anchor: 13, shadow: [8, 1.8],
+    palette: s => { const c = s.color || '#5f8a3a'; return { shell: tones(c), rim: shade(c, 0.7), skin: tones('#9ab86a'), mark: light(c, 0.3), outline: shade(c, 0.35) }; },
+    paint(P, C, F) {
+      const sw = F.moving ? F.swing : 0, b = F.moving && F.i % 2 ? -0.5 : 0;
+      for (const [x, d] of [[8, sw], [16, -sw]]) P.rect(x + d, 12, 2, 2, C.skin.d);                       // the legs
+      P.at(0, b, () => {
+        P.shape([[21, 10.5, 2.4, 2]], C.skin, { texture: false }); P.eye(22, 10, F);                        // the head
+        P.shape([[12.5, 9.5, 7, 4.4]], C.shell, { texture: false });                                        // the shell
+        P.row(12, 5.5, 19.5, C.rim);                                                                          // its rim
+        for (const [x, y] of [[10, 8], [13, 7], [16, 8], [12, 10], [15, 10]]) { P.px(x, y, C.mark); P.px(x + 1, y, C.shell.d); }   // the plates
+      });
+      P.px(5, 12, C.skin.d);                                                                                // the tail
+      for (const [x, d] of [[10, -sw], [18, sw]]) P.rect(x + d, 12.5, 2, 1.5, C.skin.b);
     },
   });
 })();

@@ -5,7 +5,7 @@
  *
  * ItemRegistry / ItemDefs / ItemDB stay what the systems already call. */
 const ITEM_MAKERS = [
-  [Materials,    d => ({ id: d.id, name: d.name, maxStack: d.maxStack, kind: 'material' })],
+  [Materials,    d => Object.assign({ id: d.id, name: d.name, maxStack: d.maxStack, kind: 'material' }, d.treat ? { treat: true } : {})],   // (treat: an animal treat, animalBarns.js)
   [Foods,        d => (d.category === 'drink'
     ? { id: d.id, name: d.name, maxStack: d.maxStack, kind: 'jug', drink: { thirst: d.thirst, returns: d.returns } }
     : Object.assign({ id: d.id, name: d.name, maxStack: d.maxStack, kind: d.category, food: { hunger: d.hunger, thirst: d.thirst } }, d.color ? { color: d.color } : {}))],

@@ -17,6 +17,13 @@ SpecialItems.registerAll([
   { id: 'jar_butterfly', name: 'Butterfly (in a jar)', maxStack: 6, kind: 'creature', creature: 'butterfly', jar: true },        // caught with the Bug Net: let it go into a terrarium (animalBarns.js), or set it free
   { id: 'jar_lizard', name: 'Lizard (in a jar)', maxStack: 6, kind: 'creature', creature: 'lizard', jar: true },
   { id: 'jar_garden_snake', name: 'Garden Snake (in a jar)', maxStack: 6, kind: 'creature', creature: 'garden_snake', jar: true },
+  { id: 'jar_gecko', name: 'Gecko (in a jar)', maxStack: 6, kind: 'creature', creature: 'gecko', jar: true },
+  { id: 'jar_chameleon', name: 'Chameleon (in a jar)', maxStack: 6, kind: 'creature', creature: 'chameleon', jar: true },
+  { id: 'jar_frog', name: 'Frog (in a bucket)', maxStack: 6, kind: 'creature', creature: 'frog', jar: true },                    // tank dwellers go in a bucket of water: let them go into a tank
+  { id: 'jar_newt', name: 'Newt (in a bucket)', maxStack: 6, kind: 'creature', creature: 'newt', jar: true },
+  { id: 'jar_turtle', name: 'Turtle (in a bucket)', maxStack: 6, kind: 'creature', creature: 'turtle', jar: true },
+  { id: 'jar_axolotl', name: 'Axolotl (in a bucket)', maxStack: 6, kind: 'creature', creature: 'axolotl', jar: true },
+  { id: 'jar_gator', name: 'Baby Gator (in a bucket)', maxStack: 6, kind: 'creature', creature: 'gator', jar: true },
   { id: 'bear_cub', name: 'Bear Cub (carried)', maxStack: 3, rarity: 'rare', kind: 'creature', creature: 'bear_cub' },                    // a lost cub: take it home to its mother in the cave
   { id: 'dungeon_scroll', name: 'Cave Scroll', maxStack: 5, kind: 'treasure', use: { revealsCave: true } }
 ]);

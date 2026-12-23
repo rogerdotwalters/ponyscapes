@@ -18,8 +18,8 @@ test('the barn and the critter house stand in the village, with pens, terrariums
   const r = J(`const B = Grids.room(BARN.index), C = Grids.room(CRIT.index);
     return { barn: Barns.penKeysOf(B).map(k => Barns.rulesOf(k).name), crit: Barns.penKeysOf(C).map(k => Barns.rulesOf(k).name), sites: [Barns.isSite(B), Barns.isSite(C), Barns.isSite('pasture'), Barns.isSite('room:0')],
       post: !!Grids.plan(B).layout.furniture.find(f => FurnitureDefs.get(f.id).keeper), front: S.map.tile(BARN.doorX, BARN.doorY + 1) };`);
-  assert.deepStrictEqual(r.barn, ['Kennel', 'Sheep Pen', 'Pig Pen']);
-  assert.deepStrictEqual(r.crit, ['Terrarium', 'Terrarium', 'Terrarium']);
+  assert.deepStrictEqual(r.barn, ['Kennel', 'Sheep Pen', 'Pig Pen', 'Chicken Coop']);
+  assert.deepStrictEqual(r.crit, ['Terrarium', 'Terrarium', 'Terrarium', 'Large Tank', 'Medium Tank', 'Small Tank', 'Small Tank', 'Medium Tank', 'Small Tank']);
   assert.deepStrictEqual(r.sites, [true, true, true, false]);
   assert.ok(r.post);
 });
@@ -183,6 +183,69 @@ test('new creatures: pigs, butterflies, lizards and garden snakes live in the me
   const r = J(`const pool = Fauna.poolFor(0).map(c => c.id || c); return { pool: ['pig', 'butterfly', 'lizard', 'garden_snake'].map(id => pool.includes(id)), shop: BuildingDefs.get('general_store').shop.includes('bug_net'), net: ['butterfly', 'lizard', 'garden_snake'].every(id => AnimalDefs[id].net && !canBefriendAnimal(id)), pig: AnimalDefs.pig.tameable };`);
   assert.deepStrictEqual(r.pool, [true, true, true, true]);
   assert.ok(r.shop && r.net && r.pig);
+});
+
+test('habitats: terrarium critters stay dry, tank critters need water and a tank big enough; a bigger tank always does', () => {
+  const r = J(`S.dungeons.portalAt[A] = -999; if (!gridOf(P)) S.interiors.enter(A, P, CRIT.index); const grid = gridOf(P), inv = S.inventories[A];
+    for (const k of Barns.penKeysOf(grid)) for (const a of S._penAnimals(k)) delete S.animals.animals[a.id];
+    const kinds = id => Barns.kindsOf(FurnitureDefs.get(id)).slice().sort();
+    const put = (jar, fx, fy) => { inv.add(jar, 1); P.held = jar; const f = Grids.plan(grid).layout.furniture.find(g => g.x === fx && g.y === fy); P.x = f.x + 1; P.y = f.y > 5 ? f.y - 1.6 : f.y + FurnitureDefs.get(f.id).size[1] + 0.9; S.pendingEvents.length = 0;
+      InteractionHandlers.pen(S, A, P, { fx, fy }); return { n: S._penAnimals(grid + '|' + fx + ',' + fy).filter(a => a.type === ItemDefs[jar].creature).length, why: events('notice').map(e => e.text).join(' / ') }; };
+    return { terr: kinds('terrarium'), small: kinds('tank_small'), medium: kinds('tank_medium'), large: kinds('tank_large'),
+      frogDry: put('jar_frog', 1, 1), geckoWet: put('jar_gecko', 2, 9), turtleSmall: put('jar_turtle', 2, 9), turtleMed: put('jar_turtle', 18, 1), frogLarge: put('jar_frog', 13, 1), gecko: put('jar_gecko', 5, 1), gatorMed: put('jar_gator', 14, 9),
+      label: (() => { P.held = 'jar_frog'; inv.add('jar_frog', 1); const f = { x: 5, y: 9 }; P.x = 6; P.y = 7.4; const a = Interactions.list(S.mapOf(P), [], P, P.held, S.animals.animals, A).find(x => x.kind === 'pen'); return a && a.label; })() };`);
+  assert.deepStrictEqual(r.terr, ['butterfly', 'chameleon', 'garden_snake', 'gecko', 'lizard']);
+  assert.deepStrictEqual(r.small, ['frog', 'newt']);
+  assert.deepStrictEqual(r.medium, ['axolotl', 'frog', 'newt', 'turtle']);
+  assert.deepStrictEqual(r.large, ['axolotl', 'frog', 'gator', 'newt', 'turtle']);
+  assert.strictEqual(r.frogDry.n, 0); assert.ok(/Frogs need water: let it go in a small tank or bigger/.test(r.frogDry.why), r.frogDry.why);
+  assert.strictEqual(r.geckoWet.n, 0); assert.ok(/Geckos live in a dry terrarium/.test(r.geckoWet.why), r.geckoWet.why);
+  assert.strictEqual(r.turtleSmall.n, 0); assert.ok(/too small: a turtle needs a medium tank/.test(r.turtleSmall.why), r.turtleSmall.why);
+  assert.strictEqual(r.turtleMed.n, 1); assert.strictEqual(r.frogLarge.n, 1); assert.strictEqual(r.gecko.n, 1);
+  assert.strictEqual(r.gatorMed.n, 0); assert.ok(/needs a large tank/.test(r.gatorMed.why), r.gatorMed.why);
+  assert.ok(/Small Tank: Let the frog go in/.test(r.label), r.label);
+});
+
+test('treats: the wrong one is refused with a hint; the right one makes the pen happy and babies come twice as fast', () => {
+  const r = J(`S.dungeons.portalAt[A] = -999; if (gridOf(P)) S.interiors.leave(A, P); S.dungeons.portalAt[A] = -999; S.interiors.enter(A, P, BARN.index); const grid = gridOf(P), inv = S.inventories[A], key = grid + '|12,1';
+    for (const a of S._penAnimals(key)) delete S.animals.animals[a.id];
+    const pig = sex => { for (let i = 0; i < 40; i++) { const a = S.animals.release('pig', 13, 3, A, undefined, { level: 1, grid }); if (Barns.sex(a) === sex) return a; delete S.animals.animals[a.id]; } };
+    S._penIn(pig('m'), key); S._penIn(pig('f'), key);
+    const St = S._barnState(grid); if (!St.keeper) { const k = pony(); k.grid = grid; S._barnCmd(A, { site: grid, act: 'keeper', animal: k.id }); }
+    delete St.breed[key]; P.x = 13; P.y = 6.3; inv.add('dog_biscuit', 1); inv.add('veggie_mash', 1);
+    P.held = 'dog_biscuit'; S.pendingEvents.length = 0; InteractionHandlers.pen(S, A, P, { fx: 12, fy: 1 }); const wrong = events('notice').map(e => e.text).join(' / ');
+    const label = (() => { P.held = 'veggie_mash'; const a = Interactions.list(S.mapOf(P), [], P, P.held, S.animals.animals, A).find(x => x.kind === 'pen'); return a && a.label; })();
+    S.pendingEvents.length = 0; InteractionHandlers.pen(S, A, P, { fx: 12, fy: 1 }); const right = events('notice').map(e => e.text).join(' / ');
+    secs(10); const t = St.breed[key];
+    S._barnSync(); const pen = S.map.barns[grid].pens.find(p => p.key === key);
+    return { wrong, label, right, t, used: [inv.count('dog_biscuit'), inv.count('veggie_mash')], fed: pen.fed, treat: pen.treat };`);
+  assert.ok(/do not want dog biscuit: they love veggie mash/.test(r.wrong), r.wrong);
+  assert.ok(/Pig Pen: Give the veggie mash/.test(r.label), r.label);
+  assert.ok(/love the veggie mash/.test(r.right), r.right);
+  assert.strictEqual(r.t, 20, 'two seconds of breeding a second');
+  assert.deepStrictEqual(r.used, [1, 0]);
+  assert.ok(r.fed > 0); assert.strictEqual(r.treat, 'veggie_mash');
+});
+
+test('products: pigs snuffle up truffles and hens lay eggs into the bin; the Dairy Churn makes cheese and treats', () => {
+  const r = J(`const grid = gridOf(P), St = S._barnState(grid), inv = S.inventories[A]; St.bin = {};
+    const hen = S.animals.release('chicken', 4, 9, A, undefined, { level: 1, grid }); S._penIn(hen, grid + '|2,7');
+    secs(310); const bin = Object.assign({}, St.bin);
+    const churn = Grids.plan(grid).layout.furniture.find(f => f.id === 'dairy_churn'); P.x = churn.x + 1; P.y = churn.y - 0.8;
+    const st = BuildSystem.stationsNear(S.mapOf(P), P); inv.add('milk', 3); inv.add('flour', 1); inv.add('butter', 1); const b0 = inv.count('dog_biscuit');
+    const cheese = CraftingSystem.craft(inv, 'make_cheese', st), biscuit = CraftingSystem.craft(inv, 'make_dog_biscuit', st);
+    P.x = 9; P.y = 9; const far = CraftingSystem.craft(inv, 'make_cheese', BuildSystem.stationsNear(S.mapOf(P), P));
+    return { truffle: bin.truffle || 0, egg: bin.egg || 0, dairy: st.has('dairy'), cheese: inv.count('cheese'), biscuits: inv.count('dog_biscuit') - b0, ok: [!!(cheese && cheese.ok !== false), !!(biscuit && biscuit.ok !== false)], far: far && far.ok };`);
+  assert.ok(r.truffle >= 1, JSON.stringify(r)); assert.ok(r.egg >= 2, JSON.stringify(r));
+  assert.ok(r.dairy); assert.strictEqual(r.cheese, 1); assert.strictEqual(r.biscuits, 3);
+  assert.ok(!r.far);
+});
+
+test('chickens and ducks can be lassoed and led to the chicken coop', () => {
+  const r = J(`const grid = gridOf(P); const hen = S.animals.release('duck', P.x, P.y, A, undefined, { level: 1, grid }); hen.leashed = true; P.x = 3.5; P.y = 6.3;
+    const act = Interactions.list(S.mapOf(P), [], P, P.held = null, S.animals.animals, A).find(a => a.kind === 'pen'); InteractionHandlers.pen(S, A, P, act);
+    return { tame: AnimalDefs.chicken.tameable && AnimalDefs.duck.tameable, act: act && act.label, stall: hen.stall };`);
+  assert.ok(r.tame); assert.ok(/Chicken Coop: Put the duck in/.test(r.act), r.act); assert.ok(/\|2,7$/.test(r.stall), r.stall);
 });
 
 if (failed) { console.log(`\n${failed} FAILED`); process.exitCode = 1; } else console.log('\nall passed');

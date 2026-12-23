@@ -533,6 +533,13 @@ const PixelDecor = (() => {
         s.box(0.3, 0.16, w - 0.3, 0.52, A(10), A(24), M.wood(shade(c.wood, 0.85), { dir: 'v', pw: 2 }));   // the hay rack along the back
         s.box(0.4, 0.2, w - 0.4, 0.48, A(14), A(22), M.hay('#e8cf74'));
         s.box(w - 1.7, h - 0.75, w - 0.3, h - 0.3, 0, A(7), M.wood(shade(c.wood, 0.8), { pw: 3 })); s.box(w - 1.64, h - 0.7, w - 0.36, h - 0.35, A(7), A(7) + 0.6, M.solid('#6fa8c9'));   // the water trough
+      } else if (look === 'coop') {
+        const hw = M.wood(c.wood, { dir: 'v', pw: 3, seed: 6 }), roof = M.wood(c.roof, { dir: 'h', pw: 3, seed: 3 }), x0 = 0.3, x1 = 1.9;
+        s.box(x0, 0.25, x1, 1.3, A(6), A(20), hw); for (const x of [x0 + 0.1, x1 - 0.2]) s.box(x, 0.3, x + 0.1, 1.2, 0, A(6), M.wood(c.post, { dir: 'v', pw: 2 }));   // the hen house on its stilts
+        s.box(x0 - 0.06, 0.2, x1 + 0.06, 1.35, A(20), A(23), roof); s.box(x0 + 0.15, 0.3, x1 - 0.15, 1.25, A(23), A(27), roof);
+        s.decal((g, P, px, rect) => { const [x, y] = P((x0 + x1) / 2, 1.3, A(8)); rect(x - 2, y - 5, 5, 6, '#2a1c14'); for (let k = 0; k < 5; k++) rect(x - 1 + k, y + 1 + k, 3, 1, k % 2 ? '#8a5a32' : '#a8763f'); });   // the pop hole and its ramp
+        s.box(w - 1.2, 0.25, w - 0.25, 0.8, 0, A(9), M.wood(shade(c.wood, 0.85), { pw: 3 })); s.box(w - 1.15, 0.3, w - 0.3, 0.75, A(9), A(10), M.hay('#e8cf74'));   // the nest box with straw
+        s.decal((g, P, px, rect) => { const [x, y] = P(w - 0.7, 0.5, A(10)); rect(x - 1, y - 2, 3, 2, '#fff8e8'); rect(x + 3, y - 1, 2, 2, '#f2e6c8'); });   // eggs
       } else if (look === 'pig') {
         s.box(0.5, 0.6, 2.4, 2.4, 0, 1.6, M.solid('#6b4a2e')); s.box(0.8, 0.9, 2.0, 2.0, 1.6, 1.9, M.solid('#7d5634'));   // the mud wallow
         s.box(w - 1.7, 0.25, w - 0.3, 0.7, 0, A(8), M.wood(shade(c.wood, 0.8), { pw: 3 })); s.box(w - 1.64, 0.3, w - 0.36, 0.65, A(8), A(8) + 0.7, M.hay('#d9b45a'));   // the trough
@@ -549,6 +556,38 @@ const PixelDecor = (() => {
       s.box(w - 1.2, 0.5, w - 0.4, 1.2, A(5), A(12), M.stone('#9a948a'));                                // a rock to bask on
       s.box(0.4, 1.4, 1.9, 1.55, A(9), A(11), M.wood('#7a5230', { pw: 2 }));                               // a twig
       s.decal((g, P, px, rect) => { const [x, y] = P(0.7, 0.6, A(5)); for (const [dx, dy, l] of [[-3, -6, 6], [0, -9, 9], [3, -6, 6], [-5, -3, 4], [5, -3, 4]]) for (let k = 0; k < l; k++) px(x + Math.round(dx * k / l), y - Math.round(-dy * k / l), k % 3 ? c.leaf : shade(c.leaf, 0.75)); });   // a fern
+    },
+    /** A tank (animalBarns.js): a dark wooden stand, water with ripples, a sandy island with a rock and a reed, and glass at the back and the sides
+     *  (the front is its glass_rail pieces). The bigger the tank, the bigger its island. */
+    tank(s, def, w, h) {
+      const c = def.colors, z = A(def.height || 24), frame = M.wood(c.wood, { dir: 'h', pw: 3 });
+      const pane = hh => { const d = (hh.u + hh.v * 0.6) % 22; return sh(d < 1.5 || (d > 4 && d < 5) ? light(c.glass, 0.45) : c.glass, hh.k); };
+      const water = hh => { const r = (Math.floor(hh.u * 0.5) * 7 + Math.floor(hh.v * 0.9) * 13) % 23; return sh(r === 0 ? light(c.water, 0.35) : r < 3 ? light(c.water, 0.15) : c.water, hh.k); };
+      s.box(0.02, 0.02, w - 0.02, h - 0.02, 0, A(4), frame);
+      s.box(0.12, 0.12, w - 0.12, h - 0.12, A(4), A(6), water);                                            // the water
+      const iw = Math.min(1.3, w * 0.38), ih = Math.min(1.1, h * 0.45);
+      s.box(w - 0.2 - iw, 0.2, w - 0.2, 0.2 + ih, A(4), A(7), M.plaster(c.sand));                          // the island
+      s.box(w - 0.2 - iw * 0.6, 0.3, w - 0.3, 0.3 + ih * 0.55, A(7), A(11), M.stone('#8f8a80'));            // a rock on it
+      if (w >= 3) s.box(0.4, h - 0.7, 1.6, h - 0.55, A(6), A(7.5), M.wood('#6a4a2a', { pw: 2 }));         // a floating log
+      s.box(0.15, 0.1, w - 0.15, 0.16, A(6), z, pane); s.box(0.1, 0.15, 0.16, h - 0.1, A(6), z, pane); s.box(w - 0.16, 0.15, w - 0.1, h - 0.1, A(6), z, pane);   // the glass
+      for (const [x0, y0] of [[0, 0], [w - 0.18, 0]]) s.box(x0, y0, x0 + 0.18, y0 + 0.18, A(4), z + 1, frame);
+      s.box(0.02, 0.02, w - 0.02, 0.16, z, z + 1.2, frame); s.box(0.02, 0.02, 0.16, h - 0.02, z, z + 1.2, frame); s.box(w - 0.16, 0.02, w - 0.02, h - 0.02, z, z + 1.2, frame);
+      s.decal((g, P, px, rect) => {                                                                        // reeds, and a lily pad or two
+        const [x, y] = P(0.5, 0.45, A(6)); for (const [dx, l] of [[0, 9], [2, 7], [-2, 6]]) for (let k = 0; k < l; k++) px(x + dx + (k > l - 3 ? 1 : 0), y - k, k % 3 ? c.leaf : shade(c.leaf, 0.72));
+        const [lx, ly] = P(w * 0.4, h * 0.6, A(6)); rect(lx - 2, ly, 5, 2, '#5aa84a'); px(lx + 3, ly, '#3e7a32');
+        if (w >= 3) { const [mx, my] = P(w * 0.25, h * 0.35, A(6)); rect(mx - 1, my, 4, 1, '#6abf4a'); px(mx + 1, my - 1, '#ff9ccc'); }
+      });
+    },
+    /** The Dairy Churn (station 'dairy'): a wooden bench with a tall butter churn and its plunger, a cheese wheel and a milk pail. */
+    dairy(s, def, w, h) {
+      const c = def.colors, z = A(def.height || 30), wood = M.wood(c.wood, { dir: 'h', pw: 4 });
+      s.box(0.05, 0.15, w - 0.05, h - 0.1, A(10), A(13), M.wood(c.top, { dir: 'h', pw: 4 }));              // the bench top
+      for (const [x, y] of [[0.1, 0.2], [w - 0.22, 0.2], [0.1, h - 0.25], [w - 0.22, h - 0.25]]) s.box(x, y, x + 0.12, y + 0.1, 0, A(10), wood);
+      s.cyl(0.55, 0.55, A(13), z, 0.3, M.wood(c.wood, { dir: 'v', pw: 3 }));                                // the churn
+      for (const t of [0.3, 0.75]) s.cyl(0.55, 0.55, A(13) + (z - A(13)) * t, A(13) + (z - A(13)) * t + 0.7, 0.32, M.solid(c.hoop));
+      s.box(0.52, 0.52, 0.58, 0.58, z, z + A(8), M.wood('#c89a5e', { pw: 2 }));                             // the plunger
+      s.cyl(1.35, 0.55, A(13), A(17), 0.3, M.solid(c.cheese)); s.cyl(1.35, 0.55, A(17), A(17) + 0.5, 0.3, M.solid(light(c.cheese, 0.2)));   // a cheese wheel
+      s.cyl(1.75, 0.6, A(13), A(19), 0.16, M.solid('#b8b4ae')); s.cyl(1.75, 0.6, A(19), A(19) + 0.4, 0.13, M.solid('#f6f2e6'));            // a pail of milk
     },
     /** One tile of a pen's front: a post at each end and two rails along the tile's north edge (the side that meets the pen). */
     pen_rail(s, def, w) {

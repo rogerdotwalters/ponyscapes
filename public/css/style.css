@@ -1862,6 +1862,8 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 #barnPanel p { margin: 6px 0; font-size: 14px; line-height: 1.35; }
 #barnPanel .bnHint { color: #8a9a72; }
 #barnPanel .bnWarn { color: #b8703a; font-weight: 700; }
+#barnPanel .bnFed { color: #c0507a; font-weight: 700; margin: 2px 0 4px; }
+#barnPanel .bnHint img { width: 20px; height: 20px; vertical-align: middle; image-rendering: pixelated; }
 #barnPanel button { border: 0; border-radius: 999px; padding: 7px 14px; font: 800 15px/1 inherit; font-family: inherit; color: #fff; background: linear-gradient(#7fd66f, #4cae3e);
   box-shadow: 0 3px 0 #2f7d25; cursor: pointer; white-space: nowrap; margin-top: 4px; }
 #barnPanel button.bnSoft { background: linear-gradient(#c9d4e2, #9aa8bd); box-shadow: 0 3px 0 #6f7d92; padding: 5px 11px; font-size: 13px; }

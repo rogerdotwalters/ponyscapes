@@ -14,17 +14,26 @@
  *
  * An animal in a pen is kept like a stalled pony: `a.stall` is its pen's key (stableSystem.js Stable.key: room grid and tile; the pasture's is 'pasture'), and it keeps to the
  * pen's box. A caretaker pony has `a.keeper` = its site's key (a room grid, or 'pasture'). The sites' state (server.barns: { <site>: { keeper, bin, breed: { <pen>: s }, make } })
- * is saved with the interiors; the clients see a summary in map.barns. */
+ * is saved with the interiors; the clients see a summary in map.barns.
+ * HABITATS: a terrarium or a tank (furniture `pen: { habitat, size }`) takes every critter whose `habitat` fits (Barns.kindsOf). TREATS (Barns.TREATS) fed at a pen make
+ * it happy for TREAT_SECONDS: twice as fast at babies and the bin (server.barns[site].fed). */
 const Barns = {
   REACH: 2.4,                                                // how close to a pen (tiles, from its edge) the key reaches it
   GATE_REACH: 2.2,                                           // ... to the pasture's gate
   POST_REACH: 2.2,                                           // ... to a Caretaker's Post
-  BREED: { butterfly: 90, lizard: 120, garden_snake: 120 },  // seconds a pair takes to have young (with a caretaker)
+  BREED: { butterfly: 90, lizard: 120, garden_snake: 120, gecko: 120, chameleon: 150, frog: 100, newt: 110, turtle: 200, axolotl: 160, gator: 240, chicken: 120, duck: 140 },  // seconds a pair takes to have young (with a caretaker)
   BREED_DEFAULT: 160,
   GROW_SECONDS: 300,                                         // how long the young stay small (as a foal: Stable.FOAL_SECONDS)
-  PRODUCE: { sheep: { item: 'wool', every: 180 }, goat: { item: 'milk', every: 180 } },
+  PRODUCE: { sheep: { item: 'wool', every: 180 }, goat: { item: 'milk', every: 180 }, pig: { item: 'truffle', every: 300 }, chicken: { item: 'egg', every: 150 }, duck: { item: 'egg', every: 200 },
+    lizard: { item: 'shed_skin', every: 400 }, gecko: { item: 'shed_skin', every: 400 }, chameleon: { item: 'shed_skin', every: 400 }, garden_snake: { item: 'shed_skin', every: 360 } },   // what each animal gives into the bin, every so many seconds
+  /** The treat each kind loves (data/items/materials.js `treat`): fed at its pen, the pen is happy for TREAT_SECONDS: babies and the bin come twice as fast. */
+  TREATS: { dog: 'dog_biscuit', pig: 'veggie_mash', sheep: 'clover_cake', goat: 'clover_cake', chicken: 'chicken_scratch', duck: 'chicken_scratch', butterfly: 'flower_nectar',
+    lizard: 'critter_chow', gecko: 'critter_chow', chameleon: 'critter_chow', garden_snake: 'critter_chow', frog: 'pond_pellets', newt: 'pond_pellets', turtle: 'pond_pellets', axolotl: 'pond_pellets', gator: 'pond_pellets' },
+  TREAT_SECONDS: 600,
+  TANKS: ['', 'small', 'medium', 'large'],
   BIN_MAX: 40,
-  YOUNG: { dog: 'puppy', pig: 'piglet', sheep: 'lamb', goat: 'kid', butterfly: 'young', lizard: 'hatchling', garden_snake: 'hatchling' },   // what the young are called (their name tag)
+  YOUNG: { dog: 'puppy', pig: 'piglet', sheep: 'lamb', goat: 'kid', chicken: 'chick', duck: 'duckling', butterfly: 'young', lizard: 'hatchling', garden_snake: 'hatchling', gecko: 'hatchling',
+    chameleon: 'hatchling', frog: 'tadpole', newt: 'eft', turtle: 'hatchling', axolotl: 'young', gator: 'hatchling' },   // what the young are called (their name tag)
   PASTURE: 'pasture',
   PASTURE_KINDS: ['sheep', 'goat', 'pig', 'dog'],
   PASTURE_CAP: 10,
@@ -46,11 +55,29 @@ const Barns = {
     const k = Stable.parseKey(key), plan = k && Grids.plan(k.grid);
     return plan && plan.layout ? plan.layout.furniture.find(f => f.x === k.x && f.y === k.y && (FurnitureDefs.get(f.id) || {}).pen) || null : null;
   },
-  /** The rules of a pen key: { kinds, cap, one, name }. */
+  /** A creature's home: 'terrarium', { tank: size }, or null (a farm animal, or not kept at all). */
+  habitatOf(type) { const h = (AnimalDefs[type] || {}).habitat; return h === 'terrarium' ? h : h && h.tank ? { tank: h.tank } : null; },
+  /** Who a pen takes: its `kinds`, or (a terrarium or a tank, `habitat`) every critter that lives in one like it (cached per piece of furniture). */
+  kindsOf(def) {
+    if (!def || !def.pen) return [];
+    if (def.pen.kinds) return def.pen.kinds;
+    const C = Barns._kinds || (Barns._kinds = {});
+    return C[def.id] || (C[def.id] = Object.keys(AnimalDefs).filter(t => { const h = Barns.habitatOf(t); return h && (def.pen.habitat === 'terrarium' ? h === 'terrarium' : def.pen.habitat === 'tank' && h.tank && h.tank <= (def.pen.size || 1)); }));
+  },
+  /** The rules of a pen key: { kinds, cap, one, name, habitat, size }. */
   rulesOf(key) {
     if (key === Barns.PASTURE) return { kinds: Barns.PASTURE_KINDS, cap: Barns.PASTURE_CAP, one: false, name: 'Pasture' };
     const f = Barns.pieceOfKey(key), def = f && FurnitureDefs.get(f.id);
-    return def ? { kinds: def.pen.kinds, cap: def.pen.cap, one: !!def.pen.one, name: def.name } : null;
+    return def ? { kinds: Barns.kindsOf(def), cap: def.pen.cap, one: !!def.pen.one, name: def.name, habitat: def.pen.habitat || '', size: def.pen.size || 0 } : null;
+  },
+  /** Why a critter will not live here, in words (its habitat against the pen's), or '' if it is the habitat that fits. */
+  habitatWhy(rules, type) {
+    const h = Barns.habitatOf(type), name = ((AnimalDefs[type] || {}).name || 'animal').toLowerCase(), many = name.endsWith('s') ? name : name + 's';
+    if (!h || !rules.habitat) return '';
+    if (h === 'terrarium' && rules.habitat === 'tank') return `${many[0].toUpperCase() + many.slice(1)} live in a dry terrarium, not in water`;
+    if (h.tank && rules.habitat === 'terrarium') return `${many[0].toUpperCase() + many.slice(1)} need water: let it go in a ${Barns.TANKS[h.tank]} tank${h.tank < 3 ? ' or bigger' : ''}`;
+    if (h.tank && h.tank > rules.size) return `This tank is too small: a ${name} needs a ${Barns.TANKS[h.tank]} tank${h.tank < 3 ? ' or bigger' : ''}`;
+    return '';
   },
   /** The site a pen belongs to: its room grid, or 'pasture'. */
   siteOfPen: key => (key === Barns.PASTURE ? Barns.PASTURE : (Stable.parseKey(key) || {}).grid || ''),
@@ -73,7 +100,7 @@ const Barns = {
   /** Can this animal go into a pen with these rules, given who is in it now? Returns '' or why not. */
   refuse(rules, a, inside) {
     const name = (AnimalDefs[a.type] || {}).name || 'animal';
-    if (!rules.kinds.includes(a.type)) return `A ${name.toLowerCase()} does not go in the ${rules.name.toLowerCase()}`;
+    if (!rules.kinds.includes(a.type)) return Barns.habitatWhy(rules, a.type) || `A ${name.toLowerCase()} does not go in the ${rules.name.toLowerCase()}`;
     if (inside.length >= rules.cap) return `The ${rules.name.toLowerCase()} is full (${rules.cap})`;
     if (rules.one && inside.length && inside.some(o => o.type !== a.type)) return `This ${rules.name.toLowerCase()} has ${AnimalDefs[inside[0].type].name.toLowerCase()}s in it: try another`;
     return '';
@@ -91,11 +118,14 @@ function findBarnSpot(map, p, heldItemId, animals = {}, selfId = p.id) {
   if (p.asleep) return null;
   const out = [];
   if (Barns.siteOfMap(map)) {
-    const [hit] = Barns.pensNear(map, p), post = Barns.postNear(map, p);
-    if (post && (!hit || post.dist < hit.dist)) return { kind: 'barnPost', label: "Caretaker's Post", dist: post.dist, fx: post.f.x, fy: post.f.y };
+    const near = Barns.pensNear(map, p), post = Barns.postNear(map, p), d = Barns.deliverables(p, heldItemId, animals, selfId);
+    const takes = e => { const k = Barns.kindsOf(e.def); return (d.held && k.includes(d.held)) || d.led.some(a => k.includes(a.type)); };
+    const hit = near.find(takes) || near[0];                                                                // (the pen that takes what you bring, else the nearest)
+    if (post && (!hit || (post.dist < hit.dist && !takes(hit)))) return { kind: 'barnPost', label: "Caretaker's Post", dist: post.dist, fx: post.f.x, fy: post.f.y };
     if (!hit) return null;
-    const d = Barns.deliverables(p, heldItemId, animals, selfId), name = hit.def.name;
-    const put = d.held && hit.def.pen.kinds.includes(d.held) ? `Let the ${AnimalDefs[d.held].name.toLowerCase()} go in` : d.led.find(a => hit.def.pen.kinds.includes(a.type)) ? `Put the ${AnimalDefs[d.led.find(a => hit.def.pen.kinds.includes(a.type)).type].name.toLowerCase()} in` : '';
+    const name = hit.def.name, kinds = Barns.kindsOf(hit.def), ld = d.led.find(a => kinds.includes(a.type));
+    const treat = heldItemId && ItemDefs[heldItemId] && ItemDefs[heldItemId].treat ? ItemDefs[heldItemId].name.toLowerCase() : '';
+    const put = d.held ? (kinds.includes(d.held) ? `Let the ${AnimalDefs[d.held].name.toLowerCase()} go in` : 'Let it go in') : ld ? `Put the ${AnimalDefs[ld.type].name.toLowerCase()} in` : treat ? `Give the ${treat}` : '';
     return { kind: 'pen', label: put ? `${name}: ${put}` : name, dist: hit.dist, fx: hit.f.x, fy: hit.f.y };
   }
   if (gridOf(p) || map.kind === 'room' || typeof Village === 'undefined' || !Village.pasture) return null;
@@ -147,7 +177,7 @@ Object.assign(GameServer.prototype, {
     const rules = Barns.rulesOf(key), site = Barns.siteOfPen(key), inv = this.inventories[id];
     if (!rules) return;
     const inside = this._penAnimals(key), held = ItemDefs[p.held] && ItemDefs[p.held].jar ? ItemDefs[p.held].creature : '';
-    if (held && rules.kinds.includes(held)) {                                                             // a critter in a jar: let it go inside
+    if (held && (rules.kinds.includes(held) || (rules.habitat && Barns.habitatOf(held)))) {                // a critter in a jar: let it go inside (or say why it would not live here)
       const why = Barns.refuse(rules, { type: held }, inside);
       if (why) { this._notice(id, why); return; }
       if (!inv || inv.count(p.held) < 1) return;
@@ -159,6 +189,7 @@ Object.assign(GameServer.prototype, {
       this._barnDirty = true; this._barnMenu(id, site, true);
       return;
     }
+    if (ItemDefs[p.held] && ItemDefs[p.held].treat) { this._penTreat(id, p, key, inside); return; }      // a treat: the animals in here have a feast
     const led = Object.values(this.animals.animals).filter(a => a.owner === id && a.leashed && !a.stall && !AnimalDefs[a.type].pony && sameGrid(a, p) && rules.kinds.includes(a.type));
     if (led.length) {
       let n = 0, why = '';
@@ -169,6 +200,23 @@ Object.assign(GameServer.prototype, {
       return;
     }
     this._barnMenu(id, site);
+  },
+  /** Give a treat at a pen: if its animals love it, the pen is happy for Barns.TREAT_SECONDS (with a caretaker, twice as fast at everything). */
+  _penTreat(id, p, key, inside) {
+    const item = p.held, inv = this.inventories[id], name = ItemDefs[item].name.toLowerCase(), S = this._barnState(Barns.siteOfPen(key));
+    if (!inside.length) { this._notice(id, 'Nobody is in here to eat it yet'); return; }
+    const fans = inside.filter(a => Barns.TREATS[a.type] === item);
+    if (!fans.length) {
+      const want = Barns.TREATS[inside[0].type];
+      this._notice(id, `The ${AnimalDefs[inside[0].type].name.toLowerCase()}s do not want ${name}${want ? `: they love ${ItemDefs[want].name.toLowerCase()}` : ''}`);
+      return;
+    }
+    if (!inv || inv.count(item) < 1) return;
+    inv.remove(item, 1); this.inventoryRev[id]++;
+    const fed = S.fed || (S.fed = {});
+    fed[key] = Barns.TREAT_SECONDS;
+    this._notice(id, `Yum! The ${AnimalDefs[fans[0].type].name.toLowerCase()}s love the ${name}` + (S.keeper ? '. They are extra happy for a while' : '. (A caretaker makes the most of it)'));
+    this._barnDirty = true; this._barnMenu(id, Barns.siteOfPen(key), true);
   },
   /** Put an animal into a pen: it keeps to the pen's box from now on. */
   _penIn(a, key) {
@@ -289,19 +337,20 @@ Object.assign(GameServer.prototype, {
       if (S.keeper && (!keeper || keeper.keeper !== site)) { S.keeper = ''; this._barnDirty = true; }
       if (!S.keeper) continue;
       for (const key of Barns.penKeysOf(site)) {
-        const inside = this._penAnimals(key), rules = Barns.rulesOf(key);
+        const inside = this._penAnimals(key), rules = Barns.rulesOf(key), fed = S.fed && S.fed[key] > 0, step = fed ? 2 : 1;
+        if (fed && --S.fed[key] <= 0) { delete S.fed[key]; this._barnDirty = true; }
         for (const a of inside) {
           if (a.foal > 0) a.foal = Math.max(0, a.foal - 1);                                                // the young grow up
           const P = Barns.PRODUCE[a.type];
           if (P && !(a.foal > 0)) {
-            const m = S.make[a.id] = (S.make[a.id] || 0) + 1;
+            const m = S.make[a.id] = (S.make[a.id] || 0) + step;
             if (m >= P.every) { S.make[a.id] = 0; if (Object.values(S.bin).reduce((n, c) => n + c, 0) < Barns.BIN_MAX) { S.bin[P.item] = (S.bin[P.item] || 0) + 1; this._barnDirty = true; } }
           }
         }
         const pair = this._penPair(inside, rules);
         if (!pair) { if (S.breed[key]) { delete S.breed[key]; this._barnDirty = true; } continue; }
-        const need = Barns.BREED[pair.type] || Barns.BREED_DEFAULT, t = (S.breed[key] || 0) + 1;
-        if ((Math.floor(t * 10 / need)) !== Math.floor((t - 1) * 10 / need)) this._barnDirty = true;
+        const need = Barns.BREED[pair.type] || Barns.BREED_DEFAULT, t = (S.breed[key] || 0) + step;
+        if ((Math.floor(t * 10 / need)) !== Math.floor((t - step) * 10 / need)) this._barnDirty = true;
         if (t < need) { S.breed[key] = t; continue; }
         delete S.breed[key];
         this._penBirth(key, pair);
@@ -342,7 +391,8 @@ Object.assign(GameServer.prototype, {
       const S = this._barnState(site), k = this.animals.animals[S.keeper];
       const pens = Barns.penKeysOf(site).map(key => {
         const r = Barns.rulesOf(key), inside = this._penAnimals(key), pair = S.breed[key] ? this._penPair(inside, r) : null;
-        return { key, name: r.name, kinds: r.kinds, cap: r.cap, n: inside.length, breed: pair ? Math.floor(S.breed[key] * 10 / (Barns.BREED[pair.type] || Barns.BREED_DEFAULT)) * 10 : 0,
+        const want = inside.length ? Barns.TREATS[inside[0].type] || '' : '';
+        return { key, name: r.name, kinds: r.kinds, cap: r.cap, n: inside.length, habitat: r.habitat || '', size: r.size || 0, treat: want, fed: S.fed && S.fed[key] > 0 ? Math.ceil(S.fed[key] / 60) : 0, breed: pair ? Math.floor(S.breed[key] * 10 / (Barns.BREED[pair.type] || Barns.BREED_DEFAULT)) * 10 : 0,
           animals: inside.slice(0, 12).map(a => ({ id: a.id, type: a.type, sex: Barns.sex(a), young: a.foal > 0 ? 1 : 0, owner: a.owner || '' })) };
       });
       out[site] = { name: Barns.siteName(site), keeper: k ? { id: k.id, name: Stable.nameOf(k), owner: k.owner || '' } : null, bin: Object.assign({}, S.bin), pens };
@@ -354,7 +404,7 @@ Object.assign(GameServer.prototype, {
   /** For the save (with the interiors): the sites' caretakers, bins and breeding. */
   _barnExport() {
     const out = {};
-    for (const [site, S] of Object.entries(this.barns || {})) if (Barns.isSite(site)) out[site] = { bin: Object.assign({}, S.bin), breed: Object.assign({}, S.breed) };
+    for (const [site, S] of Object.entries(this.barns || {})) if (Barns.isSite(site)) out[site] = { bin: Object.assign({}, S.bin), breed: Object.assign({}, S.breed), fed: Object.assign({}, S.fed || {}) };
     return Object.keys(out).length ? out : undefined;
   },
   _barnRestore(state) {
@@ -364,6 +414,7 @@ Object.assign(GameServer.prototype, {
       const S = this._barnState(site);
       for (const [item, n] of Object.entries(s.bin || {})) if (ItemDefs[item] && Number.isInteger(n) && n > 0) S.bin[item] = Math.min(n, Barns.BIN_MAX);
       for (const [key, t] of Object.entries(s.breed || {})) if (typeof key === 'string' && key.length < 60 && Number.isFinite(t) && t >= 0) S.breed[key] = Math.min(t, 1000);
+      for (const [key, t] of Object.entries(s.fed || {})) if (typeof key === 'string' && key.length < 60 && Number.isFinite(t) && t > 0) (S.fed || (S.fed = {}))[key] = Math.min(Math.round(t), Barns.TREAT_SECONDS);
     }
     this._barnDirty = true;
   },

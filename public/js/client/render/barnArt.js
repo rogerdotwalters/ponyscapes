@@ -40,7 +40,7 @@ const BarnArt = (() => {
 
   /* ---- icons (pixelIcons.js kit): the Bug Net and the jars ---- */
   if (typeof PixelIcons !== 'undefined') {
-    const { icon, T, add } = PixelIcons, { poly, ell, cap, and, not } = PixelIcons.shapes;
+    const { icon, T, add } = PixelIcons, { light, shade } = PixelIcons.util, { poly, ell, cap, and, or, not } = PixelIcons.shapes;
     const ring = (cx, cy, rx, ry, w) => and(ell(cx, cy, rx, ry), not(ell(cx, cy, rx - w, ry - w)));
     add('bug_net', ctx => icon(ctx, g => {
       g.fill(cap(3, 21, 12, 12, 1.3), T('#a8763f'));                                                    // the handle
@@ -66,6 +66,71 @@ const BarnArt = (() => {
     jar('jar_garden_snake', g => {
       g.fill(ring(12, 15, 5, 3.4, 1.6), T('#4a5a30')); g.fill(ell(15.5, 12, 2, 1.5), T('#4a5a30')); g.px(16, 11.5, '#f2d43a'); g.px(18, 12.5, '#d93a2f');
     });
+    jar('jar_gecko', g => {
+      g.fill(cap(7, 18, 11, 15, 1), T('#d9a83a')); g.fill(ell(13, 14, 3.6, 1.8), T('#e8c25a')); g.fill(poly([[15, 13], [18, 13], [18, 15], [15, 15.5]]), T('#e8c25a'));
+      g.px(17, 13, '#141414'); for (const [x, y] of [[12, 13], [14, 14], [11, 15]]) g.px(x, y, '#b8742a'); g.line(11, 16, 10, 18, '#b8742a'); g.line(15, 16, 16, 18, '#b8742a');
+    });
+    jar('jar_chameleon', g => {
+      g.fill(ring(9, 16, 2.4, 2.4, 1), T('#5aa83a')); g.fill(ell(13, 14, 3.8, 2.4), T('#7ac24a')); g.fill(poly([[15, 12], [18, 13.5], [16, 16]]), T('#7ac24a'));
+      g.fill(poly([[13, 11], [15, 9.5], [16, 12]]), T('#5aa83a')); g.px(16, 13, '#141414'); g.line(12, 16, 12, 18, '#4a8a2e');
+    });
+    // tank dwellers come in a bucket of water
+    const bucket = (id, draw) => add(id, ctx => icon(ctx, g => {
+      g.fill(poly([[4, 8], [20, 8], [18, 21], [6, 21]]), T('#9aa4aa'));                                     // the bucket
+      g.fill(ell(12, 9, 7.4, 2.2), T('#5aaed0', 0.3, 0.75), { flat: true });                                // the water
+      draw(g);
+      g.line(5, 13, 19, 13, '#7a8288'); g.line(6, 18, 18, 18, '#7a8288');                                   // the hoops
+      g.fill(and(ell(12, 8, 9, 7), not(ell(12, 8, 7.8, 5.8)), (x, y) => y < 8), T('#6d6a66'));               // the handle
+    }));
+    bucket('jar_frog', g => { g.fill(ell(12, 8, 3.4, 2.4), T('#5ab04a')); g.px(10, 6, '#fff8e8'); g.px(14, 6, '#fff8e8'); g.px(10, 6.6, '#141414'); g.px(14, 6.6, '#141414'); g.line(10, 9, 14, 9, '#3e7a32'); });
+    bucket('jar_newt', g => { g.fill(cap(7, 9.5, 17, 8.5, 1.2), T('#e8743a')); g.px(16, 8, '#141414'); g.px(11, 10, '#2a1c14'); });
+    bucket('jar_turtle', g => { g.fill(ell(11.5, 7.5, 4.6, 3), T('#5f8a3a')); g.fill(ell(16.5, 8.5, 1.6, 1.3), T('#9ab86a')); g.px(11, 7, '#8ab86a'); g.px(13, 6, '#8ab86a'); g.px(9, 7, '#8ab86a'); g.px(17, 8, '#141414'); });
+    bucket('jar_axolotl', g => { g.fill(cap(7, 9, 15, 8.5, 1.4), T('#f4b4c4')); g.fill(ell(15.5, 8, 2.2, 1.8), T('#f4b4c4')); for (const [x, y] of [[14, 5], [15, 4.5], [17, 5], [18, 6]]) g.px(x, y, '#e8576a'); g.px(16, 7.6, '#141414'); });
+    bucket('jar_gator', g => { g.fill(cap(5, 9, 15, 8.5, 1.6), T('#4a6a3a')); g.fill(poly([[14, 7], [20, 8], [20, 9.5], [14, 10]]), T('#4a6a3a')); g.px(15, 7.4, '#f2d43a'); for (const x of [7, 9, 11]) g.px(x, 7.2, '#2e4a24'); g.px(18, 9, '#fff8e8'); });
+    /* ---- the barn's products and what the Dairy Churn makes ---- */
+    add('truffle', ctx => icon(ctx, g => { g.fill(or(ell(12, 14, 7, 5.6), ell(9, 11, 3.4, 3), ell(15, 11, 3.6, 3.2)), T('#5a4030')); for (const [x, y] of [[9, 13], [12, 11], [15, 14], [11, 16], [14, 17], [8, 15]]) g.px(x, y, '#7a5a42'); }));
+    const wedge = (id, c, holes, extra) => add(id, ctx => icon(ctx, g => {
+      g.fill(poly([[3, 15], [20, 7], [21, 18], [3, 19]]), T(c)); g.fill(poly([[3, 15], [20, 7], [21, 9.5], [4, 16.5]]), T(light(c, 0.22)), { flat: true });   // the wedge and its top
+      for (const [x, y, r] of holes) g.fill(ell(x, y, r, r * 0.8), T(shade(c, 0.78)), { flat: true });
+      if (extra) extra(g);
+    }));
+    wedge('cheese', '#f2c94c', [[8, 17, 1.2], [14, 15, 1.6], [18, 17.5, 0.9], [17, 12, 0.8]]);
+    wedge('truffle_cheese', '#e8d08a', [[14, 15, 1.2]], g => { for (const [x, y] of [[7, 17], [9, 15], [11, 18], [16, 17], [18, 14], [12, 16], [19, 17]]) g.px(x, y, '#4a3426'); });
+    add('butter', ctx => icon(ctx, g => { g.fill(poly([[3, 15], [12, 19], [21, 14], [21, 17], [12, 22], [3, 18]]), T('#c9c4bc')); g.fill(poly([[5, 12], [12, 8], [19, 12], [19, 15], [12, 18.5], [5, 15]]), T('#f6e08a')); g.fill(poly([[5, 12], [12, 8], [19, 12], [12, 15.5]]), T('#fff0b0'), { flat: true }); }));
+    const cup = (id, c, top, extra) => add(id, ctx => icon(ctx, g => {
+      g.fill(poly([[6, 9], [18, 9], [16.5, 21], [7.5, 21]]), T('#f6f2e6')); g.fill(ell(12, 9, 6, 2), T(top), { flat: true }); if (extra) extra(g);
+    }));
+    cup('berry_yogurt', '#f6f2e6', '#b48ae0', g => { g.fill(ell(10, 8.4, 1.4, 1.1), T('#4a6fd1')); g.fill(ell(13.5, 8, 1.3, 1), T('#4a6fd1')); g.line(8, 14, 16, 14, '#b48ae0'); });
+    add('milkshake', ctx => icon(ctx, g => {
+      g.fill(poly([[6, 8], [18, 8], [15.5, 21], [8.5, 21]]), T('#ff9ccc', 0.3, 0.75)); g.fill(ell(12, 7.5, 6.6, 3), T('#fff4f8'));   // the glass and its cream
+      g.fill(ell(12, 4.6, 1.6, 1.5), T('#d6336c')); g.line(14, 7, 17, 1, '#e8576a'); g.line(15, 7, 18, 1, '#ffffff');               // a raspberry and a straw
+    }));
+    add('custard', ctx => icon(ctx, g => { g.fill(ell(12, 18, 8, 3), T('#f6f2e6')); g.fill(poly([[6, 17], [7.5, 10], [16.5, 10], [18, 17]]), T('#f2d06a')); g.fill(ell(12, 10, 4.5, 1.6), T('#a8642a'), { flat: true }); }));
+    add('cheese_toastie', ctx => icon(ctx, g => {
+      g.fill(poly([[3, 12], [12, 6], [21, 12], [12, 18]]), T('#d9a04a')); g.fill(poly([[3, 14], [12, 8], [21, 14], [12, 20]]), T('#e0a64a'));
+      g.fill(poly([[4, 13], [7, 15], [6, 17]]), T('#f2c94c')); g.fill(poly([[19, 13], [17, 16], [20, 16]]), T('#f2c94c')); for (const [x, y] of [[9, 12], [13, 10], [15, 14], [11, 15]]) g.px(x, y, '#b87a30');
+    }));
+    add('cheese_omelette', ctx => icon(ctx, g => { g.fill(ell(12, 16, 9.5, 4.5), T('#e6e2da')); g.fill(and(ell(12, 15, 7.5, 3.6), (x, y) => y > 12.5 - (x - 12) * 0.1), T('#f6d860')); g.fill(ell(10, 13.6, 2, 1), T('#f2c94c'), { flat: true }); g.px(14, 15, '#6abf4a'); g.px(9, 16, '#6abf4a'); }));
+    add('cocoa_truffle', ctx => icon(ctx, g => { for (const [x, y] of [[8, 15], [16, 15], [12, 10]]) { g.fill(ell(x, y, 4, 3.6), T('#6a3a20')); g.px(x - 1, y - 2, '#a8643a'); g.px(x + 1, y - 1, '#4a2410'); } }));
+    /* ---- animal treats ---- */
+    add('dog_biscuit', ctx => icon(ctx, g => { g.fill(or(cap(7, 15, 17, 9, 2.2), ell(6, 13.5, 2.4, 2.4), ell(8, 17, 2.4, 2.4), ell(16, 7.5, 2.4, 2.4), ell(18.5, 11, 2.4, 2.4)), T('#c98a3e')); g.px(11, 12, '#a8642a'); g.px(13, 11, '#a8642a'); }));
+    const bowl = (id, food, bits) => add(id, ctx => icon(ctx, g => {
+      g.fill(ell(12, 12, 8.4, 3.4), T(food)); for (const [x, y, c] of bits) g.px(x, y, c);
+      g.fill(and(ell(12, 13, 9, 7), (x, y) => y > 12.4), T('#c0503a')); g.fill(ell(12, 13.6, 8, 1), T('#e06a4a'), { flat: true });
+    }));
+    bowl('veggie_mash', '#e8873a', [[9, 11, '#6abf4a'], [13, 10, '#f2c94c'], [15, 12, '#c0392b'], [11, 12, '#6abf4a']]);
+    bowl('chicken_scratch', '#f2c94c', [[8, 11, '#d9a03a'], [11, 10, '#fff0b0'], [14, 11, '#d9a03a'], [16, 12, '#fff0b0'], [12, 12, '#c98a3e']]);
+    bowl('critter_chow', '#a8763f', [[9, 11, '#e6d9bd'], [12, 10, '#4a6fd1'], [15, 11, '#e6d9bd'], [13, 12, '#7a5230']]);
+    bowl('pond_pellets', '#5a9ab0', [[8, 11, '#c98a3e'], [10, 12, '#c98a3e'], [13, 10, '#c98a3e'], [15, 12, '#c98a3e'], [12, 11, '#e0a64a']]);
+    add('clover_cake', ctx => icon(ctx, g => {
+      g.fill(poly([[4, 13], [12, 17], [20, 13], [20, 17], [12, 21], [4, 17]]), T('#c9a04a')); g.fill(poly([[4, 13], [12, 9], [20, 13], [12, 17]]), T('#d9b45a'));
+      for (const [x, y] of [[10, 12], [14, 12], [12, 10.5]]) g.fill(ell(x, y, 1.8, 1.6), T('#6abf4a')); g.px(12, 14, '#3e7a32');
+    }));
+    add('flower_nectar', ctx => icon(ctx, g => {
+      g.fill(or(ell(12, 15, 6, 5.6), poly([[10, 4], [14, 4], [14, 10], [10, 10]])), T('#ff8fc8', 0.3, 0.75)); g.fill(poly([[9.5, 2], [14.5, 2], [14.5, 4.5], [9.5, 4.5]]), T('#b8875a'));
+      g.fill(or(ell(12, 13, 1.6, 2.4), ell(12, 17, 1.6, 2.4), ell(10, 15, 2.4, 1.6), ell(14, 15, 2.4, 1.6)), T('#fff4f8')); g.px(12, 15, '#f2c94c');
+    }));
+    add('shed_skin', ctx => icon(ctx, g => { g.fill(and(cap(4, 18, 19, 6, 3.2), not(cap(4, 18, 19, 6, 1.4))), T('#e6dcc0', 0.15, 0.8)); g.fill(ell(19.5, 5.5, 2.6, 2.2), T('#e6dcc0', 0.15, 0.8)); for (const [x, y] of [[8, 13], [11, 11], [14, 9], [9, 16], [16, 8]]) g.px(x, y, '#c9bc98'); }));
   }
 
   return { fence };

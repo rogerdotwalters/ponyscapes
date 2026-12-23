@@ -23,6 +23,17 @@ Foods.registerAll([
   { id: 'cooked_chicken', name: 'Roast Chicken', category: 'meat', maxStack: 10, hunger: 16, thirst: 0 },
   { id: 'egg', name: 'Egg', category: 'meat', maxStack: 12, hunger: 5, thirst: 0, cooksInto: 'fried_egg', recipe: { id: 'cook_egg', name: 'Fry Egg' } },
   { id: 'milk', name: 'Goat Milk', category: 'dairy', maxStack: 12, hunger: 8, thirst: 12, color: '#f6f2e6' },                                      // from a town's goats (townRanch.js)
+  /* ---- from the Barn (shared/animalBarns.js): what the animals give (the caretaker's bin), and what you make of it at the Dairy Churn. No meat: every one is a kind treat ---- */
+  { id: 'truffle', name: 'Truffle', category: 'mushroom', maxStack: 20, hunger: 6, thirst: 0, color: '#5a4030', rarity: 'uncommon', price: [['gold_coin', 1]] },           // a pig snuffles one up now and then
+  { id: 'cheese', name: 'Cheese', category: 'dairy', maxStack: 20, hunger: 16, thirst: 0, color: '#f2c94c', price: [['silver_coin', 6]] },
+  { id: 'butter', name: 'Butter', category: 'dairy', maxStack: 20, hunger: 6, thirst: 0, color: '#f6e08a', price: [['silver_coin', 3]] },
+  { id: 'berry_yogurt', name: 'Berry Yogurt', category: 'dairy', maxStack: 12, hunger: 12, thirst: 6, color: '#b48ae0', price: [['silver_coin', 4]] },
+  { id: 'milkshake', name: 'Raspberry Milkshake', category: 'drink', maxStack: 10, hunger: 8, thirst: 30, color: '#ff9ccc', price: [['silver_coin', 5]] },
+  { id: 'custard', name: 'Custard Pudding', category: 'dairy', maxStack: 12, hunger: 14, thirst: 2, color: '#f2d06a', price: [['silver_coin', 5]] },
+  { id: 'cheese_toastie', name: 'Cheese Toastie', category: 'fruit', maxStack: 12, hunger: 26, thirst: 0, color: '#e0a64a', price: [['silver_coin', 7]] },
+  { id: 'cheese_omelette', name: 'Cheese Omelette', category: 'dairy', maxStack: 12, hunger: 28, thirst: 0, color: '#f6d860', price: [['silver_coin', 8]] },
+  { id: 'truffle_cheese', name: 'Truffle Cheese', category: 'dairy', maxStack: 10, hunger: 24, thirst: 0, color: '#d9b45a', rarity: 'uncommon', price: [['gold_coin', 2]] },
+  { id: 'cocoa_truffle', name: 'Chocolate Truffle', category: 'fruit', maxStack: 20, hunger: 8, thirst: 0, color: '#6a3a20', price: [['silver_coin', 4]] },             // a sweet, named after the pigs' find
   { id: 'fried_egg', name: 'Fried Egg', category: 'meat', maxStack: 12, hunger: 11, thirst: 0 },
   { id: 'bread', name: 'Loaf of Bread', category: 'fruit', maxStack: 20, hunger: 22, thirst: 0, color: '#c98a3e', price: [['silver_coin', 4]] },            // baked at a Bakery (workshopSystem.js)
   { id: 'apple_pie', name: 'Apple Pie', category: 'fruit', maxStack: 10, hunger: 34, thirst: 4, color: '#d9a45a', price: [['silver_coin', 9]] },             // baked at a Bakery
