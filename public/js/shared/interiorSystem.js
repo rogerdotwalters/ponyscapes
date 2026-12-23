@@ -9,7 +9,7 @@
 function findBuildingInteraction(map, p) {
   if (map.kind === 'room') {
     const exit = map.exitPoint(), d = Math.hypot(p.x - exit.x, p.y - exit.y), L = map.plan.layout, site = map.plan.site;
-    let best = d <= BUILDING_REACH ? { kind: 'leave_building', label: typeof HomeWings !== 'undefined' && HomeWings.keyOf(map.grid) ? 'Back to the house' : L.exitTo && site.def.rooms && site.def.rooms[L.exitTo] ? 'Back to ' + (Interiors.get(site.def.rooms[L.exitTo]) || { name: 'the last room' }).name : 'Go outside', dist: d } : null;
+    let best = d <= BUILDING_REACH ? { kind: 'leave_building', label: L.exitTo && site.def.rooms && site.def.rooms[L.exitTo] ? 'Back to ' + (Interiors.get(site.def.rooms[L.exitTo]) || { name: 'the last room' }).name : 'Go outside', dist: d } : null;
     for (const l of map.links()) {
       const ld = Math.hypot(p.x - l.x, p.y - l.y);
       if (ld <= BUILDING_REACH && (!best || ld < best.dist)) best = { kind: 'room_link', label: 'Go to ' + l.name, dist: ld, tx: l.tx, ty: l.ty };
@@ -101,6 +101,7 @@ class InteriorSystem {
     if (site.def.home) { const o = this.owners[site.index], mine = o && (o.key === (s.playerKeys[id] || 'seat:' + id) || p.hostHome === site.index); if (!mine) { s._notice(id, o ? `This is ${o.name || 'somebody'}'s home` : 'This home is empty: it is kept for a new neighbour'); return; } }
     else if (site.def.locked) return;
     if (site.def.stable && s._stableAccess(id) === 'none') { s._notice(id, 'The host has closed the stable to you'); return; }
+    if (site.def.home && s._homeModsSync && (s._homeModsDirty || s._homeModsJson === undefined)) s._homeModsSync();   // (so the home is built with the rooms its owner added: homeModules.js)
     const grid = this.gridFor(id, site), room = s.grids.get(grid);
     if (room.grid !== grid) { s._notice(id, `The ${site.def.name} has nothing inside yet (make its room in level-editor.html)`); return; }
     const entry = room.entryPoint();
@@ -126,14 +127,6 @@ class InteriorSystem {
   leave(id, p) {
     const s = this.server, site = Grids.siteOf(gridOf(p));
     if (!gridOf(p) || s.dungeons._cooling(id)) return;
-    if (site && typeof HomeWings !== 'undefined' && HomeWings.keyOf(gridOf(p))) {                  // a home's expansion: back through its door into the house (homeModules.js)
-      const main = HomeWings.main(gridOf(p)), key = HomeWings.keyOf(gridOf(p)), room = s.grids.get(main), D = room.plan && HomeModules.doors(room.plan.layout)[key];
-      const at = D ? { x: D.x, y: D.y } : room.entryPoint();
-      s._moveToGrid(id, p, main, at.x, at.y);
-      p.facing = Math.PI / 4;
-      s.pendingEvents.push({ type: 'enteredBuilding', to: id, building: site.id, name: site.def.name, x: at.x, y: at.y });
-      return;
-    }
     const map = s.grids.of(p), back = site && map.plan && map.plan.layout && map.plan.layout.exitTo;
     const prev = back && Grids.roomOf(site, back), room = prev && s.grids.get(prev);
     if (room && room.grid === prev) {                                           // a room inside the building: back through the doorway we came by

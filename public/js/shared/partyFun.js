@@ -28,10 +28,13 @@ Object.assign(GameServer.prototype, {
       if (gs.length) opts.push(['game', 2.5]);
       const pal = guests.find(b => b !== a && free(b) && !fixed(b) && b.party === a.party);
       if (pal) opts.push(['chat', 2]);
+      const room = P.homeParty && this._homeRoomFor ? this._homeRoomFor(P, guests) : null;            // (off into the Sunroom or the Playroom built onto the home: homeModules.js)
+      if (room) opts.push(['room', 2.5]);
       let r = rand() * opts.reduce((n, o) => n + o[1], 0), k = opts[0][0];
       for (const [id, w] of opts) { r -= w; if (r <= 0) { k = id; break; } }
       const until = now + secondsToTicks(PARTY_FUN.actFor[0] + rand() * (PARTY_FUN.actFor[1] - PARTY_FUN.actFor[0]));
       delete a.act; a.dance = false;
+      if (k === 'room') { a.pAct = { k, room: room.room, i: room.i, until }; continue; }
       if (k === 'eat') { const i = ch[Math.floor(rand() * ch.length)]; chairs.add(i); a.pAct = { k, i, until }; }
       else if (k === 'game') { const i = gs[Math.floor(rand() * gs.length)], s = games[i] || 0; games[i] = s + 1; a.pAct = { k, i, s, until }; }
       else if (k === 'chat') {
@@ -54,6 +57,7 @@ Object.assign(GameServer.prototype, {
   /** A guest busy at the party (a.pAct): to its chair, its game, its friend or the dance floor, and once there it eats, plays, listens or dances. */
   _partyActThink(a, def, dt, P) {
     const t = a.pAct, L = PartyLayout.of(P);
+    if (t.k === 'room') return this._homeRoomThink(a, def, dt, P);
     let x, y, face = null, act = null;
     if (t.k === 'eat') {
       const c = L.chairs[t.i]; if (!c) { t.until = this.tick; return false; }

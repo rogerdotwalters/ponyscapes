@@ -589,6 +589,10 @@ class ClientGame {
     }
     if (snapshot.farm) { this.worldMap.farm = snapshot.farm; Groves.sync(this.worldMap); Hedges.sync(this.worldMap); }      // (a sapling that has grown stands as a tree)                          // the fields (farming.js)
     if (snapshot.stockpiles) { Stockpiles.replaceAll(this.worldMap, snapshot.stockpiles); this.events.emit('stockpilesChanged'); }
+    if (snapshot.stockpiles && this.grid && this.map.plan && this.map.kind === 'room' && Grids.plan(this.grid) && this.map.plan.layout !== Grids.plan(this.grid).layout) {   // a room was built onto the home we stand in: rebuild it bigger (homeModules.js)
+      this.grids.drop(this.grid); this.map = this.grids.get(this.grid); if (this.local) this.map.ensureAround(this.local.x, this.local.y, CLIENT_STREAM_RADIUS);
+      this.events.emit('gridChanged', { from: this.grid, to: this.grid, kind: this.map.kind });
+    }
     if (snapshot.inventory) { const coins = this.inventory.coins; this.inventory = Inventory.fromJSON(snapshot.inventory, this.local.carryStacks); this.inventory.setCoins(coins); this.events.emit('inventoryChanged'); }
     if (snapshot.questLog) this._applyQuestLog(snapshot.questLog);
     if (snapshot.challenges) { this.challenges = snapshot.challenges; this.events.emit('challengesChanged'); }

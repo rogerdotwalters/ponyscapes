@@ -245,6 +245,14 @@ const EventSprites = (() => {
       if (act === 'ring') { c.strokeStyle = ['#ff6fa8', '#8fd17a', '#5fb6f0'][Math.floor(now / 1600) % 3]; c.lineWidth = 1.8; c.beginPath(); c.ellipse(hx + side * t * 2, hy - 1 - Math.max(0, t) * 3, 4, 2, 0, 0, Math.PI * 2); c.stroke(); }
       else if (act === 'bag') { c.fillStyle = '#5fb6f0'; c.fillRect(hx - 2.5 + side * t * 2, hy - 2 - Math.max(0, t) * 3, 5, 4); }
       else { const a = -0.6 + t * 0.9; c.strokeStyle = '#c8863a'; c.lineWidth = 2; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + side * Math.cos(a) * 14, hy - Math.sin(a) * 14 - 4); c.stroke(); c.fillStyle = '#ff6fa8'; c.fillRect(hx + side * Math.cos(a) * 14 - 1.5, hy - Math.sin(a) * 14 - 5.5, 3, 3); }
+    } else if (act === 'card') {                                                                            // a fan of playing cards (the Playroom: homeModules.js)
+      const t = Math.floor(now / 1400) % 3;
+      for (let i = 0; i < 3; i++) { c.save(); c.translate(hx, hy + 2); c.rotate((i - 1) * 0.35 * side); c.fillStyle = '#ffffff'; c.fillRect(-2.5, -9, 5, 8); c.fillStyle = i === t ? '#e0304f' : '#3a5fc0'; c.fillRect(-1, -7, 2, 2); c.restore(); }
+    } else if (act === 'flower') {                                                                          // smelling a flower (the Sunroom)
+      const k = Math.sin(now / 500) * 1;
+      c.fillStyle = '#4f9a3a'; c.fillRect(hx - 0.6, hy - 2 + k, 1.2, 8);
+      for (let i = 0; i < 5; i++) { const a2 = i / 5 * Math.PI * 2; c.fillStyle = '#ff8fc8'; c.beginPath(); c.arc(hx + Math.cos(a2) * 2.4, hy - 3 + k + Math.sin(a2) * 2, 1.8, 0, Math.PI * 2); c.fill(); }
+      c.fillStyle = '#ffe066'; c.beginPath(); c.arc(hx, hy - 3 + k, 1.2, 0, Math.PI * 2); c.fill();
     } else if (act === 'dig') {                                                                             // a little trowel, digging
       const t = Math.sin(now / 160) * 2;
       c.strokeStyle = '#7a4f2c'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + side * 6, hy + 8 + t); c.stroke();

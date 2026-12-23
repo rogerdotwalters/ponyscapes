@@ -159,45 +159,41 @@ test('a level-3 party: 14 guests, 2 hours longer, 4 slices, cupcakes and a pie, 
   assert(/2 Cupcake/.test(out.said) || /Cupcakes/.test(out.said), out.said); assert(/brought presents/.test(out.said), out.said); assert.strictEqual(out.dance, 6);
 });
 
-test('expansions: a Sunroom and a Playroom, each through a door in the house; back through its doormat; pick in the Sunroom once a day; play Memory in the Playroom', () => {
+test('new rooms are built onto the house, in the same room: it grows, you walk straight in; pick in the Sunroom once a day; play Memory in the Playroom', () => {
   const out = J(`(() => {
-    endParties(); goIn(); S._homeModsSync();
-    const main = P.grid, L = S.grids.get(main).plan.layout, D = HomeModules.doors(L);
-    P.x = D.sunroom.x; P.y = D.sunroom.y;
-    const before = findHomeModuleInteraction(S.grids.of(P), P);
-    const noDoor = S._homeWing(A, P, 'sunroom');
-    const built = buildLevel('sunroom') && buildLevel('playroom'); S._homeModsSync();
-    const door = findHomeModuleInteraction(S.grids.of(P), P);
-    const wall = L.walls[D.sunroom.wy * L.w + D.sunroom.wx] > 0 && L.walls[D.playroom.wy * L.w + D.playroom.wx] > 0;
-    S.dungeons.portalAt = {}; S._homeWing(A, P, 'sunroom');
-    const sun = P.grid, sunName = S.grids.get(sun).plan.layout.name, sunKey = HomeWings.keyOf(sun);
-    const mat = findBuildingInteraction(S.grids.of(P), Object.assign({}, P, S.grids.of(P).exitPoint()));
-    const plant = S.grids.get(sun).plan.layout.furniture.find(f => f.id === 'potted_plant');
+    endParties(); S.dungeons.portalAt = {}; goIn(); S._homeModsSync();
+    const grid = P.grid, L0 = S.grids.get(grid).plan.layout, w0 = L0.w, h0 = L0.h;
+    P.x = 3.5; P.y = 3.5;
+    const sunA = HomeWings.area('sunroom'), playA = HomeWings.area('playroom');
+    const built1 = buildLevel('sunroom');
+    const L1 = S.grids.get(grid).plan.layout, same = P.grid === grid, stayed = P.x === 3.5 && P.y === 3.5;
+    const built2 = buildLevel('playroom');
+    const room = S.grids.get(grid), L2 = room.plan.layout;
+    const walk = (x0, y0, x1, y1) => { const path = room.findPath ? null : null; return !room.plan.solidAt(Math.floor(x1), Math.floor(y1)); };
+    const doorsOpen = HomeWings.ROOMS.sunroom.doors.concat(HomeWings.ROOMS.playroom.doors).every(([x, y]) => !L2.solid[y * L2.w + x]);
+    const furn = L2.furniture.map(f => f.id);
+    const plant = L2.furniture.find(f => f.id === 'potted_plant' && HomeWings.roomAt(f.x + 0.5, f.y + 0.5) === 'sunroom');
     P.x = plant.x + 0.5; P.y = plant.y + 1.4;
     const pickAct = findHomeModuleInteraction(S.grids.of(P), P);
     S.pendingEvents = []; const picked = S._homePick(A, P, 'sunroom'), saidPick = notes();
     S.pendingEvents = []; const again = S._homePick(A, P, 'sunroom'), saidAgain = notes();
-    S.dungeons.portalAt = {}; S.interiors.leave(A, P);
-    const backIn = P.grid === main, nearDoor = Math.hypot(P.x - D.sunroom.x, P.y - D.sunroom.y) < 0.6;
-    P.x = D.playroom.x; P.y = D.playroom.y;
-    const door2 = findHomeModuleInteraction(S.grids.of(P), P);
-    S.dungeons.portalAt = {}; S._homeWing(A, P, 'playroom');
-    const play = S.grids.of(P), tables = play.plan.layout.furniture.map(f => f.id).filter(id => /memory|connect4/.test(id));
-    const mt = play.plan.layout.furniture.find(f => f.id === 'memory_table'); P.x = mt.x + 1; P.y = mt.y + 2.4;
-    const memo = findMemoryGame(play, P);
-    const saved = SaveData.sanitizeWorld(JSON.parse(JSON.stringify(SaveData.exportWorld(S))).world || JSON.parse(JSON.stringify(SaveData.exportWorld(S)))).interiors;
-    S.dungeons.portalAt = {}; S.interiors.leave(A, P);
-    return { before: before && before.kind, noDoor, built, door: door && door.label, wall, sun: sun !== main, sunName, sunKey, mat: mat && mat.label, pickAct: pickAct && pickAct.kind, picked: picked.length, saidPick, again: again.length, saidAgain,
-      backIn, nearDoor, door2: door2 && door2.label, tables, memo: memo && memo.kind, savedDaily: saved && saved.daily && saved.daily.homekey, sentWing: !!(S.map.homeMods || {})[sun] };
+    P.x = 3.5; P.y = 3.5; const notInHouse = findHomeModuleInteraction(S.grids.of(P), P);
+    const mt = L2.furniture.find(f => f.id === 'memory_table'); P.x = mt.x + 2.4; P.y = mt.y + 0.6;
+    const memo = findMemoryGame(S.grids.of(P), P);
+    const H = S._venueHome(A), spots = HomeModules.spots(L2), inHouse = Object.values(spots).every(q => HomeWings.roomAt(q.x, q.y) === '');
+    const data = JSON.parse(JSON.stringify(SaveData.exportWorld(S))), saved = SaveData.sanitizeWorld(data.world || data).interiors;
+    return { w0, h0, w1: L1.w, h2: L2.h, built1, built2, same, stayed, doorsOpen, games: furn.filter(id => /memory|connect4/.test(id)).sort(), plants: furn.filter(id => id === 'potted_plant').length,
+      pickAct: pickAct && pickAct.kind, picked: picked.length, saidPick, again: again.length, saidAgain, notInHouse: !!notInHouse, memo: memo && memo.kind,
+      party: H && HomeWings.roomAt(H.x, H.y) === '', inHouse, savedDaily: saved && saved.daily && saved.daily.homekey, sunA, playA };
   })()`);
-  assert(!out.before, 'no door before it is built'); assert.strictEqual(out.noDoor, false);
-  assert(out.built); assert.strictEqual(out.door, 'Go to the Sunroom'); assert(out.wall, 'the doors are in the walls');
-  assert(out.sun && out.sunName === 'Sunroom' && out.sunKey === 'sunroom', JSON.stringify(out)); assert.strictEqual(out.mat, 'Back to the house');
-  assert.strictEqual(out.pickAct, 'home_pick'); assert.strictEqual(out.picked > 0, true, out.saidPick); assert(/Sunroom plants/.test(out.saidPick), out.saidPick);
-  assert.strictEqual(out.again, 0); assert(/tomorrow/.test(out.saidAgain), out.saidAgain);
-  assert(out.backIn && out.nearDoor, 'back in the house, by the door');
-  assert.strictEqual(out.door2, 'Go to the Playroom'); assert.deepStrictEqual(out.tables.sort(), ['connect4_table', 'memory_table']); assert.strictEqual(out.memo, 'memory');
-  assert(out.savedDaily && Number.isInteger(out.savedDaily.sunroom), 'what was picked today is saved'); assert(out.sentWing, 'the clients know the expansion');
+  assert(out.built1 && out.built2);
+  assert(out.w1 > out.w0, 'the Sunroom makes the home wider ' + JSON.stringify(out)); assert(out.h2 > out.h0, 'the Playroom makes it deeper');
+  assert(out.same && out.stayed, 'the same room, and you stay where you stand'); assert(out.doorsOpen, 'wide doorways through the walls');
+  assert.deepStrictEqual(out.games, ['connect4_table', 'memory_table']); assert(out.plants >= 4);
+  assert.strictEqual(out.pickAct, 'home_pick'); assert(out.picked > 0 && /Sunroom plants/.test(out.saidPick), out.saidPick);
+  assert.strictEqual(out.again, 0); assert(/tomorrow/.test(out.saidAgain), out.saidAgain); assert(!out.notInHouse, 'picking only in the Sunroom');
+  assert.strictEqual(out.memo, 'memory'); assert(out.party, 'a party is still in the middle of the house'); assert(out.inHouse, 'the upgrades stay in the house');
+  assert(out.savedDaily && Number.isInteger(out.savedDaily.sunroom), 'what was picked today is saved');
 });
 
 test('add-ons outside: lanterns light the night, the garden gives berries and the mailbox a letter once a day (only to the owner), everybody sees them', () => {
@@ -225,6 +221,31 @@ test('add-ons outside: lanterns light the night, the garden gives berries and th
   assert.strictEqual(out.mailAct, 'Check the mail'); assert(out.mail > 0 && /mailbox/.test(out.saidMail), out.saidMail); assert(out.tomorrow > 0, 'a new letter the next day');
   assert(!out.stranger, 'not for somebody else'); assert.strictEqual(out.strangerPick, 0);
   assert.strictEqual(out.lights, 2, 'two lanterns light up'); assert(out.onRoad, 'outside the house, not in it');
+});
+
+test('at a home party, guests wander into the Sunroom and the Playroom, do something there, and come back to the party', () => {
+  const out = J(`(() => {
+    endParties(); S.dungeons.portalAt = {}; goIn(); at(9); S._homeModsSync();
+    const Pt = S._homeParty(A, {});
+    at(Pt.hours.start + 0.02);
+    const seen = {}, acts = {}, back = new Set(), went = new Set();
+    for (let i = 0; i < 30 * 160; i++) {
+      S.step();
+      if (i % 15) continue;
+      for (const id of Pt.invited) {
+        const a = S.animals.animals[id], r = gridOf(a) === Pt.grid ? HomeWings.roomAt(a.x, a.y) : '';
+        if (r) { seen[r] = (seen[r] || 0) + 1; went.add(id); if (a.act) acts[a.act] = 1; }
+        else if (went.has(id) && gridOf(a) === Pt.grid) back.add(id);
+      }
+    }
+    const guests = Pt.invited.length, still = S._partyGuests(Pt).length;
+    endParties();
+    return { seen, acts: Object.keys(acts).sort(), back: back.size, went: went.size, guests, still };
+  })()`);
+  assert(out.seen.sunroom > 0 && out.seen.playroom > 0, 'guests went into both rooms ' + JSON.stringify(out));
+  assert(out.acts.includes('card') && out.acts.includes('flower'), 'played cards and smelled the flowers ' + JSON.stringify(out.acts));
+  assert(out.back >= 1, 'and came back to the party ' + JSON.stringify(out));
+  assert.strictEqual(out.still, out.guests, 'all still at the party');
 });
 
 console.log(passed + ' passed');

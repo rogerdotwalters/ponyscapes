@@ -98,23 +98,17 @@ const HomeModules = {
   /** The bounds of a room's free floor: { x0, y0, x1, y1 } or null. */
   _bounds(L) {
     if (!L || !L.w || !L.solid) return null;
+    const M = typeof HomeWings !== 'undefined' ? HomeWings.main() : { x0: 0, y0: 0, x1: L.w - 1, y1: L.h - 1 };     // (the house itself: not the rooms built onto it)
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (!L.solid[y * L.w + x] && !(L.walls && L.walls[y * L.w + x])) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    for (let y = Math.max(0, M.y0); y <= Math.min(L.h - 1, M.y1); y++) for (let x = Math.max(0, M.x0); x <= Math.min(L.w - 1, M.x1); x++) if (!L.solid[y * L.w + x] && !(L.walls && L.walls[y * L.w + x])) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     return x1 >= x0 ? { x0, y0, x1, y1 } : null;
-  },
-  /** The doors to the expansions in a home's room: { sunroom: { wx, wy (the wall tile), x, y (where you stand), side ('back' | 'left') }, playroom: ... }:
-   *  the Sunroom's in the back wall at the far end, the Playroom's in the left wall at the front. */
-  doors(L) {
-    const B = HomeModules._bounds(L);
-    if (!B) return {};
-    return { sunroom: { wx: B.x1, wy: B.y0 - 1, x: B.x1 + 0.5, y: B.y0 + 0.55, side: 'back' }, playroom: { wx: B.x0 - 1, wy: B.y1, x: B.x0 + 0.55, y: B.y1 + 0.5, side: 'left' } };
   },
   /** Where each upgrade stands in a room (layout: w, h, solid, walls, exit): along the back walls, on free floor, clear of the doors. { id: { x, y } } */
   spots(L) {
     const B = HomeModules._bounds(L);
     if (!B) return {};
     const { x0, y0, x1, y1 } = B, free = (x, y) => x >= 0 && y >= 0 && x < L.w && y < L.h && !L.solid[y * L.w + x] && !(L.walls && L.walls[y * L.w + x]);
-    const used = new Set([x1 + ',' + y0, x0 + ',' + y1]), near = (tx, ty) => {              // the free tile nearest (tx, ty), not taken yet (the tiles in front of the doors never are)
+    const used = new Set(typeof HomeWings !== 'undefined' ? HomeWings.KEYS.flatMap(k => HomeWings.ROOMS[k].doors.map(([dx, dy]) => (dx >= L.w - 1 || dx > x1 ? dx - 1 : dx) + ',' + (dy > y1 ? dy - 1 : dy))) : []), near = (tx, ty) => {   // the free tile nearest (tx, ty), not taken yet (never in front of a doorway to a built-on room)
       let best = null, bd = Infinity;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const d = Math.hypot(x - tx, y - ty); if (free(x, y) && !used.has(x + ',' + y) && d < bd) { bd = d; best = [x, y]; } }
       if (best) used.add(best.join(','));
@@ -125,7 +119,7 @@ const HomeModules = {
     put('music_box', Math.floor(cx) - 1, y0, 0.5, 0.4);                                     // against the back wall (top right)
     put('card_desk', x0, Math.floor(cy) - 1, 0.42, 0.5);                                    // against the other back wall (top left)
     put('kitchen', x0, Math.floor(cy) + 1, 0.42, 0.5);                                      // (and the kitchen beside it, where nothing tall stands in front)
-    put('flower_boxes', x1, y1, 0.5, 0.5);                                                  // (in the front corner)
+    put('flower_boxes', x0 + 1, y1, 0.5, 0.5);                                              // (by the front wall)
     put('long_table', x1, Math.floor(cy) + 1, 0.55, 0.5);                                  // (folded up by the front wall until a party)
     out.cozy_rug = { x: cx, y: cy + 0.4, flat: true };                                       // (a big round rug on the floor in the middle)
     return out;
@@ -142,23 +136,15 @@ const HomeModules = {
   of: grid => (HomeModules.live && HomeModules.live[grid]) || null,
 };
 
-/** Pure (client + server): the doors to a home's expansions, picking in the Sunroom, and the garden and mailbox outside your own home. */
+/** Pure (client + server): picking from the Sunroom's plants, and the garden and mailbox outside your own home. */
 function findHomeModuleInteraction(map, p) {
-  if (p.asleep || p.down > 0 || typeof HomeWings === 'undefined') return null;
+  if (p.asleep || p.down > 0) return null;
   const grid = map.grid || '', REACH = 1.3;
   if (map.kind === 'room') {
     const site = Grids.siteOf(grid);
-    if (!site || !site.def.home) return null;
-    const wing = HomeWings.keyOf(grid);
-    if (wing === 'sunroom') { const [hit] = HomeCrafts.near(map, p, def => def.id === 'potted_plant'); if (hit) return { kind: 'home_pick', label: 'Pick from the plants', dist: hit.dist, what: 'sunroom' }; }
-    if (wing) return null;
-    const mods = HomeModules.of(grid), D = mods && HomeModules.doors(map.plan.layout);
-    let best = null;
-    for (const key of HomeWings.KEYS) {
-      const d = D && D[key] && HomeModules.has(mods, key) ? Math.hypot(p.x - D[key].x, p.y - D[key].y) : Infinity;
-      if (d <= REACH && (!best || d < best.dist)) best = { kind: 'home_wing', label: 'Go to the ' + HomeModules.get(key).name, dist: d, wing: key };
-    }
-    return best;
+    if (!site || !site.def.home || typeof HomeWings === 'undefined' || HomeWings.roomAt(p.x, p.y) !== 'sunroom') return null;
+    const [hit] = HomeCrafts.near(map, p, def => def.id === 'potted_plant');
+    return hit ? { kind: 'home_pick', label: 'Pick from the plants', dist: hit.dist, what: 'sunroom' } : null;
   }
   if (grid || !(p.home >= 0)) return null;
   const mods = HomeModules.of('out:' + p.home), at = mods && HomeModules.outside(BuildingSites.list[p.home]);
@@ -170,7 +156,6 @@ function findHomeModuleInteraction(map, p) {
   return best;
 }
 Interactions.extra.push(findHomeModuleInteraction);
-InteractionHandlers.home_wing = (server, id, p, action) => server._homeWing(id, p, action.wing);
 InteractionHandlers.home_pick = (server, id, p, action) => server._homePick(id, p, action.what);
 
 Object.assign(GameServer.prototype, {
@@ -181,7 +166,7 @@ Object.assign(GameServer.prototype, {
   /** In your own home (the house or one of its expansions)? (else a notice, and false) */
   _atHome(id, what) {
     const p = this.players[id], H = p && this._venueHome(id);
-    if (H && typeof HomeWings !== 'undefined' && HomeWings.main(gridOf(p)) === H.grid) return H;
+    if (H && gridOf(p) === H.grid) return H;
     this._notice(id, `\u{1F3E0} Go inside your home to ${what}`);
     return null;
   },
@@ -197,23 +182,9 @@ Object.assign(GameServer.prototype, {
     if (short.length) { this._notice(id, `The ${M.name}${M.levels.length > 1 ? ' (level ' + (now + 1) + ')' : ''} needs ${short.map(([item, n]) => `${n} ${ItemDefs[item].name}`).join(', ')}`); return false; }
     for (const [item, n] of L.cost) inv.remove(item, n);
     mods[M.id] = now + 1;
-    this.inventoryRev[id]++; this._homeModsDirty = true;
+    this.inventoryRev[id]++; this._homeModsDirty = true; this._homeModsSync();     // (a room built on: the home grows at once)
     this._notice(id, now ? `${M.icon} ${M.name} is now level ${now + 1}! ${L.perk}.` : `${M.icon} ${M.name} built! ${L.perk}.`);
     this.pendingEvents.push({ type: 'homeBuilt', to: id, module: M.id, level: now + 1 });
-    return true;
-  },
-  /** Through the door in your home into one of its expansions. */
-  _homeWing(id, p, key) {
-    const site = Grids.siteOf(gridOf(p)), main = gridOf(p), grid = HomeWings.grid(main, key);
-    if (!site || !site.def.home || !grid || HomeWings.keyOf(main) || this.dungeons._cooling(id)) return false;
-    const o = this.interiors.owners[site.index], mods = o && this.interiors.modules && this.interiors.modules[o.key];
-    if (!HomeModules.has(mods, key)) return false;
-    const room = this.grids.get(grid);
-    if (room.grid !== grid) return false;
-    const entry = room.entryPoint();
-    this._moveToGrid(id, p, grid, entry.x, entry.y);
-    p.facing = -Math.PI / 2 - Math.PI / 4;
-    this.pendingEvents.push({ type: 'enteredBuilding', to: id, building: site.id, name: HomeModules.get(key).name, x: entry.x, y: entry.y });
     return true;
   },
   /** The day number, for the things you may pick once a day. */
@@ -224,7 +195,7 @@ Object.assign(GameServer.prototype, {
     if (!D || !inv || !p) return [];
     const key = this._homeKey(id), site = this.interiors.homeOf(key), mods = this._homeMods(id);
     if (site < 0 || !HomeModules.has(mods, what)) return [];
-    if (what === 'sunroom' ? HomeWings.keyOf(gridOf(p)) !== 'sunroom' || Grids.siteOf(gridOf(p)) !== BuildingSites.list[site] : gridOf(p) || p.home !== site) return [];
+    if (what === 'sunroom' ? gridOf(p) !== this.interiors.gridFor(id, BuildingSites.list[site]) || HomeWings.roomAt(p.x, p.y) !== 'sunroom' : gridOf(p) || p.home !== site) return [];
     const daily = this.interiors.daily || (this.interiors.daily = {}), mine = daily[key] || (daily[key] = {}), day = this._homeDay();
     if (mine[what] === day) { this._notice(id, what === 'mailbox' ? '\u{1F4EA} No more mail today. Come back tomorrow!' : `${D.icon} Nothing more to pick today. Come back tomorrow!`); return []; }
     const got = {};
@@ -284,6 +255,31 @@ Object.assign(GameServer.prototype, {
     }
     if (when === 'end') { const fond = HomeModules.fondAfter(mods); if (fond) for (const a of guests) this.friendship.reward(P.host, a, fond); }
   },
+  /** A built-on room of this home party's host that a guest could go off to (with a spot free), or null. */
+  _homeRoomFor(P, guests) {
+    const mods = this._homeMods(P.host), open = HomeWings.KEYS.filter(k => HomeModules.has(mods, k) && guests.filter(b => b.pAct && b.pAct.k === 'room' && b.pAct.room === k && b.pAct.until > this.tick).length < HomeWings.ROOMS[k].spots.length - 1);
+    if (!open.length) return null;
+    const room = open[Math.floor(this._chatRand() * open.length)], taken = new Set(guests.filter(b => b.pAct && b.pAct.k === 'room' && b.pAct.room === room && b.pAct.until > this.tick).map(b => b.pAct.i));
+    const free = HomeWings.ROOMS[room].spots.map((q, i) => i).filter(i => !taken.has(i));
+    return { room, i: free[Math.floor(this._chatRand() * free.length)] };
+  },
+  /** A party guest gone off into the Sunroom or the Playroom: to its spot in there (smelling the flowers, playing at the tables, a cup of punch), and it
+   *  says something about it if somebody is in there to hear. */
+  _homeRoomThink(a, def, dt, P) {
+    const t = a.pAct, q = HomeWings.spots(t.room)[t.i];
+    if (!q) { t.until = this.tick; return false; }
+    const [x, y, fx, fy, act] = q, got = this._workWalk(a, def, x, y, 0.15, dt);
+    if (got === false) { if (a.act) delete a.act; return true; }
+    a.state = 'idle'; this.animals._steerAlong(a, 0, 0, 0);
+    if (got === null) { t.until = this.tick; return true; }
+    a.facing = Math.atan2(fy - a.y, fx - a.x);
+    if (act) { if (a.act !== act) a.act = act; } else if (a.act) delete a.act;
+    if (!t.said) {
+      t.said = true;
+      if (this._chatRand() < 0.35 && this.humanIds().some(h => { const pl = this.players[h]; return pl && gridOf(pl) === P.grid && HomeWings.roomAt(pl.x, pl.y) === t.room; })) { const L = HomeWings.TALK[t.room]; this._ponySay(a, L[Birthdays._hash(a.id + ':' + this.tick) % L.length], true); }
+    }
+    return true;
+  },
   /** What the clients see of every home (map.homeMods: its room, its expansions and 'out:<site>' for what stands outside), when it changed. */
   _homeModsSync() {
     const all = (this.interiors && this.interiors.modules) || {}, out = {};
@@ -292,11 +288,13 @@ Object.assign(GameServer.prototype, {
       if (!mods || n === undefined) continue;
       const room = Grids.room(Number(site), n);
       out[room] = mods;
-      for (const k of HomeWings.KEYS) if (mods[k]) out[HomeWings.grid(room, k)] = mods;
       if (HOME_MODULES.some(M => M.kind === 'outside' && mods[M.id])) out['out:' + site] = mods;
     }
     const json = JSON.stringify(out);
-    if (json !== this._homeModsJson) { this._homeModsJson = json; this.map.homeMods = Object.keys(out).length ? out : null; HomeModules.live = this.map.homeMods; this.stockRev++; }
+    if (json !== this._homeModsJson) {
+      this._homeModsJson = json; this.map.homeMods = Object.keys(out).length ? out : null; HomeModules.live = this.map.homeMods; this.stockRev++;
+      for (const gid of this.grids.ids()) { const w = this.grids.worlds.get(gid), site = Grids.siteOf(gid); if (w && w.plan && site && site.def.home && w.plan.layout !== Grids.plan(gid).layout) this.grids.drop(gid); }   // (a room built on: the home is rebuilt bigger, everybody inside stays where they stand)
+    }
     this._homeModsDirty = false;
   },
 });

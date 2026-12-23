@@ -72,7 +72,8 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     if (!L || !L.w || !L.h || !L.solid) return null;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const ex = Array.isArray(L.exit) ? L.exit : L.exit && [Math.floor(L.exit.x), Math.floor(L.exit.y)];            // (not the doormat)
-    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const i = y * L.w + x; if (!L.solid[i] && !(L.walls && L.walls[i]) && !(ex && ex[0] === x && ex[1] === y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } }
+    const M = typeof HomeWings !== 'undefined' ? HomeWings.main() : { x0: 0, y0: 0, x1: L.w - 1, y1: L.h - 1 };   // (the house itself, not the rooms built onto it: homeWings.js)
+    for (let y = Math.max(0, M.y0); y <= Math.min(L.h - 1, M.y1); y++) for (let x = Math.max(0, M.x0); x <= Math.min(L.w - 1, M.x1); x++) { const i = y * L.w + x; if (!L.solid[i] && !(L.walls && L.walls[i]) && !(ex && ex[0] === x && ex[1] === y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } }
     if (!(x1 - x0 >= 3 && y1 - y0 >= 3)) return null;
     const out = BuildingSites.doorFront(site);
     return { venue: 'home', grid, x: (x0 + x1 + 1) / 2, y: (y0 + y1 + 1) / 2, r: 2.6, w: (x1 - x0 + 1) / 2, h: (y1 - y0 + 1) / 2, out: { x: out.x, y: out.y }, owner };

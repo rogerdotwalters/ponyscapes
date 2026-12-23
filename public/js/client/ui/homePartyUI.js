@@ -29,9 +29,9 @@ class HomePartyUI {
     if ((this.t -= ms) > 0) return;
     this.t = 300;
     const g = this.game, map = g.map, grid = g.grid || '', world = g.worldMap || map;
-    const wing = typeof HomeWings !== 'undefined' && HomeWings.keyOf(grid), home = !!(map.kind === 'room' && map.plan && map.plan.site && map.plan.site.def.home) && grid;   // (a home or one of its expansions: not the stable)
+    const home = !!(map.kind === 'room' && map.plan && map.plan.site && map.plan.site.def.home) && grid;   // (a home or one of its expansions: not the stable)
     const mine = home && (world.homeParties || {})[grid], other = home && Object.values(world.townInfo || {}).some(t => t.party && t.party.grid === grid);
-    const state = !home || wing ? '' : mine ? (mine.host === g.myId ? 'end' : '') : other ? '' : 'throw';
+    const state = !home ? '' : mine ? (mine.host === g.myId ? 'end' : '') : other ? '' : 'throw';
     this.wrap.style.display = home ? '' : 'none';
     if (!home && this.open) this.toggle(false);
     if (state !== this.state) {
@@ -68,7 +68,7 @@ class HomePartyUI {
         <div class="hpCardRow"><button data-card="1"${paper ? '' : ' disabled'}>Make ${per === 1 ? 'a card' : per + ' cards'}</button><span class="hpCost ${paper ? 'ok' : 'no'}">${icon(CARDS.paper)}${paper} Wrapping Paper</span></div>
         ${paper ? '' : '<p class="hpHint">The General Store sells Wrapping Paper.</p>'}</div>
       ${section('upgrade', '\u{1F528} Upgrades', 'Each one goes up to 3 stars.')}
-      ${section('room', '\u{1F6AA} New rooms', 'A door appears in your wall.')}
+      ${section('room', '\u{1F6AA} New rooms', 'Built onto your house: walk right in.')}
       ${section('outside', '\u{1F33F} Outside', 'By your front door, for everybody to see.')}`;
   }
 }

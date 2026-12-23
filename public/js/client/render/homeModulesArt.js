@@ -1,8 +1,7 @@
 'use strict';
 /* CLIENT - what is built at a home (shared/homeModules.js), drawn where HomeModules puts it. Every upgrade has a look for each level (1 plain and sweet,
  * 2 bigger and brighter, 3 grand with gold): a card desk, a long table folded against the wall (laid out at a party: partyLayout.js), a music box that
- * plays (notes float up while a party is on), a kitchen, a big round cozy rug, flower boxes. The doors to the home's expansions are drawn in its walls;
- * the add-ons stand outside the front door (lanterns that glow at night, a front garden, a mailbox with its flag up).
+ * plays (notes float up while a party is on), a kitchen, a big round cozy rug, flower boxes. The add-ons stand outside the front door (lanterns that glow at night, a front garden, a mailbox with its flag up).
  * The renderer asks items(room, mods, partyOn) in a home and outsideItems(map.homeMods) outdoors, and draws each with draw(). */
 const HomeModulesArt = (() => {
   const sc = (dx, dy) => [(dx - dy) * TILE_HALF_W, (dx + dy) * TILE_HALF_H];
@@ -13,18 +12,13 @@ const HomeModulesArt = (() => {
   /** The pieces to draw in a home's room. */
   function items(map, mods, partyOn) {
     const L = map && map.plan && map.plan.layout;
-    if (!L || !mods || typeof HomeWings === 'undefined' || HomeWings.keyOf(map.grid)) return [];             // (an expansion has its own furniture)
+    if (!L || !mods) return [];
     const key = map.grid + '|' + JSON.stringify(mods) + '|' + (partyOn ? 1 : 0);
     if (memo.key === key) return memo.list;
-    const at = HomeModules.spots(L), doors = HomeModules.doors(L), list = [];
+    const at = HomeModules.spots(L), list = [];
     for (const M of HomeModules.LIST) {
       const lv = HomeModules.level(mods, M.id);
       if (!lv) continue;
-      if (M.kind === 'room') {
-        const D = doors[M.id];
-        if (D) { const [fx, fy] = D.side === 'back' ? [D.wx + 0.5, D.wy + 1] : [D.wx + 1, D.wy + 0.5]; list.push({ kind: 'homeModule', id: 'door', wing: M.id, side: D.side, x: fx, y: fy, depth: fx + fy + 0.02, gx: isoX(fx, fy), gy: isoY(fx, fy), lv }); }
-        continue;
-      }
       const s = at[M.id];
       if (M.kind !== 'upgrade' || !s || (M.id === 'long_table' && partyOn)) continue;               // (at a party the long table is set out: partyLayout.js)
       list.push({ kind: 'homeModule', id: M.id, x: s.x, y: s.y, depth: s.flat ? -1000 : s.x + s.y, gx: isoX(s.x, s.y), gy: isoY(s.x, s.y), partyOn, lv });
@@ -134,7 +128,7 @@ const HomeModulesArt = (() => {
   function stove(c, x, y, lv, now, on) {
     const t = now / 1000, body = lv === 3 ? '#f4eee6' : lv === 2 ? '#7aa6d8' : '#5a5f6a', bodyL = lv === 3 ? '#e2d8ca' : lv === 2 ? '#5f8cc0' : '#3f434c', bodyD = lv === 3 ? '#c8bca8' : lv === 2 ? '#4a74a6' : '#30333a';
     if (lv >= 2) {                                                                                  // a counter beside it with a little cake on it
-      const [ox, oy] = sc(0, 0.62);
+      const [ox, oy] = sc(0, -0.62);                                                              // (behind it, toward the back of the room)
       shadow(c, x + ox, y + oy, 26, 10);
       box(c, x + ox, y + oy, 0.3, 0.28, 24, '#f0e2c8', WOOD, WOOD_D);
       ell(c, x + ox, y + oy - 28, 10, 4.5, '#ffffff'); box(c, x + ox, y + oy - 29, 0.09, 0.09, 8, '#ffd0e4', '#f5b8d0', '#e8a0bc'); ell(c, x + ox - 1, y + oy - 38, 2, 2, '#e0304f');
@@ -173,27 +167,6 @@ const HomeModulesArt = (() => {
       const t = now / 1000, bx = x + Math.sin(t * 0.8) * 16, by = y - 52 + Math.sin(t * 1.7) * 6, f = Math.abs(Math.sin(t * 12)), wing = lv === 3 ? '#ffd84a' : '#9fd8ff';
       ell(c, bx - 3 * f, by, 3 * f + 0.5, 2.6, wing); ell(c, bx + 3 * f, by, 3 * f + 0.5, 2.6, wing); c.fillStyle = '#3a2a2a'; c.fillRect(bx - 0.6, by - 2.5, 1.2, 5);
     }
-  }
-
-  /* ---- the doors to the expansions, in the walls ---- */
-  function door(c, d, now) {
-    const back = d.side === 'back', F = (u, h) => { const fx = back ? d.x - 0.5 + u : d.x, fy = back ? d.y : d.y - 0.5 + u; return [isoX(fx, fy), isoY(fx, fy) - h]; };
-    const arch = (u0, u1, h0, h1, n = 10) => { const pts = [F(u0, 0)]; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n, u = (u0 + u1) / 2 - Math.cos(a) * (u1 - u0) / 2; pts.push(F(u, h0 + Math.sin(a) * (h1 - h0))); } pts.push(F(u1, 0)); return pts; };
-    const win = (u0, u1) => { const pts = [F(u0, 30)]; for (let i = 0; i <= 6; i++) { const a = Math.PI * i / 6, u = (u0 + u1) / 2 - Math.cos(a) * (u1 - u0) / 2; pts.push(F(u, 36 + Math.sin(a) * 5)); } pts.push(F(u1, 30)); return pts; };
-    const sun = d.wing === 'sunroom', frame = sun ? '#ffd27a' : '#9fd0ff', panel = sun ? '#ffb84a' : '#6aa8e8', dark = sun ? '#c88420' : '#3f78b8';
-    poly(c, arch(0.12, 0.88, 46, 60), frame, LINE);                                                // the frame
-    poly(c, arch(0.2, 0.8, 42, 54), panel, LINE);                                                  // the door
-    const [mx0, my0] = F(0.5, 2), [mx1, my1] = F(0.5, 53); c.strokeStyle = dark; c.lineWidth = 1.5; c.beginPath(); c.moveTo(mx0, my0); c.lineTo(mx1, my1); c.stroke();
-    poly(c, win(0.27, 0.45), '#fff6dc', LINE); poly(c, win(0.55, 0.73), '#fff6dc', LINE);          // two little windows
-    const [kx, ky] = F(0.62, 22); ell(c, kx, ky, 2.2, 2.2, GOLD);                                   // the knob
-    const [sx, sy] = F(0.5, 72);                                                                    // and a sign over it
-    ell(c, sx, sy, 11, 9, '#ffffff'); ell(c, sx, sy, 9.5, 7.5, sun ? '#fff1b8' : '#e4f2ff');
-    if (sun) { ell(c, sx, sy, 3.5, 3.5, '#ffb000'); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ell(c, sx + Math.cos(a) * 5.5, sy + Math.sin(a) * 5, 1.6, 1.6, '#ffd84a'); } }
-    else {                                                                                          // a die
-      poly(c, [[sx - 5, sy - 2], [sx, sy - 5], [sx + 5, sy - 2], [sx, sy + 1]], '#ffffff', LINE); poly(c, [[sx - 5, sy - 2], [sx, sy + 1], [sx, sy + 6], [sx - 5, sy + 3]], '#e8e8f4', LINE); poly(c, [[sx, sy + 1], [sx + 5, sy - 2], [sx + 5, sy + 3], [sx, sy + 6]], '#d0d0e4', LINE);
-      ell(c, sx, sy - 2, 1, 0.8, '#e0304f'); ell(c, sx - 2.5, sy + 2, 0.9, 0.9, '#e0304f'); ell(c, sx + 2.5, sy + 2, 0.9, 0.9, '#e0304f');
-    }
-    sparkle(c, sx + 9, sy - 8, now, sun ? 0 : 0.5);
   }
 
   /* ---- outside the front door ---- */
@@ -250,7 +223,6 @@ const HomeModulesArt = (() => {
     else if (d.id === 'music_box') music(c, x, y, lv, now, d.partyOn);
     else if (d.id === 'kitchen') stove(c, x, y, lv, now, d.partyOn);
     else if (d.id === 'flower_boxes') flowers(c, x, y, lv, now);
-    else if (d.id === 'door') door(c, d, now);
     else if (d.id === 'lantern') lantern(c, x, y, now);
     else if (d.id === 'garden') garden(c, d, now);
     else if (d.id === 'mailbox') mailbox(c, x, y, now);
