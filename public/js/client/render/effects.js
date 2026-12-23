@@ -67,6 +67,7 @@ class Effects {
     game.events.on('strike', e => { this._burst(e.x, e.y, 26, ['#ffffff', '#cfe3ff', '#ffe9a0', '#7fa8ff'], 22); this._burst(e.x, e.y, 10, DUST_COLORS, 6); });   // lightning hits (weather.js)
     game.events.on('burn', e => { this._burst(e.x, e.y, 3, ['#ff9a2a', '#ffd24a', '#ff5a1a'], 8); this._burst(e.x, e.y, 1, ['#6b6b72', '#8a8a92'], 22); });   // the little fire it leaves
     game.events.on('gain', e => this._onGain(e));
+    game.events.on('standSale', e => this._onStandSale(e));                                         // the Farm Stand sold something: coins pop up from its counter (farmStand.js)
     game.events.on('pick', e => { if (e.prop === 'bush') this.shakeStart[e.key] = performance.now(); this._burst(e.x, e.y, 9, e.prop === 'stone' ? DUST_COLORS : LEAF_COLORS, 12); });   // (a picked bush shakes like a chopped tree)
     game.events.on('eat', e => this._float(e, e.hunger > 0 ? `Yum! +${e.hunger} hunger` : 'Yum!'));
     game.events.on('drink', e => this._float(e, `+${e.thirst} thirst`));
@@ -194,6 +195,35 @@ class Effects {
   _onBuilt(e, demolished) { this._burst(e.tx + 0.5, e.ty + 0.5, demolished ? 12 : 9, demolished ? CHIP_COLORS : DUST_COLORS, 22); }
   _onGain(e) { const def = ItemDB.get(e.item); this._float(e, `+${e.count} ${def ? def.name : e.item}`); }
 
+  /** The Farm Stand sold something: a few pixel coins hop up off its counter, spinning, and its price floats up. A gold coin for each whole gold coin
+   *  of the price (up to five), else silver ones. */
+  _onStandSale(e) {
+    const price = e.price || 0, gold = Math.floor(price / 100), n = Math.max(1, Math.min(5, gold || Math.round(price / 20))), x = isoX(e.x, e.y), y = isoY(e.x, e.y) - 34;
+    this.coins = this.coins || [];
+    for (let i = 0; i < n; i++) {
+      const side = n > 1 ? i / (n - 1) - 0.5 : 0;
+      this.coins.push({ x: x + side * 14, y, vx: side * 70 + (Math.random() - 0.5) * 24, vy: -200 - Math.random() * 50, age: -i * 0.07, life: 1.1, spin: 10 + Math.random() * 6, a: Math.random() * 6.28, gold: i < gold });
+    }
+    if (price > 0) this._floatAt(e.x, e.y - 0.3, 'Sold! +' + Coins.format(price), 'coin');
+  }
+
+  /** A spinning pixel coin, centred at (x, y), drawn in whole art pixels: it narrows to its edge and widens again as it turns. */
+  _pixelCoin(ctx, x, y, angle, gold, alpha) {
+    const P = typeof PixelDecor !== 'undefined' ? PixelDecor.ART : 1.5, R = 4, c = Math.cos(angle), w = Math.abs(c);
+    const pal = gold ? { edge: '#8a5a10', body: '#f2c230', light: '#fff0a0', dark: '#c98a18' } : { edge: '#5e6672', body: '#c9d1dc', light: '#ffffff', dark: '#98a2b0' };
+    const ox = Math.round(x / P) * P, oy = Math.round(y / P) * P;
+    ctx.globalAlpha = alpha;
+    for (let dy = -R; dy <= R; dy++) {
+      const half = Math.max(0.5, Math.sqrt(R * R - dy * dy) * w), hw = Math.round(half);
+      ctx.fillStyle = pal.edge; ctx.fillRect(ox - (hw + (w < 0.3 ? 0 : 1)) * P, oy + dy * P, (2 * hw + (w < 0.3 ? 1 : 2)) * P, P);
+      if (Math.abs(dy) === R || w < 0.3) continue;
+      ctx.fillStyle = pal.body; ctx.fillRect(ox - hw * P, oy + dy * P, 2 * hw * P, P);
+      if (hw >= 2) { ctx.fillStyle = c > 0 ? pal.light : pal.dark; ctx.fillRect(ox - (hw - 1) * P, oy + dy * P, P, P); ctx.fillStyle = c > 0 ? pal.dark : pal.light; ctx.fillRect(ox + (hw - 2) * P, oy + dy * P, P, P); }   // lit on the side turned to the light
+    }
+    if (w > 0.6) { ctx.fillStyle = pal.dark; ctx.fillRect(ox - P, oy - P, 2 * P, 2 * P); ctx.fillStyle = pal.light; ctx.fillRect(ox - P, oy - P, P, P); }   // the stamp in its middle
+    ctx.globalAlpha = 1;
+  }
+
   /** Floating text above the local player, only for events addressed to us. */
   /** A floating word at a spot in the world (not over your own head): `count` is a big round number for counting (adventures). */
   _floatAt(x, y, text, style = '', sub = '') { this.floaters.push({ x: isoX(x, y), y: isoY(x, y) - 30, age: 0, text, style, sub }); }
@@ -244,6 +274,14 @@ class Effects {
   /** Arrows, lassos and floating text (everything but the particles). */
   drawStrokes(g, dt) {
     const ctx = g.ctx;
+    if (this.coins && this.coins.length) {                                                            // the Farm Stand's coins (_onStandSale)
+      this.coins = this.coins.filter(c => (c.age += dt) < c.life);
+      for (const c of this.coins) {
+        if (c.age < 0) continue;
+        c.vy += 420 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.spin * dt;
+        this._pixelCoin(ctx, c.x, c.y, c.a, c.gold, Math.min(1, (c.life - c.age) / 0.35));
+      }
+    }
     this.arrows = this.arrows.filter(a => (a.age += dt) < 0.28);          // an arrow in flight: a short bright streak
     for (const a of this.arrows) {
       const t = Math.min(1, a.age / 0.18), hx = a.x0 + (a.x1 - a.x0) * t, hy = a.y0 + (a.y1 - a.y0) * t, tx = a.x0 + (a.x1 - a.x0) * Math.max(0, t - 0.25), ty = a.y0 + (a.y1 - a.y0) * Math.max(0, t - 0.25);

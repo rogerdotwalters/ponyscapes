@@ -131,7 +131,7 @@ Object.assign(GameServer.prototype, {
       S.till[e.by] = Math.min(Coins.MAX_TOTAL, (S.till[e.by] || 0) + price);
       S.sold = (S.sold || 0) + 1;
       if (this._ponySay && Math.random() < 0.6) this._ponySay(k, FarmStand.LINES[Math.floor(Math.random() * FarmStand.LINES.length)], true);
-      this.pendingEvents.push({ type: 'standSale', x: k.x, y: k.y - 1, item: e.item });
+      const mid = FarmStand.spot().mid; this.pendingEvents.push({ type: 'standSale', x: mid.x, y: mid.y, item: e.item, price });   // (coins pop up from the counter: effects.js)
       this._standDirty = true;
     }
     if (this._standDirty) this._standSync();
