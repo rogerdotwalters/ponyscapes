@@ -611,6 +611,7 @@ class AnimalSystem {
         if (a.main) out[id].main = true;
         if (a.wedWear || a.outfit || a.partyWear) out[id].wear = a.wedWear || a.outfit || a.partyWear;
         else if (a.work && a.work.job === 'guard' && a.owner) out[id].wear = 'garb_guard';             // a town guard on duty wears its armor and helmet (workSystem.js)                    // what it wears: a dress put on it, or its party outfit (partySystem.js)
+        if (a.bows) out[id].bows = a.bows;                                                   // the bows it wears (careGames.js)
         if (a.mk) out[id].mk = a.mk;                                                         // an earned cutie mark, or a blank flank (ponyFlavour.js)
         if (a.dance) out[id].dance = 1;                                                       // dancing at a party
         if (a.young) out[id].young = a.young;                                                   // a young pony of a town, drawn smaller (townFoals.js)

@@ -372,6 +372,7 @@ class GameServer {
       case 'emote': this._handleEmote(id, cmd.id); break;
       case 'release': this._handleRelease(id, cmd); break;
       case 'talkTo': this._talkTo(id, cmd.npc, cmd.act === 'gift' ? 'gift' : 'talk'); break;                                                       // a click / tap on a villager (tapActions.js)
+      case 'ponyBows': if (this._ponyBows) this._ponyBows(id, cmd); break;                                         // the bows it wears (careGames.js)
       case 'careGame': if (this._careGame) this._careGame(id, cmd); break;                                            // a care game with your pony finished (careGames.js)
       case 'undressPony': this._undressPony(id, cmd); break;                                                        // (tapActions.js)
       case 'feedPony': this._feedPonyItem(id, cmd.animal, Number.isInteger(cmd.slot) ? cmd.slot : -1); break;     // food dragged from the bag onto a pony (tapActions.js)

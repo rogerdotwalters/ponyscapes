@@ -7,6 +7,16 @@
 const CareGames = Object.freeze({
   GAMES: Object.freeze(['bath', 'brush', 'snack', 'bows']),
   REACH: 4.5,                                                                      // tiles: the pony must be close by
+  /** The bows a pony wears (the Bows game): up to 6 of [x, y, colour, kind], x / y in the pony's own sprite pixels from its feet, facing right. */
+  COLORS: Object.freeze(['#ff5fa2', '#ff4d4d', '#ffe14d', '#5fd16a', '#4dafff', '#a46bff']),
+  KINDS: Object.freeze(['bow', 'star', 'flower']),
+  MAX_BOWS: 6,
+  cleanBows(v) {
+    if (!Array.isArray(v)) return undefined;
+    const out = [];
+    for (const b of v.slice(0, 6)) if (Array.isArray(b) && b.length === 4 && b.every(Number.isFinite)) out.push([Math.max(-70, Math.min(70, Math.round(b[0]))), Math.max(-100, Math.min(10, Math.round(b[1]))), Math.max(0, Math.min(5, b[2] | 0)), Math.max(0, Math.min(2, b[3] | 0))]);
+    return out.length ? out : undefined;
+  },
   LINES: Object.freeze({
     bath: ['So clean and sparkly!', 'Bubbles! I love bubbles!', 'I feel so fresh!'],
     brush: ['My mane is so soft now!', 'That tickles! Thank you!', 'Look how shiny I am!'],
@@ -25,5 +35,13 @@ Object.assign(GameServer.prototype, {
     const lines = CareGames.LINES[game];
     this._ponySay(a, lines[Math.floor(this._chatRand() * lines.length)], true);
     this.pendingEvents.push({ type: 'ponyCared', to: id, id: a.id, game, x: a.x, y: a.y });
+  },
+  /** The bows on one of your ponies changed in the Bows game: { animal, bows } (no reward: that comes when the game is finished). */
+  _ponyBows(id, cmd) {
+    const p = this.players[id], a = cmd && typeof cmd.animal === 'string' ? this.animals.animals[cmd.animal] : null;
+    if (!p || !a || a.owner !== id || !AnimalDefs[a.type].pony || !sameGrid(a, p) || Math.hypot(a.x - p.x, a.y - p.y) > CareGames.REACH) return;
+    const bows = CareGames.cleanBows(cmd.bows);
+    if (bows) a.bows = bows; else delete a.bows;
+    this._petsMemo = null;
   }
 });

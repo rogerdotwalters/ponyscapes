@@ -130,6 +130,7 @@ class ClientGame {
   homeBuild(module) { this.net.sendCommand({ type: 'homeBuild', module }); }
   makeCard() { this.net.sendCommand({ type: 'makeCard' }); }
   stand(cmd) { this.net.sendCommand(Object.assign({}, cmd, { type: 'stand' })); }          // the Farm Stand's window (farmStand.js)
+  ponyBows(animal, bows) { this.net.sendCommand({ type: 'ponyBows', animal, bows }); }     // the bows one of your ponies wears (careGames.js)
   careGame(animal, game) { this.net.sendCommand({ type: 'careGame', animal, game }); }     // a pony care game finished (careGames.js)
   barn(cmd) { this.net.sendCommand(Object.assign({}, cmd, { type: 'barn' })); }            // the Barn, the Pasture and the Critter House window (animalBarns.js)
   feedPonyFrom(animalId, slot) { this.net.sendCommand({ type: 'feedPony', animal: animalId, slot }); }

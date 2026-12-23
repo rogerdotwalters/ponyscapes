@@ -6,7 +6,8 @@
  *   Brush   tangles in the mane and tail: brush each one away (it shrinks and sparkles), then a shine sweeps over the pony.
  *   Snack   a thought bubble shows the food your pony wants: drag that food (or tap it) to its mouth. Three in a row, counted out loud;
  *           the wrong food gets a gentle "Not that one!". Pretend food: nothing is taken from your bag.
- *   Bows    pick a colour and a kind (bow, star, flower) and tap your pony to put it on; tap one again to take it off. Kept for that pony.
+ *   Bows    pick a colour and a kind (bow, star, flower) and tap your pony to put it on; tap one again to take it off. The server keeps them on the
+ *           pony (saved with it) and the pony wears them in the world, for everyone to see (drawWorldBows).
  * Every step is said out loud (readAloud.js). Finishing a game: confetti, a star, a sticker (stickers.js), and the server makes the pony fonder of
  * you and happy to say so; your pony sparkles in the world for a minute afterwards (drawn from Effects.drawStrokes). */
 const CareGamesUI = (() => {
@@ -21,10 +22,9 @@ const CareGamesUI = (() => {
     { id: 'apple', e: '\u{1F34E}', name: 'apple' }, { id: 'carrot', e: '\u{1F955}', name: 'carrot' }, { id: 'strawberry', e: '\u{1F353}', name: 'strawberry' },
     { id: 'banana', e: '\u{1F34C}', name: 'banana' }, { id: 'pear', e: '\u{1F350}', name: 'pear' }
   ];
-  const BOW_COLORS = ['#ff5fa2', '#ff4d4d', '#ffe14d', '#5fd16a', '#4dafff', '#a46bff'];
+  const BOW_COLORS = CareGames.COLORS;                                                 // (the same lists as the server keeps: shared/careGames.js)
   const BOW_KINDS = [{ id: 'bow', e: '\u{1F380}' }, { id: 'star', e: '\u2B50' }, { id: 'flower', e: '\u{1F338}' }];
   const COUNT = ['One!', 'Two!', 'Three!'];
-  const BOWS_KEY = 'ponyscapes.bows';
 
   let worn = [], game = null, btn = null, panel = null, stage = null, ctx = null, pony = null, near = null, raf = 0;
   let pixels = null, maneMask = null, pic = null, mask = null, box = null, head = null, mouth = null;                  // the pony picture and where its parts are (stage px)
@@ -162,11 +162,18 @@ const CareGamesUI = (() => {
     saveBows(); render();
     if (st.list.length === 3) say('So pretty! Press the big tick when you are done.');
   }
-  function loadBows(id) { try { const all = JSON.parse(localStorage.getItem(BOWS_KEY) || '{}'); return Array.isArray(all[id]) ? all[id].filter(b => b && Number.isFinite(b.x) && Number.isFinite(b.y) && typeof b.color === 'string').slice(0, 6) : []; } catch (e) { return []; } }
-  function saveBows() { try { const all = JSON.parse(localStorage.getItem(BOWS_KEY) || '{}'); all[pony.id] = st.list; const ids = Object.keys(all); if (ids.length > 60) delete all[ids[0]]; localStorage.setItem(BOWS_KEY, JSON.stringify(all)); } catch (e) { /* kept for this visit */ } }
+  const S = PH / 70;                                                                 // renderAnimalPortrait's scale: the pony's own pixels -> picture pixels
+  const toLocal = (x, y) => ({ x: Math.round(((x - box.ox) / K - (PW / 2 - 2 * S)) / S), y: Math.round(((y - box.oy) / K - (PH - 6 * S)) / S) });
+  const toStageXY = (x, y) => ({ x: box.ox + (x * S + PW / 2 - 2 * S) * K, y: box.oy + (y * S + PH - 6 * S) * K });
+  /** The pony's bows from the server (in its own pixels) as stage points. */
+  function loadBows(a) { return (Array.isArray(a.bows) ? a.bows : []).map(([x, y, c, k]) => Object.assign(toStageXY(x, y), { color: CareGames.COLORS[c] || CareGames.COLORS[0], kind: CareGames.KINDS[k] || 'bow' })); }
+  let saveTimer = 0;
+  /** Send the bows to the server (a moment after the last change), so the pony wears them in the world. */
+  function saveBows() { clearTimeout(saveTimer); const id = pony.id, list = worn.map(b => { const q = toLocal(b.x, b.y); return [q.x, q.y, Math.max(0, CareGames.COLORS.indexOf(b.color)), Math.max(0, CareGames.KINDS.indexOf(b.kind))]; }); saveTimer = setTimeout(() => { if (game && game.ponyBows) game.ponyBows(id, list); }, 300); }
 
   /* ---- drawing (one frame) ---- */
-  function px(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+  let tgt = null;                                                                     // (drawing a bow into the world instead of the stage)
+  function px(x, y, w, h, c) { const g = tgt || ctx; g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
   function drawBow(b, s = 1) {
     const x = Math.round(b.x), y = Math.round(b.y), P = 3 * s, c = b.color, dk = shade(c, 0.7);
     if (b.kind === 'star') {
@@ -338,12 +345,21 @@ const CareGamesUI = (() => {
       if (!a || !panel) return;
       pony = a; doneNow = {}; cur = null; st = null;
       makePicture(a);
-      worn = loadBows(a.id); st = { phase: 'idle' };
+      worn = loadBows((game.latestAnimals && game.latestAnimals()[a.id]) || a); st = { phase: 'idle' };
       panel.style.display = ''; render(); lastT = 0;
       if (!raf) raf = requestAnimationFrame(frame);
       say(`Let's look after ${nameOf(a)}! Pick a game.`);
     },
     close() { if (panel) panel.style.display = 'none'; cur = null; st = null; },
+    /** A pony's bows in the world (world px; called by AnimalSprite after it draws a pony). Seen from the side they sit where they were put
+     *  (mirrored facing left); from the front or back they gather towards the middle. */
+    drawWorldBows(c, animal, dir, sx, sy) {
+      if (!Array.isArray(animal.bows) || !animal.bows.length) return;
+      const P = 1.25 / 3, side = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
+      tgt = c;
+      try { for (const [x, y, ci, ki] of animal.bows) drawBow({ x: sx + (side ? side * x : x * 0.3), y: sy + y, color: CareGames.COLORS[ci] || CareGames.COLORS[0], kind: CareGames.KINDS[ki] || 'bow' }, P); }
+      finally { tgt = null; }
+    },
     /** Ponies you have just looked after sparkle in the world (world px; called from Effects.drawStrokes). */
     draw(c) {
       if (!game || !game.latestAnimals) return;
