@@ -93,7 +93,12 @@ const TerrainRenderer = (() => {
   /** Still ground: baked into its block. (Everything else is drawn every frame.) */
   const STILL = t => t === TILE.GRASS || t === TILE.DIRT || t === TILE.SAND || t === TILE.CLAY || t === TILE.STONE || t === TILE.CAVE || t === TILE.CAVE_WALL || t === TILE.WATER || t === TILE.SHALLOW;
   /** One tile's still ground (no tilled soil: that is drawn live). */
-  function stillGround(ctx, map, type, tx, ty) { const look = lookOf(map, tx, ty, type); if (look) cells(ctx, look.kind, look.pal, tx, ty, null, look.seasonal); }
+  function stillGround(ctx, map, type, tx, ty) {
+    const look = lookOf(map, tx, ty, type); if (!look) return;
+    cells(ctx, look.kind, look.pal, tx, ty, null, look.seasonal);
+    if (look.seasonal && map.kind === 'world') wildflowers(ctx, tx, ty);              // (the meadow's own grass)
+    else if (type === TILE.STONE && map.kind === 'world') moss(ctx, tx, ty);
+  }
 
   /* ---- autotiling (autoTile.js): each tile's ground is a LOOK (kind + palette, and a rank); a neighbour that outranks it spills into it ---- */
   const looks = new Map(), BIOME_ORDER = Object.fromEntries(Biomes.ids().map((id, i) => [id, i + 1]));
@@ -195,6 +200,88 @@ const TerrainRenderer = (() => {
     ctx.drawImage(scratch, cx - TILE_HALF_W, cy - TILE_HALF_H, 2 * TILE_HALF_W, 2 * TILE_HALF_H);
   }
   const shadeOf = l => l.dark;
+  /* ---- BEAUTY: soft light and shade over the baked ground, so a wide field or square never looks like one flat texture. Sunny and lush patches
+   * drift across the grass, the cobbles have worn and weathered spots, deep water darkens away from the shore, and wildflowers grow in the
+   * meadow's sunny patches (by season). All of it is painted into the blocks once: it costs nothing a frame. ---- */
+  const smooth = t => t * t * (3 - 2 * t);
+  /** Value noise in [0, 1] at a world tile position (scale: tiles per cell). */
+  function vnoise(x, y, scale, k) {
+    const fx = x / scale, fy = y / scale, ix = Math.floor(fx), iy = Math.floor(fy), u = smooth(fx - ix), v = smooth(fy - iy);
+    const h = (a, b) => hash2(a * 7 + k * 131, b * 13 - k * 71);
+    return (h(ix, iy) * (1 - u) + h(ix + 1, iy) * u) * (1 - v) + (h(ix, iy + 1) * (1 - u) + h(ix + 1, iy + 1) * u) * v;
+  }
+  /** The patchiness of the ground at a world tile position, 0..1 (0.5 is plain). */
+  const patch = (x, y) => vnoise(x, y, 9, 1) * 0.65 + vnoise(x, y, 3.5, 2) * 0.35;
+  const depthOf = new WeakMap();
+  /** How far a water tile is from land, 0 (by the shore) to 1 (3 tiles out or more). Remembered per map. */
+  function depth(map, tx, ty) {
+    let m = depthOf.get(map); if (!m) { m = new LruCache(60000); depthOf.set(map, m); }
+    const key = tileKey(tx, ty); let d = m.get(key);
+    if (d !== undefined) return d;
+    d = 1;
+    for (let r = 1; r <= 3 && d === 1; r++) for (let dy = -r; dy <= r && d === 1; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const t = map.tile(tx + dx, ty + dy);
+      if (t !== TILE.WATER && t !== TILE.SHALLOW) { d = (r - 1) / 3; break; }
+    }
+    m.set(key, d); return d;
+  }
+  const rgb = hex => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+  const SUN = [255, 238, 150], LUSH = [18, 64, 30], WORN = [44, 38, 32], BRIGHT = [255, 250, 236];
+  /** The tint at one world tile position: [r, g, b, a] (a in 0..1), or null. */
+  function tintAt(map, fx, fy) {
+    const tx = Math.floor(fx), ty = Math.floor(fy), type = map.tile(tx, ty), n = patch(fx, fy);
+    if (type === TILE.GRASS) return n > 0.55 ? [...SUN, Math.min(0.26, (n - 0.55) * 0.9)] : n < 0.45 ? [...LUSH, Math.min(0.3, (0.45 - n) * 1.0)] : null;
+    if (type === TILE.STONE) return n > 0.57 ? [...BRIGHT, Math.min(0.18, (n - 0.57) * 0.65)] : n < 0.43 ? [...WORN, Math.min(0.26, (0.43 - n) * 0.9)] : null;
+    if (type === TILE.DIRT || type === TILE.SAND || type === TILE.CLAY) return n > 0.6 ? [...BRIGHT, Math.min(0.1, (n - 0.6) * 0.4)] : n < 0.4 ? [...WORN, Math.min(0.12, (0.4 - n) * 0.45)] : null;
+    if (type === TILE.WATER) { const d = depth(map, tx, ty), l = lookOf(map, tx, ty, type); return d > 0 ? [...rgb(l.dark), Math.min(0.42, d * 0.42 + (n - 0.5) * 0.08)] : null; }
+    return null;
+  }
+  const PATCH_STEP = 8;                                                             // a sample every 8 world pixels, drawn smoothly between them
+  const patchCanvas = document.createElement('canvas'), pc = patchCanvas.getContext('2d');
+  /** Lay the soft light and shade over a block just baked (ctx is in world pixels). Samples sit on a world-wide grid, so blocks meet seamlessly. */
+  function patches(ctx, map, x0, y0, w, h) {
+    const i0 = Math.floor(x0 / PATCH_STEP) - 1, j0 = Math.floor(y0 / PATCH_STEP) - 1, nw = Math.ceil((x0 + w) / PATCH_STEP) + 2 - i0, nh = Math.ceil((y0 + h) / PATCH_STEP) + 2 - j0;
+    if (patchCanvas.width !== nw || patchCanvas.height !== nh) { patchCanvas.width = nw; patchCanvas.height = nh; }
+    const img = pc.createImageData(nw, nh), d = img.data;
+    let any = false;
+    for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) {
+      const x = (i0 + i) * PATCH_STEP, y = (j0 + j) * PATCH_STEP, fx = (x / TILE_HALF_W + y / TILE_HALF_H) / 2, fy = (y / TILE_HALF_H - x / TILE_HALF_W) / 2;
+      const c = tintAt(map, fx, fy); if (!c) continue;
+      const o = (j * nw + i) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = Math.round(c[3] * 255); any = true;
+    }
+    if (!any) return;
+    pc.putImageData(img, 0, 0);
+    const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(patchCanvas, i0 * PATCH_STEP - PATCH_STEP / 2, j0 * PATCH_STEP - PATCH_STEP / 2, nw * PATCH_STEP, nh * PATCH_STEP);   // (each sample's centre on its grid point)
+    ctx.imageSmoothingEnabled = was;
+  }
+  /** Wildflowers in the meadow's sunny patches: a few tiny blooms on a tile, their colours by season (none in winter; fallen leaves in autumn). */
+  const BLOOMS = { spring: ['#ffffff', '#ffb3d1', '#ffe066', '#c9a8ff'], summer: ['#ffe066', '#8fc8ff', '#ffffff', '#ff8fb0'], autumn: ['#d9772e', '#c9572a', '#e8b23a'] };
+  function wildflowers(ctx, tx, ty) {
+    const cols = BLOOMS[season]; if (!cols) return;
+    const n = patch(tx + 0.5, ty + 0.5); if (n < 0.53 || hash2(tx * 3 + 1, ty * 5 + 2) > (n - 0.53) * 4) return;
+    const u = Math.max(1, Math.round(DETAIL)), count = 3 + Math.floor(hash2(tx * 7, ty * 3) * 4), mx = tx + 0.25 + hash2(tx, ty * 7) * 0.5, my = ty + 0.25 + hash2(tx * 5, ty) * 0.5;
+    const col0 = Math.floor(hash2(tx + 41, ty - 37) * cols.length);
+    for (let k = 0; k < count; k++) {                                                // a little clump of them, mostly one colour
+      const a = hash2(tx * 17 + k * 3, ty * 29 - k) - 0.5, b = hash2(tx * 23 - k * 7, ty * 11 + k * 5) - 0.5, wx = mx + a * 0.4, wy = my + b * 0.4;
+      const x = Math.round((wx - wy) * TILE_HALF_W), y = Math.round((wx + wy) * TILE_HALF_H), col = cols[hash2(tx - k, ty + k * 3) < 0.75 ? col0 : (col0 + 1) % cols.length];
+      if (season === 'autumn') { ctx.fillStyle = col; ctx.fillRect(x - u, y, 3 * u, u); ctx.fillRect(x, y - u, u, u); continue; }   // a fallen leaf
+      ctx.fillStyle = '#3f7a32'; ctx.fillRect(x, y + u, u, 2 * u);                   // its stalk
+      ctx.fillStyle = col; ctx.fillRect(x - u, y, 3 * u, u); ctx.fillRect(x, y - u, u, 3 * u);   // a cross of petals
+      ctx.fillStyle = col === '#ffe066' ? '#e07a2e' : '#ffd43a'; ctx.fillRect(x, y, u, u);            // and its middle
+    }
+  }
+  /** Moss and little weeds between the cobbles in a square's weathered patches. */
+  function moss(ctx, tx, ty) {
+    const n = patch(tx + 0.5, ty + 0.5); if (n > 0.42) return;
+    const u = Math.max(1, Math.round(DETAIL)), count = Math.floor((0.42 - n) * 30 * hash2(tx * 11, ty * 13));
+    for (let k = 0; k < Math.min(count, 5); k++) {
+      const wx = tx + 0.1 + hash2(tx * 19 + k, ty * 7 - k) * 0.8, wy = ty + 0.1 + hash2(tx * 3 - k, ty * 31 + k) * 0.8, x = Math.round((wx - wy) * TILE_HALF_W), y = Math.round((wx + wy) * TILE_HALF_H);
+      ctx.fillStyle = k % 3 ? 'rgba(86,128,56,.75)' : 'rgba(120,160,70,.8)'; ctx.fillRect(x - u, y, 3 * u, u);
+      if (k % 2) ctx.fillRect(x, y - u, u, u);                                       // (a blade sticking up)
+    }
+  }
   /** Paint one block: every tile whose ground reaches into it, in the same order as the live drawing (its tiles' chunks are made if needed). */
   const bakeLog = [];                                                               // how long the last bakes took (ms): TerrainRenderer.stats()
   function bake(map, bx, by) {
@@ -215,6 +302,7 @@ const TerrainRenderer = (() => {
       const type = map.tile(tx, ty); if (STILL(type)) { stillGround(ctx, map, type, tx, ty); inBlock.push(tx, ty, type); }
     }
     for (let i = 0; i < inBlock.length; i += 3) blend(ctx, map, inBlock[i], inBlock[i + 1], lookOf(map, inBlock[i], inBlock[i + 1], inBlock[i + 2]));   // then the borders, over all of it
+    patches(ctx, map, x0, y0, BW + 2 * PAD, BH + 2 * PAD);                          // and the soft light and shade over everything
     store.delete(key); store.set(key, { canvas, x0, y0, season, scale: s });
     bakeLog.push(performance.now() - t0); if (bakeLog.length > 200) bakeLog.shift();
   }
