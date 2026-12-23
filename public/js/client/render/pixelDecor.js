@@ -18,6 +18,17 @@ const PixelDecor = (() => {
   const sh = (c, k) => { k = Math.round(k * 12) / 12; return k === 1 ? c : k < 1 ? shade(c, k) : light(c, k - 1); };
   const A = px => px / ART;
   const RACK_SHELF = { z0: 5, step: 15, box: 11 };                              // (art pixels)
+  /** The frame round a tank's or terrarium's glass: four corner posts and the rim along the top of all four sides. */
+  function glassFrame(s, w, h, z, frame) {
+    for (const [x0, y0] of [[0, 0], [w - 0.18, 0], [0, h - 0.18], [w - 0.18, h - 0.18]]) s.box(x0, y0, x0 + 0.18, y0 + 0.18, A(4), z + 1, frame);
+    s.box(0.02, 0.02, w - 0.02, 0.16, z, z + 1.2, frame); s.box(0.02, 0.02, 0.16, h - 0.02, z, z + 1.2, frame); s.box(w - 0.16, 0.02, w - 0.02, h - 0.02, z, z + 1.2, frame); s.box(0.02, h - 0.16, w - 0.02, h - 0.02, z, z + 1.2, frame);
+  }
+  /** The see-through panes of a furniture style, drawn over what is inside it (renderer: 'glassFace' items, BarnArt.glassFace): for each, the face's
+   *  ends in tiles (relative to the footprint, w and h its size) and its bottom and top in world pixels. */
+  const GLASS_FACES = {
+    terrarium: (w, h, def) => [{ a: [0.15, h - 0.1], b: [w - 0.1, h - 0.1], z0: 5, z1: def.height || 30 }, { a: [w - 0.1, h - 0.1], b: [w - 0.1, 0.15], z0: 5, z1: def.height || 30, alpha: 0.8 }],
+    tank: (w, h, def) => [{ a: [0.15, h - 0.1], b: [w - 0.1, h - 0.1], z0: 6, z1: def.height || 24 }, { a: [w - 0.1, h - 0.1], b: [w - 0.1, 0.15], z0: 6, z1: def.height || 24, alpha: 0.8 }]
+  };
   const RACK_BOX = { x0: 0.08, x1: 0.92, y0: 0.14 };                             // a rack box's footprint in its column (tiles): x0..x1, y0..1-y0                              // a Terrarium Rack's shelves, in art pixels: the first shelf's top, the gap between shelves, a box's height                                                     // world pixels -> art pixels (heights in the data are in world pixels)
   const rgbMemo = new Map();
   const rgbOf = c => { let v = rgbMemo.get(c); if (!v) { v = hex(c); if (rgbMemo.size > 6000) rgbMemo.clear(); rgbMemo.set(c, v); } return v; };
@@ -552,9 +563,8 @@ const PixelDecor = (() => {
       const c = def.colors, z = A(def.height || 30), frame = M.wood(c.wood, { dir: 'h', pw: 3 }), pane = hh => { const d = (hh.u + hh.v * 0.6) % 22; return sh(d < 1.5 || (d > 4 && d < 5) ? light(c.glass, 0.45) : c.glass, hh.k); };   // pale glass with two glints
       s.box(0.02, 0.02, w - 0.02, h - 0.02, 0, A(4), frame);
       s.box(0.12, 0.12, w - 0.12, h - 0.12, A(4), A(5), M.plaster(c.sand));
-      s.box(0.15, 0.1, w - 0.15, 0.16, A(5), z, pane); s.box(0.1, 0.15, 0.16, h - 0.1, A(5), z, pane); s.box(w - 0.16, 0.15, w - 0.1, h - 0.1, A(5), z, pane);   // the glass
-      for (const [x0, y0] of [[0, 0], [w - 0.18, 0]]) s.box(x0, y0, x0 + 0.18, y0 + 0.18, A(4), z + 1, frame);
-      s.box(0.02, 0.02, w - 0.02, 0.16, z, z + 1.2, frame); s.box(0.02, 0.02, 0.16, h - 0.02, z, z + 1.2, frame); s.box(w - 0.16, 0.02, w - 0.02, h - 0.02, z, z + 1.2, frame);   // the lid's rim
+      s.box(0.15, 0.1, w - 0.15, 0.16, A(5), z, pane); s.box(0.1, 0.15, 0.16, h - 0.1, A(5), z, pane);   // the glass at the back (the front and right panes are see-through: GLASS_FACES, drawn over what is inside)
+      glassFrame(s, w, h, z, frame);
       s.box(w - 1.2, 0.5, w - 0.4, 1.2, A(5), A(12), M.stone('#9a948a'));                                // a rock to bask on
       s.box(0.4, 1.4, 1.9, 1.55, A(9), A(11), M.wood('#7a5230', { pw: 2 }));                               // a twig
       s.decal((g, P, px, rect) => { const [x, y] = P(0.7, 0.6, A(5)); for (const [dx, dy, l] of [[-3, -6, 6], [0, -9, 9], [3, -6, 6], [-5, -3, 4], [5, -3, 4]]) for (let k = 0; k < l; k++) px(x + Math.round(dx * k / l), y - Math.round(-dy * k / l), k % 3 ? c.leaf : shade(c.leaf, 0.75)); });   // a fern
@@ -571,9 +581,8 @@ const PixelDecor = (() => {
       s.box(w - 0.2 - iw, 0.2, w - 0.2, 0.2 + ih, A(4), A(7), M.plaster(c.sand));                          // the island
       s.box(w - 0.2 - iw * 0.6, 0.3, w - 0.3, 0.3 + ih * 0.55, A(7), A(11), M.stone('#8f8a80'));            // a rock on it
       if (w >= 3) s.box(0.4, h - 0.7, 1.6, h - 0.55, A(6), A(7.5), M.wood('#6a4a2a', { pw: 2 }));         // a floating log
-      s.box(0.15, 0.1, w - 0.15, 0.16, A(6), z, pane); s.box(0.1, 0.15, 0.16, h - 0.1, A(6), z, pane); s.box(w - 0.16, 0.15, w - 0.1, h - 0.1, A(6), z, pane);   // the glass
-      for (const [x0, y0] of [[0, 0], [w - 0.18, 0]]) s.box(x0, y0, x0 + 0.18, y0 + 0.18, A(4), z + 1, frame);
-      s.box(0.02, 0.02, w - 0.02, 0.16, z, z + 1.2, frame); s.box(0.02, 0.02, 0.16, h - 0.02, z, z + 1.2, frame); s.box(w - 0.16, 0.02, w - 0.02, h - 0.02, z, z + 1.2, frame);
+      s.box(0.15, 0.1, w - 0.15, 0.16, A(6), z, pane); s.box(0.1, 0.15, 0.16, h - 0.1, A(6), z, pane);   // the glass at the back (the front and right panes: GLASS_FACES)
+      glassFrame(s, w, h, z, frame);
       s.decal((g, P, px, rect) => {                                                                        // reeds, and a lily pad or two
         const [x, y] = P(0.5, 0.45, A(6)); for (const [dx, l] of [[0, 9], [2, 7], [-2, 6]]) for (let k = 0; k < l; k++) px(x + dx + (k > l - 3 ? 1 : 0), y - k, k % 3 ? c.leaf : shade(c.leaf, 0.72));
         const [lx, ly] = P(w * 0.4, h * 0.6, A(6)); rect(lx - 2, ly, 5, 2, '#5aa84a'); px(lx + 3, ly, '#3e7a32');
@@ -620,9 +629,9 @@ const PixelDecor = (() => {
       for (const [a, b] of [[0.3, 0.45], [0.66, 0.8]]) s.box(0.1, 0.05, w - 0.1, 0.12, z * a, z * b, rail);
     },
     /** One tile of a terrarium's front: a low wooden rim with a strip of glass along the tile's north edge (low, so you can see in). */
-    glass_rail(s, def, w) {
-      const c = def.colors, frame = M.wood(c.wood, { dir: 'h', pw: 3 }), glass = M.solid(light(c.glass, 0.1));     // (low, so the critters inside show over it)
-      s.box(0, 0, w, 0.16, 0, A(5), frame); s.box(0.02, 0.05, w - 0.02, 0.11, A(5), A(9), glass); s.box(0, 0.03, w, 0.13, A(9), A(9) + 0.8, frame);
+    glass_rail(s, def, w) {                                                                              // a low wooden curb along a tank's or terrarium's glass (it keeps you off it)
+      const c = def.colors, frame = M.wood(c.wood, { dir: 'h', pw: 3 });
+      s.box(0, 0.02, w, 0.18, 0, A(5), frame); s.box(0, 0.04, w, 0.16, A(5), A(5) + 0.8, M.wood(light(c.wood, 0.15), { dir: 'h', pw: 3 }));
     }
   };
 
@@ -906,5 +915,5 @@ const PixelDecor = (() => {
     ctx.imageSmoothingEnabled = smooth;
   }
 
-  return { ART, RACK_SHELF, RACK_BOX, scene, render, M, hash, blob, tones, furnitureArt, drawFurniture, drawWall, drawFloor, stampProp, drawProp, drawWell, drawChest, drawStockpile, styles: Object.keys(BUILD) };
+  return { ART, RACK_SHELF, RACK_BOX, GLASS_FACES, scene, render, M, hash, blob, tones, furnitureArt, drawFurniture, drawWall, drawFloor, stampProp, drawProp, drawWell, drawChest, drawStockpile, styles: Object.keys(BUILD) };
 })();

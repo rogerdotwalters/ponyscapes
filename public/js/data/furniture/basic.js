@@ -53,7 +53,7 @@ FurnitureDefs.registerAll([
   { id: 'chicken_coop', name: 'Chicken Coop', size: [3, 3], solid: false, pen: { kinds: ['chicken', 'duck'], cap: 6 }, height: 20, style: 'pen', look: 'coop', colors: { wood: '#b07a3a', post: '#6d4c2f', floor: '#d9c48a', roof: '#c0503a' } },
   { id: 'dairy_churn', name: 'Dairy Churn', size: [2, 1], solid: true, height: 30, style: 'dairy', station: 'dairy', colors: { wood: '#a8763f', hoop: '#6d6a66', top: '#d9b45a', cheese: '#f2c94c' } },
   { id: 'pen_rail', name: 'Pen Rail', size: [1, 1], solid: true, height: 18, style: 'pen_rail', colors: { wood: '#a8763f', post: '#6d4c2f' } },
-  { id: 'glass_rail', name: 'Terrarium Glass', size: [1, 1], solid: true, height: 14, style: 'glass_rail', colors: { wood: '#6d4c2f', glass: '#cfe8f0' } },
+  { id: 'glass_rail', name: 'Glass Curb', size: [1, 1], solid: true, height: 6, style: 'glass_rail', colors: { wood: '#6d4c2f', glass: '#cfe8f0' } },
   { id: 'keeper_post', name: "Caretaker's Post", size: [2, 1], solid: true, height: 26, style: 'counter', keeper: true, colors: { top: '#d9b45a', front: '#5a7a3a', trim: '#3a281a' } },
   /* ---- the Coin Poster (shared/ponyPoster.js): hangs on a wall; open it and press the pony coins you have found onto it, one per pony variety ---- */
   { id: 'coin_poster', name: 'Coin Poster', size: [2, 1], solid: false, height: 52, style: 'poster', poster: true, colors: { frame: '#6d4c2f', paper: '#e8d9b0', ink: '#7a5a2a' } },

@@ -52,7 +52,15 @@ class Renderer {
         else if (def && def.poster) depth -= prop.h / 2 - 0.06;                         // a wall poster sorts by the wall it hangs on (the back edge of its tile), so anyone standing in front of it is drawn over it
       }
       items.push({ kind: 'prop', depth, prop, key: tileKey(Math.floor(prop.x), Math.floor(prop.y)), gx: isoX(prop.x, prop.y), gy: isoY(prop.x, prop.y) });
-      const rack = prop.t === 'furniture' && FurnitureDefs.get(prop.id);
+      const fdef = prop.t === 'furniture' && FurnitureDefs.get(prop.id), faces = fdef && typeof PixelDecor !== 'undefined' && PixelDecor.GLASS_FACES && PixelDecor.GLASS_FACES[fdef.style];
+      if (faces) for (const f of faces(prop.w, prop.h, fdef)) {                                         // a tank or terrarium: its see-through panes, a strip a tile, each sorted where it stands (over what is inside, under who is outside)
+        const x0 = prop.x - prop.w / 2, y0 = prop.y - prop.h / 2, ax = x0 + f.a[0], ay = y0 + f.a[1], bx = x0 + f.b[0], by = y0 + f.b[1], steps = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay)));
+        for (let i = 0; i < steps; i++) {
+          const mx = ax + (bx - ax) * (i + 0.5) / steps, my = ay + (by - ay) * (i + 0.5) / steps;
+          items.push({ kind: 'glassFace', depth: mx + my + 0.05, ax, ay, bx, by, z0: f.z0, z1: f.z1, t0: i / steps, t1: (i + 1) / steps, alpha: f.alpha || 1, gx: isoX(mx, my), gy: isoY(mx, my) });
+        }
+      }
+      const rack = fdef;
       if (rack && rack.pen && rack.pen.rack) for (let col = 0; col < prop.w; col++) for (let shelf = 0; shelf < 3; shelf++)   // a Terrarium Rack: the glass of each little box, drawn over the critter in it
         items.push({ kind: 'rackGlass', depth: depth + 0.02 + col * 0.001, x0: prop.x - prop.w / 2, y0: prop.y - prop.h / 2, h: prop.h, col, shelf, gx: isoX(prop.x - prop.w / 2 + col + 0.5, prop.y), gy: isoY(prop.x - prop.w / 2 + col + 0.5, prop.y) });
     }
@@ -420,6 +428,7 @@ class Renderer {
     if (item.kind === 'partyProp') return PartyProps.draw(this.ctx, item, now);
     if (item.kind === 'homeModule') return HomeModulesArt.draw(this.ctx, item, now);
     if (item.kind === 'bats') return this._drawBats(item, now);
+    if (item.kind === 'glassFace') return typeof BarnArt !== 'undefined' && BarnArt.glassFace(this.ctx, item.ax, item.ay, item.bx, item.by, item.z0, item.z1, item.t0, item.t1, item.alpha);
     if (item.kind === 'rackGlass') return typeof BarnArt !== 'undefined' && BarnArt.rackGlass(this.ctx, item.x0, item.y0, item.col, item.shelf, item.h);
     if (item.kind === 'project') return StructureSprites.drawProject(g, item.p, item.gx, item.gy);
     if (item.kind === 'animal') {

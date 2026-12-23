@@ -58,6 +58,22 @@ const BarnArt = (() => {
     pane(P(ax, ay, zt), P(bx, ay, zt), P(ax, by, zt), 0.55);                                         // the lid
   }
 
+  /** One strip of a see-through pane of a tank or terrarium (PixelDecor.GLASS_FACES): the vertical face from tile (ax, ay) to (bx, by), from z0 to z1 world px
+   *  high, cut to its part t0..t1 (0..1 along it: the renderer sorts each tile's strip on its own); the texture runs on across the strips. */
+  function glassFace(ctx, ax, ay, bx, by, z0, z1, t0, t1, alpha) {
+    if (!glassImg || !glassImg.complete || !glassImg.naturalWidth) return;
+    const n = glassImg.naturalWidth, len = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay))), at = t => [ax + (bx - ax) * t, ay + (by - ay) * t];
+    const [px, py] = at(t0), [qx, qy] = at(t1), o = [isoX(px, py), isoY(px, py) - z1], u = [isoX(qx, qy), isoY(qx, qy) - z1], v = [isoX(px, py), isoY(px, py) - z0];
+    const sx = t0 * len * n, sw = Math.max(1, (t1 - t0) * len * n);                                     // (the texture repeats once a tile along the pane)
+    ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
+    ctx.transform((u[0] - o[0]) / sw, (u[1] - o[1]) / sw, (v[0] - o[0]) / n, (v[1] - o[1]) / n, o[0], o[1]);
+    for (let x = Math.floor(sx / n) * n; x < sx + sw; x += n) {                                        // (in whole-tile pieces of the texture)
+      const s0 = Math.max(x, sx), s1 = Math.min(x + n, sx + sw);
+      if (s1 > s0) ctx.drawImage(glassImg, s0 - x, 0, s1 - s0, n, s0 - sx, 0, s1 - s0, n);
+    }
+    ctx.restore();
+  }
+
   /** The Farm Stand (farmStand.js), drawn by its first tile (sx, sy: that tile's middle; it spans two tiles along x): a plank counter with a striped
    *  awning on four posts, a green sign board, and on the counter the things it has for sale (map.farmStand's shelf: up to four kinds, as their icons). */
   function stand(ctx, sx, sy, prop, info) {
@@ -187,5 +203,5 @@ const BarnArt = (() => {
     add('shed_skin', ctx => icon(ctx, g => { g.fill(and(cap(4, 18, 19, 6, 3.2), not(cap(4, 18, 19, 6, 1.4))), T('#e6dcc0', 0.15, 0.8)); g.fill(ell(19.5, 5.5, 2.6, 2.2), T('#e6dcc0', 0.15, 0.8)); for (const [x, y] of [[8, 13], [11, 11], [14, 9], [9, 16], [16, 8]]) g.px(x, y, '#c9bc98'); }));
   }
 
-  return { fence, stand, rackGlass };
+  return { fence, stand, rackGlass, glassFace };
 })();
