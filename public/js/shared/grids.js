@@ -184,7 +184,8 @@ const Grids = {
     }
     const site = BuildingSites.list[g.site], def = site && site.def;
     if (!def) return null;
-    if (def.instance === 'player') { const layout = Interiors.get(def.interior); return layout && g.n !== undefined ? new RoomPlan(site, layout, '') : null; }   // a player building's rooms are numbered by owner
+    if (def.instance === 'player') { const layout = Interiors.get(def.home && g.n >= HomeWings.BASE ? HomeWings.layoutOf(HomeWings.keyOf(id)) : def.interior);   // (a home's expansions: content/homeWings.js)
+      return layout && g.n !== undefined ? new RoomPlan(site, layout, '') : null; }   // a player building's rooms are numbered by owner
     if (g.n === undefined) { const layout = Interiors.get(def.interior); return layout ? new RoomPlan(site, layout, Grids.roomKeys(site)[0] || '') : null; }   // a shared building's first room
     const key = Grids.roomKeys(site)[g.n], layout = key && Interiors.get(def.rooms[key]);                       // ... and its other rooms: room:<site>:<k>, k = the room's place in the building's `rooms`
     return layout ? new RoomPlan(site, layout, key) : null;

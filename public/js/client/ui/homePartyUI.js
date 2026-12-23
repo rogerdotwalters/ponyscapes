@@ -29,9 +29,9 @@ class HomePartyUI {
     if ((this.t -= ms) > 0) return;
     this.t = 300;
     const g = this.game, map = g.map, grid = g.grid || '', world = g.worldMap || map;
-    const home = typeof Gifts !== 'undefined' && Gifts.isHome(map) && grid;
+    const wing = typeof HomeWings !== 'undefined' && HomeWings.keyOf(grid), home = !!(map.kind === 'room' && map.plan && map.plan.site && map.plan.site.def.home) && grid;   // (a home or one of its expansions: not the stable)
     const mine = home && (world.homeParties || {})[grid], other = home && Object.values(world.townInfo || {}).some(t => t.party && t.party.grid === grid);
-    const state = !home ? '' : mine ? (mine.host === g.myId ? 'end' : '') : other ? '' : 'throw';
+    const state = !home || wing ? '' : mine ? (mine.host === g.myId ? 'end' : '') : other ? '' : 'throw';
     this.wrap.style.display = home ? '' : 'none';
     if (!home && this.open) this.toggle(false);
     if (state !== this.state) {
@@ -45,22 +45,30 @@ class HomePartyUI {
   }
   _render(mods) {
     const inv = this.game.inventory; if (!inv) return;
+    mods = HomeModules.clean(mods) || {};
     const have = id => inv.count(id), cards = have(CARDS.item), paper = have(CARDS.paper), per = HomeModules.cardsPerSheet(mods);
-    const sig = JSON.stringify([mods, cards, paper, HOME_MODULES.map(M => M.cost.map(([i]) => have(i)))]);
+    const sig = JSON.stringify([mods, cards, paper, HOME_MODULES.map(M => M.levels.map(L => L.cost.map(([i]) => have(i))))]);
     if (sig === this.sig) return;
     this.sig = sig;
     const icon = id => (typeof ItemIcons !== 'undefined' && ItemIcons.url ? `<img src="${ItemIcons.url(id)}" alt="">` : '');
-    const ups = HOME_MODULES.map(M => {
-      const built = mods.includes(M.id), ok = M.cost.every(([i, n]) => have(i) >= n);
-      const cost = M.cost.map(([i, n]) => `<span class="hpCost ${have(i) >= n ? 'ok' : 'no'}" title="${ItemDefs[i].name}">${icon(i)}${Math.min(have(i), n)}/${n} <i>${ItemDefs[i].name}</i></span>`).join('');
-      return `<div class="hpMod${built ? ' built' : ''}"><div class="hpModIcon">${M.icon}</div><div class="hpModBody"><b>${M.name}</b><p>${M.perk}</p>${built ? '' : `<div class="hpCosts">${cost}</div>`}</div>`
-        + (built ? '<div class="hpBuilt">\u2705 Built</div>' : `<button data-build="${M.id}"${ok ? '' : ' disabled'}>Build</button>`) + '</div>';
-    }).join('');
+    const row = M => {
+      const lv = HomeModules.level(mods, M.id), max = M.levels.length, done = lv >= max, next = M.levels[Math.min(lv, max - 1)], ok = !done && next.cost.every(([i, n]) => have(i) >= n);
+      const stars = max > 1 ? `<span class="hpStars">${'\u2605'.repeat(lv)}<s>${'\u2606'.repeat(max - lv)}</s></span>` : '';
+      const cost = next.cost.map(([i, n]) => `<span class="hpCost ${have(i) >= n ? 'ok' : 'no'}" title="${ItemDefs[i].name}">${icon(i)}${Math.min(have(i), n)}/${n} <i>${ItemDefs[i].name}</i></span>`).join('');
+      const perk = done ? M.levels[max - 1].perk : lv ? `<span class="hpNow">Now: ${M.levels[lv - 1].perk}.</span> Next: ${next.perk}` : next.perk;
+      const label = lv ? `Upgrade to ${'\u2605'.repeat(lv + 1)}` : 'Build';
+      return `<div class="hpMod${done ? ' built' : ''}${lv ? ' lv' + lv : ''}"><div class="hpModIcon">${M.icon}</div><div class="hpModBody"><b>${M.name}</b> ${stars}<p>${perk}</p>${done ? '' : `<div class="hpCosts">${cost}</div>`}</div>`
+        + (done ? `<div class="hpBuilt">\u2705 ${max > 1 ? 'Best!' : 'Built'}</div>` : `<button data-build="${M.id}"${ok ? '' : ' disabled'}>${label}</button>`) + '</div>';
+    };
+    const section = (kind, head, note) => { const list = HOME_MODULES.filter(M => M.kind === kind), n = list.reduce((a, M) => a + HomeModules.level(mods, M.id), 0), of = list.reduce((a, M) => a + M.levels.length, 0);
+      return `<div class="hpSec"><div class="hpSecHead">${head} <span class="hpCount">${n}/${of}</span></div>${note ? `<p class="hpHint">${note}</p>` : ''}${list.map(row).join('')}</div>`; };
     this.panel.innerHTML = `<div class="hpHead">\u{1F3E0} My Home<button class="hpClose" title="Close">\u2715</button></div>
       <div class="hpSec"><div class="hpSecHead">\u{1F48C} Party cards <span class="hpCount">${cards}</span></div>
         <p>Give a card to a pony that lives in a town (hold the card and tap the pony). It comes to your next party!</p>
         <div class="hpCardRow"><button data-card="1"${paper ? '' : ' disabled'}>Make ${per === 1 ? 'a card' : per + ' cards'}</button><span class="hpCost ${paper ? 'ok' : 'no'}">${icon(CARDS.paper)}${paper} Wrapping Paper</span></div>
         ${paper ? '' : '<p class="hpHint">The General Store sells Wrapping Paper.</p>'}</div>
-      <div class="hpSec"><div class="hpSecHead">\u{1F528} Upgrades <span class="hpCount">${mods.length}/${HOME_MODULES.length}</span></div>${ups}</div>`;
+      ${section('upgrade', '\u{1F528} Upgrades', 'Each one goes up to 3 stars.')}
+      ${section('room', '\u{1F6AA} New rooms', 'A door appears in your wall.')}
+      ${section('outside', '\u{1F33F} Outside', 'By your front door, for everybody to see.')}`;
   }
 }

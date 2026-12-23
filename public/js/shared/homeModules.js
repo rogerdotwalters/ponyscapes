@@ -1,45 +1,120 @@
 'use strict';
-/* SHARED - PARTY CARDS and HOME UPGRADES (the 🏠 Home panel inside your home: client/ui/homePartyUI.js).
- *   Party cards   make a Party Invitation at home from a sheet of Wrapping Paper (2 with the Card Desk). Give it to a pony that lives in a town
+/* SHARED - PARTY CARDS, HOME UPGRADES, EXPANSIONS and ADD-ONS (the 🏠 Home panel inside your home: client/ui/homePartyUI.js).
+ *   Party cards   make a Party Invitation at home from a sheet of Wrapping Paper (more with the Card Desk). Give it to a pony that lives in a town
  *                 (yours or anybody's: tap it with the card in hand, or drag the card onto it). It keeps the card (a.cards: the player keys that
  *                 asked it, saved with the pony) and comes to the next party you throw at home; then the card is used up. Your own ponies that
  *                 do not live in a town come without one.
- *   Upgrades      HOME_MODULES: each is built once, in your home, from materials (and a few gold coins) in your bag. It stands in the room
- *                 (client/render/homeModulesArt.js) and does something for your parties:
- *                   Card Desk      2 cards from every sheet of paper
- *                   Long Table     4 more guests (10)
- *                   Music Box      more dancing, and parties last an hour longer
- *                   Kitchen        a cake baked for every party: 2 slices for you
- *                   Cozy Rug       guests chat more and are fonder of you after
- *                   Flower Boxes   every guest brings you a little present
- *                 What a home has is kept by its owner's player key (interiors.modules, saved with the homes) and sent to the clients by room
- *                 (map.homeMods: { grid: [ids] }). */
+ *   Upgrades      (kind 'upgrade') things in your room that help your parties, each built from materials (and a few gold coins) in your bag and
+ *                 then UPGRADED, up to level 3: every level costs more and does more (and looks grander: client/render/homeModulesArt.js).
+ *                   Card Desk      2, 3, 4 cards from every sheet of paper
+ *                   Long Table     4, 6, 8 more guests
+ *                   Music Box      more dancing; parties last 1, 2, 2 hours longer
+ *                   Kitchen        cake slices for every party (2, 3, 4), then cupcakes, then an apple pie too
+ *                   Cozy Rug       guests chat more and are fonder of you after (+10, +15, +20)
+ *                   Flower Boxes   every guest brings you a little present (better ones at 2, two each at 3)
+ *   Expansions    (kind 'room') a new room beside your home (content/homeWings.js), through a door in its wall: the Sunroom (pick from its plants
+ *                 once a day) and the Playroom (Memory and Connect Four tables).
+ *   Add-ons       (kind 'outside') things outside your front door that everybody walking by sees: Lanterns (they light up at night), a Front Garden
+ *                 (pick berries once a day) and a Mailbox (a letter with a little present every day).
+ *                 What a home has, { id: level }, is kept by its owner's player key (interiors.modules, saved with the homes) and sent to the clients
+ *                 (map.homeMods: { <room grid>: mods, 'out:<site>': mods }; HomeModules.live holds the latest, for the interactions on both sides). */
+const homeCost = (...pairs) => pairs;
 const HOME_MODULES = [
-  { id: 'card_desk', name: 'Card Desk', icon: '\u2709\uFE0F', cost: [['plank', 6], ['string', 2]], perk: 'Make 2 party cards from every sheet of Wrapping Paper' },
-  { id: 'long_table', name: 'Long Table', icon: '\u{1FA91}', cost: [['plank', 12], ['linen', 2]], perk: '4 more guests can come to your parties' },
-  { id: 'music_box', name: 'Music Box', icon: '\u{1F3B5}', cost: [['plank', 4], ['string', 2], ['gold_coin', 3]], perk: 'More dancing, and your parties last an hour longer' },
-  { id: 'kitchen', name: 'Kitchen', icon: '\u{1F373}', cost: [['brick', 8], ['plank', 4], ['rope', 1]], perk: 'Bake a cake for every party: 2 slices for you' },
-  { id: 'cozy_rug', name: 'Cozy Rug', icon: '\u{1F9F6}', cost: [['wool', 6], ['dye_pink', 1]], perk: 'Guests chat more and like you more after a party' },
-  { id: 'flower_boxes', name: 'Flower Boxes', icon: '\u{1F337}', cost: [['clay', 4], ['dye_green', 1], ['dye_yellow', 1]], perk: 'Every guest brings you a little present' },
+  { id: 'card_desk', kind: 'upgrade', name: 'Card Desk', icon: '\u2709\uFE0F', levels: [
+    { cost: homeCost(['plank', 6], ['string', 2]), perk: 'Make 2 party cards from every sheet of Wrapping Paper' },
+    { cost: homeCost(['plank', 10], ['dye_pink', 1], ['ribbon_blue', 1]), perk: '3 party cards from every sheet' },
+    { cost: homeCost(['plank', 14], ['feather', 2], ['gold_coin', 5]), perk: '4 party cards from every sheet' }] },
+  { id: 'long_table', kind: 'upgrade', name: 'Long Table', icon: '\u{1FA91}', levels: [
+    { cost: homeCost(['plank', 12], ['linen', 2]), perk: '4 more guests can come to your parties' },
+    { cost: homeCost(['plank', 20], ['linen', 3]), perk: '6 more guests can come' },
+    { cost: homeCost(['plank', 30], ['linen', 4], ['dye_white', 1]), perk: '8 more guests can come' }] },
+  { id: 'music_box', kind: 'upgrade', name: 'Music Box', icon: '\u{1F3B5}', levels: [
+    { cost: homeCost(['plank', 4], ['string', 2], ['gold_coin', 3]), perk: 'More dancing, and your parties last an hour longer' },
+    { cost: homeCost(['plank', 8], ['string', 4], ['gold_coin', 6]), perk: 'Even more dancing, and parties last 2 hours longer' },
+    { cost: homeCost(['plank', 12], ['string', 6], ['gold_coin', 10]), perk: 'Everybody dances!' }] },
+  { id: 'kitchen', kind: 'upgrade', name: 'Kitchen', icon: '\u{1F373}', levels: [
+    { cost: homeCost(['brick', 8], ['plank', 4], ['rope', 1]), perk: 'Bake a cake for every party: 2 slices for you' },
+    { cost: homeCost(['brick', 16], ['plank', 8], ['flour', 2]), perk: '3 cake slices and 2 cupcakes every party' },
+    { cost: homeCost(['brick', 24], ['clay', 6], ['gold_coin', 8]), perk: '4 cake slices, 2 cupcakes and an apple pie' }] },
+  { id: 'cozy_rug', kind: 'upgrade', name: 'Cozy Rug', icon: '\u{1F9F6}', levels: [
+    { cost: homeCost(['wool', 6], ['dye_pink', 1]), perk: 'Guests chat more and like you more after a party' },
+    { cost: homeCost(['wool', 12], ['dye_purple', 1]), perk: 'Guests chat even more and like you more' },
+    { cost: homeCost(['wool', 20], ['dye_yellow', 1], ['dye_blue', 1]), perk: 'Cushions for everybody: the most chatting and friendship' }] },
+  { id: 'flower_boxes', kind: 'upgrade', name: 'Flower Boxes', icon: '\u{1F337}', levels: [
+    { cost: homeCost(['clay', 4], ['dye_green', 1], ['dye_yellow', 1]), perk: 'Every guest brings you a little present' },
+    { cost: homeCost(['clay', 8], ['dye_red', 1], ['dye_purple', 1]), perk: 'Nicer presents' },
+    { cost: homeCost(['clay', 14], ['gold_coin', 5]), perk: 'Every guest brings you 2 presents' }] },
+  { id: 'sunroom', kind: 'room', name: 'Sunroom', icon: '\u{1F33B}', levels: [
+    { cost: homeCost(['plank', 30], ['clay', 10], ['linen', 2]), perk: 'A bright new room full of plants: pick from them once a day' }] },
+  { id: 'playroom', kind: 'room', name: 'Playroom', icon: '\u{1F3B2}', levels: [
+    { cost: homeCost(['plank', 34], ['wool', 6], ['gold_coin', 10]), perk: 'A new room with Memory and Connect Four tables' }] },
+  { id: 'lanterns', kind: 'outside', name: 'Porch Lanterns', icon: '\u{1F3EE}', levels: [
+    { cost: homeCost(['plank', 4], ['string', 2], ['torch', 2]), perk: 'Lanterns by your front door that glow at night' }] },
+  { id: 'garden', kind: 'outside', name: 'Front Garden', icon: '\u{1F33C}', levels: [
+    { cost: homeCost(['plank', 6], ['clay', 4], ['dye_green', 1]), perk: 'Flowers and berry bushes: pick berries once a day' }] },
+  { id: 'mailbox', kind: 'outside', name: 'Mailbox', icon: '\u{1F4EE}', levels: [
+    { cost: homeCost(['plank', 6], ['brick', 4], ['dye_red', 1]), perk: 'A letter with a little present every day' }] },
 ];
-const CARDS = { item: 'party_card', paper: 'wrapping_paper', max: 8, gifts: ['apple', 'sugar_cookie', 'feather', 'cupcake'] };
+const CARDS = { item: 'party_card', paper: 'wrapping_paper', max: 8, gifts: ['apple', 'sugar_cookie', 'feather', 'cupcake'], nicer: ['cupcake', 'balloon', 'ribbon_blue', 'golden_apple', 'wrapping_paper'] };
+/** What the daily pickings give: the Sunroom's plants, the Front Garden, the Mailbox. */
+const HOME_DAILY = {
+  sunroom: { n: 3, items: ['raspberry', 'blueberry', 'apple', 'pink_apple', 'honey_cap'], icon: '\u{1F33B}', said: 'You picked from the Sunroom plants' },
+  garden: { n: 2, items: ['raspberry', 'blackberry', 'blueberry', 'cranberry'], icon: '\u{1F33C}', said: 'You picked berries in your garden' },
+  mailbox: { n: 1, items: ['wrapping_paper', 'sugar_cookie', 'balloon', 'feather', 'gold_coin', 'wrapping_paper'], icon: '\u{1F48C}', said: 'A letter in your mailbox! It came with' },
+};
 
 const HomeModules = {
   LIST: HOME_MODULES,
+  DAILY: HOME_DAILY,
+  /** The latest map.homeMods (server: set when it changes; client: when it arrives), for the interactions. */
+  live: null,
   get: id => HOME_MODULES.find(m => m.id === id) || null,
-  /** Does this list of built ids have it? */
-  has: (mods, id) => Array.isArray(mods) && mods.includes(id),
+  /** The level of `id` in a home's mods ({ id: level }; an old save's [ids] counts as level 1). 0: not built. */
+  level(mods, id) { if (Array.isArray(mods)) return mods.includes(id) ? 1 : 0; const n = mods && mods[id]; return Number.isInteger(n) && n > 0 ? n : 0; },
+  has: (mods, id) => HomeModules.level(mods, id) > 0,
+  /** The highest level a module goes to. */
+  max: M => M.levels.length,
+  /** Turn whatever was saved ({ id: level } or [ids]) into a safe { id: level } (null when empty). */
+  clean(v) {
+    const out = {};
+    if (Array.isArray(v)) { for (const id of v) if (HomeModules.get(id)) out[id] = 1; }
+    else if (v && typeof v === 'object') for (const [id, n] of Object.entries(v)) { const M = HomeModules.get(id); if (M && Number.isInteger(n) && n > 0) out[id] = Math.min(n, M.levels.length); }
+    return Object.keys(out).length ? out : null;
+  },
   /** How many guests a party at home can have. */
-  guests: mods => PartyVenues.HOME_GUESTS + (HomeModules.has(mods, 'long_table') ? 4 : 0),
-  cardsPerSheet: mods => (HomeModules.has(mods, 'card_desk') ? 2 : 1),
-  /** Where each upgrade stands in a room (layout: w, h, solid, walls, exit): along the back walls, on free floor. { id: { x, y } } */
-  spots(L) {
-    if (!L || !L.w || !L.solid) return {};
-    const free = (x, y) => x >= 0 && y >= 0 && x < L.w && y < L.h && !L.solid[y * L.w + x] && !(L.walls && L.walls[y * L.w + x]);
+  guests: mods => PartyVenues.HOME_GUESTS + [0, 4, 6, 8][HomeModules.level(mods, 'long_table')],
+  cardsPerSheet: mods => 1 + HomeModules.level(mods, 'card_desk'),
+  musicHours: mods => [0, 1, 2, 2][HomeModules.level(mods, 'music_box')],
+  /** How keen the guests are to dance (partyFun.js: 1 with no Music Box). */
+  danceWeight: mods => [1, 3, 4, 6][HomeModules.level(mods, 'music_box')],
+  /** How much more the guests chat (partyFun.js), and how much fonder they are after. */
+  chatBoost: mods => [0, 2, 2.5, 3][HomeModules.level(mods, 'cozy_rug')],
+  fondAfter: mods => [0, 10, 15, 20][HomeModules.level(mods, 'cozy_rug')],
+  /** What the kitchen bakes for a party: [[item, n]]. */
+  baking(mods) { const k = HomeModules.level(mods, 'kitchen'); return k ? [['cake_slice', k + 1]].concat(k >= 2 ? [['cupcake', 2]] : [], k >= 3 ? [['apple_pie', 1]] : []) : []; },
+  /** How many presents each guest brings, and from which list. */
+  presents(mods) { const k = HomeModules.level(mods, 'flower_boxes'); return { each: k >= 3 ? 2 : k ? 1 : 0, from: k >= 2 ? CARDS.gifts.concat(CARDS.nicer) : CARDS.gifts }; },
+
+  /** The bounds of a room's free floor: { x0, y0, x1, y1 } or null. */
+  _bounds(L) {
+    if (!L || !L.w || !L.solid) return null;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (free(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-    if (!(x1 >= x0)) return {};
-    const used = new Set(), near = (tx, ty) => {                                            // the free tile nearest (tx, ty), not taken yet
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (!L.solid[y * L.w + x] && !(L.walls && L.walls[y * L.w + x])) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    return x1 >= x0 ? { x0, y0, x1, y1 } : null;
+  },
+  /** The doors to the expansions in a home's room: { sunroom: { wx, wy (the wall tile), x, y (where you stand), side ('back' | 'left') }, playroom: ... }:
+   *  the Sunroom's in the back wall at the far end, the Playroom's in the left wall at the front. */
+  doors(L) {
+    const B = HomeModules._bounds(L);
+    if (!B) return {};
+    return { sunroom: { wx: B.x1, wy: B.y0 - 1, x: B.x1 + 0.5, y: B.y0 + 0.55, side: 'back' }, playroom: { wx: B.x0 - 1, wy: B.y1, x: B.x0 + 0.55, y: B.y1 + 0.5, side: 'left' } };
+  },
+  /** Where each upgrade stands in a room (layout: w, h, solid, walls, exit): along the back walls, on free floor, clear of the doors. { id: { x, y } } */
+  spots(L) {
+    const B = HomeModules._bounds(L);
+    if (!B) return {};
+    const { x0, y0, x1, y1 } = B, free = (x, y) => x >= 0 && y >= 0 && x < L.w && y < L.h && !L.solid[y * L.w + x] && !(L.walls && L.walls[y * L.w + x]);
+    const used = new Set([x1 + ',' + y0, x0 + ',' + y1]), near = (tx, ty) => {              // the free tile nearest (tx, ty), not taken yet (the tiles in front of the doors never are)
       let best = null, bd = Infinity;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const d = Math.hypot(x - tx, y - ty); if (free(x, y) && !used.has(x + ',' + y) && d < bd) { bd = d; best = [x, y]; } }
       if (best) used.add(best.join(','));
@@ -50,41 +125,118 @@ const HomeModules = {
     put('music_box', Math.floor(cx) - 1, y0, 0.5, 0.4);                                     // against the back wall (top right)
     put('card_desk', x0, Math.floor(cy) - 1, 0.42, 0.5);                                    // against the other back wall (top left)
     put('kitchen', x0, Math.floor(cy) + 1, 0.42, 0.5);                                      // (and the kitchen beside it, where nothing tall stands in front)
-    put('flower_boxes', x0, y1, 0.36, 0.5);
+    put('flower_boxes', x1, y1, 0.5, 0.5);                                                  // (in the front corner)
     put('long_table', x1, Math.floor(cy) + 1, 0.55, 0.5);                                  // (folded up by the front wall until a party)
     out.cozy_rug = { x: cx, y: cy + 0.4, flat: true };                                       // (a big round rug on the floor in the middle)
     return out;
   },
+  /** Where the add-ons stand outside a home site: { lanterns: [{ x, y }, { x, y }], garden: { x, y, along }, mailbox: { x, y } }, `along` the wall ('x' or 'y'). */
+  outside(site) {
+    if (!site) return {};
+    const east = site.facing === 'e', w = east ? site.h : site.w, door = east ? site.doorY - site.y0 : site.doorX - site.x0;
+    const at = (u, v) => (east ? { x: site.x1 + 1 + v, y: site.y0 + u } : { x: site.x0 + u, y: site.y1 + 1 + v });
+    const gardenU = door + 2.1 <= w - 0.6 ? door + 2.1 : Math.max(0.9, door - 1.1), mailU = door >= 1 ? -0.15 : w + 0.15;
+    return { lanterns: [at(door - 0.08, 0.12), at(door + 1.08, 0.12)], garden: Object.assign(at(gardenU, 0.55), { along: east ? 'y' : 'x' }), mailbox: at(mailU, 0.95) };                                    // (the mailbox out on the lawn, clear of the house's woodpile)
+  },
+  /** The mods of the home at a grid, from what was sent (HomeModules.live). */
+  of: grid => (HomeModules.live && HomeModules.live[grid]) || null,
 };
+
+/** Pure (client + server): the doors to a home's expansions, picking in the Sunroom, and the garden and mailbox outside your own home. */
+function findHomeModuleInteraction(map, p) {
+  if (p.asleep || p.down > 0 || typeof HomeWings === 'undefined') return null;
+  const grid = map.grid || '', REACH = 1.3;
+  if (map.kind === 'room') {
+    const site = Grids.siteOf(grid);
+    if (!site || !site.def.home) return null;
+    const wing = HomeWings.keyOf(grid);
+    if (wing === 'sunroom') { const [hit] = HomeCrafts.near(map, p, def => def.id === 'potted_plant'); if (hit) return { kind: 'home_pick', label: 'Pick from the plants', dist: hit.dist, what: 'sunroom' }; }
+    if (wing) return null;
+    const mods = HomeModules.of(grid), D = mods && HomeModules.doors(map.plan.layout);
+    let best = null;
+    for (const key of HomeWings.KEYS) {
+      const d = D && D[key] && HomeModules.has(mods, key) ? Math.hypot(p.x - D[key].x, p.y - D[key].y) : Infinity;
+      if (d <= REACH && (!best || d < best.dist)) best = { kind: 'home_wing', label: 'Go to the ' + HomeModules.get(key).name, dist: d, wing: key };
+    }
+    return best;
+  }
+  if (grid || !(p.home >= 0)) return null;
+  const mods = HomeModules.of('out:' + p.home), at = mods && HomeModules.outside(BuildingSites.list[p.home]);
+  let best = null;
+  for (const what of ['garden', 'mailbox']) {
+    const d = at && HomeModules.has(mods, what) ? Math.hypot(p.x - at[what].x, p.y - at[what].y) : Infinity;
+    if (d <= REACH + (what === 'garden' ? 0.4 : 0) && (!best || d < best.dist)) best = { kind: 'home_pick', label: what === 'garden' ? 'Pick berries' : 'Check the mail', dist: d, what };
+  }
+  return best;
+}
+Interactions.extra.push(findHomeModuleInteraction);
+InteractionHandlers.home_wing = (server, id, p, action) => server._homeWing(id, p, action.wing);
+InteractionHandlers.home_pick = (server, id, p, action) => server._homePick(id, p, action.what);
 
 Object.assign(GameServer.prototype, {
   /** A player's key (homes and cards are kept by it). */
   _homeKey(id) { return this.playerKeys[id] || 'seat:' + id; },
-  /** The upgrades built in this player's home: [ids]. */
-  _homeMods(id) { const m = this.interiors && this.interiors.modules; return (m && m[this._homeKey(id)]) || []; },
-  /** In your own home? (else a notice, and false) */
+  /** What is built at this player's home: { id: level }. */
+  _homeMods(id) { const m = this.interiors && this.interiors.modules; return (m && m[this._homeKey(id)]) || {}; },
+  /** In your own home (the house or one of its expansions)? (else a notice, and false) */
   _atHome(id, what) {
     const p = this.players[id], H = p && this._venueHome(id);
-    if (H && gridOf(p) === H.grid) return H;
+    if (H && typeof HomeWings !== 'undefined' && HomeWings.main(gridOf(p)) === H.grid) return H;
     this._notice(id, `\u{1F3E0} Go inside your home to ${what}`);
     return null;
   },
-  /** { module }: build an upgrade in your home, from what is in your bag. */
+  /** { module }: build a home upgrade, expansion or add-on, or take it up a level, from what is in your bag. */
   _homeBuild(id, cmd = {}) {
     const p = this.players[id], inv = this.inventories[id], M = HomeModules.get(cmd.module);
     if (!p || !inv || !M || !this._atHome(id, 'build it')) return false;
-    const key = this._homeKey(id), all = this.interiors.modules || (this.interiors.modules = {}), mods = all[key] || (all[key] = []);
-    if (mods.includes(M.id)) { this._notice(id, `Your home already has the ${M.name}`); return false; }
-    const short = M.cost.filter(([item, n]) => !inv.has(item, n));
-    if (short.length) { this._notice(id, `The ${M.name} needs ${short.map(([item, n]) => `${n} ${ItemDefs[item].name}`).join(', ')}`); return false; }
-    for (const [item, n] of M.cost) inv.remove(item, n);
-    mods.push(M.id);
+    const key = this._homeKey(id), all = this.interiors.modules || (this.interiors.modules = {});
+    if (Array.isArray(all[key]) || !all[key]) all[key] = HomeModules.clean(all[key]) || {};
+    const mods = all[key], now = HomeModules.level(mods, M.id);
+    if (now >= M.levels.length) { this._notice(id, M.levels.length > 1 ? `Your ${M.name} is as grand as it gets!` : `Your home already has the ${M.name}`); return false; }
+    const L = M.levels[now], short = L.cost.filter(([item, n]) => !inv.has(item, n));
+    if (short.length) { this._notice(id, `The ${M.name}${M.levels.length > 1 ? ' (level ' + (now + 1) + ')' : ''} needs ${short.map(([item, n]) => `${n} ${ItemDefs[item].name}`).join(', ')}`); return false; }
+    for (const [item, n] of L.cost) inv.remove(item, n);
+    mods[M.id] = now + 1;
     this.inventoryRev[id]++; this._homeModsDirty = true;
-    this._notice(id, `${M.icon} ${M.name} built! ${M.perk}.`);
-    this.pendingEvents.push({ type: 'homeBuilt', to: id, module: M.id });
+    this._notice(id, now ? `${M.icon} ${M.name} is now level ${now + 1}! ${L.perk}.` : `${M.icon} ${M.name} built! ${L.perk}.`);
+    this.pendingEvents.push({ type: 'homeBuilt', to: id, module: M.id, level: now + 1 });
     return true;
   },
-  /** Make party cards at home: a sheet of Wrapping Paper each time (2 cards with the Card Desk). */
+  /** Through the door in your home into one of its expansions. */
+  _homeWing(id, p, key) {
+    const site = Grids.siteOf(gridOf(p)), main = gridOf(p), grid = HomeWings.grid(main, key);
+    if (!site || !site.def.home || !grid || HomeWings.keyOf(main) || this.dungeons._cooling(id)) return false;
+    const o = this.interiors.owners[site.index], mods = o && this.interiors.modules && this.interiors.modules[o.key];
+    if (!HomeModules.has(mods, key)) return false;
+    const room = this.grids.get(grid);
+    if (room.grid !== grid) return false;
+    const entry = room.entryPoint();
+    this._moveToGrid(id, p, grid, entry.x, entry.y);
+    p.facing = -Math.PI / 2 - Math.PI / 4;
+    this.pendingEvents.push({ type: 'enteredBuilding', to: id, building: site.id, name: HomeModules.get(key).name, x: entry.x, y: entry.y });
+    return true;
+  },
+  /** The day number, for the things you may pick once a day. */
+  _homeDay() { return Math.floor(GameSettings.totalHours(this.tick) / 24); },
+  /** Pick from the Sunroom's plants or the Front Garden, or take the day's letter from the Mailbox (once a day each). */
+  _homePick(id, p, what) {
+    const D = HOME_DAILY[what], inv = this.inventories[id];
+    if (!D || !inv || !p) return [];
+    const key = this._homeKey(id), site = this.interiors.homeOf(key), mods = this._homeMods(id);
+    if (site < 0 || !HomeModules.has(mods, what)) return [];
+    if (what === 'sunroom' ? HomeWings.keyOf(gridOf(p)) !== 'sunroom' || Grids.siteOf(gridOf(p)) !== BuildingSites.list[site] : gridOf(p) || p.home !== site) return [];
+    const daily = this.interiors.daily || (this.interiors.daily = {}), mine = daily[key] || (daily[key] = {}), day = this._homeDay();
+    if (mine[what] === day) { this._notice(id, what === 'mailbox' ? '\u{1F4EA} No more mail today. Come back tomorrow!' : `${D.icon} Nothing more to pick today. Come back tomorrow!`); return []; }
+    const got = {};
+    for (let i = 0; i < D.n; i++) { const item = D.items[Birthdays._hash(key + ':' + what + ':' + day + ':' + i) % D.items.length], n = item === 'gold_coin' ? 3 : 1; if (inv.add(item, n) === 0) got[item] = (got[item] || 0) + n; }
+    if (!Object.keys(got).length) { this._notice(id, 'Your bag is full'); return []; }
+    mine[what] = day;
+    this.inventoryRev[id]++;
+    const list = Object.entries(got).map(([g, n]) => `${n} ${ItemDefs[g].name}`);
+    this._notice(id, `${D.icon} ${D.said}: ${list.join(', ')}!`);
+    return Object.keys(got);
+  },
+  /** Make party cards at home: a sheet of Wrapping Paper each time (more with the Card Desk). */
   _makeCard(id) {
     const inv = this.inventories[id];
     if (!inv || !this._atHome(id, 'make party cards')) return 0;
@@ -117,27 +269,34 @@ Object.assign(GameServer.prototype, {
   _homeModsParty(P, when) {
     const mods = this._homeMods(P.host), inv = this.inventories[P.host], guests = (P.invited || []).map(i => this.animals.animals[i]).filter(Boolean);
     if (!inv) return;
+    const say = (icon, text, got) => { const list = Object.entries(got).map(([g, n]) => `${n} ${ItemDefs[g].name}${n > 1 && !/s$| of /.test(ItemDefs[g].name) ? 's' : ''}`); if (list.length) this._notice(P.host, `${icon} ${text}: ${list.join(', ')}`); };
     if (when === 'start') {
-      if (HomeModules.has(mods, 'kitchen') && inv.add('cake_slice', 2) === 0) this._notice(P.host, '\u{1F373} The kitchen baked a cake: 2 slices for you!');
-      if (HomeModules.has(mods, 'flower_boxes') && guests.length) {
+      const baked = {};
+      for (const [item, n] of HomeModules.baking(mods)) if (inv.add(item, n) === 0) baked[item] = n;
+      say('\u{1F373}', 'The kitchen baked for your party', baked);
+      const pr = HomeModules.presents(mods);
+      if (pr.each && guests.length) {
         const got = {};
-        guests.forEach((a, i) => { const g = CARDS.gifts[Birthdays._hash(a.id + ':' + P.hours.setup) % CARDS.gifts.length]; if (inv.add(g, 1) === 0) got[g] = (got[g] || 0) + 1; });
-        const list = Object.entries(got).map(([g, n]) => `${n} ${ItemDefs[g].name}${n > 1 && !/s$/.test(ItemDefs[g].name) ? 's' : ''}`);
-        if (list.length) this._notice(P.host, `\u{1F337} Your guests brought presents: ${list.join(', ')}`);
+        guests.forEach(a => { for (let k = 0; k < pr.each; k++) { const g = pr.from[Birthdays._hash(a.id + ':' + P.hours.setup + ':' + k) % pr.from.length]; if (inv.add(g, 1) === 0) got[g] = (got[g] || 0) + 1; } });
+        say('\u{1F337}', 'Your guests brought presents', got);
       }
       this.inventoryRev[P.host]++;
     }
-    if (when === 'end' && HomeModules.has(mods, 'cozy_rug')) for (const a of guests) this.friendship.reward(P.host, a, 10);
+    if (when === 'end') { const fond = HomeModules.fondAfter(mods); if (fond) for (const a of guests) this.friendship.reward(P.host, a, fond); }
   },
-  /** What the clients see of every home's upgrades (map.homeMods, by room), when it changed. */
+  /** What the clients see of every home (map.homeMods: its room, its expansions and 'out:<site>' for what stands outside), when it changed. */
   _homeModsSync() {
     const all = (this.interiors && this.interiors.modules) || {}, out = {};
     for (const [site, o] of Object.entries(this.interiors ? this.interiors.owners : {})) {
-      const mods = all[o.key], n = this.interiors.homes[o.key];
-      if (mods && mods.length && n !== undefined) out[Grids.room(Number(site), n)] = mods.slice();
+      const mods = HomeModules.clean(all[o.key]), n = this.interiors.homes[o.key];
+      if (!mods || n === undefined) continue;
+      const room = Grids.room(Number(site), n);
+      out[room] = mods;
+      for (const k of HomeWings.KEYS) if (mods[k]) out[HomeWings.grid(room, k)] = mods;
+      if (HOME_MODULES.some(M => M.kind === 'outside' && mods[M.id])) out['out:' + site] = mods;
     }
     const json = JSON.stringify(out);
-    if (json !== this._homeModsJson) { this._homeModsJson = json; this.map.homeMods = Object.keys(out).length ? out : null; this.stockRev++; }
+    if (json !== this._homeModsJson) { this._homeModsJson = json; this.map.homeMods = Object.keys(out).length ? out : null; HomeModules.live = this.map.homeMods; this.stockRev++; }
     this._homeModsDirty = false;
   },
 });

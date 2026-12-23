@@ -9,7 +9,7 @@
 function findBuildingInteraction(map, p) {
   if (map.kind === 'room') {
     const exit = map.exitPoint(), d = Math.hypot(p.x - exit.x, p.y - exit.y), L = map.plan.layout, site = map.plan.site;
-    let best = d <= BUILDING_REACH ? { kind: 'leave_building', label: L.exitTo && site.def.rooms && site.def.rooms[L.exitTo] ? 'Back to ' + (Interiors.get(site.def.rooms[L.exitTo]) || { name: 'the last room' }).name : 'Go outside', dist: d } : null;
+    let best = d <= BUILDING_REACH ? { kind: 'leave_building', label: typeof HomeWings !== 'undefined' && HomeWings.keyOf(map.grid) ? 'Back to the house' : L.exitTo && site.def.rooms && site.def.rooms[L.exitTo] ? 'Back to ' + (Interiors.get(site.def.rooms[L.exitTo]) || { name: 'the last room' }).name : 'Go outside', dist: d } : null;
     for (const l of map.links()) {
       const ld = Math.hypot(p.x - l.x, p.y - l.y);
       if (ld <= BUILDING_REACH && (!best || ld < best.dist)) best = { kind: 'room_link', label: 'Go to ' + l.name, dist: ld, tx: l.tx, ty: l.ty };
@@ -59,6 +59,7 @@ class InteriorSystem {
     const site = this.homeOf(key), n = this.homes[key];
     if (site >= 0) delete this.owners[site];
     if (this.modules && this.modules[key]) { delete this.modules[key]; this.server._homeModsDirty = true; }   // (its upgrades go with it)
+    if (this.daily) delete this.daily[key];
     if (n === undefined) return;
     delete this.homes[key];
     const prefix = Grids.room(site >= 0 ? site : this.homeSites()[0].index, n) + '|', all = this.homeSites().map(h => Grids.room(h.index, n) + '|');
@@ -125,6 +126,14 @@ class InteriorSystem {
   leave(id, p) {
     const s = this.server, site = Grids.siteOf(gridOf(p));
     if (!gridOf(p) || s.dungeons._cooling(id)) return;
+    if (site && typeof HomeWings !== 'undefined' && HomeWings.keyOf(gridOf(p))) {                  // a home's expansion: back through its door into the house (homeModules.js)
+      const main = HomeWings.main(gridOf(p)), key = HomeWings.keyOf(gridOf(p)), room = s.grids.get(main), D = room.plan && HomeModules.doors(room.plan.layout)[key];
+      const at = D ? { x: D.x, y: D.y } : room.entryPoint();
+      s._moveToGrid(id, p, main, at.x, at.y);
+      p.facing = Math.PI / 4;
+      s.pendingEvents.push({ type: 'enteredBuilding', to: id, building: site.id, name: site.def.name, x: at.x, y: at.y });
+      return;
+    }
     const map = s.grids.of(p), back = site && map.plan && map.plan.layout && map.plan.layout.exitTo;
     const prev = back && Grids.roomOf(site, back), room = prev && s.grids.get(prev);
     if (room && room.grid === prev) {                                           // a room inside the building: back through the doorway we came by
@@ -166,7 +175,7 @@ class InteriorSystem {
   }
 
   /** For the world save: whose home is which room. */
-  exportState() { const chests = {}; for (const [k, inv] of Object.entries(this.chests)) if (inv.used) chests[k] = inv.toJSON(); return { modules: this.modules && Object.keys(this.modules).length ? JSON.parse(JSON.stringify(this.modules)) : undefined, homes: Object.assign({}, this.homes), nextHome: this.nextHome, chests, owners: JSON.parse(JSON.stringify(this.owners)), stableAcl: Object.assign({}, this.stableAcl), restored: BuildingVersions.wire(), care: JSON.parse(JSON.stringify(this.server.care || {})), stallNames: JSON.parse(JSON.stringify(this.server.stallNames || {})) }; }
+  exportState() { const chests = {}; for (const [k, inv] of Object.entries(this.chests)) if (inv.used) chests[k] = inv.toJSON(); return { modules: this.modules && Object.keys(this.modules).length ? JSON.parse(JSON.stringify(this.modules)) : undefined, daily: this.daily && Object.keys(this.daily).length ? JSON.parse(JSON.stringify(this.daily)) : undefined, homes: Object.assign({}, this.homes), nextHome: this.nextHome, chests, owners: JSON.parse(JSON.stringify(this.owners)), stableAcl: Object.assign({}, this.stableAcl), restored: BuildingVersions.wire(), care: JSON.parse(JSON.stringify(this.server.care || {})), stallNames: JSON.parse(JSON.stringify(this.server.stallNames || {})) }; }
   restore(state) {
     if (!state || typeof state !== 'object') return;
     BuildingVersions.apply(state.restored); this.versionsRev++; this._syncSettings();
@@ -182,7 +191,8 @@ class InteriorSystem {
     const sites = new Set(this.homeSites().map(h => h.index));
     for (const [site, o] of Object.entries(state.owners || {})) if (sites.has(Number(site)) && o && typeof o.key === 'string' && /^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(o.key) && this.homes[o.key] !== undefined) this.owners[site] = { key: o.key, name: String(o.name || '').slice(0, 24), seen: Number.isFinite(o.seen) ? o.seen : 0 };
     for (const [k, v] of Object.entries(state.stableAcl || {})) if (/^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(k) && (v === 'none' || v === 'full')) (this.stableAcl = this.stableAcl || {})[k] = v;
-    for (const [k, v] of Object.entries(state.modules || {})) if (/^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(k) && Array.isArray(v) && typeof HomeModules !== 'undefined') { const ok = [...new Set(v.filter(m => HomeModules.get(m)))]; if (ok.length) (this.modules = this.modules || {})[k] = ok; this.server._homeModsDirty = true; }   // (home upgrades: homeModules.js)
+    if (typeof HomeModules !== 'undefined') for (const [k, v] of Object.entries(state.modules || {})) { const ok = /^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(k) && HomeModules.clean(v); if (ok) { (this.modules = this.modules || {})[k] = ok; this.server._homeModsDirty = true; } }   // (home upgrades { id: level }, expansions and add-ons: homeModules.js; an old save's [ids] are level 1)
+    for (const [k, v] of Object.entries(state.daily || {})) if (/^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(k) && v && typeof v === 'object') { const d = {}; for (const w of ['sunroom', 'garden', 'mailbox']) if (Number.isInteger(v[w])) d[w] = v[w]; (this.daily = this.daily || {})[k] = d; }   // (what was picked today)
     if (!state.owners) this._adoptOldHomes();                                    // a world saved before homes had owners
     this.nextHome = Math.max(Number.isInteger(state.nextHome) ? state.nextHome : 0, ...Object.values(this.homes).map(n => n + 1), 0);
   }

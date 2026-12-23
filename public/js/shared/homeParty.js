@@ -18,14 +18,14 @@ Object.assign(GameServer.prototype, {
     if (Object.values(parties).some(P => P.grid === H.grid)) { this._notice(id, '\u{1F389} There is already a party in your home!'); return null; }
     const hour = DayCycle.hourAt(this.tick);
     if (hour < HOME_PARTY.from || hour >= HOME_PARTY.until) { this._notice(id, '\u{1F319} It is too late for a party. Throw one in the morning!'); return null; }
-    const invited = this._homeInvite(id, H.grid), mods = this._homeMods ? this._homeMods(id) : [], key0 = this._homeKey ? this._homeKey(id) : id;
+    const invited = this._homeInvite(id, H.grid), mods = this._homeMods ? this._homeMods(id) : {}, key0 = this._homeKey ? this._homeKey(id) : id;
     if (!invited.length) { this._notice(id, '\u{1F984} Make friends with a pony first, or give a party card to a town pony!'); return null; }
     const carded = invited.filter(i => { const a = this.animals.animals[i]; return a.cards && a.cards.includes(key0) && (a.owner !== id || a.town); });
     for (const i of carded) { const a = this.animals.animals[i]; a.cards = a.cards.filter(k => k !== key0); if (!a.cards.length) delete a.cards; }   // (a card is used up: homeModules.js)
-    const music = mods.includes('music_box');
+    const HM = typeof HomeModules !== 'undefined' ? HomeModules : null, music = HM ? HM.musicHours(mods) : 0;
     const near = this._partyNearestTown ? this._partyNearestTown({ x: H.out.x, y: H.out.y }) : null;
     const P = parties[key] = Object.assign({ key, town: near ? near.id : 'meadows', homeParty: true, day: Seasons.at(this.tick).day, honorees: [], phase: 'planned', deco: 0, came: { [id]: true }, played: {},
-      host: id, hostName: p.name || '', invited, hours: { setup: hour, start: Math.min(HOME_PARTY.until, hour + HOME_PARTY.setup), end: Math.min(23.5, hour + HOME_PARTY.lasts + (music ? 1 : 0)) }, music, cozy: mods.includes('cozy_rug'), longTable: mods.includes('long_table'), carded },
+      host: id, hostName: p.name || '', invited, hours: { setup: hour, start: Math.min(HOME_PARTY.until, hour + HOME_PARTY.setup), end: Math.min(23.5, hour + HOME_PARTY.lasts + music) }, music: HM ? HM.danceWeight(mods) : 0, cozy: HM ? HM.chatBoost(mods) : 0, longTable: !!(HM && HM.has(mods, 'long_table')), carded },
       { venue: 'home', grid: H.grid, x: +H.x.toFixed(2), y: +H.y.toFixed(2), r: H.r, w: H.w, h: H.h, out: H.out });
     const names = invited.map(i => Stable.nameOf(this.animals.animals[i]));
     this._notice(id, `\u{1F389} You're throwing a party! ${Birthdays.names(names.slice(0, 3))}${names.length > 3 ? ` and ${names.length - 3} more` : ''} ${names.length === 1 ? 'is' : 'are'} coming over.`);

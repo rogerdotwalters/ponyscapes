@@ -9,6 +9,10 @@ const LightSources = {
     for (const key of Object.keys(map.built)) {
       if (map.built[key].c === 'campfire') out.push({ x: keyTileX(key) + 0.5, y: keyTileY(key) + 0.5, radius: L.campfireRadius, kind: 'campfire' });
     }
+    if (!map.grid && typeof HomeModules !== 'undefined' && HomeModules.live) for (const [k, mods] of Object.entries(HomeModules.live)) {   // porch lanterns outside the homes (homeModules.js)
+      if (!k.startsWith('out:') || !HomeModules.has(mods, 'lanterns')) continue;
+      for (const l of HomeModules.outside(BuildingSites.list[+k.slice(4)]).lanterns || []) out.push({ x: l.x, y: l.y, radius: 3, kind: 'lantern' });
+    }
     const here = e => gridOf(e) === (map.grid || '');                 // only what is on this map's grid gives it light
     for (const p of players) if (p.held === 'torch' && here(p)) out.push({ x: p.x, y: p.y, radius: L.torchRadius, kind: 'torch' });
     if (animals && dark) for (const id in animals) {

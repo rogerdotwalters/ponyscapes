@@ -239,6 +239,7 @@ class Renderer {
     for (const t of Object.values((this.game.worldMap || this.game.map).townInfo || {})) if (t.party && t.party.phase !== 'planned' && (t.party.grid || '') === (this.game.grid || '')) for (const d of this._partyItems(t.party)) moving.push(d);   // a birthday party's decorations (partySystem.js)
     if (this.game.grid) { const W = this.game.worldMap || this.game.map, hp = (W.homeParties || {})[this.game.grid]; if (hp && hp.phase !== 'planned') for (const d of this._partyItems(hp)) moving.push(d);
       const mods = (W.homeMods || {})[this.game.grid]; if (mods && typeof HomeModulesArt !== 'undefined') for (const d of HomeModulesArt.items(this.game.map, mods, !!(hp && hp.phase === 'party'))) moving.push(d); }   // its upgrades (homeModules.js)   // a party thrown at home (homeParty.js)
+    if (!this.game.grid && this.game.map.homeMods && typeof HomeModulesArt !== 'undefined') for (const d of HomeModulesArt.outsideItems(this.game.map.homeMods)) moving.push(d);   // lanterns, gardens and mailboxes outside the homes (homeModules.js)
     if (!this.game.grid) for (const t of Object.values(this.game.map.townInfo || {})) if (t.event && t.event.phase !== 'planned') { for (const d of EventSprites.items(t.event)) moving.push(d); if (typeof PartyProps !== 'undefined') for (const d of PartyProps.items(Object.assign({}, t.event, { event: t.event.id }))) moving.push(d); }   // a town event's decorations (townEvents.js)
     const bats = (this.game.map.townInfo || {}).apple_kingdom;
     if (bats && bats.bats && !this.game.grid) for (const d of this._batItems(bats.bats)) moving.push(d);           // the Apple Kingdom's fruit bats (fruitBatSystem.js)
@@ -499,7 +500,7 @@ class Renderer {
     else if (prop.t === 'loot') { if (prop.ripe) this._drawLoot(item.gx, item.gy, prop, now); }
     else if (prop.t === 'cave') PropSprites.drawCave(g, item.gx, item.gy, prop.ring, now);
     else if (prop.t === 'portal') PropSprites.drawPortal(g, item.gx, item.gy, now);
-    else if (prop.t === 'furniture' && prop.id === 'torn_rug' && (((this.game.worldMap || this.game.map).homeMods || {})[this.game.grid] || []).includes('cozy_rug')) { /* the Cozy Rug replaces the old torn rug (homeModules.js) */ }
+    else if (prop.t === 'furniture' && prop.id === 'torn_rug' && HomeModules.has(((this.game.worldMap || this.game.map).homeMods || {})[this.game.grid], 'cozy_rug')) { /* the Cozy Rug replaces the old torn rug (homeModules.js) */ }
     else if (prop.t === 'furniture') {
       const def = FurnitureDefs.get(prop.id);
       if (def && def.store) {                                                               // a bin: how full it is, and a label with its count
