@@ -6,7 +6,7 @@
 const WORN_ORDER = ['cape', 'outfit', 'crown'];                 // wardrobe overlays are layered in this order
 const SWING_WINDUP_ANGLE = -1.6, SWING_CARRY_ANGLE = -0.9, SWING_FOLLOW_THROUGH = 0.35;
 const TOOL_SIZE = { axe: 34, hammer: 34, knife: 22, shovel: 50, spear: 64, rod: 56, hoe: 48, trowel: 30, sickle: 32, hedge: 38, sword: 40, item: 26 };   // how tall each tool's picture is drawn (world px; the character is about 52 tall)
-const TOOL_LENGTH = { sickle: 12, axe: 17, hammer: 17, knife: 11, spear: 28, rod: 30, bow: 12, sword: 22, shovel: 24, leash: 8, brush: 9, shears: 10, hedge: 14, hoe: 22, trowel: 12, water: 6 };
+const TOOL_LENGTH = { sickle: 12, axe: 17, hammer: 17, knife: 11, spear: 28, rod: 30, bow: 12, sword: 22, shovel: 24, leash: 8, brush: 9, shears: 10, net: 20, hedge: 14, hoe: 22, trowel: 12, water: 6 };
 /** Each lasso's look: rope, braid highlight, outline, the ring (honda) the loop runs through, its ribbon tails (none: a plain rope end)
  *  and whether it is old and frayed (the starter). A lasso made in the editor uses its item colour. Shared with the item icons and the throw effect. */
 const LASSO_LOOKS = {
@@ -412,6 +412,12 @@ class PlayerSprite {
     else if (tool.kind === 'trowel') this.g.polygon([tipX - perpX * 2.5, tipY - perpY * 2.5, tipX + dirX * 7, tipY + dirY * 7, tipX + perpX * 2.5, tipY + perpY * 2.5], '#c9ced6');
     else if (tool.kind === 'hoe') this.g.polygon([tipX - dirX, tipY - dirY, tipX + dirX * 2, tipY + dirY * 2, tipX + dirX * 2 + perpX * 7, tipY + dirY * 2 + perpY * 7, tipX - dirX * 2 + perpX * 6, tipY - dirY * 2 + perpY * 6], '#9aa2ad');
     else if (tool.kind === 'sword') this._drawSwordBlade(handX, handY, tipX, tipY, dirX, dirY, perpX, perpY, p.held);
+    else if (tool.kind === 'net') {                                                                     // the bug net: a hoop at the end of the handle, the mesh bellying out behind it
+      const cx = tipX + dirX * 5, cy = tipY + dirY * 5;
+      ctx.fillStyle = 'rgba(240,246,250,.55)'; ctx.beginPath(); ctx.ellipse(cx - perpX * 1.5, cy - perpY * 1.5 + 3, 6, 7, Math.atan2(dirY, dirX), 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(160,175,185,.8)'; ctx.lineWidth = 0.8; for (const k of [-3, 0, 3]) { ctx.beginPath(); ctx.moveTo(cx + perpX * k, cy + perpY * k); ctx.lineTo(cx + perpX * k * 0.4, cy + perpY * k * 0.4 + 8); ctx.stroke(); }
+      ctx.strokeStyle = '#d9d2c2'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(cx, cy, 5.5, 4, Math.atan2(dirY, dirX) + Math.PI / 2, 0, Math.PI * 2); ctx.stroke();
+    }
     else if (tool.kind === 'rod') { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(tipX + dirX * 6, tipY + dirY * 6 + 12); ctx.stroke(); }
     else this._drawAxeHead(tipX, tipY, dirX, dirY, perpX, perpY);
   }

@@ -26,6 +26,7 @@ const ToolPose = (() => {
     hedge:  [K(40, 8, 8),  K(22, 6, 4, 0, 1), K(18, 13, 4, 0, 0)],       // open, then snip shut
     rod:    [K(75, 6, 8),  K(155, -1, -6),  K(32, 11, 2)],               // a cast: back over the shoulder, flicked forward
     brush:  [K(40, 7, 8),  K(-20, 5, 9),    K(-24, 13, 9)],              // a stroke along the pony
+    net:    [K(70, 6, 8),  K(140, -1, -4),  K(-10, 12, 4)],              // the bug net: raised, then swept down over the critter
     shears: [K(35, 8, 8),  K(32, 10, 6, 0, 1), K(32, 11, 6, 0, 0)],
     water:  [K(0, 6, 10),  K(0, 8, 8, 0, 0, 0.35), K(0, 10, 6, 0, 0, 0.85)],   // tip the can to pour
     bow:    [K(0, 12, 2),  K(0, 12, 2),     K(0, 12, 2)],                // the bow arm stays out straight (the string is drawn back)

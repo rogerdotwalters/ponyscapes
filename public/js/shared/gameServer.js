@@ -52,6 +52,7 @@ class GameServer {
     this.animals.onRopeSnapped = (ownerId, animal) => { this._notice(ownerId, 'The rope snapped! The pony bolted'); this.pendingEvents.push({ type: 'letGo', to: ownerId, x: animal.x, y: animal.y }); };
     this.animals.onSettled = (ownerId, animal) => this._settled(ownerId, animal);
     this.animals.workThink = (a, def, dt) => this._workThink(a, def, dt);
+    this.animals.keeperThink = (a, def, dt) => this.keeperThink(a, def, dt);              // a caretaker pony at the barn, the pasture or the critter house (animalBarns.js)
     this.animals.bestFriends = a => this._bestFriends ? this._bestFriends(a) : [];
     this.animals.familyOf = a => (this._foalFamily ? this._foalFamily(a) : undefined);              // parents, foals, a foal on the way (townFoals.js)
     this.animals.friendsOf = a => (this._friendsOf ? this._friendsOf(a) : undefined);              // sweetheart, friends, calendar milestones (townFriends.js)
@@ -212,7 +213,7 @@ class GameServer {
     this.toolDeps = deps;                                                     // (pony abilities strike animals the way weapons do)
     deps.onTamed = (ownerId, animal) => this._remember(ownerId, animal);
     deps.onLeashed = (ownerId, animal) => this._logLeash(ownerId, animal);
-    return { brush: new GroomHandler(deps), leash: new LeashHandler(deps), axe: new TreeHarvestHandler(deps), hammer: new DemolishHandler(deps), knife: withGrass(hunt, grass), spear: hunt, sword: withGrass(new HuntHandler(deps, { sweep: true }), grass), sickle: grass, bow: new BowHandler(deps), rod: new FishingHandler(deps), shovel: withHedgeDig(new ShovelHandler(deps), new HedgeDigHandler(deps)), hedge: new HedgeCutterHandler(deps), shears: withGrass(new ShearHandler(deps), grass), hoe: new HoeHandler(deps), water: new WaterHandler(deps) };
+    return { brush: new GroomHandler(deps), leash: new LeashHandler(deps), net: new NetHandler(deps), axe: new TreeHarvestHandler(deps), hammer: new DemolishHandler(deps), knife: withGrass(hunt, grass), spear: hunt, sword: withGrass(new HuntHandler(deps, { sweep: true }), grass), sickle: grass, bow: new BowHandler(deps), rod: new FishingHandler(deps), shovel: withHedgeDig(new ShovelHandler(deps), new HedgeDigHandler(deps)), hedge: new HedgeCutterHandler(deps), shears: withGrass(new ShearHandler(deps), grass), hoe: new HoeHandler(deps), water: new WaterHandler(deps) };
   }
 
   /* ---- membership ---- */
@@ -323,7 +324,8 @@ class GameServer {
       case 'wrapGift': this._wrapGift(id, cmd); break;
       case 'homeParty': if (this._homeParty) this._homeParty(id, cmd || {}); break;
       case 'homeBuild': if (this._homeBuild && typeof cmd.module === 'string') this._homeBuild(id, cmd); break;    // build a home upgrade (homeModules.js)
-      case 'makeCard': if (this._makeCard) this._makeCard(id); break;                                       // make a party card at home                       // throw (or end) a party at home (homeParty.js)                                                   // wrap a present at home (giftSystem.js)
+      case 'makeCard': if (this._makeCard) this._makeCard(id); break;
+      case 'barn': if (this._barnCmd) this._barnCmd(id, cmd); break;                                        // the Barn, the Pasture and the Critter House (animalBarns.js)                                       // make a party card at home                       // throw (or end) a party at home (homeParty.js)                                                   // wrap a present at home (giftSystem.js)
       case 'townRoute': if (this._townRoute) this._townRoute(id, cmd); break;                             // trade routes, a town planning its own cottages (townTrade.js)
       case 'townCraft': if (this._townCraft) this._townCraft(id, cmd); break;                             // workshop queues (workshopSystem.js)
       case 'townShelf': if (this._townShelf) this._townShelf(id, cmd); break;
@@ -732,7 +734,7 @@ class GameServer {
     this.trees.update(this.tick);
     this.forage.update(this.tick);
     this.sleep.update(this.tick);
-    this.animals.update(this.tick, this._humans()); this.wildPonies.update(this.tick); this.nightEvents.update(this.tick); this.skyEvents.update(this.tick); this._breedTick(TICK_DT); this._gateTick(); this._careTick(TICK_DT);
+    this.animals.update(this.tick, this._humans()); this.wildPonies.update(this.tick); this.nightEvents.update(this.tick); this.skyEvents.update(this.tick); this._breedTick(TICK_DT); if (this._barnTick) this._barnTick(); this._gateTick(); this._careTick(TICK_DT);
     this.npcs.update(this.tick, this._humans()); this.friendship.update(this.tick); this.wants.update(this.tick); this.quests.update(this.tick); this.challenges.update(this.tick); this.adventures.update(this.tick);
     if (this.tick % 4 === 0) this._gatherCoins();                                     // coins on the ground jump into purses nearby
     if (this.tick % 15 === 0) { this._keepMainPoniesClose(); this._ponyAwayTick(15 * TICK_DT); }      // (the villagers live in the overworld)

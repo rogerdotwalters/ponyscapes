@@ -172,6 +172,53 @@ window.PONYSCAPES_INTERIORS = {
     ],
     "exit": [15, 24]
   },
+  "village_barn": {
+    "name": "Barn",
+    "tiles": [
+      "WWWVWWWWVWWWWVWWWW",
+      "WhhhhwhhhhhwhhhhwW",
+      "WhhhhwhhhhhwhhhhwW",
+      "WhhhhwhhhhhwhhhhwW",
+      "WhhhhwhhhhhwhhhhwW",
+      "WwwwwwwwwwwwwwwwwW",
+      "WwwwwwwwwwwwwwwwwW",
+      "WwwwwwwwwwwwwwwwwW",
+      "WwwwwwwwwwwwwwwwwW",
+      "WwwwwwwwwwwwwwwwwW",
+      "WwwwwwwwwwwwwwwwwW",
+      "WWWWWWWWWmWWWWWWWW"
+    ],
+    "furniture": [
+      { "id": "kennel", "x": 1, "y": 1, "rot": 0 }, { "id": "sheep_pen", "x": 6, "y": 1, "rot": 0 }, { "id": "pig_pen", "x": 12, "y": 1, "rot": 0 }, { "id": "pen_rail", "x": 1, "y": 5, "rot": 0 },
+      { "id": "pen_rail", "x": 2, "y": 5, "rot": 0 }, { "id": "pen_rail", "x": 4, "y": 5, "rot": 0 }, { "id": "pen_rail", "x": 6, "y": 5, "rot": 0 }, { "id": "pen_rail", "x": 7, "y": 5, "rot": 0 },
+      { "id": "pen_rail", "x": 9, "y": 5, "rot": 0 }, { "id": "pen_rail", "x": 10, "y": 5, "rot": 0 }, { "id": "pen_rail", "x": 12, "y": 5, "rot": 0 }, { "id": "pen_rail", "x": 13, "y": 5, "rot": 0 },
+      { "id": "pen_rail", "x": 15, "y": 5, "rot": 0 }, { "id": "keeper_post", "x": 12, "y": 8, "rot": 0 }, { "id": "lamp", "x": 1, "y": 6, "rot": 0 }, { "id": "lamp", "x": 16, "y": 6, "rot": 0 },
+      { "id": "hay_bale", "x": 1, "y": 10, "rot": 0 }, { "id": "hay_bale", "x": 2, "y": 10, "rot": 0 }, { "id": "hay_bale", "x": 16, "y": 10, "rot": 0 }, { "id": "hay_bale", "x": 16, "y": 9, "rot": 0 }
+    ],
+    "exit": [9, 11]
+  },
+  "critter_house": {
+    "name": "Critter House",
+    "tiles": [
+      "PPQPPPPPPPQPP",
+      "PtttttttttttP",
+      "PtttttttttttP",
+      "PtttttttttttP",
+      "PtttttttttttP",
+      "PtttttttttttP",
+      "PtttttttttttP",
+      "PtttttttttttP",
+      "PPPPPPmPPPPPP"
+    ],
+    "furniture": [
+      { "id": "terrarium", "x": 1, "y": 1, "rot": 0 }, { "id": "terrarium", "x": 5, "y": 1, "rot": 0 }, { "id": "terrarium", "x": 9, "y": 1, "rot": 0 }, { "id": "glass_rail", "x": 1, "y": 4, "rot": 0 },
+      { "id": "glass_rail", "x": 2, "y": 4, "rot": 0 }, { "id": "glass_rail", "x": 3, "y": 4, "rot": 0 }, { "id": "glass_rail", "x": 5, "y": 4, "rot": 0 }, { "id": "glass_rail", "x": 6, "y": 4, "rot": 0 },
+      { "id": "glass_rail", "x": 7, "y": 4, "rot": 0 }, { "id": "glass_rail", "x": 9, "y": 4, "rot": 0 }, { "id": "glass_rail", "x": 10, "y": 4, "rot": 0 }, { "id": "glass_rail", "x": 11, "y": 4, "rot": 0 },
+      { "id": "keeper_post", "x": 8, "y": 6, "rot": 0 }, { "id": "lamp", "x": 1, "y": 5, "rot": 0 }, { "id": "potted_plant", "x": 1, "y": 7, "rot": 0 }, { "id": "potted_plant", "x": 11, "y": 7, "rot": 0 },
+      { "id": "potted_plant", "x": 11, "y": 5, "rot": 0 }
+    ],
+    "exit": [6, 8]
+  },
   "cottage": {
     "name": "Cottage",
     "tiles": [

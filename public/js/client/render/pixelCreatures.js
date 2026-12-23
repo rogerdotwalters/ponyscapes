@@ -471,6 +471,59 @@ const PixelCreatures = (() => {
   });
   PixelCreatures.register(lion(false));
   PixelCreatures.register(lion(true));
+  /* ---- PIG (the barnyard: animalBarns.js): a round pink barrel of a body on short legs, a flat snout disc, a floppy ear and a curly tail ---- */
+  PixelCreatures.register({
+    id: 'pig', W: 34, H: 24, ground: 22, anchor: 16, shadow: [11, 3],
+    palette: s => { const c = s.color || '#f2aab4'; return { coat: tones(c), snout: light(c, 0.18), nose: shade(c, 0.5), outline: shade(c, 0.4) }; },
+    paint(P, C, F) {
+      const G = 22, legs = tones(shade(C.coat.b, 0.86));
+      fourLegs(P, F, { G, fx: 22, ftop: 16, hx: 10, htop: 15, t: legs, o: { w: 0.85 } }, () => P.at(0, F.moving ? F.bob : 0, () => {
+        P.shape([[11, 13, 6, 5.4], [17, 12.5, 6.5, 6], [22, 13.2, 5, 5.2]], C.coat);                     // the round body
+        P.px(5, 11, C.coat.d); P.px(4, 10, C.coat.d); P.px(4, 9, C.coat.d); P.px(5, 8, C.coat.d); P.px(6, 9, C.coat.d);   // the curly tail
+        P.row(17, 12, 20, C.coat.l);
+      }));
+      P.at(0, F.moving ? F.bob : 0, () => {
+        P.shape([[26, 12, 4.4, 4.2]], C.coat, { texture: false });                                          // the head
+        P.rect(29, 10.5, 3, 4, C.snout); P.px(31, 11.5, C.nose); P.px(31, 13, C.nose);                      // the snout disc and its nostrils
+        P.poly([[24, 9], [27, 5], [28.5, 9.5]], C.coat.d);                                                   // the ear, flopping forward
+        P.eye(27, 11, F);
+        if (!F.moving && F.i === 2) P.px(29, 15, C.nose);                                                    // a snuffle
+      });
+    },
+  });
+
+  /* ---- BUTTERFLY: a slim dark body, feelers, and two pairs of bright wings that beat open and shut as it flutters ---- */
+  PixelCreatures.register({
+    id: 'butterfly', W: 22, H: 20, ground: 18, anchor: 11, shadow: [3, 1.2], tick: 90, ticks: 4,
+    flying: F => 9 + [0, 1, 2, 1][F.t],
+    palette: s => { const c = s.color || '#f29a2e'; return { wing: tones(c), edge: '#2a1c14', spot: '#fff8e8', body: '#2a2220', outline: '#2a1c14' }; },
+    paint(P, C, F) {
+      const tip = [1, 4, 8, 4][F.t], low = [16, 15, 13, 15][F.t];                                          // how far the wings are raised this frame
+      const far = tones(shade(C.wing.b, 0.72));
+      P.poly([[10, 10], [6, tip + 1], [12, tip + 2], [13, 10]], far.b);                                    // the far forewing, in shade
+      P.poly([[11, 10], [4, tip], [10, tip - 0.5], [14, 10]], C.wing.b);                                   // the near forewing
+      P.line(4, tip, 10, tip - 0.5, C.edge); P.px(7, tip + 2, C.spot); P.px(9, tip + 3, C.spot);
+      P.poly([[10, 11], [6, low], [11, low - 1], [12, 11]], C.wing.d);                                     // the hind wing
+      P.rect(8, 10, 7, 2, C.body); P.px(15, 10, C.body);                                                   // the body and head
+      P.line(15, 10, 18, 6, C.body); P.px(18, 5, C.body); P.line(15, 10, 19, 8, C.body); P.px(19, 7, C.body);   // the feelers
+    },
+  });
+
+  /* ---- LIZARD: low on splayed legs, a long tail tapering behind, a wedge of a head, a speckled back; the legs scurry in pairs ---- */
+  PixelCreatures.register({
+    id: 'lizard', W: 32, H: 14, ground: 12, anchor: 14, shadow: [9, 1.6],
+    palette: s => { const c = s.color || '#5aa84a'; return { body: tones(c), belly: light(c, 0.4), mark: shade(c, 0.55), outline: shade(c, 0.35) }; },
+    paint(P, C, F) {
+      const G = 12, sw = F.moving ? F.swing : 0, legs = shade(C.body.b, 0.75);
+      for (const [x, d] of [[13, sw], [21, -sw]]) { P.line(x, 9, x - 2 + d * 2, G, legs); P.px(x - 3 + d * 2, G, legs); }   // the far legs
+      P.poly([[1, 9 + (F.moving ? F.bob : 0)], [8, 8.2], [13, 7.6], [13, 10.4], [8, 10]], C.body.d);      // the tail
+      P.shape([[17, 9, 5.5, 2.4]], C.body, { texture: false, belly: C.belly });                            // the body
+      P.poly([[21, 7.2], [26, 7.4], [29, 9], [26, 10.6], [21, 10.6]], C.body.b); P.line(22, 7.2, 26, 7.4, C.body.l);   // the head
+      for (const x of [12, 15, 18, 21]) P.px(x, 7.5, C.mark);
+      P.eye(25, 8.5, F);
+      for (const [x, d] of [[15, -sw], [23, sw]]) { P.line(x, 10, x + 1 + d * 2, G, C.body.d); P.px(x + 2 + d * 2, G, C.body.d); }   // the near legs
+    },
+  });
 })();
 
 (() => {

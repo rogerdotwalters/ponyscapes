@@ -105,7 +105,7 @@ const Village = (() => {
   function treeBox() {
     if (TREE_BOX) return TREE_BOX;
     const b = Object.assign({}, box()), grow = r => { b.x0 = Math.min(b.x0, r.x0 - 3); b.y0 = Math.min(b.y0, r.y0 - 3); b.x1 = Math.max(b.x1, r.x1 + 4); b.y1 = Math.max(b.y1, r.y1 + 4); };
-    for (const r of [HOME, PADDOCK, ROUNDUP.area, KEEP]) grow(r);
+    for (const r of [HOME, PADDOCK, ROUNDUP.area, KEEP, { x0: 11, y0: 38, x1: 18, y1: 44 }]) grow(r);
     if (typeof BuildingSites !== 'undefined') for (const st of BuildingSites.list) grow(st);
     return (TREE_BOX = b);
   }
@@ -116,6 +116,7 @@ const Village = (() => {
     if (tx >= HOME.x0 - 2 && tx <= HOME.x1 + 2 && ty >= HOME.y0 - 2 && ty <= HOME.y1 + 3) return true;   // keep the starter home's yard clear
     if (tx >= PADDOCK.x0 - 1 && tx <= PADDOCK.x1 + 1 && ty >= PADDOCK.y0 - 1 && ty <= PADDOCK.y1 + 1) return true;   // ...and the paddock
     if (tx >= ROUNDUP.area.x0 && tx <= ROUNDUP.area.x1 && ty >= ROUNDUP.area.y0 && ty <= ROUNDUP.area.y1) return true;   // ...and the old fence
+    if (tx >= 10 && tx <= 19 && ty >= 37 && ty <= 46) return true;                                         // ...and the pasture
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (obj(tx + dx, ty + dy)) return true;
     return spurAt(tx, ty);                                                                  // (the concrete paths stay clear)
   }
@@ -138,10 +139,19 @@ const Village = (() => {
   const ROUNDUP = { fence: [[44, 37], [45, 37], [46, 37], [49, 37], [50, 37], [51, 37]], sign: { x: 47.5, y: 37.5 }, gate: { x: 48.5, y: 38.45 }, area: { x0: 42, y0: 35, x1: 53, y1: 41 } };
   ROUNDUP.fence.forEach(([tx, ty], i) => props.set(tileKey(tx, ty), { t: 'old_fence', x: tx + 0.5, y: ty + 0.5, r: 0.46, v: i, rot: 0 }));
   props.set(tileKey(47, 37), { t: 'roundup_sign', x: ROUNDUP.sign.x, y: ROUNDUP.sign.y, r: 0.3 / TILE_SCALE, v: 0 });
+  // THE PASTURE (animalBarns.js): a fenced field beside the Barn. Its rails run round the box, a post at each corner and a gate in the south side; the animals
+  // put in it keep inside (x0..x1, y0..y1 is the grass inside the fence), and the caretaker pony you choose at the gate looks after them.
+  const PASTURE = { fence: { x0: 11, y0: 38, x1: 18, y1: 44 }, gate: { tx: 14, ty: 44 }, x0: 12, y0: 39, x1: 18, y1: 44 };
+  for (let ty = PASTURE.fence.y0; ty <= PASTURE.fence.y1; ty++) for (let tx = PASTURE.fence.x0; tx <= PASTURE.fence.x1; tx++) {
+    const F = PASTURE.fence, edgeX = tx === F.x0 || tx === F.x1, edgeY = ty === F.y0 || ty === F.y1;
+    if (!edgeX && !edgeY) continue;
+    const v = tx === PASTURE.gate.tx && ty === PASTURE.gate.ty ? 3 : edgeX && edgeY ? 2 : edgeY ? 0 : 1;            // 0 rails along x, 1 along y, 2 a corner post, 3 the gate
+    props.set(tileKey(tx, ty), { t: 'pasture_fence', x: tx + 0.5, y: ty + 0.5, r: 0.46, v, rot: 0 });
+  }
   const propAtTile = (tx, ty) => props.get(tileKey(tx, ty)) || null;
 
   /** Chunks that contain the lake / pond always get a boat. */
   const hasBoatFeature = (cx, cy) => (cx === (LAKE.cx >> CHUNK_SHIFT) && cy === (LAKE.cy >> CHUNK_SHIFT)) || (cx === (POND.cx >> CHUNK_SHIFT) && cy === (POND.cy >> CHUNK_SHIFT));
 
-  return { tile, obj, influence, blocksTrees, propAtTile, hasBoatFeature, spawns: SPAWNS, home: HOME, workshop: WORKSHOP, paddock: PADDOCK, area: AREA, roundup: ROUNDUP, square: PLAZA, green: GREEN, onGreen };
+  return { tile, obj, influence, blocksTrees, propAtTile, hasBoatFeature, spawns: SPAWNS, home: HOME, workshop: WORKSHOP, paddock: PADDOCK, area: AREA, roundup: ROUNDUP, pasture: PASTURE, square: PLAZA, green: GREEN, onGreen };
 })();

@@ -294,6 +294,18 @@ The village **Stable** (`data/buildings/pony_stable.js`, inside the starter padd
 
 The craftable 3 x 2 shelter that used to be called the Stable is now the **Pony Shelter** (it only shelters ponies you are taming; the Barn does too).
 
+## The Barn, the Pasture and the Critter House
+
+Animal keeping is in `shared/animalBarns.js`. **You gather and deliver; a caretaker pony does the rest.**
+
+* **The Barn** (`data/buildings/village_barn.js`, south of your home, one barn shared by everybody) holds a **Kennel** (dogs), a **Sheep Pen** (sheep and goats) and a **Pig Pen** (pigs). Each is furniture with `pen: { kinds, cap }` (`data/furniture/basic.js`), with a row of `pen_rail` along its front. Lasso an animal, lead it in on the rope, and press the interact key beside its pen: it goes in.
+* **The Pasture** is a fenced field beside the barn (`Village.pasture`; the fence is the `pasture_fence` prop, drawn by `client/render/barnArt.js`). Press the key at its gate to put sheep, goats, pigs or dogs inside, up to ten.
+* **The Critter House** (`data/buildings/critter_house.js`, east of the village) has three **terrariums**. Each holds one kind of critter at a time, up to six.
+* **The Bug Net** (`bug_net`, tool kind `net`, sold at the General Store) catches **butterflies, lizards and garden snakes** (`data/creatures/barnyard.js`, creatures with `net: true`). Each one goes into a jar in your bag. Hold the jar beside a terrarium and press the key to let it go inside. **Pigs** are new too: tame meadow animals you can lasso.
+* **The caretaker.** The barn, the pasture and the critter house each have one **caretaker slot**. Press the key at the **Caretaker's Post** (for the pasture, at its gate) and choose one of your ponies. Your main pony and town ponies can't be chosen. The caretaker moves in and walks from pen to pen. Any pen with a male and a female of one kind, room to spare and a caretaker has a **baby** after `Barns.BREED` seconds. The baby belongs to its mother's owner, stays small for a while and is called a puppy, lamb, kid, piglet or hatchling. Sheep give **wool** and goats **milk** into the site's **bin**. Without a caretaker nothing is fed, made or born.
+* **The window** (`client/ui/barnUI.js`) lists the caretaker (with **Send home**), each pen with who is in it and a heart bar while a baby is on the way, and the bin (**Collect**). **Take out** brings a farm animal out on your rope and puts a critter back in its jar.
+* Penned animals keep to their pen like a stalled pony (`a.stall` is the pen's key, and `'pasture'` for the pasture). A caretaker has `a.keeper`. Both are saved with your ponies, and the bins and breeding bars are saved with the interiors. The town ranch leaves penned animals alone. `node tools/test-barns.js` covers all of it.
+
 ## Coins and the coin bag
 
 **The coin system** (`shared/coins.js`): ten kinds of coin. **Copper, silver, gold, platinum and titanium** are each worth ten of the one below; the **gem coins** (ruby, sapphire, emerald, amethyst, diamond) are each worth five of the one below (so a ruby is 5 titanium). Gold is still the unit every price in the game uses, and is worth 100 copper. The purse holds real coins (`Inventory.coins`: a count of each kind, copper first; `Inventory.purse` is their total in copper). Gaining coins merges any kind that reaches its ratio up into the next (10 silver become a gold); paying works out change; older saves count their coins as gold (77 gold open as 7 platinum and 7 gold).

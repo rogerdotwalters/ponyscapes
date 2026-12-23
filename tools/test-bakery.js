@@ -28,9 +28,9 @@ test('Meadowbrook\'s Bakery stands beside Bramble\'s cottage, on clear ground, a
   const out = JSON.parse(run(`JSON.stringify((() => {
     const home = BuildingSites.list.find(s => s.id === 'home_baker'), n = S.npcs.npcs.n_baker;
     let clear = true; for (let y = SITE.y0; y <= SITE.y1; y++) for (let x = SITE.x0; x <= SITE.x1; x++) if (BuildingSites.list.some(s => s !== SITE && x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1) || Village.tile(x, y) !== -1) clear = false;
-    return { last: SITE.index === BuildingSites.list.length - 1, near: Math.hypot(SITE.x0 - home.x0, SITE.y0 - home.y0) < 8, clear, works: n.workSite && n.workSite.id, want: S.npcs._want(n, 10), hours: SITE.def.hours };
+    return { last: SITE.index === 22 && BuildingSites.list.slice(SITE.index + 1).every(s => ['village_barn', 'critter_house'].includes(s.id)), near: Math.hypot(SITE.x0 - home.x0, SITE.y0 - home.y0) < 8, clear, works: n.workSite && n.workSite.id, want: S.npcs._want(n, 10), hours: SITE.def.hours };
   })())`));
-  assert(out.last, 'a new site goes at the end (rooms are named by index)'); assert(out.near); assert(out.clear);
+  assert(out.last, 'new sites go at the end (rooms are named by index): the bakery keeps its index, only later sites follow it'); assert(out.near); assert(out.clear);
   assert.strictEqual(out.works, 'village_bakery'); assert.strictEqual(out.want, 'work');
 });
 

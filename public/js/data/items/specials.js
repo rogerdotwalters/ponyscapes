@@ -14,6 +14,9 @@ SpecialItems.registerAll([
   { id: 'captured_duck', name: 'Duck (carried)', maxStack: 4, kind: 'creature', creature: 'duck' },
   { id: 'captured_lemur', name: 'Lemur (carried)', maxStack: 4, kind: 'creature', creature: 'lemur' },
   { id: 'captured_toucan', name: 'Toucan (carried)', maxStack: 4, kind: 'creature', creature: 'toucan' },
+  { id: 'jar_butterfly', name: 'Butterfly (in a jar)', maxStack: 6, kind: 'creature', creature: 'butterfly', jar: true },        // caught with the Bug Net: let it go into a terrarium (animalBarns.js), or set it free
+  { id: 'jar_lizard', name: 'Lizard (in a jar)', maxStack: 6, kind: 'creature', creature: 'lizard', jar: true },
+  { id: 'jar_garden_snake', name: 'Garden Snake (in a jar)', maxStack: 6, kind: 'creature', creature: 'garden_snake', jar: true },
   { id: 'bear_cub', name: 'Bear Cub (carried)', maxStack: 3, rarity: 'rare', kind: 'creature', creature: 'bear_cub' },                    // a lost cub: take it home to its mother in the cave
   { id: 'dungeon_scroll', name: 'Cave Scroll', maxStack: 5, kind: 'treasure', use: { revealsCave: true } }
 ]);

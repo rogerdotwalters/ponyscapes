@@ -57,7 +57,10 @@ const Stable = {
   },
   /** The pen of a stall: the box a pony in it keeps to. */
   box: f => ({ x0: f.x, y0: f.y, x1: f.x + f.w, y1: f.y + f.h }),
-  boxOfKey(key) { const f = Stable.pieceOfKey(key); return f ? Stable.box(f) : null; },
+  boxOfKey(key) {
+    if (typeof Barns !== 'undefined') { const b = Barns.boxOfKey(key), pf = !b && Barns.pieceOfKey(key); if (b) return b; if (pf) return Stable.box(pf); }   // (a barn pen, a terrarium or the pasture: animalBarns.js)
+    const f = Stable.pieceOfKey(key); return f ? Stable.box(f) : null;
+  },
   /** Where a pony stands when it is put in a stall: the first free corner of the pen (given the ponies already in it), else the middle. */
   spot(f, others = []) {
     const slots = Stable.SLOTS.map(([dx, dy]) => ({ x: f.x + dx * f.w / 4, y: f.y + dy * f.h / 4 }));

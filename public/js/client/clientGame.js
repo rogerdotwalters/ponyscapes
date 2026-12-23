@@ -129,6 +129,7 @@ class ClientGame {
   /** Build a home upgrade; make a party card (homeModules.js). */
   homeBuild(module) { this.net.sendCommand({ type: 'homeBuild', module }); }
   makeCard() { this.net.sendCommand({ type: 'makeCard' }); }
+  barn(cmd) { this.net.sendCommand(Object.assign({}, cmd, { type: 'barn' })); }            // the Barn, the Pasture and the Critter House window (animalBarns.js)
   feedPonyFrom(animalId, slot) { this.net.sendCommand({ type: 'feedPony', animal: animalId, slot }); }
   /** Take an item out of the Bag into your hand (seeds, food, building pieces, the shovel...): the next tool you select puts it away. */
   holdFromBag(index) {

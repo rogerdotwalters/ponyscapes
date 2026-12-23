@@ -48,7 +48,7 @@ class Renderer {
       if (prop.t === 'furniture') {                                                      // a rug lies flat: it sorts by its back corner, so it is never drawn over someone standing on its near half
         const def = FurnitureDefs.get(prop.id);
         if (def && !def.height && !def.solid) depth -= (prop.w + prop.h) / 2 + 0.01;
-        else if (def && def.stall && prop.w >= 3 && prop.h >= 3) depth -= (prop.w + prop.h) / 2 - 0.05;        // a roomy pen is a low straw floor with a trough and a hay heap at its back: it sorts by its back corner, so people and ponies standing in it are drawn over the straw
+        else if (def && (def.stall || def.pen) && prop.w >= 3 && prop.h >= 3) depth -= (prop.w + prop.h) / 2 - 0.05;        // a roomy pen is a low straw floor with a trough and a hay heap at its back: it sorts by its back corner, so people and ponies standing in it are drawn over the straw
         else if (def && def.poster) depth -= prop.h / 2 - 0.06;                         // a wall poster sorts by the wall it hangs on (the back edge of its tile), so anyone standing in front of it is drawn over it
       }
       items.push({ kind: 'prop', depth, prop, key: tileKey(Math.floor(prop.x), Math.floor(prop.y)), gx: isoX(prop.x, prop.y), gy: isoY(prop.x, prop.y) });
@@ -485,6 +485,7 @@ class Renderer {
     else if (prop.t === 'chest') PropSprites.drawChest(g, item.gx, item.gy, !!(this.game.local && this.game.local.looted));
     else if (prop.t === 'stalagmite') PixelBuildings.drawSpire(g.ctx, prop.v | 0, item.gx, item.gy);
     else if (prop.t === 'old_fence') RoundupSprites.fence(this.ctx, item.gx, item.gy, prop.v);
+    else if (prop.t === 'pasture_fence' && typeof BarnArt !== 'undefined') BarnArt.fence(this.ctx, item.gx, item.gy, prop);
     else if (prop.t === 'roundup_sign') RoundupSprites.sign(this.ctx, item.gx, item.gy);
     else if (prop.t === 'flowers') RoundupSprites.flowers(this.ctx, item.gx, item.gy, prop.v, now);
     else if (prop.t === 'roundup_pole') {

@@ -28,7 +28,7 @@ const ResourceTypes = Object.freeze({
   silo: Object.freeze({ id: 'silo', name: 'Apples in the silo', stockpile: 'stockpile_silo' }),     // the Apple Silo: apples only, kept for the Harvest Festival (appleHarvest.js)       // the Fruit Bat Trough: takes any apple (Stockpiles.takes; fruitBatSystem.js)
   craft: Object.freeze({ id: 'craft', name: 'Crafts', stockpile: 'stockpile_craft' })          // wool, string, dyes, dresses and balloons: the Balloon Maker and the Dressmaker work from it (workSystem.js)
 });
-const ToolKinds = Object.freeze(['axe', 'hammer', 'knife', 'spear', 'bow', 'rod', 'sword', 'shovel', 'leash', 'brush', 'shears', 'hoe', 'trowel', 'water', 'sickle', 'hedge']);
+const ToolKinds = Object.freeze(['axe', 'hammer', 'knife', 'spear', 'bow', 'rod', 'sword', 'shovel', 'leash', 'brush', 'shears', 'net', 'hoe', 'trowel', 'water', 'sickle', 'hedge']);
 const ItemEquipSlots = Object.freeze(['crown', 'outfit', 'cape']);                     // the wardrobe slots (equipment.js)
 /** Fields any table entry may carry through to its item: rarity, resource type, where it lies about, a crafting recipe, your pictures. */
 const CRAFT_ITEMS = ['wool', 'string', 'balloon', 'rope', 'linen'];                                              // kept in a Craft Stockpile (with every dye and every dress)

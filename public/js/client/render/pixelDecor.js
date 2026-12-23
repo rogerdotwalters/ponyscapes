@@ -514,6 +514,52 @@ const PixelDecor = (() => {
         if (hh.face === 'T' && (Math.abs(hh.u - fw * 0.3) < 0.9 || Math.abs(hh.u - fw * 0.7) < 0.9)) return band(hh);
         return straw(hh);
       });
+    },
+    /** A barn pen (animalBarns.js), drawn as a floor with its own low back and side fences (the front is a row of pen_rail pieces): a kennel has a dog house and
+     *  a bowl, a sheep pen a hay rack and a trough, a pig pen a mud wallow and a trough. */
+    pen(s, def, w, h) {
+      const c = def.colors, z = A(def.height || 20), rail = M.wood(c.wood, { dir: 'h', pw: 4 }), post = M.wood(c.post, { dir: 'v', pw: 3 }), look = def.look;
+      s.box(0.04, 0.04, w - 0.04, h - 0.04, 0, 1.1, look === 'pig' ? M.plaster(c.floor) : M.hay(c.floor));
+      for (const [a, b] of [[0.3, 0.42], [0.66, 0.78]]) { s.box(0.06, 0, w - 0.06, 0.08, z * a, z * b, rail); s.box(0, 0.06, 0.08, h, z * a, z * b, rail); s.box(w - 0.08, 0.06, w, h, z * a, z * b, rail); }
+      for (let x = 0; x <= w; x++) s.box(Math.min(x, w - 0.12), 0, Math.min(x, w - 0.12) + 0.12, 0.12, 0, z, post);
+      for (let y = 1; y <= h; y++) { s.box(0, Math.min(y, h - 0.12), 0.12, Math.min(y, h - 0.12) + 0.12, 0, z, post); s.box(w - 0.12, Math.min(y, h - 0.12), w, Math.min(y, h - 0.12) + 0.12, 0, z, post); }
+      if (look === 'kennel') {
+        const hw = M.wood(c.wood, { dir: 'v', pw: 3, seed: 4 }), roof = M.wood(c.roof, { dir: 'h', pw: 3, seed: 2 }), x0 = w - 1.7, x1 = w - 0.3;
+        s.box(x0, 0.25, x1, 1.35, 0, A(18), hw);                                                         // the dog house
+        s.box(x0 - 0.06, 0.2, x1 + 0.06, 1.4, A(18), A(21), roof); s.box(x0 + 0.1, 0.3, x1 - 0.1, 1.3, A(21), A(25), roof); s.box(x0 + 0.35, 0.4, x1 - 0.35, 1.2, A(25), A(27), roof);
+        s.decal((g, P, px, rect) => { const [x, y] = P((x0 + x1) / 2, 1.35, A(4)); rect(x - 3, y - 7, 7, 8, '#2a1c14'); rect(x - 2, y - 8, 5, 1, '#2a1c14'); });   // its doorway
+        s.cyl(0.8, h - 0.9, 0, A(5), 0.26, M.solid('#c0392b')); s.cyl(0.8, h - 0.9, A(5), A(5) + 0.5, 0.2, M.solid('#8a5a32'));   // a food bowl
+      } else if (look === 'sheep') {
+        s.box(0.3, 0.16, w - 0.3, 0.52, A(10), A(24), M.wood(shade(c.wood, 0.85), { dir: 'v', pw: 2 }));   // the hay rack along the back
+        s.box(0.4, 0.2, w - 0.4, 0.48, A(14), A(22), M.hay('#e8cf74'));
+        s.box(w - 1.7, h - 0.75, w - 0.3, h - 0.3, 0, A(7), M.wood(shade(c.wood, 0.8), { pw: 3 })); s.box(w - 1.64, h - 0.7, w - 0.36, h - 0.35, A(7), A(7) + 0.6, M.solid('#6fa8c9'));   // the water trough
+      } else if (look === 'pig') {
+        s.box(0.5, 0.6, 2.4, 2.4, 0, 1.6, M.solid('#6b4a2e')); s.box(0.8, 0.9, 2.0, 2.0, 1.6, 1.9, M.solid('#7d5634'));   // the mud wallow
+        s.box(w - 1.7, 0.25, w - 0.3, 0.7, 0, A(8), M.wood(shade(c.wood, 0.8), { pw: 3 })); s.box(w - 1.64, 0.3, w - 0.36, 0.65, A(8), A(8) + 0.7, M.hay('#d9b45a'));   // the trough
+      }
+    },
+    /** A terrarium (animalBarns.js): a low wooden base, sand, a rock, a twig and a fern, and glass panes at the back and the sides (the front is its glass_rail pieces). */
+    terrarium(s, def, w, h) {
+      const c = def.colors, z = A(def.height || 30), frame = M.wood(c.wood, { dir: 'h', pw: 3 }), pane = hh => { const d = (hh.u + hh.v * 0.6) % 22; return sh(d < 1.5 || (d > 4 && d < 5) ? light(c.glass, 0.45) : c.glass, hh.k); };   // pale glass with two glints
+      s.box(0.02, 0.02, w - 0.02, h - 0.02, 0, A(4), frame);
+      s.box(0.12, 0.12, w - 0.12, h - 0.12, A(4), A(5), M.plaster(c.sand));
+      s.box(0.15, 0.1, w - 0.15, 0.16, A(5), z, pane); s.box(0.1, 0.15, 0.16, h - 0.1, A(5), z, pane); s.box(w - 0.16, 0.15, w - 0.1, h - 0.1, A(5), z, pane);   // the glass
+      for (const [x0, y0] of [[0, 0], [w - 0.18, 0]]) s.box(x0, y0, x0 + 0.18, y0 + 0.18, A(4), z + 1, frame);
+      s.box(0.02, 0.02, w - 0.02, 0.16, z, z + 1.2, frame); s.box(0.02, 0.02, 0.16, h - 0.02, z, z + 1.2, frame); s.box(w - 0.16, 0.02, w - 0.02, h - 0.02, z, z + 1.2, frame);   // the lid's rim
+      s.box(w - 1.2, 0.5, w - 0.4, 1.2, A(5), A(12), M.stone('#9a948a'));                                // a rock to bask on
+      s.box(0.4, 1.4, 1.9, 1.55, A(9), A(11), M.wood('#7a5230', { pw: 2 }));                               // a twig
+      s.decal((g, P, px, rect) => { const [x, y] = P(0.7, 0.6, A(5)); for (const [dx, dy, l] of [[-3, -6, 6], [0, -9, 9], [3, -6, 6], [-5, -3, 4], [5, -3, 4]]) for (let k = 0; k < l; k++) px(x + Math.round(dx * k / l), y - Math.round(-dy * k / l), k % 3 ? c.leaf : shade(c.leaf, 0.75)); });   // a fern
+    },
+    /** One tile of a pen's front: a post at each end and two rails along the tile's north edge (the side that meets the pen). */
+    pen_rail(s, def, w) {
+      const c = def.colors, z = A(def.height || 18), rail = M.wood(c.wood, { dir: 'h', pw: 4 }), post = M.wood(c.post, { dir: 'v', pw: 3 });
+      s.box(0, 0.02, 0.13, 0.15, 0, z, post); s.box(w - 0.13, 0.02, w, 0.15, 0, z, post);
+      for (const [a, b] of [[0.3, 0.45], [0.66, 0.8]]) s.box(0.1, 0.05, w - 0.1, 0.12, z * a, z * b, rail);
+    },
+    /** One tile of a terrarium's front: a low wooden rim with a strip of glass along the tile's north edge (low, so you can see in). */
+    glass_rail(s, def, w) {
+      const c = def.colors, frame = M.wood(c.wood, { dir: 'h', pw: 3 }), glass = M.solid(light(c.glass, 0.1));     // (low, so the critters inside show over it)
+      s.box(0, 0, w, 0.16, 0, A(5), frame); s.box(0.02, 0.05, w - 0.02, 0.11, A(5), A(9), glass); s.box(0, 0.03, w, 0.13, A(9), A(9) + 0.8, frame);
     }
   };
 

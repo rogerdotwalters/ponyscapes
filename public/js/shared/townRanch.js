@@ -61,7 +61,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _ranchDay() { return Math.floor(GameSettings.totalHours(this.tick) / 24); },
   /** The livestock that could belong to a town: yours, loose, on the overworld, in its radius. */
   _ranchLoose(t) {
-    return Object.values(this.animals.animals).filter(a => Ranch.isLivestock(a) && a.owner && !a.grid && !a.leashed && !a.captor && !a.follow && !a.main && !a.rider
+    return Object.values(this.animals.animals).filter(a => Ranch.isLivestock(a) && a.owner && !a.stall && !a.keeper && !a.grid && !a.leashed && !a.captor && !a.follow && !a.main && !a.rider
       && Math.hypot(a.x - t.x, a.y - t.y) <= t.r);
   },
   /** A town's pastures and strays (worked out at most once a game hour): { pens: [{ id, area, tiles, animals, units, shelter }], strays }. */

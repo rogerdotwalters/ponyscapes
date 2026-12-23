@@ -145,6 +145,7 @@ class AnimalSystem {
    *  A CAUGHT wild pony (captor, not yet owner) follows the same way and the rope NEVER breaks: it is gentled by feeding it fruit (anywhere), while a rainbow bar fills. */
   _thinkPet(a, def, humans, dt) {
     if (!a.owner && !a.captor) return;
+    if (a.keeper && this.keeperThink) { this.keeperThink(a, def, dt); return; }        // a caretaker pony (animalBarns.js)
     if (a.stall) { this._thinkStalled(a, def, dt); return; }
     if (a.roam) { a.hurt = false; this._wander(a, def, dt); return; }                  // let out to roam the village (stableSystem.js)
     if (a.owner && a.leashed && def.pony && !CONFIG.sim.ponyLeash) { a.leashed = false; a.follow = true; a.stay = false; }      // (an older save's pony on a leash: friends follow, they are not tied)

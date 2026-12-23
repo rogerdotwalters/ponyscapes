@@ -38,6 +38,15 @@ FurnitureDefs.registerAll([
   { id: 'pony_vendor', name: 'Pony Vendor', size: [3, 1], solid: true, height: 28, style: 'counter', vendor: true, colors: { top: '#c49a62', front: '#7a2a2a', trim: '#e2c874' } },
   /* a gate in the front wall of a stall (it blocks while shut; the stall menu opens and closes it: js/shared/stableSystem.js) */
   { id: 'stall_gate', name: 'Stall Gate', size: [1, 1], solid: true, gate: true, height: 22, style: 'stall_gate', colors: { wood: '#a8763f', post: '#6d4c2f' } },
+  /* ---- the Barn and the Critter House (shared/animalBarns.js): PENS hold animals (`pen`: the kinds it takes and how many); the caretaker pony feeds them and breeds
+   *  a pair. A pen's front is a row of rails (solid: the pen's own sides are low and drawn with it). The caretaker's post is where you choose the caretaker. ---- */
+  { id: 'kennel', name: 'Kennel', size: [4, 4], solid: false, pen: { kinds: ['dog'], cap: 4 }, height: 20, style: 'pen', look: 'kennel', colors: { wood: '#9a6a3a', post: '#6d4c2f', floor: '#d9bd78', roof: '#b0562e' } },
+  { id: 'sheep_pen', name: 'Sheep Pen', size: [5, 4], solid: false, pen: { kinds: ['sheep', 'goat'], cap: 5 }, height: 20, style: 'pen', look: 'sheep', colors: { wood: '#a8763f', post: '#6d4c2f', floor: '#e0c46c', roof: '#8a3f2f' } },
+  { id: 'pig_pen', name: 'Pig Pen', size: [4, 4], solid: false, pen: { kinds: ['pig'], cap: 4 }, height: 20, style: 'pen', look: 'pig', colors: { wood: '#8a5f33', post: '#5a3f2a', floor: '#a07850', roof: '#6b4a3a' } },
+  { id: 'terrarium', name: 'Terrarium', size: [3, 3], solid: false, pen: { kinds: ['butterfly', 'lizard', 'garden_snake'], cap: 6, one: true }, height: 30, style: 'terrarium', colors: { wood: '#6d4c2f', sand: '#e6cf94', glass: '#cfe8f0', leaf: '#4f9a3a' } },
+  { id: 'pen_rail', name: 'Pen Rail', size: [1, 1], solid: true, height: 18, style: 'pen_rail', colors: { wood: '#a8763f', post: '#6d4c2f' } },
+  { id: 'glass_rail', name: 'Terrarium Glass', size: [1, 1], solid: true, height: 14, style: 'glass_rail', colors: { wood: '#6d4c2f', glass: '#cfe8f0' } },
+  { id: 'keeper_post', name: "Caretaker's Post", size: [2, 1], solid: true, height: 26, style: 'counter', keeper: true, colors: { top: '#d9b45a', front: '#5a7a3a', trim: '#3a281a' } },
   /* ---- the Coin Poster (shared/ponyPoster.js): hangs on a wall; open it and press the pony coins you have found onto it, one per pony variety ---- */
   { id: 'coin_poster', name: 'Coin Poster', size: [2, 1], solid: false, height: 52, style: 'poster', poster: true, colors: { frame: '#6d4c2f', paper: '#e8d9b0', ink: '#7a5a2a' } },
   { id: 'wool_bin', name: 'Wool Bin', size: [2, 1], solid: true, height: 20, style: 'bin', store: { item: 'wool', capacity: 500 }, colors: { wood: '#9a6a3c', band: '#5b3e24', fill: '#f2efe6' } }
