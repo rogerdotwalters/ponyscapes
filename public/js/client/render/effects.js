@@ -67,6 +67,7 @@ class Effects {
     game.events.on('strike', e => { this._burst(e.x, e.y, 26, ['#ffffff', '#cfe3ff', '#ffe9a0', '#7fa8ff'], 22); this._burst(e.x, e.y, 10, DUST_COLORS, 6); });   // lightning hits (weather.js)
     game.events.on('burn', e => { this._burst(e.x, e.y, 3, ['#ff9a2a', '#ffd24a', '#ff5a1a'], 8); this._burst(e.x, e.y, 1, ['#6b6b72', '#8a8a92'], 22); });   // the little fire it leaves
     game.events.on('gain', e => this._onGain(e));
+    game.events.on('born', e => this._onBorn(e));                                                    // a baby in a pen; a mutation sparkles (animalBarns.js, morphs.js)
     game.events.on('standSale', e => this._onStandSale(e));                                         // the Farm Stand sold something: coins pop up from its counter (farmStand.js)
     game.events.on('pick', e => { if (e.prop === 'bush') this.shakeStart[e.key] = performance.now(); this._burst(e.x, e.y, 9, e.prop === 'stone' ? DUST_COLORS : LEAF_COLORS, 12); });   // (a picked bush shakes like a chopped tree)
     game.events.on('eat', e => this._float(e, e.hunger > 0 ? `Yum! +${e.hunger} hunger` : 'Yum!'));
@@ -207,6 +208,30 @@ class Effects {
     if (price > 0) this._floatAt(e.x, e.y - 0.3, 'Sold! +' + Coins.format(price), 'coin');
   }
 
+  /** A baby is born in a pen: a puff of hearts. A mutation gets more: a burst in its colour and gold, pixel stars twinkling around it for a few
+   *  seconds, and 'Rare!' floating up. */
+  _onBorn(e) {
+    this._burst(e.x, e.y, 10, ['#ff9ad5', '#ffd6f5', '#ffffff'], 12);
+    if (!e.mutated) return;
+    const q = typeof Morphs !== 'undefined' ? Morphs.get(e.animal, e.morph) : null, col = (q && q.color) || '#ffd84a';
+    this._burst(e.x, e.y, 26, [col, col, '#ffe066', '#ffffff'], 28);
+    this._burst(e.x, e.y, 12, ['#fff3b0', '#ffffff'], 44);
+    const x = isoX(e.x, e.y), y = isoY(e.x, e.y) - 14;
+    this.twinkles = this.twinkles || [];
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * 6.28, r = 10 + Math.random() * 26;
+      this.twinkles.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.7 - 6, age: -Math.random() * 1.6, life: 0.7 + Math.random() * 0.4, size: Math.random() < 0.4 ? 4 : 3, col: i % 3 ? '#fff6c0' : col });
+    }
+    this._floatAt(e.x, e.y - 0.4, '\u2728 Rare! \u2728', 'count', q ? q.name : 'mutation');
+  }
+
+  /** A four-pointed pixel star at (x, y) in whole art pixels: arms `size` long, grown then shrunk over its life by k (0..1..0). */
+  _pixelStar(ctx, x, y, size, k, col) {
+    const P = typeof PixelDecor !== 'undefined' ? PixelDecor.ART : 1.5, n = Math.round(size * k), ox = Math.round(x / P) * P, oy = Math.round(y / P) * P;
+    ctx.fillStyle = col; ctx.fillRect(ox - n * P, oy, (2 * n + 1) * P, P); ctx.fillRect(ox, oy - n * P, P, (2 * n + 1) * P);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(ox, oy, P, P);
+  }
+
   /** A spinning pixel coin, centred at (x, y), drawn in whole art pixels: it narrows to its edge and widens again as it turns. */
   _pixelCoin(ctx, x, y, angle, gold, alpha) {
     const P = typeof PixelDecor !== 'undefined' ? PixelDecor.ART : 1.5, R = 4, c = Math.cos(angle), w = Math.abs(c);
@@ -281,6 +306,10 @@ class Effects {
         c.vy += 420 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.spin * dt;
         this._pixelCoin(ctx, c.x, c.y, c.a, c.gold, Math.min(1, (c.life - c.age) / 0.35));
       }
+    }
+    if (this.twinkles && this.twinkles.length) {                                                      // a mutation's twinkling stars (_onBorn)
+      this.twinkles = this.twinkles.filter(t => (t.age += dt) < t.life);
+      for (const t of this.twinkles) if (t.age >= 0) this._pixelStar(ctx, t.x, t.y, t.size, Math.sin(Math.PI * t.age / t.life), t.col);
     }
     this.arrows = this.arrows.filter(a => (a.age += dt) < 0.28);          // an arrow in flight: a short bright streak
     for (const a of this.arrows) {
