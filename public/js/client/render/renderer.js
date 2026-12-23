@@ -236,8 +236,8 @@ class Renderer {
       moving.push({ kind: 'ghost', depth: bp.tx + bp.ty + sz[0] + sz[1] - 1, target: { layer: 'station', structure: type, tx: bp.tx, ty: bp.ty, valid: ok }, gx: (bp.tx - bp.ty) * TILE_HALF_W, gy: (bp.tx + bp.ty + 1) * TILE_HALF_H });
     }
     for (const [pk, p] of Object.entries(this.game.map.projects || {})) { if (bp && bp.key === pk) continue; const sz = StructureDefs[p.type].size || [1, 1]; moving.push({ kind: 'project', depth: p.tx + p.ty + sz[0] + sz[1] - 1, p, gx: (p.tx - p.ty) * TILE_HALF_W, gy: (p.tx + p.ty + 1) * TILE_HALF_H }); }   // building projects (workSystem.js)
-    for (const t of Object.values(this.game.map.townInfo || {})) if (t.party && t.party.phase !== 'planned') for (const d of this._partyItems(t.party)) moving.push(d);   // a birthday party's decorations (partySystem.js)
-    if (!this.game.grid) for (const t of Object.values(this.game.map.townInfo || {})) if (t.event && t.event.phase !== 'planned') for (const d of EventSprites.items(t.event)) moving.push(d);   // a town event's decorations (townEvents.js)
+    for (const t of Object.values((this.game.worldMap || this.game.map).townInfo || {})) if (t.party && t.party.phase !== 'planned' && (t.party.grid || '') === (this.game.grid || '')) for (const d of this._partyItems(t.party)) moving.push(d);   // a birthday party's decorations (partySystem.js)
+    if (!this.game.grid) for (const t of Object.values(this.game.map.townInfo || {})) if (t.event && t.event.phase !== 'planned') { for (const d of EventSprites.items(t.event)) moving.push(d); if (typeof PartyProps !== 'undefined') for (const d of PartyProps.items(Object.assign({}, t.event, { event: t.event.id }))) moving.push(d); }   // a town event's decorations (townEvents.js)
     const bats = (this.game.map.townInfo || {}).apple_kingdom;
     if (bats && bats.bats && !this.game.grid) for (const d of this._batItems(bats.bats)) moving.push(d);           // the Apple Kingdom's fruit bats (fruitBatSystem.js)
     if (target) moving.push({ kind: 'ghost', depth: target.tx + target.ty + 1, target, gx: (target.tx - target.ty) * TILE_HALF_W, gy: (target.tx + target.ty + 1) * TILE_HALF_H });
@@ -267,15 +267,24 @@ class Renderer {
   /** A birthday party's decorations round its spot: four bunting poles with streamers between them, two bunches of balloons, the cake table in the
    *  middle. While the ponies set up (deco 0..1) they appear one by one. */
   _partyItems(P) {
-    const key = `${P.x},${P.y},${P.deco},${P.wedding ? 1 : 0}`;
+    const key = `${P.x},${P.y},${P.deco},${P.wedding ? 1 : 0},${P.venue},${P.phase}`;
     if (this._partyCache && this._partyCache[key]) return this._partyCache[key];
     const at = (x, y, what, extra) => Object.assign({ kind: 'partyDeco', what, wed: !!P.wedding, depth: x + y, gx: isoX(x, y), gy: isoY(x, y) }, extra || {});
+    const props = typeof PartyProps !== 'undefined' ? PartyProps.items(Object.assign({}, P, { phase: 'party' })) : [];   // (tables, chairs, food, games, presents: partyProps.js)
+    if (P.venue === 'home') {                                                                            // a party at home: balloons in the corners, the cake on the table
+      const L = typeof PartyLayout !== 'undefined' ? PartyLayout.of(P) : { props: [] };
+      const all = L.props.filter(p => p.what === 'balloons').map(p => at(p.x, p.y, 'balloons', { seed: p.seed })).concat(props);
+      const list = all.slice(0, P.phase === 'party' ? all.length : Math.max(1, Math.ceil((P.deco || 0) * all.length)));
+      this._partyCache = { [key]: list };
+      return list;
+    }
     const R = Math.min(5.4, (P.r || 5) + 0.4), poles = [0, 1, 2, 3].map(i => { const a = Math.PI / 4 + i * Math.PI / 2; return [P.x + Math.cos(a) * R, P.y + Math.sin(a) * R]; });
     const all = poles.map(([x, y], i) => { const [nx, ny] = poles[(i + 1) % 4]; return at(x, y, 'pole', { nx: isoX(nx, ny), ny: isoY(nx, ny), seed: i }); });
-    all.push(at(P.x - R * 0.66, P.y + 0.2, 'balloons', { seed: 1 }), at(P.x + 0.2, P.y - R * 0.66, 'balloons', { seed: 2 }));
+    all.push(at(P.x - R * 0.66, P.y + R * 0.4, 'balloons', { seed: 1 }), at(P.x + R * 0.4, P.y - R * 0.66, 'balloons', { seed: 2 }));
     for (let i = 0; i < Math.floor((P.balloons || 0) / 2); i++) { const a = Math.PI * (0.25 + i * 0.5); all.push(at(P.x + Math.cos(a) * R * 0.9, P.y + Math.sin(a) * R * 0.9, 'balloons', { seed: 3 + i })); }   // (the Balloon Maker's balloons, by the poles)
     if (P.wedding) all.push(at(P.x + 0.5, P.y + 0.5, 'arch'), at(P.x - 1.3, P.y + 0.5, 'cake'));   // a wedding: the arch the couple stands under, the cake to one side
     else all.push(at(P.x, P.y, 'cake'));
+    all.push(...props);
     const list = all.slice(0, P.phase === 'party' ? all.length : Math.max(1, Math.ceil((P.deco || 0) * all.length)));
     this._partyCache = { [key]: list };
     return list;
@@ -402,6 +411,7 @@ class Renderer {
     if (item.kind === 'ghost') return StructureSprites.drawGhost(g, item.target, item.gx, item.gy);
     if (item.kind === 'partyDeco') return this._drawPartyDeco(item, now);
     if (item.kind === 'eventDeco') return EventSprites.draw(this.ctx, item, now);
+    if (item.kind === 'partyProp') return PartyProps.draw(this.ctx, item, now);
     if (item.kind === 'bats') return this._drawBats(item, now);
     if (item.kind === 'project') return StructureSprites.drawProject(g, item.p, item.gx, item.gy);
     if (item.kind === 'animal') {

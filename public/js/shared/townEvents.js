@@ -10,6 +10,7 @@
  *   ⛸️ Ice Skating Day    (winter)  an ice rink on the green: the ponies skate round it in scarves and stop for cocoa; skate laps yourself:
  *                                   a coin a lap and a Blue Ribbon for the most
  *   🍕 Pizza Day          (autumn)  a pizza oven and a long table: everypony sits down to pizza (better with flour in the stockpiles)
+ * Each holiday is held at one of its venues (partyVenues.js: the town square, the green, a meadow outside town, the shore), a different one some years.
  * The server keeps the event in this.parties under 'ev:<town>' (so a birthday party in the evening can share the day); the clients see it in
  * map.townInfo[town].event (townSystem.js) and draw it (renderer.js _eventItems), and the calendar shows the days (vitalsUI.js). */
 const EVENT_HOURS = Object.freeze({ setup: 9, start: 10, end: 15 });
@@ -22,13 +23,13 @@ const EVENT_RULES = Object.freeze({
 });
 const Holidays = {
   LIST: Object.freeze([
-    { id: 'farm_day', name: 'Farm Day', icon: '\u{1F331}', season: 0, at: 0.25, blurb: 'The ponies plant and weed the fields together. Come and get some seeds!' },
-    { id: 'bunny_day', name: 'Bunny Catching Day', icon: '\u{1F430}', season: 0, at: 0.7, blurb: 'Bunnies on the green! Run into them to catch them: the best catcher wins a Blue Ribbon.' },
-    { id: 'ice_cream_day', name: 'Ice Cream Day', icon: '\u{1F366}', season: 1, at: 0.3, blurb: 'An ice cream cart in town: a cone for everypony, and one for you!' },
-    { id: 'game_day', name: 'Game Day', icon: '\u{1F3C6}', season: 1, at: 0.75, blurb: 'Races all day! Stand at the start line to race the ponies: every winner gets a Blue Ribbon.' },
-    { id: 'fishing_day', name: 'Fishing Day', icon: '\u{1F3A3}', season: 2, at: 0.3, blurb: 'Everypony fishes on the shore. Bring a rod: whoever catches the most wins a Blue Ribbon.' },
-    { id: 'skating_day', name: 'Ice Skating Day', icon: '\u26F8\uFE0F', season: 3, at: 0.5, blurb: 'An ice rink on the green and hot cocoa for everypony. Skate round the rink: most laps wins a Blue Ribbon!' },
-    { id: 'pizza_day', name: 'Pizza Day', icon: '\u{1F355}', season: 2, at: 0.65, blurb: 'A pizza oven and a long table: pizza for the whole town.' }
+    { id: 'farm_day', venues: ['field'], name: 'Farm Day', icon: '\u{1F331}', season: 0, at: 0.25, blurb: 'The ponies plant and weed the fields together. Come and get some seeds!' },
+    { id: 'bunny_day', venues: ['field', 'green'], name: 'Bunny Catching Day', icon: '\u{1F430}', season: 0, at: 0.7, blurb: 'Bunnies on the green! Run into them to catch them: the best catcher wins a Blue Ribbon.' },
+    { id: 'ice_cream_day', venues: ['square', 'green'], name: 'Ice Cream Day', icon: '\u{1F366}', season: 1, at: 0.3, blurb: 'An ice cream cart in town: a cone for everypony, and one for you!' },
+    { id: 'game_day', venues: ['green', 'field'], name: 'Game Day', icon: '\u{1F3C6}', season: 1, at: 0.75, blurb: 'Races all day! Stand at the start line to race the ponies: every winner gets a Blue Ribbon.' },
+    { id: 'fishing_day', venues: ['shore'], name: 'Fishing Day', icon: '\u{1F3A3}', season: 2, at: 0.3, blurb: 'Everypony fishes on the shore. Bring a rod: whoever catches the most wins a Blue Ribbon.' },
+    { id: 'skating_day', venues: ['green', 'square'], name: 'Ice Skating Day', icon: '\u26F8\uFE0F', season: 3, at: 0.5, blurb: 'An ice rink on the green and hot cocoa for everypony. Skate round the rink: most laps wins a Blue Ribbon!' },
+    { id: 'pizza_day', venues: ['square', 'green'], name: 'Pizza Day', icon: '\u{1F355}', season: 2, at: 0.65, blurb: 'A pizza oven and a long table: pizza for the whole town.' }
   ]),
   get: id => Holidays.LIST.find(e => e.id === id) || null,
   /** The day of its season (1-based) an event falls on, for a season this long. */
@@ -67,13 +68,15 @@ Object.assign(GameServer.prototype, {
   _eventStart(townId, evId, day = Seasons.at(this.tick).day) {
     const t = this._ensureTowns()[townId], ev = Holidays.get(evId), key = 'ev:' + townId, parties = this._parties();
     if (!t || !ev || parties[key]) return parties[key] || null;
-    const spot = evId === 'fishing_day' ? this._eventShore(t) : this._eventSpot(t);
+    let venue = evId === 'fishing_day' ? 'shore' : this._venuePick(evId, t, day + ':' + townId + ':' + evId, null, ev.venues || ['green']);
+    let spot = venue === 'shore' ? this._eventShore(t) : this._venueSpot(t, venue);
+    if (!spot && venue !== 'shore') { venue = 'green'; spot = this._venueSpot(t, venue); }
     if (!spot) { if (this._townNote) this._townNote(townId, `No ${ev.name} this year: there is no water near ${t.name}`); return null; }
-    const P = parties[key] = { key, town: townId, event: evId, x: +spot.x.toFixed(2), y: +spot.y.toFixed(2), r: spot.r, day, honorees: [], phase: 'planned', deco: 0, came: {}, score: {}, hours: EVENT_HOURS };
+    const P = parties[key] = { key, town: townId, event: evId, venue, x: +spot.x.toFixed(2), y: +spot.y.toFixed(2), r: spot.r, day, honorees: [], phase: 'planned', deco: 0, came: {}, score: {}, hours: EVENT_HOURS };
     if (spot.shore) P.shore = spot.shore;
     if (evId === 'pizza_day') P.bonus = this._eventTake(t, ['flour', 'wheat', 'tomato', 'cheese', 'milk'], 6) > 0;   // (the town's own flour makes a bigger pizza)
     if (evId === 'game_day') P.race = { ph: 'rest', t: 0, n: 0, lanes: [], wins: {} };
-    for (const h of this.humanIds()) this._notice(h, `${ev.icon} It's ${ev.name} in ${t.name}! From ${EVENT_HOURS.start}:00 to ${EVENT_HOURS.end}:00. ${ev.blurb}`);
+    for (const h of this.humanIds()) this._notice(h, `${ev.icon} It's ${ev.name} ${PartyVenues.where(venue)} of ${t.name}! From ${EVENT_HOURS.start}:00 to ${EVENT_HOURS.end}:00. ${ev.blurb}`);
     if (this._townNote) this._townNote(townId, `${ev.icon} ${ev.name}`);
     this._townsChanged();
     return P;
@@ -365,7 +368,7 @@ Object.assign(GameServer.prototype, {
 
   /** For the town's summary (townSystem.js): what the clients need to draw the event and list it. */
   _eventSummary(P) {
-    const out = { id: P.event, x: P.x, y: P.y, r: P.r, phase: P.phase, deco: P.deco };
+    const out = { id: P.event, x: P.x, y: P.y, r: P.r, phase: P.phase, deco: P.deco, venue: P.venue };
     if (P.bonus) out.bonus = 1;
     if (P.shore) out.shore = P.shore.map(s => [s[0], s[1], s[2], s[3]]);
     if (P.event === 'skating_day') out.rink = +this._eventRink(P).r.toFixed(2);

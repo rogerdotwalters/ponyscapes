@@ -261,7 +261,7 @@ Object.assign(GameServer.prototype, {
       out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, hungry, belly: fedList.length ? Math.round(fedList.reduce((n, a) => n + a.belly, 0) / fedList.length) : null, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [], family: this._wedFamily ? this._wedFamily(t, h.key) : '', pantry: this._needsPantry ? this._needsPantry(t, h.key) : 0 })) };
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
-      if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, festival: !!P.festival, wedding: !!P.wedding, cake: P.cake || undefined, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
+      if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, venue: P.venue, grid: P.grid || undefined, w: P.w, h: P.h, host: P.host, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, festival: !!P.festival, wedding: !!P.wedding, cake: P.cake || undefined, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
       const E = this.parties && this.parties['ev:' + t.id];                                      // a town event today (townEvents.js)
       if (E && this._eventSummary) out[t.id].event = this._eventSummary(E);
       if (this._orderSummary) Object.assign(out[t.id], this._orderSummary(t, happy));

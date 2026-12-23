@@ -230,6 +230,21 @@ const EventSprites = (() => {
       c.fillStyle = act === 'skate' ? '#e04a4a' : k; c.beginPath(); c.moveTo(nx - side * 2, ny); c.lineTo(nx - side * 11, ny - 2 + flap); c.lineTo(nx - side * 11, ny + 2 + flap); c.lineTo(nx - side * 2, ny + 3); c.fill();   // its end flies out behind
       if (act === 'skate') { c.fillStyle = '#c0c8d0'; c.fillRect(sx - 12, sy - 1, 9, 1.5); c.fillRect(sx + 3, sy - 1, 9, 1.5); }   // skate blades under its hooves
       else { c.fillStyle = '#e04a4a'; c.fillRect(hx - 2.5, hy - 2, 5, 6); c.fillStyle = '#7a4426'; c.fillRect(hx - 2.5, hy - 2, 5, 1.5); c.fillStyle = 'rgba(230,230,240,.6)'; c.beginPath(); c.arc(hx, hy - 5 - (now / 90 % 4), 1.3, 0, Math.PI * 2); c.fill(); }
+    } else if (act === 'cupcake' || act === 'cake') {                                                       // party food (partyFun.js): a cupcake, a slice of cake
+      if (act === 'cupcake') { c.fillStyle = '#ff8fbf'; c.beginPath(); c.moveTo(hx - 3, hy - 1); c.lineTo(hx + 3, hy - 1); c.lineTo(hx + 2.2, hy + 3); c.lineTo(hx - 2.2, hy + 3); c.fill(); c.fillStyle = '#ffd1e6'; c.beginPath(); c.ellipse(hx, hy - 2, 3.6, 2.4, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#e0283a'; c.beginPath(); c.arc(hx, hy - 4.4, 1.1, 0, Math.PI * 2); c.fill(); }
+      else { c.fillStyle = '#ffe3ef'; c.beginPath(); c.moveTo(hx - 4, hy + 2); c.lineTo(hx + 4, hy + 2); c.lineTo(hx + side * 4, hy - 4); c.fill(); c.fillStyle = '#ff6fa8'; c.fillRect(hx - 4, hy - 0.5, 8, 1.4); c.fillStyle = '#fff6fa'; c.beginPath(); c.moveTo(hx - 4, hy - 1); c.lineTo(hx + side * 4, hy - 5); c.lineTo(hx + side * 4, hy - 3.5); c.fill(); }
+    } else if (act === 'punch') {
+      c.fillStyle = 'rgba(220,235,245,.9)'; c.fillRect(hx - 2.5, hy - 3, 5, 6); c.fillStyle = '#ff6f9c'; c.fillRect(hx - 2.2, hy - 1.5, 4.4, 4.2); c.fillStyle = '#ffffff'; c.fillRect(hx + 1, hy - 7, 0.9, 5);
+    } else if (act === 'cookie' || act === 'pie' || act === 'sandwich' || act === 'apple') {
+      if (act === 'cookie') { c.fillStyle = '#d9a05a'; c.beginPath(); c.arc(hx, hy, 3.2, 0, Math.PI * 2); c.fill(); c.fillStyle = '#5a3a20'; c.fillRect(hx - 1.4, hy - 1, 1.2, 1.2); c.fillRect(hx + 0.8, hy + 0.4, 1.2, 1.2); }
+      else if (act === 'pie') { c.fillStyle = '#d99a4a'; c.beginPath(); c.moveTo(hx - 4, hy + 2); c.lineTo(hx + 4, hy + 2); c.lineTo(hx + side * 3, hy - 3); c.fill(); c.fillStyle = '#b0285a'; c.fillRect(hx - 2, hy, 3, 1.5); }
+      else if (act === 'sandwich') { c.fillStyle = '#f3d9a2'; c.beginPath(); c.moveTo(hx - 4, hy + 2); c.lineTo(hx + 4, hy + 2); c.lineTo(hx, hy - 4); c.fill(); c.fillStyle = '#8fd17a'; c.fillRect(hx - 3.4, hy, 6.8, 1); }
+      else { c.fillStyle = '#e0283a'; c.beginPath(); c.arc(hx, hy, 3.2, 0, Math.PI * 2); c.fill(); c.fillStyle = '#6a4426'; c.fillRect(hx - 0.5, hy - 5, 1, 2.5); c.fillStyle = '#6fbf5f'; c.fillRect(hx + 0.5, hy - 4.5, 2.5, 1.2); }
+    } else if (act === 'ring' || act === 'bag' || act === 'stick') {                                         // playing a party game: a ring to toss, a beanbag, the piñata stick
+      const t = Math.sin(now / 220);
+      if (act === 'ring') { c.strokeStyle = ['#ff6fa8', '#8fd17a', '#5fb6f0'][Math.floor(now / 1600) % 3]; c.lineWidth = 1.8; c.beginPath(); c.ellipse(hx + side * t * 2, hy - 1 - Math.max(0, t) * 3, 4, 2, 0, 0, Math.PI * 2); c.stroke(); }
+      else if (act === 'bag') { c.fillStyle = '#5fb6f0'; c.fillRect(hx - 2.5 + side * t * 2, hy - 2 - Math.max(0, t) * 3, 5, 4); }
+      else { const a = -0.6 + t * 0.9; c.strokeStyle = '#c8863a'; c.lineWidth = 2; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + side * Math.cos(a) * 14, hy - Math.sin(a) * 14 - 4); c.stroke(); c.fillStyle = '#ff6fa8'; c.fillRect(hx + side * Math.cos(a) * 14 - 1.5, hy - Math.sin(a) * 14 - 5.5, 3, 3); }
     } else if (act === 'dig') {                                                                             // a little trowel, digging
       const t = Math.sin(now / 160) * 2;
       c.strokeStyle = '#7a4f2c'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + side * 6, hy + 8 + t); c.stroke();

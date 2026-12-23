@@ -56,13 +56,13 @@ Object.assign(GameServer.prototype, {
   },
 
   /** Two ponies talk: the lines of a conversation that fits (_chatPick), said in turn, a few seconds apart. Returns the lines. */
-  _chatConverse(a, b) {
-    const lines = this._chatPick(a, b), queue = this.chatQueue || (this.chatQueue = []);
+  _chatConverse(a, b, given = null) {                                                                  // (given: the lines to say, from a party: partyFun.js)
+    const lines = given || this._chatPick(a, b), queue = this.chatQueue || (this.chatQueue = []);
     if (!lines.length) return [];
     this._ponySay(a, lines[0], true);
     lines.slice(1).forEach((text, i) => queue.push({ id: (i % 2 ? a : b).id, text, at: this.tick + secondsToTicks(CHATTER.reply * (i + 1)) }));
     for (const x of [a, b]) x.chatQuietT = this.tick + secondsToTicks(CHATTER.reply * lines.length + CHATTER.quiet[0]);
-    if (!a.work && !b.work) { a.facing = Math.atan2(b.y - a.y, b.x - a.x); b.facing = Math.atan2(a.y - b.y, a.x - b.x); }   // (they turn to each other)
+    if (!a.work && !b.work && !(a.pAct && a.pAct.k !== 'chat') && !(b.pAct && b.pAct.k !== 'chat')) { a.facing = Math.atan2(b.y - a.y, b.x - a.x); b.facing = Math.atan2(a.y - b.y, a.x - b.x); }   // (they turn to each other)
     const recent = this.chatRecent || (this.chatRecent = []);
     recent.push(lines.tpl || lines[0]); if (recent.length > CHATTER.recent) recent.shift();   // (by its template: the same talk with other names is still the same talk)
     return lines;

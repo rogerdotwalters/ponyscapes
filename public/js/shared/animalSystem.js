@@ -151,7 +151,7 @@ class AnimalSystem {
     const leaderId = a.owner || a.captor, owner = humans.find(h => h.id === leaderId);
     if (!a.leashed) {
       if (this.defendThink && this.defendThink(a, def, dt)) return;                                                         // a bat raid nearby: it fights, your main pony too (raidSystem.js)
-      if (a.party && this.partyThink && !gridOf(a) && this.partyThink(a, def, dt)) return;                                         // at a birthday party (partySystem.js)
+      if (a.party && this.partyThink && (!gridOf(a) || a.partyOut) && this.partyThink(a, def, dt)) return;                                         // at a birthday party (partySystem.js)
       if (a.town && this.townThink && !gridOf(a) && this.townThink(a, def, dt)) return;                                          // a town pony: home to bed at night (townSystem.js)
       if (a.trade && this.tradeThink && !gridOf(a) && this.tradeThink(a, def, dt)) return;                                         // hauling goods to another town (townTrade.js)
       if (a.work && this.workThink && !gridOf(a)) { this.workThink(a, def, dt); return; }                                       // a pony with a job (workSystem.js)
