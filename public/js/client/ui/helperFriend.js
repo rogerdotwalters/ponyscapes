@@ -224,12 +224,14 @@ const HelperFriend = (() => {
       const k = Math.min(1, dt * 3); fairy.x += (hx - fairy.x) * k; fairy.y += (hy - fairy.y) * k;
       let fx0 = fairy.x + Math.sin(now / 700) * 6, fy0 = fairy.y + Math.sin(now / 260) * 3;
       if (trip) {                                                                          // off to find something (puffFetch.js): up and away, then back with it
-        const off = !trip.back ? Math.min(1, (now - trip.go) / 1400) : Math.max(0, 1 - (now - trip.back) / 1100);
-        fx0 += off * off * 420; fy0 -= off * off * 520;
+        const off = !trip.back ? Math.min(1, (now - trip.go) / 2200) : Math.max(0, 1 - (now - trip.back) / 1800), e = off * off * (3 - 2 * off);
+        const cam = typeof ponyscapes !== 'undefined' && ponyscapes.renderer && ponyscapes.renderer.camera, right = cam ? cam.x + cam.w / 2 : fairy.x + 500, top = cam ? cam.y - cam.h / 2 : fairy.y - 400;   // (the screen's top right corner, in world pixels)
+        const dx = Math.max(300, right + 160 - fairy.x), dy = Math.max(300, fairy.y - top + 160);             // she flies all the way off the screen, and back in from there
+        fx0 += e * dx + Math.sin(e * Math.PI) * 60; fy0 -= e * dy;
         if (trip.back && now - trip.back > 5200) trip = null;
         else if (!trip.back && now - trip.go > 20000) trip = null;                       // (never came back: a lost event)
       }
-      const away = !!(trip && !trip.back && now - trip.go > 1400);
+      const away = !!(trip && !trip.back && now - trip.go > 2300);                       // (off the screen by then: no need to draw her)
       const target = api.quiet() ? null : api._target(), happy = celebrateUntil > now;
       if (target && !happy) {                                                              // the way: sparkle dots towards it, and an arrow over it
         const tx = isoX(target.x, target.y), ty = isoY(target.x, target.y), px = isoX(L.x, L.y), py = isoY(L.x, L.y) - 10;

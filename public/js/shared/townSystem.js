@@ -256,7 +256,8 @@ Object.assign(GameServer.prototype, {
       const unpaid = list.length ? -Math.round(8 * unpaidN / list.length) : 0;                          // (and so are ponies working unpaid: townBank.js)
       const din = this.townDinners && this.townDinners[t.id], dinN = din ? din.ate + din.missed : 0;
       const homeCooked = dinN ? Math.round((6 * din.cooked + 3 * din.loved + 3 * din.desserts) / dinN) : 0;   // (home-cooked dinners, favourite dishes and treats: up to +12, townKitchen.js)
-      const happy = Math.round(Math.max(0, Math.min(100, 40 + (list.length ? 35 * bedded / list.length : 35) + fed + treat + homeCooked + busy + hunger + unpaid + Math.min(10, homes.length * 2))));
+      const cheer = this.townCheer && this.townCheer[t.id] > this.tick ? VISIT.cheer : 0;              // (a show put on for them: visitors.js)
+      const happy = Math.round(Math.max(0, Math.min(100, 40 + cheer + (list.length ? 35 * bedded / list.length : 35) + fed + treat + homeCooked + busy + hunger + unpaid + Math.min(10, homes.length * 2))));
       const tier = Towns.tierOf(list.length), next = TownTiers[tier + 1];
       out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, hungry, belly: fedList.length ? Math.round(fedList.reduce((n, a) => n + a.belly, 0) / fedList.length) : null, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
         homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [], family: this._wedFamily ? this._wedFamily(t, h.key) : '', pantry: this._needsPantry ? this._needsPantry(t, h.key) : 0 })) };

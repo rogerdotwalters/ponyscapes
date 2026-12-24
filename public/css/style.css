@@ -780,6 +780,14 @@ select,.playerRow select{background:#2a1b10;color:var(--parch);border:2px solid 
 .paySlot.has img{opacity:1;filter:none}
 .paySlot .slotCount{font-size:14px;color:#f2cf7a}
 .paySlot.has{cursor:pointer;border-style:solid;border-color:#d9a441}
+.payCoin{display:inline-flex;align-items:center;gap:2px;padding:2px 6px 2px 2px;border:2px solid #d9a441;border-radius:999px;background:rgba(20,10,4,.55);cursor:pointer;font:800 14px var(--font-title,var(--kid-font));color:#f2cf7a;font-style:normal}
+.payCoin img{width:30px;height:30px;image-rendering:pixelated}
+.payDrop{opacity:.75}
+.paySum{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font:800 16px var(--font-title,var(--kid-font));color:#f2cf7a}
+.paySum img{width:22px;height:22px;image-rendering:pixelated}
+.payBar{height:14px;margin-top:4px;border:2px solid #1d120a;border-radius:999px;background:#3a2614;overflow:hidden}
+.payBar i{display:block;height:100%;width:var(--p,0%);background:linear-gradient(#ffe07a,#d9a441);transition:width .25s}
+.payBar.full i{background:linear-gradient(#c8f0a8,#6cbf4a)}
 .paySlot.full{background:rgba(79,122,58,.55);border-color:#bfe8b0}
 .paySlot.full .slotCount{color:#d8ffc8}
 .paySlot.over{outline:3px solid #7fd1ff;outline-offset:2px;background:rgba(127,209,255,.25)}
@@ -1486,6 +1494,10 @@ body.itemDragging #tbRow .slot[data-bar]{outline:1px dashed rgba(255,230,150,.55
 .mapbtns{display:flex;gap:10px;justify-content:center}
 .mapbtns button{min-width:58px;height:48px;border-radius:16px;border:3px solid #fff3d6;background:#5b8fd6;color:#fff;font:900 22px var(--kid-font);box-shadow:0 4px 0 #2f5c9a;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:2px}
 .mapbtns button b{font-size:22px;line-height:1}
+.mapbtns button:disabled{opacity:.45;cursor:default}
+.zoomDots{display:flex;flex-direction:column-reverse;justify-content:center;gap:3px}
+.zoomDots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid #5b8fd6}
+.zoomDots i.on{background:#ffb347;border-color:#c77d16}
 .mapbtns button.on{background:#ffb347;box-shadow:0 4px 0 #c77d16}
 .mapbtns button:active{transform:translateY(3px);box-shadow:0 1px 0 #2f5c9a}
 .mapplace{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:2px 0 10px;padding:10px 12px;border-radius:18px;background:#fff7e6;color:#4a3320;font:800 18px var(--kid-font);box-shadow:0 4px 0 rgba(0,0,0,.25)}

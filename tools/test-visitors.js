@@ -81,10 +81,39 @@ test('a building short of supplies: the quest gets everything to the site', () =
   assert.strictEqual(r.missing, 0, 'the building has all its supplies');
 });
 
+test('low wood and stone piles, then sad ponies: each has its own helper, and the quest fixes it', () => {
+  const r = JSON.parse(run(`JSON.stringify((() => {
+    clearProjects(); setFood({ blueberry: 60, apple: 30 }); stand(); S.visits.asked = {};
+    const out = {};
+    for (const res of ['wood', 'stone']) {
+      let ks = Stockpiles.keysNear(S.map, T.x, T.y, T.r).filter(k => Stockpiles.resourceAt(S.map, k) === res);
+      if (!ks.length) for (let d = 3; d < 30 && !ks.length; d++) { const tx = Math.floor(T.x) - d, ty = Math.floor(T.y) - 3 - (res === 'stone' ? 3 : 0); BuildSystem.place(S.map, tx, ty, 'stockpile_' + res, 'c'); Stockpiles.ensure(S.map, tx, ty); ks = Stockpiles.keysNear(S.map, T.x, T.y, T.r).filter(k => Stockpiles.resourceAt(S.map, k) === res); }
+      for (const k of ks) S.map.stockpiles[k].items = {};
+      if (res === 'wood') for (const k of Stockpiles.keysNear(S.map, T.x, T.y, T.r).filter(k => Stockpiles.resourceAt(S.map, k) === 'stone')) S.map.stockpiles[k].items = { stone: 50 };
+    }
+    const sum = res => Stockpiles.keysNear(S.map, T.x, T.y, T.r).filter(k => Stockpiles.resourceAt(S.map, k) === res).reduce((n, k) => n + Object.values(S.map.stockpiles[k].items).reduce((m, c) => m + c, 0), 0);
+    for (const res of ['wood', 'stone']) {
+      const came = S._visitCome(A), V = S.visits.cur, q = V && V.quest, v = doVisit();
+      out[res] = { came, who: V && V.id, q: q && q.id, done: v.secs !== null, after: sum(res) };
+    }
+    const n = S._needsResidents(T).length;
+    out.sadNeedsPonies = n;
+    S._townSummary = (() => { const real = S._townSummary; return () => { const o = real.call(S); if (o[T.id]) o[T.id].happy = S._visitCheered(T) ? 80 : 20; return o; }; })();
+    if (!n) S._needsResidents = () => [{ belly: 90 }];
+    const came = S._visitCome(A), V = S.visits.cur, v = doVisit();
+    out.sad = { came, who: V && V.id, q: V && V.quest && V.quest.id, done: v.secs !== null, cheered: S._visitCheered(T) };
+    return out;
+  })())`));
+  assert.ok(r.wood.q === 'help_wood' && r.wood.who === 'n_zecora' && r.wood.done && r.wood.after >= 20, 'wood: ' + JSON.stringify(r.wood));
+  assert.ok(r.stone.q === 'help_stone' && r.stone.done && r.stone.after >= 15, 'stone: ' + JSON.stringify(r.stone));
+  assert.ok(r.sad.q === 'help_sad' && r.sad.who === 'n_cheerilee' && r.sad.done && r.sad.cheered, 'sad ponies: ' + JSON.stringify(r.sad));
+});
+
 test('one visitor at a time, never on top of another pony; with nothing needed a fun visitor comes, and left alone goes home', () => {
   const r = JSON.parse(run(`JSON.stringify((() => {
     clearProjects(); setFood({ blueberry: 60, apple: 30 }); stand(); S.visits.asked = {};
     for (const t of Object.values(S._ensureTowns())) for (const k of Stockpiles.keysNear(S.map, t.x, t.y, t.r).filter(k => Stockpiles.resourceAt(S.map, k) === 'produce')) Object.assign(S.map.stockpiles[k].items, { blueberry: 60, apple: 30 });
+    for (const t of Object.values(S._ensureTowns())) for (const k of Stockpiles.keysNear(S.map, t.x, t.y, t.r)) { const res = Stockpiles.resourceAt(S.map, k); if (res === 'wood') S.map.stockpiles[k].items = { plank: 40 }; if (res === 'stone') S.map.stockpiles[k].items = { stone: 40 }; }
     const need = S._visitNeed(P);
     let came = '', tries = 0; while (!came && tries++ < 20) { came = S._visitCome(A); if (S.spike.visit) { S._spikeGone(); came = ''; } }
     const V = S.visits.cur, n = V && S.npcs.npcs[V.id];

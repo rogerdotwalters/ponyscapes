@@ -49,6 +49,10 @@ class AdventureUI {
       case 'shoo': return ['\u{1F4A8}', `Shoo the ${(AnimalDefs[s.foe] ? AnimalDefs[s.foe].name.toLowerCase() : 'slime').replace(/^vampire /, '')}s!`];
       case 'use': return [AdventureUI.lookPic(s.look), `Watch ${AdventureUI.npcName(s.by || a.giver)} use ${AdventureUI.lookName(s.look)}`];
       case 'choose': return ['\u{1F914}', mine ? s.q : `${s.q} (your friend is choosing)`];
+      case 'stock': return ['\u{1F3E0}', 'Follow your friend and carry it all to the town!'];
+      case 'supply': return ['\u{1F528}', 'Follow your friend to the building!'];
+      case 'cheer': return ['\u{1F490}', 'Give the flowers to the ponies!'];
+      case 'end': return ['\u2B50', 'You did it!'];
     }
     return ['\u2728', ''];
   }

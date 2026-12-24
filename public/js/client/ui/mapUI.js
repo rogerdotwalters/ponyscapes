@@ -2,17 +2,19 @@
 /* CLIENT - the Map, made for young players: soft, bright land drawn from the terrain function (no chunks are generated for it), with big picture
  * badges for every place (the village, Meadowbrook, the Apple Kingdom, your home, the shops, stables, treasure, quests), little trees, your ponies
  * and you. World north is up-right, as in the game (the map uses the same isometric turn).
- *   NEAR (🔍+)  65 tiles across: trees, buildings with their pictures, your ponies.
- *   FAR  (🔍-)  640 tiles across: the lands (biomes) and their names; a locked land is dimmed with a 🔒.
+ *   ZOOM LEVELS (MAP_ZOOMS): 32, 65, 90, 260 and 640 tiles across. Pinch with two fingers (or roll the mouse wheel, or press 🔍+ / 🔍-) to step
+ *   from one to the next. The three closest show trees, buildings with their pictures and your ponies; the others the lands (biomes) and their names,
+ *   a locked land dimmed with a 🔒.
  * TAP a place's picture to be guided there: it glows, gets an arrow on the map's edge when it is off it, and a line on the game screen
- * (waypointOverlay.js); tap it again (or Stop on the card beside the map) to let it go. Quests always glow and are always guided.
+ * (waypointOverlay.js), and a far one a ROUTE along the roads, like a GPS (the same path on the map and the game screen); tap it again (or Stop on the card beside the map) to let it go. Quests always glow and are always guided.
  * Speed: the land is painted into a small image, one pixel a tile, straight into its pixels (ImageData), a few rows a frame in the background, and
  * drawn scaled up and smoothed (soft edges for free). Trees are found while painting and kept in a list, so drawing them costs nothing to find. */
 const TOWN = Waypoints.TOWN;          // the village square: the map always points the way back
-const AREA_MAP_RADIUS = 32, AREA_MAP_LAYER_RADIUS = 58, AREA_MAP_PX = 1;      // (the land image: one pixel a tile)
+const AREA_MAP_RADIUS = 32, AREA_MAP_LAYER_RADIUS = 84, AREA_MAP_PX = 1;      // (the land image: one pixel a tile)
 const MAP_LOGICAL = 300;                                                       // the map is laid out in this many units across (the canvas has more pixels: sharp on any screen)
 const MAP_K1_NEAR = 1.0, MAP_K1_FAR = 1.3;
 const FAR_MAP_SPAN = 640, FAR_MAP_STEP = 4;
+const MAP_ZOOMS = [32, 65, 90, 260, 640], MAP_ZOOM_NEAR_MAX = 100;               // tiles across at each zoom level (up to MAP_ZOOM_NEAR_MAX: drawn tile by tile)
 const MAP_FONT = "'Nunito','Trebuchet MS','Segoe UI',sans-serif";
 const AREA_COLORS = { [TILE.GRASS]: '#7ccd5f', [TILE.DIRT]: '#c7a271', [TILE.STONE]: '#c9c4b8', [TILE.WATER]: '#4aa8e0', [TILE.SAND]: '#f1dc9c', [TILE.CLAY]: '#d68f62', [TILE.SHALLOW]: '#8fdaf2' };
 /** Map colours by biome: the biome table's, a little brighter and softer. */
@@ -66,7 +68,7 @@ class MapUI {
   }
 
   constructor({ panel, body, closeButton, game, onTreasure, prefs }) {
-    this.prefs = prefs; this.panel = panel; this.body = body; this.game = game; this.onTreasure = onTreasure; this.layer = null; this.farLayer = null; this.sinceDraw = 1e9; this.canvas = null; this.zoom = 'near';
+    this.prefs = prefs; this.panel = panel; this.body = body; this.game = game; this.onTreasure = onTreasure; this.layer = null; this.farLayer = null; this.sinceDraw = 1e9; this.canvas = null; this.level = 1; this.zoom = 'near';
     this.pan = { x: 0, y: 0 }; this.drag = null; this.frame = 0;                 // dragging the map moves the view away from you (📍 brings it back)
     closeButton.addEventListener('click', () => this.close());
   }
@@ -74,18 +76,18 @@ class MapUI {
   open() {
     this.panel.hidden = false;
     this.body.innerHTML = `<div class="mapcontent kidmap"><div class="mapwrap"><canvas id="areaMap" width="${MAP_LOGICAL * 2}" height="${MAP_LOGICAL * 2}"></canvas>` +
-      '<div class="mapbtns"><button id="zoomNear" title="Look closer">\u{1F50D}<b>+</b></button><button id="zoomFar" title="Look far away">\u{1F50D}<b>\u2212</b></button><button id="mapCentre" title="Back to me">\u{1F4CD}</button></div></div>' +
+      '<div class="mapbtns"><button id="zoomNear" title="Look closer">\u{1F50D}<b>+</b></button><span class="zoomDots" id="zoomDots"></span><button id="zoomFar" title="Look far away">\u{1F50D}<b>\u2212</b></button><button id="mapCentre" title="Back to me">\u{1F4CD}</button></div></div>' +
       '<div class="mapside"><div class="mapplace" id="areaInfo"></div>' +
       '<div class="mapway" id="mapWay"></div>' +
       '<div class="mapnav"><button id="areaTreasure">\u{1F5FA}\uFE0F Treasure maps</button></div></div></div>';
     this.canvas = this.body.querySelector('#areaMap');
     const t = this.body.querySelector('#areaTreasure'); if (t) t.addEventListener('click', () => this.onTreasure());
     const near = this.body.querySelector('#zoomNear'), far = this.body.querySelector('#zoomFar');
-    if (near) near.addEventListener('click', () => this.setZoom('near')); if (far) far.addEventListener('click', () => this.setZoom('far'));
+    if (near) near.addEventListener('click', () => this.zoomBy(-1)); if (far) far.addEventListener('click', () => this.zoomBy(1));
     this._renderWay();
     const centre = this.body.querySelector('#mapCentre'); if (centre) centre.addEventListener('click', () => { this.pan = { x: 0, y: 0 }; this.draw(); });
     this.pan = { x: 0, y: 0 }; this._bindDrag(this.canvas);
-    this.setZoom(this.zoom);
+    this.setZoom(this.level);
   }
   close() { this.panel.hidden = true; this.canvas = null; this.drag = null; }
 
@@ -111,13 +113,28 @@ class MapUI {
   }
 
   /** Tiles a map unit is, and the isometric squash, for the zoom. */
-  _scale() { const far = this.zoom === 'far', px = far ? MAP_LOGICAL / FAR_MAP_SPAN : MAP_LOGICAL / (2 * AREA_MAP_RADIUS + 1), K1 = far ? MAP_K1_FAR : MAP_K1_NEAR; return { px, K1, K2: K1 / 2 }; }
+  _scale() { const span = MAP_ZOOMS[this.level] || 65, far = span > MAP_ZOOM_NEAR_MAX, px = MAP_LOGICAL / span, K1 = far ? MAP_K1_FAR : MAP_K1_NEAR; return { px, K1, K2: K1 / 2 }; }
   /** Drag (mouse or finger) to look around the map. The map is isometric, so a drag on screen is turned back into a step in the world. */
   _bindDrag(canvas) {
     if (!canvas || !canvas.addEventListener) return;
     canvas.style.touchAction = 'none'; canvas.style.cursor = 'grab';
-    canvas.addEventListener('pointerdown', e => { e.preventDefault(); canvas.setPointerCapture(e.pointerId); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: Object.assign({}, this.pan), moved: 0 }; canvas.style.cursor = 'grabbing'; });
+    const fingers = new Map(), spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+    canvas.addEventListener('pointerdown', e => {
+      e.preventDefault(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* (not a live pointer) */ }
+      if (fingers.size >= 2) { this.drag = null; this.pinch = { d: spread() }; return; }                       // two fingers: pinch to zoom (no drag, no tap)
+      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: Object.assign({}, this.pan), moved: 0 }; canvas.style.cursor = 'grabbing';
+    });
+    canvas.addEventListener('wheel', e => {                                                                     // the mouse wheel steps the zoom too
+      e.preventDefault(); this.wheel = (this.wheel || 0) + e.deltaY;
+      if (Math.abs(this.wheel) >= 60) { this.zoomBy(this.wheel > 0 ? 1 : -1); this.wheel = 0; }
+    }, { passive: false });
     canvas.addEventListener('pointermove', e => {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pinch && fingers.size >= 2) {                                                                    // fingers apart: closer, together: further (a level at a time)
+        const d = spread(), r = d / this.pinch.d;
+        if (r > 1.3 && this.zoomBy(-1)) this.pinch.d = d; else if (r < 1 / 1.3 && this.zoomBy(1)) this.pinch.d = d;
+        return;
+      }
       const d = this.drag; if (!d || d.id !== e.pointerId || !this.canvas) return;
       d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.x, e.clientY - d.y));
       if (d.moved < 8) return;                                                                 // (a finger that wobbles a little is still a tap)
@@ -127,7 +144,8 @@ class MapUI {
       if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.draw(); });
     });
     const end = (e, tap) => { const d = this.drag; if (d && d.id === e.pointerId) { this.drag = null; canvas.style.cursor = 'grab'; if (tap && d.moved < 8) this._tap(e); else this.draw(); } };
-    canvas.addEventListener('pointerup', e => end(e, true)); canvas.addEventListener('pointercancel', e => end(e, false));
+    const lift = (e, tap) => { fingers.delete(e.pointerId); if (this.pinch) { if (!fingers.size) this.pinch = null; this.drag = null; return; } end(e, tap); };
+    canvas.addEventListener('pointerup', e => lift(e, true)); canvas.addEventListener('pointercancel', e => lift(e, false));
   }
   /** Move the view by this many screen pixels (a stick instead of a drag: right looks further right on the map). */
   panView(dx, dy) {
@@ -137,11 +155,17 @@ class MapUI {
     this.pan = { x: this.pan.x + (a + b) / 2, y: this.pan.y + (b - a) / 2 };
     if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.draw(); });
   }
-  setZoom(zoom) {
-    this.zoom = zoom; this.sinceDraw = 1e9;
-    for (const [id, z] of [['#zoomNear', 'near'], ['#zoomFar', 'far']]) { const b = this.body.querySelector(id); if (b && b.classList) b.classList.toggle('on', z === zoom); }
+  /** Go to a zoom level (0: closest .. MAP_ZOOMS.length - 1: the whole world; 'near' and 'far' still mean the two of old). */
+  setZoom(level) {
+    if (level === 'near') level = 1; else if (level === 'far') level = MAP_ZOOMS.length - 1;
+    this.level = Math.max(0, Math.min(MAP_ZOOMS.length - 1, level | 0)); this.zoom = MAP_ZOOMS[this.level] > MAP_ZOOM_NEAR_MAX ? 'far' : 'near'; this.sinceDraw = 1e9;
+    const near = this.body.querySelector('#zoomNear'), far = this.body.querySelector('#zoomFar');
+    if (near) near.disabled = this.level === 0; if (far) far.disabled = this.level === MAP_ZOOMS.length - 1;
+    const dots = this.body.querySelector('#zoomDots'); if (dots) dots.innerHTML = MAP_ZOOMS.map((_, i) => `<i class="${i === this.level ? 'on' : ''}"></i>`).join('');
     this.draw();
   }
+  /** One zoom level closer (-1) or further (+1); false when there is none. */
+  zoomBy(step) { const to = this.level + step; if (to < 0 || to >= MAP_ZOOMS.length) return false; this.setZoom(to); return true; }
   tick(frameMs) { if (!this.isOpen) return; if (this.zoom === 'far') this.advanceFar(this.farLayer ? 6 : 10); else if (this.job) { this.advance(6); if (!this.job) this.sinceDraw = 1e9; } if ((this.sinceDraw += frameMs) > 120) { this.sinceDraw = 0; this.draw(); } }
 
   /** Terrain colour of a tile, tinted by biome. */
@@ -271,7 +295,7 @@ class MapUI {
       const layer = this._farTerrain(), S = layer ? layer.step : 1; ctx.scale(px * S, px * S);
       if (layer) ctx.drawImage(layer.canvas, (layer.x0 - view.x) / S, (layer.y0 - view.y) / S);
     } else {
-      const layer = this._terrain(view.x, view.y, Math.ceil(AREA_MAP_RADIUS * 1.5) + 1, !this.drag && !this.pan.x && !this.pan.y), L = AREA_MAP_LAYER_RADIUS; ctx.scale(px, px);   // (looking around: the new land is painted over the next frames, not while you wait)
+      const layer = this._terrain(view.x, view.y, Math.ceil(Math.max(2 * AREA_MAP_RADIUS + 1, MAP_ZOOMS[this.level]) * 0.75) + 1, !this.drag && !this.pan.x && !this.pan.y), L = AREA_MAP_LAYER_RADIUS; ctx.scale(px, px);   // (looking around: the new land is painted over the next frames, not while you wait)
       ctx.drawImage(layer.canvas, -(view.x - layer.cx + L + 0.5), -(view.y - layer.cy + L + 0.5));
     }
     ctx.restore();
@@ -288,6 +312,17 @@ class MapUI {
       }
     }
     const P = this.prefs, labels = [], places = this._places(g, far), hits = this.hits = [];
+    if (P && P.target && P.route && !g.grid) {                                                                // the road route to the picked place, like a GPS
+      const live = places.find(p => p.id === P.target.id), R = P.route(g, me, live ? Object.assign({}, P.target, { x: live.x, y: live.y }) : P.target, now);
+      if (R) {
+        const pts = R.pts.map(([x, y]) => toMap(x, y)), line = () => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
+        ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; line();
+        ctx.strokeStyle = P.target.color || '#ff7ab8'; ctx.lineWidth = 4; line();
+        ctx.setLineDash([2, 7]); ctx.lineDashOffset = -now / 60; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; line();
+        ctx.restore();
+      }
+    }
     if (P && P.target && !places.some(p => p.id === P.target.id)) places.push(Object.assign({ group: 'picked' }, P.target));   // (picked when looking closer: still shown far away)
     const free = b => !labels.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
     places.sort((a, b) => (a.small ? 0 : 1) - (b.small ? 0 : 1) || a.y + a.x - b.y - b.x);

@@ -1,7 +1,9 @@
 'use strict';
 /* CLIENT - on-screen waypoints. A canvas laid over the game (screen space, under the buttons) draws, for every active quest (shared/waypoints.js: quests,
  * adventures, shapeshifter attacks) and the one place picked on the Map (WaypointPrefs.target), a dashed line from your pony or feet to the place, with a pin and a label ("Eggs for the Oven - 23") where it is. A place off screen gets
- * the line up to the edge of the view and an arrow there instead. Nothing else gets a guide: the screen stays clear. A picked place you reach is let go a moment later. */
+ * the line up to the edge of the view and an arrow there instead. Nothing else gets a guide: the screen stays clear. A picked place you reach is let go a moment later.
+ * A far place picked on the Map gets a ROUTE instead of a straight line, like a GPS: a path along the roads and through the towns (shared/roadRoute.js),
+ * drawn from your feet, shortening as you go, found again if you wander off it. No turn-by-turn: just the path to follow. */
 const WAYPOINT_STORAGE_KEY = 'ponyscapes.waypoints.v2';
 
 /** The one place you picked on the Map to be guided to (tap its picture; tap it again to stop), kept in this browser. Quests are always guided. */
@@ -20,6 +22,20 @@ class WaypointPrefs {
     this._save();
   }
   isTarget(id) { return !!this.target && this.target.id === id; }
+  /** The road route to a place (`wp`: the picked place, where it is now) from `me`, like a GPS: { pts: world points from you along the roads to it, left:
+   *  how far that is } or null (near enough to go straight, or no way found). Found once and kept; found again when the place moves or you wander more
+   *  than a few tiles off it (not more than once in 1.5 s). The part you have walked is cut off. */
+  route(game, me, wp, now = performance.now()) {
+    const terrain = game.worldMap && game.worldMap.terrain; if (typeof RoadRoute === 'undefined' || !terrain || !wp) return null;
+    const key = wp.id + ':' + Math.round(wp.x) + ',' + Math.round(wp.y), R = this.rt, same = R && R.key === key;
+    let path = same ? R.path : undefined;
+    const off = path ? WaypointOverlay.nearOn(path, me.x, me.y) : null, far = Math.hypot(wp.x - me.x, wp.y - me.y) >= ROAD_ROUTE.minDist;
+    if ((path === undefined || (off && off.d > 6) || (path === null && far)) && !(same && now - R.at < 1500)) { path = RoadRoute.find(terrain, me, wp); this.rt = { key, path, at: now }; }
+    if (!path) return null;
+    const n = WaypointOverlay.nearOn(path, me.x, me.y), pts = [[me.x, me.y], [n.x, n.y]].concat(path.slice(n.i + 1));
+    let left = 0; for (let i = 1; i < pts.length; i++) left += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    return { pts, left };
+  }
 }
 
 class WaypointOverlay {
@@ -74,12 +90,54 @@ class WaypointOverlay {
       const inside = tx > pad && tx < this.w - pad && ty > top && ty < bottom;
       let ex = tx, ey = ty;
       if (!inside) [ex, ey] = WaypointOverlay.exit(px, py, tx, ty, pad, top, this.w - pad, bottom);
+      const route = !arrived && T && wp.id === T.id ? this._route(me, wp, now) : null;
+      if (route) {                                                                              // along the roads: the path, and an arrow where it leaves the screen
+        const pts = route.map(([x, y]) => this.toScreen(x, y, 4)); pts[0] = [px, py];
+        const out = this._path(ctx, pts, wp.color, now, pad, top, this.w - pad, bottom);
+        if (out) { ex = out[0]; ey = out[1]; }
+        if (inside && !out) this._pin(ctx, tx, ty, wp, now, arrived);
+        else this._arrow(ctx, ex, ey, out ? out[2] : Math.atan2(ty - py, tx - px), wp);
+        labels.push({ wp, x: ex, y: ey, inside: inside && !out, dist: this.routeLeft, arrived });
+        continue;
+      }
       if (!arrived) this._line(ctx, px, py, ex, ey, wp.color, now);
       if (inside) this._pin(ctx, tx, ty, wp, now, arrived);
       else this._arrow(ctx, ex, ey, Math.atan2(ty - py, tx - px), wp);
       labels.push({ wp, x: ex, y: ey, inside, dist, arrived });
     }
     for (const l of labels) this._label(ctx, l);
+  }
+
+  /** The road route to the picked place from where you are (shared with the Map: WaypointPrefs.route). */
+  _route(me, wp, now) { const r = this.prefs.route(this.game, me, wp, now); if (r) this.routeLeft = r.left; return r ? r.pts : null; }
+  /** The nearest point on a path to (x, y): { i: the segment, x, y, d }. */
+  static nearOn(path, x, y) {
+    let best = { i: 0, x: path[0][0], y: path[0][1], d: Infinity };
+    for (let i = 0; i < path.length - 1; i++) {
+      const [ax, ay] = path[i], [bx, by] = path[i + 1], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2));
+      const qx = ax + (bx - ax) * t, qy = ay + (by - ay) * t, d = Math.hypot(x - qx, y - qy);
+      if (d < best.d) best = { i, x: qx, y: qy, d };
+    }
+    return best;
+  }
+  /** A route on the screen: a soft wide band and marching dashes along it, up to where it leaves the view. Returns [x, y, angle] there, or null when it all fits. */
+  _path(ctx, pts, color, now, left, top, right, bottom) {
+    let cut = null, upto = pts.length;
+    for (let i = 1; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      if (x < left || x > right || y < top || y > bottom) { const [ax, ay] = pts[i - 1], e = WaypointOverlay.exit(ax, ay, x, y, left, top, right, bottom); cut = [e[0], e[1], Math.atan2(y - ay, x - ax)]; upto = i; break; }
+    }
+    const show = pts.slice(0, upto); if (cut) show.push([cut[0], cut[1]]);
+    if (show.length < 2) return cut;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.globalAlpha = 0.28; ctx.strokeStyle = color; ctx.lineWidth = 14; ctx.beginPath(); show.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.globalAlpha = 1;
+    const dash = 9, gap = 8, step = dash + gap, off = (now / 28) % step;
+    for (const [width, style] of [[5, 'rgba(10,18,28,.55)'], [2.6, color]]) {
+      ctx.lineWidth = width; ctx.strokeStyle = style; ctx.setLineDash([dash, gap]); ctx.lineDashOffset = -off;
+      ctx.beginPath(); show.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    return cut;
   }
 
   /** A dashed line that marches toward the place: dark underneath so it reads on grass, sand and water. */

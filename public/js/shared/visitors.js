@@ -7,13 +7,18 @@
  *     granary   its Granary is nearly empty, or its ponies are hungry   -> Granny Smith: gather berries and apples, then fill the Granary
  *     apples    its Granary has hardly any apples                      -> Applejack: shake the old tree for a hidden stash of apples, bring them in
  *     build     a building project there is waiting for materials      -> Big Mac: gather planks and rocks, bring them to the building site
+ *     wood      its Wood Stockpile is nearly empty                     -> Zecora: gather planks in the forest, stock the pile
+ *     stone     its Stone Stockpile is nearly empty                    -> Starlight Glimmer: gather rocks, stock the pile
+ *     sad       its ponies are unhappy                                 -> Cheerilee: pick flowers and put on a show; the town is cheerful for a day
  *   (somepony else, if that one is not in this world). Needs come round sooner than fun visits; the same need in the same town waits a while
  *   before it is asked again. With nothing needed, Spike comes, or another main character with the next part of their story.
  *   A visitor stays a few minutes; nobody talks to them and they say bye and go home. Their adventure starts and ends where they found you.
  * Nothing here is saved. */
 const VISIT = Object.freeze({
   first: [120, 240], needEvery: [180, 300], funEvery: [420, 780], stay: 240, near: 1.8, from: 7, walk: 2.3, again: 900,
-  givers: Object.freeze({ granary: ['granny_smith', 'big_mac', 'applejack'], apples: ['applejack', 'apple_bloom', 'big_mac'], build: ['big_mac', 'applejack', 'starlight_glimmer'] }),
+  givers: Object.freeze({ granary: ['granny_smith', 'big_mac', 'applejack'], apples: ['applejack', 'apple_bloom', 'big_mac'], build: ['big_mac', 'applejack', 'starlight_glimmer'],
+    wood: ['zecora', 'big_mac', 'applejack'], stone: ['starlight_glimmer', 'scootaloo', 'big_mac'], sad: ['cheerilee', 'sweetie_belle', 'apple_bloom'] }),
+  low: Object.freeze({ wood: 20, stone: 15 }), sad: 45, cheerDays: 1, cheer: 12,
 });
 
 Object.assign(GameServer.prototype, {
@@ -65,6 +70,15 @@ Object.assign(GameServer.prototype, {
         if (Math.hypot(x - t.x, y - t.y) > t.r || !Object.keys(Projects.missing(pr)).length || !fresh(t.id + ':build:' + key)) continue;
         return { kind: 'build', key: t.id + ':build:' + key, town: t, project: key, name: StructureDefs[pr.type].name };
       }
+      for (const res of ['wood', 'stone']) {                                                   // the wood and stone piles
+        const ks = Stockpiles.keysNear(this.map, t.x, t.y, t.r).filter(k => Stockpiles.resourceAt(this.map, k) === res); if (!ks.length) continue;
+        const have = ks.reduce((n, k) => n + Object.values(this.map.stockpiles[k].items).reduce((m, c) => m + c, 0), 0);
+        if (have < VISIT.low[res] && fresh(t.id + ':' + res)) return { kind: res, key: t.id + ':' + res, town: t, pile: ks[0], want: VISIT.low[res] * 2 - have };
+      }
+      if (ponies.length && fresh(t.id + ':sad') && !this._visitCheered(t)) {                     // sad ponies
+        const sum = this._townSummary ? (this._townSummary()[t.id] || {}) : {};
+        if (sum.happy !== undefined && sum.happy < VISIT.sad) return { kind: 'sad', key: t.id + ':sad', town: t };
+      }
     }
     return null;
   },
@@ -97,6 +111,28 @@ Object.assign(GameServer.prototype, {
           { do: 'end' }],
         thanks: `Yeehaw! ${town} has apples again, thanks to you!` });
     }
+    if (need.kind === 'wood' || need.kind === 'stone') {
+      const wood = need.kind === 'wood', want = Math.max(10, Math.min(60, need.want));
+      return Object.assign(base, { id: 'help_' + need.kind, icon: wood ? '\u{1FAB5}' : '\u{1FAA8}', title: wood ? `Wood for ${town}` : `Stones for ${town}`,
+        ask: wood ? `The builders of ${town} have no wood left. The forest shares its wood with friends who ask. Will you come?` : `${town} has run out of stone! I know where the good rocks are. Help me carry them?`,
+        steps: [
+          { do: 'go', to: wood ? 'forest' : 'meadows', say: wood ? 'To the forest! Follow me.' : 'The rocks are out in the meadows. This way!' },
+          { do: 'find', look: wood ? 'plank' : 'rock', count: [5, 6], say: wood ? 'Fallen wood! Pick it up!' : 'Pick up the rocks!', got: ['One!', 'Strong!', 'Another!', 'Good one!', 'Nearly there!', 'All done!'] },
+          { do: 'stock', pile: need.pile, items: wood ? [['plank', Math.ceil(want / 2)], ['log', Math.floor(want / 2)]] : [['stone', want]], say: `Let\u2019s bring it all to ${town}!`, done: wood ? `A big pile of wood! The builders of ${town} can build again.` : `Lots of stone for ${town}!` },
+          { do: 'end' }],
+        thanks: wood ? `Thank you, friend. The town will grow strong.` : `Wonderful work! ${town} thanks you.` });
+    }
+    if (need.kind === 'sad') {
+      return Object.assign(base, { id: 'help_sad', icon: '\u{1F490}', title: `Cheer Up ${town}`,
+        ask: `The ponies of ${town} are feeling sad. Let\u2019s pick flowers and put on a show to cheer them up! Will you help?`,
+        steps: [
+          { do: 'go', to: 'meadows', say: 'Flowers grow in the meadows. Let\u2019s go!' },
+          { do: 'find', look: 'flower', count: [4, 5], say: 'Pick the prettiest flowers!', got: ['A tulip!', 'So pretty!', 'Smells nice!', 'A pink one!', 'Perfect!'] },
+          { do: 'use', look: 'stage', by, say: 'Here is a stage. Time for the show!', act: 'La la la! Everypony is clapping and smiling!' },
+          { do: 'cheer', town: t.id, say: `Let\u2019s give the flowers to the ponies of ${town}!`, done: `Look at all the happy faces in ${town}!` },
+          { do: 'end' }],
+        thanks: `You made a whole town smile. That is the best thing a pony can do!` });
+    }
     const pr = this.map.projects[need.project], miss = Projects.missing(pr), wood = ['plank', 'log', 'rope'].some(i => miss[i]);
     return Object.assign(base, { id: 'help_build', icon: '\u{1F528}', title: `Finish the ${need.name}`,
       ask: `The ${need.name} in ${town} can\u2019t be finished. The builders ran out of supplies! Will you help me get them?`,
@@ -124,6 +160,8 @@ Object.assign(GameServer.prototype, {
     this.adventures._changed();
     return true;
   },
+  /** Is this town cheerful from a show (a 'sad' help quest) right now? */
+  _visitCheered(t) { const c = this.townCheer && this.townCheer[t.id]; return !!c && c > this.tick; },
   _visitTownName(q) { const t = (this.map.towns || {})[q.town]; return t ? t.name : 'A town'; },
   _visitStep(V) {
     const n = this.npcs.npcs[V.id];
@@ -207,6 +245,13 @@ Object.assign(AdventureSystem.prototype, {
     const pt = r[0], last = r.length === 1;
     if (!last) { if (this._travel(c, lead, owner, pt.x, pt.y, true)) { r.shift(); lead.advPath = null; } return false; }
     return this._travel(c, lead, owner, pt.x, pt.y);
+  },
+  _begin_cheer() {},
+  _run_cheer(c, step, lead) {                                                                   // the town is cheerful for a day (townSystem.js adds it to how happy it is)
+    const S = this.s; (S.townCheer || (S.townCheer = {}))[step.town] = S.tick + Math.round(VISIT.cheerDays * CONFIG.sim.time.dayLengthSeconds * CONFIG.sim.tickRate);
+    if (S._townsChanged) S._townsChanged();
+    S.npcs.speak(lead, step.done || 'Hooray!'); S.pendingEvents.push({ type: 'advJoin', x: lead.x, y: lead.y, name: '' });
+    this._stepDone();
   },
   _begin_end() {},
   _run_end() { this._finish(); }

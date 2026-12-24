@@ -116,16 +116,7 @@ class CoinBagUI {
     this.hidden = 0;
     if (this.kind === 'pony') return Coins.empty();                                                                     // (this bag holds no money)
     const left = this._avail();
-    if (this.pay && this.pay.need) return this._payCoins(left);
     return Coins.TIERS.map(t => (left >= t.value ? 1 : 0));                                                             // one coin of every kind you can afford
-  }
-  /** At a shop counter: the coins the price still asks for, as many of each kind as it needs (as far as your money goes), and one more of each kind
-   *  you can still afford on top (so there is always a spare to drag); the kinds it does not ask for, one each. */
-  _payCoins(left) {
-    const need = this.pay.need, out = Coins.empty();
-    for (let t = Coins.N - 1; t >= 0; t--) { const v = Coins.TIERS[t].value, n = Math.min(Math.max(0, need[t] - this.offered[t] - this.pendingOut[t]), Math.floor(left / v)); out[t] = n; left -= n * v; }
-    for (let t = Coins.N - 1; t >= 0; t--) if (left >= Coins.TIERS[t].value) { out[t]++; left -= Coins.TIERS[t].value; }
-    return out;
   }
   /** Your money (copper) less the coins just dragged out (not yet confirmed) and those put on a shop counter. */
   _avail() {
