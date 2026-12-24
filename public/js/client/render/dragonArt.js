@@ -196,9 +196,24 @@ const DragonArt = (() => {
     return { canvas: finish(B), cx: Math.round(46 * S), cy: Math.round(44 * S) };
   }
 
+  /* ---- the image pipeline's sprites (tools/dragon-pipeline.js -> dragonSprites.js): material + tone codes, painted in a palette here ---- */
+  const TONE = (c, t) => { const k = tones(c); return [null, k.l, k.h, k.b, k.m, k.d, k.o][t]; };
+  function paint(frame, mats) {
+    const cv = document.createElement('canvas'); cv.width = frame.w; cv.height = frame.h; const g = cv.getContext('2d');
+    frame.rows.forEach((row, y) => { for (let x = 0; x < frame.w; x++) { const m = row[2 * x], t = +row[2 * x + 1]; if (m === '.') continue; const base = mats[m]; if (!base) continue; g.fillStyle = t === 6 && 'KW'.includes(m) ? base : TONE(base, t); g.fillRect(x, y, 1, 1); } });
+    return cv;
+  }
+  const mats = (scales, belly, extra) => Object.assign({ S: scales, F: shade(scales, 0.84), B: belly, E: '#ffffff', K: INK, W: '#ffffff', C: '#fff0c8', M: '#c8305c' }, extra);
+  const SP = () => (typeof DragonSprites !== 'undefined' ? DragonSprites : null);
   return {
-    spike: state => remember('spike.' + state, () => spikeArt(state)),
-    puff: (state, colors) => remember('puff.' + (state.flap ? 1 : 0) + state.face + '.' + colors.scales + colors.tummy + colors.wings, () => puffArt(state, colors)),
+    spike: state => remember('spike.' + state, () => {
+      const f = SP() && SP().spike[state]; if (!f) return spikeArt(state);
+      return { canvas: paint(f, mats(SPIKE.scales, SPIKE.belly, { G: SPIKE.spines, I: SPIKE.eye, C: SPIKE.claw })), ground: f.ground };
+    }),
+    puff: (state, colors) => remember('puff.' + (state.flap ? 1 : 0) + state.face + '.' + colors.scales + colors.tummy + colors.wings, () => {
+      const f = SP() && SP().puff[(state.flap ? 'up' : 'down') + '.' + state.face]; if (!f) return puffArt(state, colors);
+      return { canvas: paint(f, mats(colors.scales, colors.tummy, { I: '#8a46c8', R: '#ff5c9a', N: colors.wings, n: shade(colors.wings, 0.8), T: shade(colors.wings, 0.72), P: light(colors.wings, 0.25) })), cx: f.cx, cy: f.cy };
+    }),
     /** A mirrored copy of a canvas (cached on it). */
     flip(cv) { if (cv._flip) return cv._flip; const f = document.createElement('canvas'); f.width = cv.width; f.height = cv.height; const g = f.getContext('2d'); g.translate(cv.width, 0); g.scale(-1, 1); g.drawImage(cv, 0, 0); return (cv._flip = f); }
   };
