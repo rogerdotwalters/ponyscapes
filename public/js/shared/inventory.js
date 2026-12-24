@@ -176,6 +176,7 @@ function createStarterInventory() {
   const inv = new Inventory().openPurse();
   if (CONFIG.sim.testKit) { TestKit.forEach(([item, count]) => inv.add(item, count)); inv.add('gold_coin', 25); }       // (25 gold in the purse: enough for a bigger bag)
   else inv.add('axe', 1);
+  inv.add('tent', 1);                                                                        // (a tent: camp anywhere, with your friends)
   return inv;
 }
 

@@ -46,10 +46,22 @@ const HelperFriend = (() => {
     return typeof Village !== 'undefined' ? { x: (Village.home.x0 + Village.home.x1) / 2 + 0.5, y: Village.home.y1 + 1.4 } : null;
   }
 
+  /** Bedtime (sleepSystem.js) and you are awake: where to sleep. In your home, your bed; outside, the nearest tent (anyone may camp by one), else your front door. */
+  const bedtime = g => typeof Sleep !== 'undefined' && g.hour && Sleep.isBedtime(g.hour()) && g.local && !g.local.asleep;
+  function bedWay(g) {
+    if (!bedtime(g)) return null;
+    if (g.map && g.map.kind === 'room') { const b = Sleep.bedOf(g.map); return b ? { x: b.cx, y: b.cy } : null; }
+    const L = g.local, built = (g.map && g.map.built) || {}; let best = null, bd = 30;
+    for (const k in built) { const d0 = StructureDefs[built[k].c]; if (!d0 || !d0.camp) continue; const x = keyTileX(k) + 0.5, y = keyTileY(k) + 0.5, d = Math.hypot(x - L.x, y - L.y); if (d < bd) { bd = d; best = { x, y }; } }
+    return best || chestWay(g);
+  }
+
   /** The ideas. can: is it possible now; target: where to point (or null); done: does this game event finish it (or arrive: being there does). */
   const IDEAS = [
     { id: 'full', icon: '\u{1F392}', urgent: true, say: 'Your bag is full! Let\u2019s take your things home to your chest.',
       can: bagFull, target: chestWay, finished: g => !bagFull(g) },
+    { id: 'sleep', icon: '\u{1F319}', urgent: true, say: 'It\u2019s getting dark! Time for bed. Go home to your bed, or put up your tent and camp with your friends.',
+      can: g => bedtime(g) && (!g.grid || Sleep.bedOf(g.map)), target: bedWay, finished: g => !!(g.local && g.local.asleep) },
     { id: 'hug', icon: '\u{1F496}', say: 'Let\u2019s give your pony a hug! Walk up to your pony and tap it.',
       can: g => mine(g).some(a => a.owner === g.myId && isPony(a)), target: g => near(g, mine(g).filter(a => a.owner === g.myId && isPony(a))),
       done: (g, e) => (e.type === 'animalReact' && e.to === g.myId) || (e.type === 'friend' && e.to === g.myId && (g.latestAnimals()[e.id] || {}).owner === g.myId) },

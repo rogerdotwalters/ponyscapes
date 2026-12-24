@@ -360,6 +360,23 @@ const StructureSprites = (() => {
     g.ellipse(cx + 1, cy - 4, 3, 2, '#fff2b0');
   }
 
+  /** A camping tent: a striped A-frame in pink and cream, its door flap pinned open on a warm glow, guy ropes and a little pennant on top. */
+  function drawTent(g, tx, ty) {
+    const ctx = g.ctx, [cx, cy] = tileCentre(tx, ty), Q = 2, q = v => Math.round(v / Q) * Q;
+    g.ellipse(cx, cy + 4, 30, 11, 'rgba(0,0,0,.22)');
+    const apex = [q(cx - 2), q(cy - 40)], back = [q(cx + 16), q(cy - 34)];
+    g.polygon([apex[0], apex[1], back[0], back[1], q(cx + 32), q(cy + 2), q(cx + 6), q(cy + 8)], '#e86a9a');                    // the far roof side, in shade
+    for (let k = 1; k < 4; k++) { const f = k / 4; g.polygon([q(apex[0] + (back[0] - apex[0]) * f) - 1, q(apex[1] + (back[1] - apex[1]) * f), q(apex[0] + (back[0] - apex[0]) * f) + 2, q(apex[1] + (back[1] - apex[1]) * f), q(cx + 6 + 26 * f) + 2, q(cy + 8 - 6 * f), q(cx + 6 + 26 * f) - 1, q(cy + 8 - 6 * f)], '#fff0dc'); }   // (stripes)
+    g.polygon([apex[0], apex[1], q(cx + 6), q(cy + 8), q(cx - 26), q(cy + 6)], '#ff8fbd');                                       // the front, facing you
+    g.polygon([apex[0], q(apex[1] + 8), q(cx + 1), q(cy + 7), q(cx - 9), q(cy + 7)], '#ffd27a');                                // the open door, glowing
+    g.polygon([apex[0], q(apex[1] + 8), q(cx - 9), q(cy + 7), q(cx - 16), q(cy + 6)], '#fff0dc');                               // its flap, pinned back
+    ctx.strokeStyle = '#7a2a4a'; ctx.lineWidth = Q; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(q(cx - 26), q(cy + 6)); ctx.lineTo(apex[0], apex[1]); ctx.lineTo(q(cx + 6), q(cy + 8)); ctx.moveTo(apex[0], apex[1]); ctx.lineTo(back[0], back[1]); ctx.lineTo(q(cx + 32), q(cy + 2)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(90,60,40,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(q(cx - 26), q(cy + 6)); ctx.lineTo(q(cx - 34), q(cy + 12)); ctx.moveTo(q(cx + 32), q(cy + 2)); ctx.lineTo(q(cx + 40), q(cy + 6)); ctx.stroke();   // guy ropes
+    ctx.fillStyle = '#5a3a20'; ctx.fillRect(apex[0] - 1, apex[1] - 12, Q, 12);                                                    // the pole and its pennant
+    const wave = Math.sin(Date.now() / 300) > 0 ? 0 : Q; g.polygon([apex[0] + 1, apex[1] - 12, apex[0] + 11, apex[1] - 9 + wave, apex[0] + 1, apex[1] - 6], '#ffd84a');
+  }
+
   /** A stockpile: a wooden pallet heaped with its resource, fuller the more it holds, with a level sign once upgraded. */
   function drawStockpile(g, type, tx, ty, fill, level) {
     const ctx = g.ctx, [cx, cy] = tileCentre(tx, ty), resource = StructureDefs[type].stockpile;
@@ -416,6 +433,7 @@ const StructureSprites = (() => {
     if (StructureDefs[type] && StructureDefs[type].stockpile) drawStockpile(g, type, tx, ty, info ? info.fill : 0, info ? info.level : 1);
     else if (type === 'crafting_table') drawCraftingTable(g, tx, ty);
     else if (type === 'campfire') drawCampfire(g, tx, ty);
+    else if (type === 'tent') drawTent(g, tx, ty);
     else if (StructureDefs[type].size || StructureDefs[type].partOf) drawFarmTile(g, info, type, tx, ty);
     else drawClayFurnace(g, tx, ty);
   }

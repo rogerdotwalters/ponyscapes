@@ -109,4 +109,25 @@ test('moon ponies: only at night, super rare, gone with the dawn unless caught',
   assert.strictEqual(run('Object.values(S.animals.animals).filter(a => a.type === "pony_moon").length'), 0, 'a wild one fades at dawn');
 });
 
+test('a tent: put it down in the open and anyone may camp beside it at bedtime, a friend too; Puff\'s bedtime idea is there', () => {
+  clockAt(21);
+  const r = run(`(() => {
+    const at = open(); PA.asleep = false; PA.grid = ''; PA.x = at.x; PA.y = at.y; S.animals.animals = {};
+    const before = Sleep.campProblem(S.map, PA, {});
+    const tx = Math.floor(at.x) + 2, ty = Math.floor(at.y);
+    S.map.built[tileKey(tx, ty)] = { c: 'tent' };
+    const after = Sleep.campProblem(S.map, PA, {}), f = Interactions.find(S.map, {}, PA, '', {}, A, {}, {});
+    const B = S.addPlayer(), PB = S.players[B]; PB.x = at.x + 1; PB.y = at.y + 1;
+    const friend = Sleep.campProblem(S.map, PB, {});
+    delete S.map.built[tileKey(tx, ty)];
+    return { before, after, kind: f && f.kind, friend, starter: createStarterInventory().count('tent'), recipe: !!RecipeDefs.make_tent, sold: BuildingSites.list.some(b => (b.def.shop || []).includes('tent')) };
+  })()`);
+  assert(/woods|tent/.test(r.before), 'in the open, no camping without a tent: ' + r.before);
+  assert.strictEqual(r.after, '', 'by a tent you may camp');
+  assert.strictEqual(r.kind, 'camp', 'the button says Camp');
+  assert.strictEqual(r.friend, '', 'a friend may camp by it too');
+  assert.strictEqual(r.starter, 1, 'a new player has a tent');
+  assert(r.recipe && r.sold, 'it can be made and bought');
+});
+
 console.log(passed + ' passed');

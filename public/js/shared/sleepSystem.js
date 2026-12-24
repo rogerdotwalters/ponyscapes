@@ -48,6 +48,13 @@ const Sleep = {
     }
     return n;
   },
+  /** A tent (buildSystem.js `camp`) within a few tiles of p, as { x, y }, or null: anyone may camp beside it, trees or not. */
+  tentNear(map, p, r = 3) {
+    if (!map || !map.built) return null;
+    const cx = Math.floor(p.x), cy = Math.floor(p.y);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const b = map.built[tileKey(cx + dx, cy + dy)]; if (b && StructureDefs[b.c] && StructureDefs[b.c].camp) return { x: cx + dx + 0.5, y: cy + dy + 0.5 }; }
+    return null;
+  },
   /** Can this player make camp where they stand? '' when they can, else the reason (shown as a notice). */
   campProblem(map, p, animals) {
     const S = CONFIG.sim.sleep;
@@ -55,7 +62,7 @@ const Sleep = {
     if (p.mount || p.boat || p.flying) return 'Get off your ride first';
     const tile = map.tile(Math.floor(p.x), Math.floor(p.y));
     if (isWaterTile(tile)) return 'You cannot camp in the water';
-    if (Sleep.treesAround(map, p) < S.campTrees) return 'Find a spot in the woods to camp';
+    if (!Sleep.tentNear(map, p) && Sleep.treesAround(map, p) < S.campTrees) return 'Camp in the woods, or by a tent';
     for (const id in animals || {}) {
       const a = animals[id], def = AnimalDefs[a.type];
       if (def && def.hostile && !a.grid && Math.hypot(a.x - p.x, a.y - p.y) < S.campHostileRange) return `Something dangerous is near: it is not safe to camp`;

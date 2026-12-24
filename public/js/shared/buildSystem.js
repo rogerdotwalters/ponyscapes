@@ -58,6 +58,7 @@ const StructureDefs = (defs => {
   merchant_wagon:    defineStructure('station', { name: "Travelling Merchant's Wagon", refundItemId: null, fixed: true }),        // here for two days a week (merchantSystem.js): never taken down by a player
   friendship_banner: defineStructure('station', { name: 'Friendship Banner', refundItemId: 'friendship_banner', founds: true }),               // founds a town round it                                          // a roofed stall: a wild pony you lead here will take apples and settle
   campfire:       defineStructure('station', { name: 'Campfire', refundItemId: 'campfire', light: true }),
+  tent:           defineStructure('station', { name: 'Tent', refundItemId: 'tent', camp: true }),                     // camp beside it anywhere, trees or not (sleepSystem.js): friends too
   stockpile_wood:  defineStructure('station', { name: 'Wood Stockpile', refundItemId: 'stockpile_wood', stockpile: 'wood' }),      // town storage: see stockpiles.js
   stockpile_stone: defineStructure('station', { name: 'Stone Stockpile', refundItemId: 'stockpile_stone', stockpile: 'stone' }),
   stockpile_clay:  defineStructure('station', { name: 'Clay Stockpile', refundItemId: 'stockpile_clay', stockpile: 'clay' }),

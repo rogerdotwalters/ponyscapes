@@ -8,6 +8,7 @@ const LightSources = {
     const L = CONFIG.sim.light, out = [];
     for (const key of Object.keys(map.built)) {
       if (map.built[key].c === 'campfire') out.push({ x: keyTileX(key) + 0.5, y: keyTileY(key) + 0.5, radius: L.campfireRadius, kind: 'campfire' });
+      else if (map.built[key].c === 'tent') out.push({ x: keyTileX(key) + 0.5, y: keyTileY(key) + 0.5, radius: 3, kind: 'tent' });        // (a lamp glowing in the tent's door)
     }
     if (!map.grid && typeof HomeModules !== 'undefined' && HomeModules.live) for (const [k, mods] of Object.entries(HomeModules.live)) {   // porch lanterns outside the homes (homeModules.js)
       if (!k.startsWith('out:') || !HomeModules.has(mods, 'lanterns')) continue;

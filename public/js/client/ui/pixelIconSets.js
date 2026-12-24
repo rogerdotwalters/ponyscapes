@@ -381,6 +381,11 @@
     g.fill(or(ell(12, 13, 5, 5), poly([[7, 13], [12, 2], [17, 13]])), T('#f28a1c', 0.5, 0.7));          // the flame...
     g.fill(or(ell(12, 14, 2.8, 2.8), poly([[9.5, 14], [12, 7], [14.5, 14]])), T('#ffe14a', 0.5, 0.8));   // ...and its hot heart
   }, '#2a140a');
+  I('tent', g => {
+    g.fill(poly([[2, 20], [11, 4], [22, 20]]), T('#ff8fbd', 0.4, 0.7));                                 // the tent...
+    g.fill(poly([[8, 20], [11, 10], [15, 20]]), T('#ffd27a', 0.5, 0.8));                                // ...its glowing door
+    g.fill(poly([[11, 4], [11, 0], [16, 2]]), T('#ffd84a'));                                            // ...and a pennant
+  }, '#7a2a4a');
   I('wood_fence', g => {
     for (const x of [4, 12, 20]) g.fill(poly([[x - 1.6, 6], [x, 3.5], [x + 1.6, 6], [x + 1.6, 21], [x - 1.6, 21]]), WOOD);
     g.fill(R(2, 8, 22, 10.5), T('#a8743e')); g.fill(R(2, 14, 22, 16.5), T('#a8743e'));

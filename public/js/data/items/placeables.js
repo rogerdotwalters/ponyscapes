@@ -3,6 +3,7 @@
 const Placeables = new Registry('placeables', { required: ['name', 'maxStack'] });
 Placeables.registerAll([
   { id: 'campfire', name: 'Campfire', maxStack: 5 },
+  { id: 'tent', name: 'Tent', maxStack: 3, price: [['silver_coin', 5]] },        // put it down anywhere: anyone may camp beside it at bedtime (sleepSystem.js)
   { id: 'wood_fence', name: 'Wood Fence', maxStack: 40 },
   { id: 'wood_gate', name: 'Wood Gate', maxStack: 10 },
   { id: 'wood_wall', name: 'Wood Wall', maxStack: 20 },
