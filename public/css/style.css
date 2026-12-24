@@ -2098,3 +2098,44 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 .invpouch span img{width:22px;height:22px;image-rendering:pixelated;display:block}
 #helperCard canvas.hfDragon{width:48px;height:48px;image-rendering:pixelated;flex:0 0 auto;animation:hfBob 1.6s ease-in-out infinite}
 @media (max-height:520px){#helperCard canvas.hfDragon{width:36px;height:36px}}
+
+/* Town > Build, for little builders (townUI.js _build) */
+#townBody .tbview{display:flex;gap:8px;margin:2px 0 10px}
+#townBody .tbview button{flex:1;min-height:52px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:16px;border:3px solid rgba(255,243,214,.25);background:rgba(0,0,0,.28);color:#fff3d6;font:900 16px var(--kid-font)}
+#townBody .tbview button .tpi{font-size:24px}
+#townBody .tbview button.on{background:#ffb347;border-color:#fff3d6;color:#3a2410;box-shadow:0 3px 0 #b86d1e}
+#townBody .tbcats{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+#townBody .tbcats button{flex:0 0 auto;min-width:64px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 8px;border-radius:14px;border:3px solid rgba(255,243,214,.2);background:rgba(0,0,0,.22);color:#fff3d6;font:800 12px var(--kid-font)}
+#townBody .tbcats button .tpi{font-size:24px;line-height:1}
+#townBody .tbcats button.on{background:rgba(255,179,71,.3);border-color:#ffb347}
+#townBody .tplantile{min-height:120px}
+#townBody .tplantile img{width:56px;height:56px}
+#townBody .tkproj{padding:10px}
+#townBody .tkhead{display:flex;align-items:center;gap:10px}
+#townBody .tkhead img{width:48px;height:48px;image-rendering:pixelated}
+#townBody .tkhead b{font:900 17px var(--kid-font)}
+#townBody .tkstate{display:flex;align-items:center;gap:4px;font:700 13px var(--kid-font);opacity:.9}
+#townBody .tkproj .tbar{height:20px;border-radius:10px;margin:8px 0}
+#townBody .tkbtns{display:flex;gap:8px;margin-top:8px}
+#townBody .tkb{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:14px;border:3px solid rgba(255,243,214,.25);background:rgba(0,0,0,.25);color:#fff3d6;font:900 15px var(--kid-font)}
+#townBody .tkb .tpi{font-size:20px}
+#townBody .tkb.tkgive{background:#5fae55;border-color:#c8f0b0}
+#townBody .tkb:disabled{opacity:.45}
+#townBody .tkb.tkstop.armed{background:#d9534f;border-color:#ffd0d0}
+#townBody .tkempty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 8px;text-align:center;color:#fff3d6;font:800 15px var(--kid-font)}
+#townBody .tkempty>.tpi{font-size:44px}
+#townBody .tkempty .tkb{flex:0 0 auto;padding:0 18px}
+#townBody .tbcats{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));overflow:visible}
+#townBody .tbcats button{min-width:0;padding:4px 2px}
+#townBody .tbcats{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+@media (max-height:520px){
+  #townBody .tbview{margin:0 0 6px;gap:6px}
+  #townBody .tbview button{min-height:38px;font-size:13px;gap:4px}
+  #townBody .tbview button .tpi{font-size:18px}
+  #townBody .tbcats{gap:4px;padding:0 0 6px}
+  #townBody .tbcats button{min-height:42px;font-size:10px;border-width:2px}
+  #townBody .tbcats button .tpi{font-size:18px}
+  #townBody .tplantile{min-height:96px;padding:6px 4px}
+  #townBody .tplantile img{width:40px;height:40px}
+  #townBody .tkb{min-height:40px;font-size:13px}
+}

@@ -39,7 +39,9 @@ class TownUI {
       else if (d.act === 'moveout') g.townCmd('townJoin', { animal: d.animal, town: '', house: '' });
       else if (d.act === 'plan') this._plan(d.type);
       else if (d.act === 'deliver') g.townCmd('townDeliver', { key: d.key });
-      else if (d.act === 'cancel') g.townCmd('townCancel', { key: d.key });
+      else if (d.act === 'cancel') { if (this.stopArmed === d.key) { this.stopArmed = null; g.townCmd('townCancel', { key: d.key }); } else { this.stopArmed = d.key; clearTimeout(this.stopT); this.stopT = setTimeout(() => { this.stopArmed = null; this.refresh(); }, 3000); this.refresh(); } return; }   // (Stop asks "Sure?" first)
+      else if (d.act === 'bview') { this.buildView = d.v; this.refresh(); return; }
+      else if (d.act === 'bcat') { this.buildCat = d.c; this.refresh(); return; }
       else if (d.act === 'movePlan') { g.planEdit(d.key); if (g.blueprint) this.close(); }             // move or turn a blueprint nothing was brought to yet (blueprintUI.js)
       else if (d.act === 'orderToggle' || d.act === 'orderRemove') g.townCmd('townOrder', { town: d.town, id: d.id, op: d.act === 'orderToggle' ? 'toggle' : 'remove' });     // a town's standing orders (townOrders.js)
       else if (d.act === 'routeToggle' || d.act === 'routeRemove') g.townCmd('townRoute', { town: d.town, id: d.id, op: d.act === 'routeToggle' ? 'toggle' : 'remove' });   // trade routes (townTrade.js)
@@ -364,19 +366,45 @@ class TownUI {
     }).join('') + (away.length ? `<div class="tsec">Known ponies (away) · ${away.length}</div>` + awayCards : '');
   }
 
+  /** The Build tab, for little builders: two big buttons (Build new / Building now), picture groups of buildings (Homes, Farm, Storage, Make,
+   *  Shops, Fun), and big picture tiles. Tap a tile: its blueprint appears next to you. A building under way shows a fat progress bar, what it
+   *  still needs as pictures, and big Give / Move / Stop buttons (Stop asks "Sure?" first). */
   _build(m) {
-    const g = this.game, T = { id: 'tab' }, D = (key, icon, title, badge, inner, open) => TownUI.prototype._drawer.call(this, T, key, icon, title, badge, inner, open);
-    const active = m.projects.map(p => {
-      const near = p.dist <= 6, missing = Object.keys(p.missing).length;
-      const state = missing ? '\u{1F9FA} Needs things' : p.work < p.workNeed ? '\u{1F528} Building' : '\u2728 Almost done';
-      const moved = p.fixed || Object.values((g.map.projects[p.key] || {}).have || {}).some(n => n > 0) || (g.map.projects[p.key] || {}).work > 0;
-      return `<div class="tcard tproj"><div class="thead">${this._icon(StructureDefs[p.type].refundItemId)}<div><b>${p.repair ? '\u{1FA79} ' : ''}${p.name}</b><div class="tsub">${state}${near ? ' \u00B7 \u{1F4CD} Here' : ''}<span class="thelp"> \u00B7 ${Math.round(p.dist)} tiles away</span></div></div></div>` +
-        this._bar(p.progress) + `<div class="titems">${this._chips(p.need, p.have)}</div>` +
-        `<div class="tbtns"><button class="tup tgo" data-act="deliver" data-key="${p.key}" ${near && p.carry ? '' : 'disabled'} title="${near ? 'Give what you carry' : 'Walk up to it'}">\u{1F392} Give</button>${moved ? '' : `<button class="tup" data-act="movePlan" data-key="${p.key}" title="Move or turn it">\u2725 Move</button>`}${p.fixed ? '' : `<button class="tup tno" data-act="cancel" data-key="${p.key}" title="Call it off">\u2716 Stop</button>`}</div></div>`;
-    }).join('');
-    const plans = m.types.map(t => `<button class="tplantile" data-act="plan" data-type="${t.type}" title="Plan a ${t.name} here">${this._icon(StructureDefs[t.type].refundItemId)}<b>${t.name}</b><span class="titems">${this._chips(t.need)}</span></button>`).join('');
-    return D('projects', '\u{1F528}', 'Building now', m.projects.length || '', active || '<div class="tempty">Nothing yet<span class="thelp">. Plan one below: a blueprint appears next to you, and Builder ponies fetch what it needs from the stockpiles within ' + TOWN_RANGE + ' tiles.</span></div>', true) +
-      D('plans', '\u{1F4D0}', 'New building', '', `<div class="tsub thelp">It goes on the nearest clear spot round you.</div><div class="tplantiles">${plans}</div>`, !m.projects.length);
+    const g = this.game, view = this.buildView || (this.buildView = m.projects.some(p => p.dist <= 6) ? 'now' : 'new');
+    const seg = `<div class="tbview"><button data-act="bview" data-v="new" class="${view === 'new' ? 'on' : ''}"><span class="tpi">\u{1F195}</span>Build new</button>` +
+      `<button data-act="bview" data-v="now" class="${view === 'now' ? 'on' : ''}"><span class="tpi">\u{1F528}</span>Building now${m.projects.length ? ` <span class="tdb">${m.projects.length}</span>` : ''}</button></div>`;
+    if (view === 'now') {
+      const cards = m.projects.map(p => {
+        const near = p.dist <= 6, missing = Object.keys(p.missing).length;
+        const state = missing ? ['\u{1F9FA}', p.repair ? 'Needs fixing' : 'Needs things'] : p.work < p.workNeed ? ['\u{1F528}', 'Building!'] : ['\u2728', 'Almost done!'];
+        const moved = p.fixed || Object.values((g.map.projects[p.key] || {}).have || {}).some(n => n > 0) || (g.map.projects[p.key] || {}).work > 0;
+        const armed = this.stopArmed === p.key;
+        return `<div class="tcard tproj tkproj"><div class="tkhead">${this._icon(StructureDefs[p.type].refundItemId)}<div><b>${p.repair ? '\u{1FA79} ' : ''}${p.name}</b><div class="tkstate"><span class="tpi">${state[0]}</span>${state[1]}${near ? ' \u00B7 \u{1F4CD} Here' : ` \u00B7 \u{1F43E} ${Math.round(p.dist)} steps`}</div></div></div>` +
+          this._bar(p.progress) + `<div class="titems">${this._chips(p.need, p.have)}</div>` +
+          `<div class="tkbtns"><button class="tkb tkgive" data-act="deliver" data-key="${p.key}" ${near && p.carry ? '' : 'disabled'} title="${near ? 'Give what you carry' : 'Walk up to it first'}">${near ? '<span class="tpi">\u{1F392}</span>Give' : '<span class="tpi">\u{1F43E}</span>Walk there'}</button>` +
+          (moved ? '' : `<button class="tkb" data-act="movePlan" data-key="${p.key}" title="Move or turn it"><span class="tpi">\u2725</span>Move</button>`) +
+          (p.fixed ? '' : `<button class="tkb tkstop${armed ? ' armed' : ''}" data-act="cancel" data-key="${p.key}" title="Call it off"><span class="tpi">${armed ? '\u2753' : '\u2716'}</span>${armed ? 'Sure?' : 'Stop'}</button>`) + '</div></div>';
+      }).join('');
+      return seg + (cards || `<div class="tkempty"><span class="tpi">\u{1F3D7}\uFE0F</span><b>Nothing being built yet</b><button class="tkb tkgive" data-act="bview" data-v="new"><span class="tpi">\u{1F195}</span>Build something!</button></div>`) +
+        '<div class="tsub thelp">Builder ponies fetch what a building needs from the stockpiles within ' + TOWN_RANGE + ' tiles. You can bring things too: walk up and press Give.</div>';
+    }
+    const groups = TownUI.BUILD_GROUPS, of = t => (groups.find(q => q.types.includes(t)) || groups[groups.length - 1]).id;
+    const shown = groups.filter(q => m.types.some(t => of(t.type) === q.id));
+    const cat = shown.some(q => q.id === this.buildCat) ? this.buildCat : (shown[0] || groups[0]).id;
+    const tabs = '<div class="tbcats">' + shown.map(q => `<button data-act="bcat" data-c="${q.id}" class="${q.id === cat ? 'on' : ''}"><span class="tpi">${q.icon}</span>${q.name}</button>`).join('') + '</div>';
+    const tiles = m.types.filter(t => of(t.type) === cat).map(t => `<button class="tplantile" data-act="plan" data-type="${t.type}" title="Plan a ${t.name} next to you">${this._icon(StructureDefs[t.type].refundItemId)}<b>${t.name}</b><span class="titems">${this._chips(t.need)}</span></button>`).join('');
+    return seg + tabs + `<div class="tplantiles">${tiles}</div><div class="tsub thelp">Tap one: its blueprint appears right next to you. Move it with the arrows, then Build.</div>`;
+  }
+  static get BUILD_GROUPS() {
+    return [
+      { id: 'homes', icon: '\u{1F3E0}', name: 'Homes', types: ['pony_cottage', 'family_house', 'stable'] },
+      { id: 'farm', icon: '\u{1F33E}', name: 'Farm', types: ['barn', 'greenhouse', 'stockpile_food', 'stockpile_silo', 'stockpile_bat'] },
+      { id: 'store', icon: '\u{1F4E6}', name: 'Storage', types: ['stockpile_wood', 'stockpile_stone', 'stockpile_clay', 'stockpile_craft'] },
+      { id: 'make', icon: '\u{1F528}', name: 'Make', types: ['crafting_table', 'clay_furnace', 'sawmill', 'workshop'] },
+      { id: 'shops', icon: '\u{1F3EA}', name: 'Shops', types: ['bakery', 'cider_mill', 'bank'] },
+      { id: 'fun', icon: '\u{1F389}', name: 'Fun', types: ['friendship_banner', 'campfire'] },
+      { id: 'more', icon: '\u2795', name: 'More', types: [] }
+    ];
   }
 
   _storage(model) {
