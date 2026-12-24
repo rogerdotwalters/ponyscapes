@@ -189,7 +189,7 @@ test('Spike is away until he comes to find you; he walks up, says hello, has a s
     standBy(sp); const started = S.adventures.start(A, sp.id), giver = S.adventures.cur && S.adventures.cur.def.giver;
     S.adventures.stop(); for (let i = 0; i < 20 * 30 && S.adventures.cur; i++) S.step();
     S.spike.visit.stay = 0; S._spikeTick();
-    for (let i = 0; i < 20 * 10; i++) { S._spikeTick(); S.npcs.update(S.tick, [P]); }
+    for (let i = 0; i < Math.ceil(10 / TICK_DT); i++) { S._spikeTick(); S.npcs.update(S.tick, [P]); }      // (he has up to 8 s to walk off)
     return { hiddenAtFirst, came, shown, said, star, close, started, giver, goneAfter: !S.npcs.states()[sp.id], next: S.spike.t };
   })())`));
   assert.ok(r.hiddenAtFirst, 'Spike is hidden while he is away');
