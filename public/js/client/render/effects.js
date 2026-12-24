@@ -308,7 +308,7 @@ class Effects {
       }
     }
     if (typeof CareGamesUI !== 'undefined') CareGamesUI.draw(ctx);                                  // ponies you just looked after sparkle (careGamesUI.js)
-    if (typeof HelperFriend !== 'undefined') HelperFriend.draw(ctx, dt, this);                     // Twinkle the fairy and the way to her idea (helperFriend.js)
+    if (typeof HelperFriend !== 'undefined') HelperFriend.draw(ctx, dt, this);                     // Puff the baby dragon and the way to her idea (helperFriend.js)
     if (this.twinkles && this.twinkles.length) {                                                      // a mutation's twinkling stars (_onBorn)
       this.twinkles = this.twinkles.filter(t => (t.age += dt) < t.life);
       for (const t of this.twinkles) if (t.age >= 0) this._pixelStar(ctx, t.x, t.y, t.size, Math.sin(Math.PI * t.age / t.life), t.col);

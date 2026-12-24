@@ -3,7 +3,7 @@
  *   Animals   one sticker for every kind of animal you meet: walk up close to one (a couple of steps) and it is yours.
  *   Colours   one for every colour morph (data/creatures/morphs.js) of an animal that is YOURS: catch one wearing it, or breed one. The rare
  *             mutations (albino, golden, shadow, blue...) are stickers too, with a gold edge.
- *   I did it  one for each pony care game (careGamesUI.js) and each of Twinkle's ideas you have done (helperFriend.js).
+ *   I did it  one for each pony care game (careGamesUI.js) and each of Puff's ideas you have done (helperFriend.js).
  * A new sticker pops up at the bottom of the screen, with a sparkle, and is said out loud ("A sandy lizard sticker!"). Tap a sticker in the book
  * to hear its name, or a missing one to hear a hint. The book is kept in this browser ({ id: when }). Each animal sticker is the game's own pixel
  * creature, in its colour, cut out with a white edge; a missing one is a grey shape with a question mark. */
