@@ -132,16 +132,13 @@ Object.assign(GameServer.prototype, {
     if (short) { this._notice(id, `You need ${short[1]} ${ItemDefs[short[0]].name.toLowerCase()}s for your cart (you have ${have(short[0])})`); return; }
     const paid = Coins.sanitize(pay), paidTotal = Coins.total(paid);
     if (coinPrice > 0) {
-      if (inventory.coins === null || paid.some((n, t) => n > inventory.coins[t])) { this._notice(id, 'Put coins from your bag on the counter'); return; }
+      if (inventory.coins === null || inventory.purse < paidTotal) { this._notice(id, 'Put coins from your bag on the counter'); return; }   // (coins are kinds, not counts: any coin you can afford can go on the counter, coinBagUI.js)
       if (paidTotal < coinPrice) { this._notice(id, `The counter needs ${Coins.format(coinPrice)}: you put down ${Coins.format(paid)}`); return; }
     }
     const trialInv = inventory.clone(), trialPack = pack ? pack.clone() : null;                // pay, then see whether it all fits
     for (const [item, n] of others) { const fromBag = Math.min(trialInv.count(item), n); trialInv.remove(item, fromBag); if (n > fromBag) trialPack.remove(item, n - fromBag); }
     if (coinPrice > 0) {
-      for (let t = 0; t < Coins.N; t++) trialInv._coins[t] -= paid[t];                          // the coins on the counter go to the shop ...
-      const change = Coins.fromTotal(paidTotal - coinPrice);
-      for (let t = 0; t < Coins.N; t++) if (change[t]) Coins.add(trialInv._coins, t, change[t]);   // ... and the change comes back
-      Coins.merge(trialInv._coins);                                                               // (and the purse merges up again)
+      trialInv.purse = trialInv.purse - coinPrice;                                                // the coins on the counter go to the shop, and the change comes back
     }
     for (const [itemId, n] of cart) {
       let left = trialInv.add(itemId, n);

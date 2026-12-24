@@ -9,6 +9,9 @@
  *    on the calendar (a.mile: the pony's last BOND.miles milestones); best friends and sweethearts also tell you and the town.
  *  - DATES: sweethearts spend their free time together on a date every rest day, and some weekday evenings: a picnic on the grass, a walk round
  *    town, or the sunset in the square. A date hour grows their bond too.
+ *  - HANGING OUT: friends (and best friends) who are free at the same time go and stand together in a little circle in the square, facing each
+ *    other, instead of each wandering on its own (foals at play too). Friends of friends join the same circle (up to HANG.most), so a group
+ *    of friends gathers in one place. The Town window says "Hanging out with Pip".
  *  - SAVES: bonds and sweethearts are saved by each pony's pedigree id (a.ped, which survives a reload), not its animal id (which does not). */
 const BOND = Object.freeze({
   levels: Object.freeze([
@@ -27,6 +30,8 @@ const BOND = Object.freeze({
     sunset: Object.freeze({ name: 'the sunset in the square', icon: '\u{1F305}', says: ['Look at that sunset...', 'The sky is so pretty tonight.', 'I\'m glad I\'m here with you.'] })
   })
 });
+
+const HANG = Object.freeze({ most: 6, every: 2 });        // the biggest circle of friends; how often (seconds) the circles are worked out again
 
 const Friends = {
   /** The bond level (a BOND.levels entry) of a bond number, or null for strangers. */
@@ -187,6 +192,44 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     }
     for (const k of Object.keys(memo)) if (!k.endsWith(':' + day)) delete memo[k];
     return (memo[mk] = spot);
+  },
+  /** Friends hanging out: the spot a free pony stands at in its circle of friends ({ x, y, r, face, with }), or null with no friend free. The
+   *  circle is everyone joined by friendship who is free (or playing) now, worked out once for all of them every HANG.every seconds; it stands
+   *  round the square spot of its first member, in id order. */
+  _friendsHang(a, b) {
+    if (!a.pals || !a.town) return null;
+    const slot = Math.floor(this.tick / secondsToTicks(HANG.every)), memo = this._hangMemo && this._hangMemo.slot === slot ? this._hangMemo : (this._hangMemo = { slot, at: {} });
+    if (a.id in memo.at) return memo.at[a.id];
+    const A = this.animals.animals, away = this.animals.away || {}, friend = BOND.levels[1].at;
+    const freeNow = x => {
+      if (!x || !x.town || x.town.id !== a.town.id || !x.look || x.stall || away[x.id]) return false;
+      const blk = this._lifeBlock(x);
+      if (blk !== b || this._lifeShopping(x, blk)) return false;
+      return !(x.heart && this._friendsDate && this._friendsDate(x));                                   // (sweethearts on a date go off on their own)
+    };
+    const crew = [a], seen = new Set([a.id]);
+    for (let k = 0; k < crew.length && crew.length < HANG.most; k++)
+      for (const [id, n] of Object.entries(crew[k].pals || {})) {
+        if (n < friend || seen.has(id)) continue;
+        seen.add(id); const x = A[id];
+        if (freeNow(x)) { crew.push(x); if (crew.length >= HANG.most) break; }
+      }
+    if (crew.length < 2) { memo.at[a.id] = null; return null; }
+    crew.sort((p, q) => (p.id < q.id ? -1 : 1));
+    const t = this._ensureTowns()[a.town.id];
+    if (!t) { for (const x of crew) memo.at[x.id] = null; return null; }
+    const c = this._lifeSquareSpot(crew[0], t), n = crew.length, r = 0.75 + 0.18 * n;
+    crew.forEach((x, i) => {
+      const ang = (i / n) * Math.PI * 2 + 0.4, best = crew.filter(y => y !== x).sort((p, q) => ((x.pals || {})[q.id] || 0) - ((x.pals || {})[p.id] || 0))[0];
+      if (!(x.id in memo.at)) memo.at[x.id] = { x: c.x + Math.cos(ang) * r, y: c.y + Math.sin(ang) * r * 0.75, r: 0.45, face: { x: c.x, y: c.y }, with: best };
+    });
+    return memo.at[a.id];
+  },
+  /** "Hanging out with Pip", or ''. */
+  _friendsHangLabel(a, b = this._lifeBlock(a)) {
+    if (b !== 'free' && b !== 'play') return '';
+    const g = this._friendsHang(a, b);
+    return g && g.with ? `\u{1F60A} Hanging out with ${Stable.nameOf(g.with)}` : '';
   },
   /** "On a date with Honeydew: a picnic", or ''. */
   _friendsDateLabel(a) {

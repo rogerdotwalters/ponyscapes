@@ -11,7 +11,11 @@
  *     at that spot, within a few tiles of you: whoever steps close picks it up, which is how coins change hands)
  *   - double-tap a coin to BREAK it into the kind below (a platinum into ten gold ...), "Merge coins" turns every full set back into the next kind
  *   - a tap flicks a coin and makes its neighbours jump
- * At most ~64 coins are drawn at once (a bigger purse shows a share of each kind; merging makes them fewer). */
+ * KINDS, NOT COUNTS (for young players): the money bag shows ONE coin of each kind your coins are worth, not a pile of every coin. With 2000 copper
+ * there is one copper, one silver, one gold and one platinum coin in the bag, and nothing worth more. Take a gold coin out and its worth comes out of
+ * all your money (the server pays it from the purse and gives change: Inventory.remove), and the gold coin is still there as long as you can afford
+ * another; a kind runs out only when your money drops below its worth. No breaking or merging needed.
+ * The pony coin bag shows every pony coin you have (at most ~64 drawn). */
 class CoinBagUI {
   constructor({ panel, canvas, count, breakdown, mergeButton, game, camera, kind = 'money' }) {
     this.kind = kind;                                                                                                // 'money': the ten kinds of coin; 'pony': the pony collector coins (a bag of their own)
@@ -23,6 +27,7 @@ class CoinBagUI {
     this.coins = []; this.queue = []; this.drag = null; this.ghost = null; this.raf = 0; this.last = 0;
     this.bag = new ElasticBag(); this.weight = 0;                                                                                                  // the stretchy walls, and the weight of all the coins (sets how big the bag is)
     this.pendingOut = Coins.empty(); this.pendingT = 0; this.lastCoins = Coins.empty(); this.hint = null; this.lastTap = null; this.hidden = 0;
+    if (mergeButton && kind === 'money') mergeButton.hidden = true;                                                 // (kinds, not counts: nothing to merge)
     if (mergeButton) mergeButton.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); game.coinChange('merge'); });
     canvas.addEventListener('pointerdown', e => this._down(e));
     canvas.addEventListener('pointermove', e => this._move(e));
@@ -108,11 +113,16 @@ class CoinBagUI {
   /* ---- keeping the pile in step with the purse ---- */
   /** What the bag should show: the purse's coins (less those just dragged out and not yet confirmed), at most ~64 of them. */
   _desired() {
-    if (this.kind === 'pony') { this.hidden = 0; return Coins.empty(); }                                                // (this bag holds no money)
-    const have = this.game.inventory.coins || Coins.empty(), want = have.map((n, t) => Math.max(0, n - this.pendingOut[t] - this.offered[t])), sum = want.reduce((a, b) => a + b, 0), cap = 64;
-    this.hidden = 0; if (sum <= cap) return want;
-    const out = want.map(n => (n ? Math.max(1, Math.floor(n * cap / sum)) : 0));
-    this.hidden = sum - out.reduce((a, b) => a + b, 0); return out;
+    this.hidden = 0;
+    if (this.kind === 'pony') return Coins.empty();                                                                     // (this bag holds no money)
+    const left = this._avail();
+    return Coins.TIERS.map(t => (left >= t.value ? 1 : 0));                                                             // one coin of every kind you can afford
+  }
+  /** Your money (copper) less the coins just dragged out (not yet confirmed) and those put on a shop counter. */
+  _avail() {
+    const total = Coins.total(this.game.inventory.coins || Coins.empty());
+    let out = 0; for (let t = 0; t < Coins.N; t++) out += (this.pendingOut[t] + this.offered[t]) * Coins.TIERS[t].value;
+    return Math.max(0, total - out);
   }
   /** The pony coins in your bag (they are ordinary bag items, one slot-stack per variety), by variety id. */
   _ponyHave() { const out = {}; if (this.kind === 'money') return out;                                          // (the money bag holds no pony coins: they have a bag of their own)
@@ -125,7 +135,8 @@ class CoinBagUI {
   }
   _purseChanged() {
     const now = this.game.inventory.coins || Coins.empty();
-    for (let t = 0; t < Coins.N; t++) if (now[t] < this.lastCoins[t] && this.pendingOut[t] > 0) this.pendingOut[t] = Math.max(0, this.pendingOut[t] - (this.lastCoins[t] - now[t]));   // the server caught up with a drop
+    let fell = Coins.total(this.lastCoins) - Coins.total(now);                                                          // the server caught up with a drop: its worth left the purse
+    for (let t = Coins.N - 1; t >= 0 && fell > 0; t--) while (this.pendingOut[t] > 0 && fell >= Coins.TIERS[t].value) { this.pendingOut[t]--; fell -= Coins.TIERS[t].value; }
     const pony = this._ponyHave();
     for (const id of PonyCoins.ids) if ((pony[id] || 0) < (this.lastPony[id] || 0) && this.ponyOut[id] > 0) this.ponyOut[id] = Math.max(0, this.ponyOut[id] - ((this.lastPony[id] || 0) - pony[id]));
     this.lastCoins = now.slice(); this.lastPony = pony;
@@ -135,7 +146,7 @@ class CoinBagUI {
     const want = this._desired(), inv = this.game.inventory;
     const ponyHave = this._ponyHave(), ponyTotal = Object.values(ponyHave).reduce((a, b) => a + b, 0), ponyKinds = Object.keys(ponyHave).length;
     this.countEl.textContent = this.kind === 'pony' ? (ponyTotal ? `${ponyTotal.toLocaleString()} pony coin${ponyTotal === 1 ? '' : 's'}, ${ponyKinds} of ${PonyCoins.ids.length} kinds` : 'No pony coins yet: each new pony that comes to your towns brings one') : Coins.format(inv.coins || Coins.empty());
-    this.weight = 0; (this.kind === 'pony' ? [] : inv.coins || []).forEach((n, t) => { this.weight += Math.max(0, n - this.pendingOut[t] - this.offered[t]) * Math.pow(CoinBagUI.radiusOf(t) / 8, 2); });   // (every coin counts, shown or not)
+    this.weight = 0; if (this.kind !== 'pony') { const left = this._avail(); Coins.TIERS.forEach((q, t) => { if (left >= q.value) this.weight += Math.pow(CoinBagUI.radiusOf(t) / 8, 2); }); this.weight += Math.min(30, Math.log10(1 + left) * 4); }   // (the coins shown, and a fatter bag for more money)
     for (const id of PonyCoins.ids) this.weight += Math.max(0, (ponyHave[id] || 0) - (this.ponyOut[id] || 0)) * Math.pow(CoinBagUI.PONY_R / 8, 2);
     this._reconcilePony();
     this.breakEl.textContent = this.kind === 'pony' ? (ponyTotal > this._shown() ? `Showing ${this._shown().toLocaleString()} of your ${ponyTotal.toLocaleString()} pony coins` : '') : this.hidden ? `Showing ${(this._shown()).toLocaleString()} of your coins: merge them to see them all` : '';
@@ -346,7 +357,7 @@ class CoinBagUI {
     }
     if (!d.moved && !cancelled) {                                                                       // a tap: a flick (a quick second tap breaks the coin)
       const now = performance.now(), again = this.lastTap && this.lastTap.tier === c.t && now - this.lastTap.time < 380 && Math.hypot(this.lastTap.x - p.x, this.lastTap.y - p.y) < 16;
-      if (again && c.t > 0 && (this.game.inventory.coins || [])[c.t] > this.pendingOut[c.t]) {
+      if (again && this.kind === 'pony-never' && c.t > 0) {                                              // (no breaking: the bag shows kinds of coin, not counts)
         this.hint = { t: c.t - 1, x: c.x, y: c.y, until: now + 800 };                                    // (the pieces fall out where the coin was)
         this.coins.splice(this.coins.indexOf(c), 1); this.pendingOut[c.t]++; this.pendingT = 0; this.lastTap = null;
         this.game.coinChange('break', T.id); this._endDrag(); return;

@@ -7,6 +7,8 @@
  *   - Where it can, she points the way: sparkle dots from your pony towards it, and a bouncing arrow over it once it is on the screen.
  *   - When you do it (the game's own events: 'friend', 'gain', 'netted', 'caught', 'enteredBuilding'... or simply arriving), a burst of stars, "Yay!",
  *     and a star for you. A new idea comes a few seconds later. The first time round she goes through the ideas in order, then picks at random.
+ *   - A FULL BAG comes first, whatever she was on: "Your bag is full! Let's take your things home to your chest", with the way to your house and,
+ *     once inside, to the chest (an arrow over it). Done when the bag has room again ("Put all away" at the chest: homeCrafts.js).
  * Everything here is on your own screen only; the stars and the ideas done are kept in this browser (Stickers.js shows them). Options > For me >
  * Helper friend turns her off. */
 const HelperFriend = (() => {
@@ -33,9 +35,21 @@ const HelperFriend = (() => {
   }
   const door = id => { const s = typeof BuildingSites !== 'undefined' && BuildingSites.list.find(q => q.id === id); return s ? { x: s.frontX + 0.5, y: s.frontY + 0.3 } : null; };
   const isPony = a => AnimalDefs[a.type] && AnimalDefs[a.type].pony;
+  /** Is the bag full (every bag slot taken, the pockets aside)? */
+  const bagFull = g => { try { const s = g.inventory.slots; let free = 0; for (let i = Bags.BELT; i < s.length; i++) if (!s[i]) free++; return s.length > Bags.BELT && free === 0; } catch (e) { return false; } };
+  /** Where to take a full bag: inside a room, its chest; outside, your house's front door. */
+  function chestWay(g) {
+    if (g.map && g.map.kind === 'room') {
+      const f = g.map.plan && g.map.plan.layout && g.map.plan.layout.furniture.find(q => { const d = FurnitureDefs.get(q.id); return d && d.container && !d.desk; });
+      return f ? { x: f.x + f.w / 2, y: f.y + f.h / 2 } : null;
+    }
+    return typeof Village !== 'undefined' ? { x: (Village.home.x0 + Village.home.x1) / 2 + 0.5, y: Village.home.y1 + 1.4 } : null;
+  }
 
   /** The ideas. can: is it possible now; target: where to point (or null); done: does this game event finish it (or arrive: being there does). */
   const IDEAS = [
+    { id: 'full', icon: '\u{1F392}', urgent: true, say: 'Your bag is full! Let\u2019s take your things home to your chest.',
+      can: bagFull, target: chestWay, finished: g => !bagFull(g) },
     { id: 'hug', icon: '\u{1F496}', say: 'Let\u2019s give your pony a hug! Walk up to your pony and tap it.',
       can: g => mine(g).some(a => a.owner === g.myId && isPony(a)), target: g => near(g, mine(g).filter(a => a.owner === g.myId && isPony(a))),
       done: (g, e) => (e.type === 'animalReact' && e.to === g.myId) || (e.type === 'friend' && e.to === g.myId && (g.latestAnimals()[e.id] || {}).owner === g.myId) },
@@ -48,7 +62,7 @@ const HelperFriend = (() => {
     { id: 'snack', icon: '\u{1F955}', say: 'Your pony is hungry! Hold an apple and tap your pony to give it a snack.',
       can: g => has(g, ItemDB.isApple) && mine(g).some(a => a.owner === g.myId && isPony(a)), target: g => near(g, mine(g).filter(a => a.owner === g.myId && isPony(a))),
       done: (g, e) => (e.type === 'apple' && e.to === g.myId) || (e.type === 'animalReact' && e.to === g.myId && e.mood === 'feed') },
-    { id: 'care', icon: '\u{1FAE7}', say: 'Your pony wants some love! Stand next to your pony and press the Care button.',
+    { id: 'care', icon: '\u{1F496}', say: 'Your pony wants some love! Stand next to your pony and press the Care button.',
       can: g => typeof CareGamesUI !== 'undefined' && mine(g).some(a => a.owner === g.myId && isPony(a)), target: g => near(g, mine(g).filter(a => a.owner === g.myId && isPony(a))),
       done: (g, e) => e.type === 'ponyCared' && e.to === g.myId },
     { id: 'barn', icon: '\u{1F437}', say: 'Let\u2019s visit the barn and meet the animals!',
@@ -92,6 +106,8 @@ const HelperFriend = (() => {
       if (!game || !api.on) return;
       const possible = IDEAS.filter(i => { try { return i.can(game) && (!skip || !cur || i.id !== cur.id); } catch (e) { return false; } });
       if (!possible.length) { cur = null; nextAt = performance.now() + 8000; api._card(); return; }
+      const urgent = possible.find(i => i.urgent);
+      if (urgent) { cur = urgent; lastIdea = cur.id; remindAt = performance.now() + 45000; ReadAloud.say(cur.say, { now: true }); api._card(); return; }
       const fresh = possible.filter(i => !st.done.includes(i.id));
       const pool = fresh.length ? fresh.slice(0, 1) : possible.filter(i => i.id !== lastIdea);
       cur = (pool.length ? pool : possible)[Math.floor(Math.random() * (pool.length ? pool.length : possible.length))];
@@ -109,6 +125,8 @@ const HelperFriend = (() => {
       if (!game || !card) return;
       const t = performance.now();
       if (!api.on) { if (!card.hidden) card.hidden = true; return; }
+      if (celebrateUntil < t && bagFull(game) && (!cur || cur.id !== 'full')) api.pick();                // (a full bag comes first)
+      if (cur && cur.finished && celebrateUntil < t && cur.finished(game)) { api._yay(); return; }
       if (cur && cur.arrive && celebrateUntil < t) {
         const p = api._target(); if (p && Math.hypot(p.x - game.local.x, p.y - game.local.y) < cur.arrive) api._yay();
       }

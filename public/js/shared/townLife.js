@@ -95,6 +95,11 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       if (k) return { x: keyTileX(k) + 0.5, y: keyTileY(k) + 1.6, r: 1.6 };
     }
     if (b === 'free' && this._friendsDate) { const d = this._friendsDate(a); if (d) return d.spot; }   // (sweethearts on a date: townFriends.js)
+    if ((b === 'free' || b === 'play') && this._friendsHang) { const g = this._friendsHang(a, b); if (g) return g; }   // (friends free at the same time hang out together: townFriends.js)
+    return this._lifeSquareSpot(a, t);
+  },
+  /** A pony's own spot in the town square for now (a new one every 25 seconds). */
+  _lifeSquareSpot(a, t) {
     const s = Life.seed(a.id + ':' + Math.floor(this.tick / secondsToTicks(25))), ang = (s % 628) / 100, d = 1.5 + (s >> 10) % 5;   // (a new spot in the square now and then)
     const Q = t.id === 'meadows' && typeof Village !== 'undefined' && Village.square;
     if (Q) return { x: Q.x0 + 1 + (s % 997) / 997 * (Q.x1 - Q.x0 - 1), y: Q.y0 + 1 + ((s >> 10) % 991) / 991 * (Q.y1 - Q.y0 - 1), r: 1 };   // (Meadowbrook's big square: anywhere on it)
@@ -110,11 +115,11 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _lifeThink(a, def, dt) {
     const b = this._lifeOff(a);
     if (!b) return false;
-    if (a.work) { this._workRelease(a); a.work.tgt = null; a.work.phase = 'seek'; this._workSay(a, b === 'schoolrun' && this._foalLabel ? this._foalLabel(a, b) : this._lifeShopping(a, b) ? 'Shopping at the market' : (b === 'free' && this._friendsDateLabel && this._friendsDateLabel(a)) || Life.label(b)); }
+    if (a.work) { this._workRelease(a); a.work.tgt = null; a.work.phase = 'seek'; this._workSay(a, b === 'schoolrun' && this._foalLabel ? this._foalLabel(a, b) : this._lifeShopping(a, b) ? 'Shopping at the market' : (b === 'free' && this._friendsDateLabel && this._friendsDateLabel(a)) || (this._friendsHangLabel && this._friendsHangLabel(a, b)) || Life.label(b)); }
     const at = this._lifeSpot(a, b);
     if (!at) return false;
     const got = this._workWalk(a, def, at.x, at.y, at.r, dt);
-    if (got !== false) { a.state = 'idle'; this.animals._steerAlong(a, 0, 0, 0); if (at.mom) a.facing = Math.atan2(at.mom.y - a.y, at.mom.x - a.x); }
+    if (got !== false) { a.state = 'idle'; this.animals._steerAlong(a, 0, 0, 0); const f = at.mom || at.face; if (f) a.facing = Math.atan2(f.y - a.y, f.x - a.x); }   // (towards its mother, or the middle of its friends' circle)
     if (b === 'schoolrun' && got !== false && this._foalBye && Life.stageOf(a, this.tick).id === 'adult') this._foalBye(a);
     return true;
   },
@@ -124,6 +129,6 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     if (years === null) return undefined;
     const stage = Life.stageOf(a, this.tick), b = this._lifeBlock(a);
     const off = this._lifeOff(a);
-    return { age: Math.floor(years * 10) / 10, stage: stage.id, stageName: stage.name, act: off === 'hungry' ? Life.label(off) : off === 'schoolrun' && this._foalLabel ? this._foalLabel(a, off) : stage.id === 'foal' && b !== 'sleep' && this._foalSpot && this._foalSpot(a, b) ? `With ${Family.call(this._foalSpot(a, b).mom)}` : this._lifeShopping(a, b) ? 'Shopping at the market' : b === 'free' && this._friendsDateLabel && this._friendsDateLabel(a) ? this._friendsDateLabel(a) : b === 'work' && !a.work ? '' : b === 'dinner' && stage.id === 'adult' && a.town && a.town.house ? 'Cooking dinner at home' : Life.label(b), belly: a.belly === undefined ? undefined : Math.round(a.belly), purse: Math.round(a.purse || 0), savings: Math.round(a.savings || 0), cook: this._kitchenSummary ? this._kitchenSummary(a) : undefined };
+    return { age: Math.floor(years * 10) / 10, stage: stage.id, stageName: stage.name, act: off === 'hungry' ? Life.label(off) : off === 'schoolrun' && this._foalLabel ? this._foalLabel(a, off) : stage.id === 'foal' && b !== 'sleep' && this._foalSpot && this._foalSpot(a, b) ? `With ${Family.call(this._foalSpot(a, b).mom)}` : this._lifeShopping(a, b) ? 'Shopping at the market' : b === 'free' && this._friendsDateLabel && this._friendsDateLabel(a) ? this._friendsDateLabel(a) : this._friendsHangLabel && this._friendsHangLabel(a, b) ? this._friendsHangLabel(a, b) : b === 'work' && !a.work ? '' : b === 'dinner' && stage.id === 'adult' && a.town && a.town.house ? 'Cooking dinner at home' : Life.label(b), belly: a.belly === undefined ? undefined : Math.round(a.belly), purse: Math.round(a.purse || 0), savings: Math.round(a.savings || 0), cook: this._kitchenSummary ? this._kitchenSummary(a) : undefined };
   }
 });

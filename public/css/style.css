@@ -2071,3 +2071,20 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
   #carePanel .cgSep{display:none}
   #carePanel .cgDone,#carePanel .cgAgain{min-width:0;height:38px;font-size:16px;padding:0 8px;grid-column:1 / -1}
 }
+/* Care games: hints for little players. The game buttons glow until one is picked, with an arrow pointing at them; the tick glows once a
+   couple of bows are on. */
+#carePanel .cgPix{display:inline-block;vertical-align:middle;image-rendering:pixelated}
+#carePanel .cgPickArrow::before{content:'\2B06\FE0F'}
+#carePanel.cgWait .cgTab{animation:cgGlow 1.2s ease-in-out infinite}
+#carePanel.cgWait .cgTab:nth-child(2){animation-delay:.15s}
+#carePanel.cgWait .cgTab:nth-child(3){animation-delay:.3s}
+#carePanel.cgWait .cgTab:nth-child(4){animation-delay:.45s}
+#carePanel .cgDone.cgGlow{animation:cgGlowGreen 1.1s ease-in-out infinite}
+@keyframes cgGlow{0%,100%{box-shadow:0 4px 0 #e8b8d0,0 0 0 0 rgba(255,184,0,0);transform:translateY(0)}50%{box-shadow:0 4px 0 #e8b8d0,0 0 0 6px rgba(255,184,0,.75);transform:translateY(-3px)}}
+@keyframes cgGlowGreen{0%,100%{box-shadow:0 4px 0 #3a9a46,0 0 0 0 rgba(255,225,77,0);transform:scale(1)}50%{box-shadow:0 4px 0 #3a9a46,0 0 0 7px rgba(255,225,77,.9);transform:scale(1.08)}}
+@media (max-height:520px){#carePanel .cgPickArrow::before{content:'\2B05\FE0F'}}
+@media (prefers-reduced-motion:reduce){#carePanel.cgWait .cgTab,#carePanel .cgDone.cgGlow{animation:none;box-shadow:0 4px 0 #e8b8d0,0 0 0 5px rgba(255,184,0,.75)}}
+/* The chest in the bag window: big green Put all away button (the chest never fills up and tidies itself). */
+#invPutAway{height:34px;padding:0 14px;margin-left:8px;border-radius:12px;border:3px solid #fff;background:linear-gradient(#7ee08a,#4fbf5c);box-shadow:0 3px 0 #3a9a46;color:#fff;font:900 15px var(--kid-font);white-space:nowrap;cursor:pointer}
+#invPutAway:active{transform:translateY(2px);box-shadow:0 1px 0 #3a9a46}
+.invsec.chestsec{flex-wrap:wrap;row-gap:4px}

@@ -169,7 +169,7 @@ class GameServer {
     const pony = this.animals.release('pony_earth', spawn.x - 2.2, spawn.y + 0.6, id, 7000 + p.slot * 13, { level: 1, variant: 0, rarity: 'rare' });   // rare: its ability can be tried at once (ride it, press H)
     pony.starter = true;                                                     // (it makes way if this player's own ponies are waiting in the world)
     pony.main = true;                                                        // ...and it is their main pony: it follows them about
-    this._ponyBags(pony).bags[0] = CONFIG.sim.inventory.starterPonyBag;      // ...wearing the Starter Side Pack (10 slots): the rest of the test kit is in it
+    this._ponyBags(pony).bags[0] = CONFIG.sim.inventory.starterPonyBag;      // ...wearing the Starter Side Pack (20 slots): the rest of the test kit is in it
     this._ponyBags(pony);
     if (CONFIG.sim.testKit) TestKitPony.forEach(([item, count]) => pony.pack.add(item, count));
     this._remember(id, pony);
@@ -362,6 +362,7 @@ class GameServer {
       case 'field': this._fieldOp(id, cmd); break;                                                          // one job on one plot of a field, from the garden window (farming.js)
       case 'moveSlot': this._handleMoveSlot(id, inventory, cmd); break;
       case 'equip': this._handleEquip(id, inventory, cmd.from); break;
+      case 'chestStoreAll': this._chestStoreAll(id, inventory); break;                                      // put everything away in the open chest (homeCrafts.js)
       case 'packMove': this._packMove(id, inventory, cmd); break;                                           // between your bag and your pony's pack (packSystem.js)
       case 'ponyBagOn': this._ponyBagOn(id, inventory, cmd.from); break;
       case 'ponyBagOff': this._ponyBagOff(id, inventory, cmd.index); break;

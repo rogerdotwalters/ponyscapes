@@ -115,6 +115,7 @@ InteractionHandlers.chest = (server, id, p, action) => {
   const hit = server._roomPiece(p, action, d => d.container); if (!hit) return;
   const key = HomeCrafts.storeKey(gridOf(p), hit.f), S = server.interiors;
   if (!S.chests[key]) S.chests[key] = new Inventory(hit.def.container.slots || HomeCrafts.CHEST_SLOTS);
+  Storage.tidy(S.chests[key]);                                                                        // (endless, merged and sorted: Storage, inventory.js)
   S.openChest[id] = key; delete S.chestSent[id];
   server.pendingEvents.push({ type: 'openChest', to: id });
 };
@@ -177,10 +178,24 @@ Object.assign(GameServer.prototype, {
   /** Private: the open chest, only when it changed (false: closed; null: no change). */
   chestUpdateFor(id) {
     const inv = this._chestOf(id), S = this.interiors;
+    if (inv && !inv.only) Storage.tidy(inv);                                                          // (whatever just went in or came out: merged, sorted, room to spare)
     const wire = inv ? { key: S.openChest[id], name: 'Worn Chest', slots: inv.toJSON() } : false, json = JSON.stringify(wire);
     if (S.chestSent[id] === json || (S.chestSent[id] === undefined && !inv)) { S.chestSent[id] = json; return null; }
     S.chestSent[id] = json;
     return wire;
+  },
+  /** Put away: everything in your bag (and pockets) goes into the open chest, except what you use (tools, clothes, bags) and what you hold. */
+  _chestStoreAll(id, inventory) {
+    const chest = this._chestOf(id), p = this.players[id];
+    if (!chest || chest.only) { this._notice(id, 'Stand by your chest'); return; }
+    let n = 0;
+    for (let i = 0; i < inventory.size; i++) {
+      const s = inventory.slots[i];
+      if (!s || i === (p.hand | 0) && p.hand >= 0 || ['tool', 'wardrobe', 'bag'].includes(Storage.group(s.id))) continue;
+      chest.endless = true; chest.add(s.id, s.count); inventory.slots[i] = null; n++;
+    }
+    if (!n) { this._notice(id, 'Nothing to put away'); return; }
+    Storage.tidy(chest); this.inventoryRev[id]++;
   }
 });
 

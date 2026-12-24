@@ -126,7 +126,7 @@ Object.assign(GameServer.prototype, {
   _dropCoins(id, item, count, x, y) {
     const p = this.players[id], inventory = this.inventories[id];
     if (!p || !Coins.isCoin(item) || inventory.coins === null) return;
-    const n = clamp(Math.floor(count) || 0, 0, inventory.coins[Coins.tierOf(item)]);
+    const n = clamp(Math.floor(count) || 0, 0, inventory.count(item));                    // (a coin of any kind you can afford: its worth comes out of the purse, coinBagUI.js)
     if (!n) return;
     let ax = p.x + Math.cos(p.facing) * 0.55, ay = p.y + Math.sin(p.facing) * 0.55;
     if (Number.isFinite(x) && Number.isFinite(y)) {
@@ -134,7 +134,7 @@ Object.assign(GameServer.prototype, {
       const tx = p.x + dx * k, ty = p.y + dy * k, map = this.mapOf(p);
       if (!map.isSolid(Math.floor(tx), Math.floor(ty)) && !isWaterTile(map.tile(Math.floor(tx), Math.floor(ty)))) { ax = tx; ay = ty; }
     }
-    inventory.takeCoins(item, n);
+    inventory.remove(item, n);
     const pile = this._dropOnGround(item, n, ax, ay, gridOf(p));
     if (pile) pile.dropT = this.tick + 3 * CONFIG.sim.tickRate;                 // (not snatched straight back: it waits a few seconds)
     this.inventoryRev[id]++;

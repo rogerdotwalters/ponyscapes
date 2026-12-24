@@ -163,4 +163,21 @@ test('the Town window shows friends and sweethearts, and each pony card its swee
   assert(out.petC.friends.includes(out.nameA), 'PA is a friend of PC');
 });
 
+test('friends free at the same time hang out together in a little circle; strangers each go their own way', () => {
+  const out = run(`(() => {
+    reset(); at(10, 18); S._hangMemo = null;
+    setBond(PA, PC, 8); setBond(PC, PD, 7);                   // (PA and PD are not friends, but both are PC's: one circle of three)
+    const g = [PA, PC, PD].map(x => S._lifeSpot(x, 'free')), lone = S._lifeSpot(PB, 'free');
+    const mid = g[0].face, d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+    const label = S._friendsHangLabel(PA), sumLabel = S._lifeSummary(PC).act;
+    setBond(PA, PC, 3); S._hangMemo = null;                   // (only acquaintances now)
+    const after = S._lifeSpot(PA, 'free');
+    return { same: g.every(x => x.face && d(x.face, mid) < 0.01), close: g.every(x => d(x, mid) < 2), apart: d(g[0], g[1]) > 0.5 && d(g[1], g[2]) > 0.5, lone: !lone.face, label, sumLabel, after: !after.face };
+  })()`);
+  assert(out.same, 'one circle round one middle'); assert(out.close, 'standing close to it'); assert(out.apart, 'side by side, not on top of each other');
+  assert(out.lone, 'a pony with no friend free wanders on its own');
+  assert(/Hanging out with/.test(out.label) && /Hanging out with/.test(out.sumLabel), 'the Town window says so: ' + out.label + ' / ' + out.sumLabel);
+  assert(out.after, 'acquaintances do not');
+});
+
 console.log(passed + ' passed');

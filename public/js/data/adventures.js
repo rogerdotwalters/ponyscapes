@@ -739,7 +739,7 @@ Adventures.LOOKS = Object.freeze({
   sunstone: ['\u{1F31F}', 'sunstones', '#ffd24a'], firefly: ['\u2728', 'fireflies', '#fff27a'], leaf: ['\u{1F341}', 'leaves', '#ff9b4a'], star: ['\u2B50', 'stars', '#ffe36a'],
   apple: ['\u{1F34E}', 'apples', '#ff6a5a'], mushroom: ['\u{1F344}', 'glowing mushrooms', '#c9a0ff'], letter: ['\u2709\uFE0F', 'letters', '#bfe4ff'], map: ['\u{1F4DC}', 'map pieces', '#f2d08a'],
   lamb: ['\u{1F411}', 'lambs', '#ffffff'], golden: ['\u{1F34F}', 'golden apples', '#ffd24a'], berry: ['\u{1F353}', 'berries', '#ff7aa8'], flag: ['\u{1F6A9}', 'flags', '#ff7a7a'],
-  bell: ['\u{1F514}', 'bells', '#ffd24a'], sunflower: ['\u{1F33B}', 'sunflowers', '#ffd24a'], dream: ['\u{1FAE7}', 'dream bubbles', '#b8f0ff'], seed: ['\u{1F331}', 'moon seeds', '#9affc8'],
+  bell: ['\u{1F514}', 'bells', '#ffd24a'], sunflower: ['\u{1F33B}', 'sunflowers', '#ffd24a'], dream: ['\u{1F4AD}', 'dream bubbles', '#b8f0ff'], seed: ['\u{1F331}', 'moon seeds', '#9affc8'],
   crystal: ['\u{1F48E}', 'crystals', '#8fe6ff'], carrot: ['\u{1F955}', 'carrots', '#ffa04a'], balloon: ['\u{1F388}', 'balloons', '#ff8ab4'], shard: ['\u{1F537}', 'map pieces', '#8fb8ff'],
   flower: ['\u{1F337}', 'flowers', '#ff9ad5'], herb: ['\u{1F33F}', 'herbs', '#8affa0'], mask: ['\u{1F3AD}', 'masks', '#ffb0ff'], muffin: ['\u{1F9C1}', 'muffins', '#ffc48a'],
   plank: ['\u{1FAB5}', 'planks', '#d9a066'], rock: ['\u{1FAA8}', 'rocks', '#c8c8c8'], feather: ['\u{1FAB6}', 'feathers', '#ffffff'], ribbon: ['\u{1F380}', 'ribbons', '#ff8ad0'],

@@ -30,7 +30,7 @@ class ChallengeUI {
 
   say(text) {
     if (typeof speechSynthesis === 'undefined' || !text) return;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F]/gu, '')); u.rate = 0.85; u.pitch = 1.15; speechSynthesis.speak(u); } catch (e) {}
+    if (typeof ReadAloud !== 'undefined') ReadAloud.say(text, { now: true, force: true });       // (the same natural voice as everything else: readAloud.js)
   }
   _badge() {
     const d = this.data; if (!this.btn || !d) return;

@@ -32,7 +32,7 @@ const Stickers = (() => {
       }
       return out;
     }
-    const care = [['bath', '\u{1F6C1}', 'Bath time', 'Give your pony a bath!'], ['brush', '\u{1FAAE}', 'Brushing', 'Brush the tangles out of your pony\u2019s mane!'],
+    const care = [['bath', '\u{1F6C1}', 'Bath time', 'Give your pony a bath!'], ['brush', '\u{1F487}', 'Brushing', 'Brush the tangles out of your pony\u2019s mane!'],
       ['snack', '\u{1F955}', 'Snack time', 'Give your pony the snacks it wants!'], ['bows', '\u{1F380}', 'Pretty bows', 'Put bows on your pony!']]
       .map(([id, e, name, hint]) => ({ id: 'care_' + id, name, hint: hint + ' Stand by your pony and press the Care button.', draw: { emoji: e } }));
     return care.concat(ideas().map(i => ({ id: 'idea_' + i.id, name: IDEA_NAMES[i.id] || i.id, hint: i.say, draw: { emoji: i.icon } })));

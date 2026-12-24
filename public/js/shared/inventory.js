@@ -9,6 +9,7 @@ class Inventory {
     this._coins = null;                               // a person's COIN PURSE: real coins of ten kinds, a count of each (copper first; coins.js). They live here, not in a slot (null: a pack or chest, where they are an ordinary item)
     this.carryStacks = null;                          // stacks of EACH limited resource (wood, stone, clay) this pack may hold; null = no limit (see Carry)
     this.limitHit = null;                             // the resource an add() was last turned away for (the server tells the player why)
+    this.endless = false;                             // an ENDLESS store (a chest at home): it never fills up, it grows a row whenever it needs one (Storage.tidy)
   }
 
   static fromJSON(data, carryStacks = null) {
@@ -59,6 +60,7 @@ class Inventory {
 
   /** Would `amount` items fit? (used to validate crafting / refunds before changing anything) */
   canAdd(itemId, amount) {
+    if (this.endless) return true;
     if (this._isCoin(itemId)) return this.purse + amount * Coins.value(itemId) <= Coins.MAX_TOTAL;
     const max = ItemDB.maxStack(itemId);
     let room = 0, newStacks = this._stackAllowance(itemId);
@@ -108,6 +110,7 @@ class Inventory {
       const t = Math.min(max, left);
       this.slots[i] = { id: itemId, count: t }; left -= t; newStacks--;
     }
+    while (this.endless && left > 0) { const t = Math.min(max, left); this.slots.push({ id: itemId, count: t }); left -= t; }   // (an endless store: one more slot)
     return left;
   }
 
@@ -165,7 +168,7 @@ const TestKit = Object.freeze([
   ['axe', 1], ['stone_hammer', 1], ['knife', 1], ['shovel', 1], ['fishing_rod', 1],              // (the axe, knife, rod and hoe go straight into their tool slots: equipment.js autoEquip)
   ['sickle', 1], ['brush', 1], ['hoe', 1], ['watering_can', 1], ['seed_turnip', 10]                // the rest stays in the Bag (the Old Rope Lasso waits in the lasso slot)
 ]);
-const TestKitPony = Object.freeze([                                                               // the starter pony's side pack: all ten slots
+const TestKitPony = Object.freeze([                                                               // the starter pony's side pack
   ['bow', 1], ['arrow', 20], ['torch', 3], ['jug', 1], ['plank', 30], ['rope', 8], ['string', 6], ['stone', 10], ['apple', 6]
 ]);
 
@@ -175,3 +178,43 @@ function createStarterInventory() {
   else inv.add('axe', 1);
   return inv;
 }
+
+/** STORAGE: a chest at home holds as much as you like and keeps itself tidy. After every change its stacks are merged (the same thing in as few
+ *  full stacks as it takes), sorted (tools, weapons and clothes; food and seeds; materials; building pieces; the rest; by name within each), the
+ *  gaps closed up, and a few empty slots left at the end (whole rows of five) so there is always room to put something down. */
+const Storage = {
+  MIN: 25, SPARE: 5, MAX: 2000,                                                       // (MAX: the most slots a saved chest comes back with)
+  GROUPS: ['tool', 'wardrobe', 'bag', 'food', 'seed', 'jug', 'material', 'building', 'other'],
+  group(id) {
+    const d = ItemDefs[id]; if (!d) return 'other';
+    if (d.tool || d.lasso) return 'tool';
+    if (d.kind === 'wardrobe' || d.equip) return 'wardrobe';
+    if (d.bag) return 'bag';
+    if (/^seed_/.test(id)) return 'seed';
+    if (d.food) return 'food';
+    if (d.drink || d.kind === 'jug') return 'jug';
+    if (d.kind === 'material') return 'material';
+    if (d.placeable) return 'building';
+    return 'other';
+  },
+  /** Merge, sort and close up (in place). Returns true if anything moved. */
+  tidy(inv) {
+    if (!inv) return false;
+    inv.endless = true;
+    const total = new Map();
+    for (const s of inv.slots) if (s) total.set(s.id, (total.get(s.id) || 0) + s.count);
+    const ids = [...total.keys()].sort((a, b) => {
+      const ga = Storage.GROUPS.indexOf(Storage.group(a)), gb = Storage.GROUPS.indexOf(Storage.group(b));
+      if (ga !== gb) return ga - gb;
+      const na = ItemDefs[a] ? ItemDefs[a].name : a, nb = ItemDefs[b] ? ItemDefs[b].name : b;
+      return na < nb ? -1 : na > nb ? 1 : a < b ? -1 : 1;
+    });
+    const out = [];
+    for (const id of ids) { let n = total.get(id); const max = Math.max(1, ItemDB.maxStack(id)); while (n > 0) { const t = Math.min(max, n); out.push({ id, count: t }); n -= t; } }
+    const size = Math.max(Storage.MIN, Math.ceil((out.length + Storage.SPARE) / 5) * 5);
+    while (out.length < size) out.push(null);
+    const changed = JSON.stringify(out) !== JSON.stringify(inv.slots);
+    if (changed) inv.slots = out;
+    return changed;
+  }
+};

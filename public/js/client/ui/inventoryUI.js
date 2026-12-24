@@ -1,8 +1,9 @@
 'use strict';
-/* CLIENT - the bag panel. Two sections (three beside an open chest: the worn chest in your home, homeCrafts.js), rows of five:
- *   Inventory   ONE grid: your tool belt (slots 1-5, the hotbar: keys 1-5) followed by the slots of the bag you wear (the Starter Backpack: 40).
+/* CLIENT - the bag panel. Two sections (three beside an open chest: the worn chest in your home, homeCrafts.js, shown first), rows of five.
+ * A chest never fills up and tidies itself (Storage, inventory.js); "Put all away" empties your bag into it, all but your tools and clothes:
+ *   Inventory   ONE grid: your tool belt (slots 1-5, the hotbar: keys 1-5) followed by the slots of the bag you wear (the Starter Backpack: 60).
  *               It grows or shrinks by itself when you wear another bag (buy a bigger one at the General Store or craft one; "Wear" swaps it)
- *   Pony pack   the bags strapped onto the pony you ride or stand next to (the Starter Side Pack: 10), and its bag slots
+ *   Pony pack   the bags strapped onto the pony you ride or stand next to (the Starter Side Pack: 20), and its bag slots
  * Tap a stack, then tap a destination slot (in any section) to move / merge / swap it. With a mouse you can also DRAG a stack onto a slot (or onto
  * a pony bag slot). The row below acts on the stack you picked: Wear a
  * bag / put a pony bag on, send it To the pony / To your bag, drop it on the ground (anyone can pick it up again with the interact key) or
@@ -38,7 +39,7 @@ class InventoryUI {
     }
     body.addEventListener('pointerdown', e => {
       const b = e.target.closest('button[data-bag],#invMainPony');
-      if (!b) { if (e.target.closest('#invDropCoins')) { e.preventDefault(); game.events.emit('openCoins'); } else if (e.target.closest('#invPonyCoins')) { e.preventDefault(); game.events.emit('openPonyCoins'); } return; }
+      if (!b) { if (e.target.closest('#invPutAway')) { e.preventDefault(); game.chestStoreAll(); } else if (e.target.closest('#invDropCoins')) { e.preventDefault(); game.events.emit('openCoins'); } else if (e.target.closest('#invPonyCoins')) { e.preventDefault(); game.events.emit('openPonyCoins'); } return; }
       e.preventDefault();
       if (b.id === 'invMainPony') game.makeMainPony(); else this._onBagSlot(Number(b.dataset.bag));
     });
@@ -201,9 +202,9 @@ class InventoryUI {
     this.shape = shape;
     const bagName = bag && ItemDefs[bag] ? ItemDefs[bag].name : 'No bag';
     const html = [`<div class="invpurse"><img alt="" src="${ItemIcons.url('gold_coin')}"><b>Coins</b><span id="invCoins">0</span><button id="invDropCoins" tabindex="-1" title="Open your coin bag: drag coins out onto the world to drop them">Coin bag</button><button id="invPonyCoins" tabindex="-1" title="Open your pony coin bag: the collector coins from the ponies you have caught">Pony coins</button></div>`,
-      '<div class="invgrid" data-sec="all">',
-      `<div class="invsec"><span>${bagName}</span><small>${belt} pockets + ${inv.size - belt} bag slots</small></div>`, '<!--me-->'];
-    if (chest) html.push(`<div class="invsec"><span>${chest.name}</span><small>${chest.inventory.size} slots</small></div>`, '<!--chest-->');
+      '<div class="invgrid" data-sec="all">'];
+    if (chest) html.push(`<div class="invsec chestsec"><span>\u{1F4E6} ${chest.name}</span><button id="invPutAway" tabindex="-1" title="Put everything from your bag and pockets into the chest (not your tools, clothes or what you hold)">\u{1F4E5} Put all away</button><small>never full \u00B7 tidies itself</small></div>`, '<!--chest-->');   // (the chest first: no scrolling past your bag to reach it)
+    html.push(`<div class="invsec"><span>${bagName}</span><small>${belt} pockets + ${inv.size - belt} bag slots</small></div>`, '<!--me-->');
     if (pack) {                                                                                  // the pony's pack is part of the same grid: its slots follow yours, tinted
       const star = pack.main ? ' <span title="Your main pony: it follows you everywhere">&#x2605;</span>' : '';
       const mainBtn = canMain ? '<button id="invMainPony" tabindex="-1" title="Make it the pony that follows you everywhere">&#x2605; Make main</button>' : '';

@@ -14,7 +14,7 @@ const CareGamesUI = (() => {
   const W = 480, H = 340, PW = 200, PH = 170, K = 2;                                  // the stage, and the pony picture (drawn at K times)
   const GAMES = [
     { id: 'bath', icon: '\u{1F6C1}', name: 'Bath' },
-    { id: 'brush', icon: '\u{1FAAE}', name: 'Brush' },
+    { id: 'brush', icon: null, name: 'Brush' },                                        // (drawn: the hair pick emoji is missing on many tablets)
     { id: 'snack', icon: '\u{1F955}', name: 'Snack' },
     { id: 'bows', icon: '\u{1F380}', name: 'Bows' }
   ];
@@ -25,13 +25,17 @@ const CareGamesUI = (() => {
   const BOW_COLORS = CareGames.COLORS;                                                 // (the same lists as the server keeps: shared/careGames.js)
   const BOW_KINDS = [{ id: 'bow', e: '\u{1F380}' }, { id: 'star', e: '\u2B50' }, { id: 'flower', e: '\u{1F338}' }];
   const COUNT = ['One!', 'Two!', 'Three!'];
+  /** A little pixel hairbrush: a pink back with cream bristles and a wooden handle (O outline, P pink, B bristle, W/w wood). */
+  const BRUSH = ['......OOOO..', '.....OPPPPO.', '....OPBPBPPO', '....OPPBPBPO', '....OPBPBPPO', '.....OPBPBO.', '...OWOPPPO..', '..OWwOOOO...', '.OWwO.......', 'OWwO........', 'OwO.........', 'OO..........'];
+  const BRUSH_COL = { O: '#3a2a1a', P: '#ff8fc0', B: '#fff4d6', W: '#d08a48', w: '#8a4f22' };
+  const brushSvg = (() => { let r = ''; BRUSH.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${BRUSH_COL[ch]}"/>`; })); return `<svg class="cgPix" viewBox="0 0 12 12" width="1em" height="1em" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`; })();
 
   let worn = [], game = null, btn = null, panel = null, stage = null, ctx = null, pony = null, near = null, raf = 0;
   let pixels = null, maneMask = null, pic = null, mask = null, box = null, head = null, mouth = null;                  // the pony picture and where its parts are (stage px)
   let cur = null, st = null, doneNow = {}, confetti = [], sparkles = [], bubbles = [], drops = [], lastT = 0, ptr = null, bowPick = { color: BOW_COLORS[0], kind: 'bow' };
   const sparkleUntil = {};
   const now = () => performance.now();
-  const say = (t, force) => { if (typeof ReadAloud !== 'undefined') ReadAloud.say(t, { now: true, force: !!force }); };
+  const say = (t, force) => { if (typeof ReadAloud !== 'undefined') ReadAloud.say(t, { now: true, force: !!force, hint: true }); };
   const art = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const nameOf = a => (a && a.look && typeof PonyLook !== 'undefined' ? PonyLook.describe(a.look).name : 'your pony');
@@ -110,7 +114,7 @@ const CareGamesUI = (() => {
   function local(e) { const r = stage.getBoundingClientRect(); return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) }; }
   function down(e) {
     if (!st) return; e.preventDefault(); try { stage.setPointerCapture(e.pointerId); } catch (err) { /* (fine) */ }
-    const p = local(e); ptr = { x: p.x, y: p.y, down: true, at: now(), sx: p.x, sy: p.y };
+    const p = local(e); ptr = { x: p.x, y: p.y, down: true, at: now(), sx: p.x, sy: p.y }; lastAct = now();
     if (cur === 'snack' && st.phase === 'want' && !st.fly) { const t = st.tray.find(t => Math.hypot(t.x - p.x, trayY() - p.y) < 34); if (t) st.drag = { t, x: p.x, y: p.y }; }
     if (cur === 'bows' && st.phase === 'dress') placeBow(p);
   }
@@ -119,6 +123,7 @@ const CareGamesUI = (() => {
     const was = ptr || { x: p.x, y: p.y }, d = Math.hypot(p.x - was.x, p.y - was.y);
     ptr = Object.assign(ptr || {}, { x: p.x, y: p.y });
     if (!ptr.down) return;
+    lastAct = now();
     if (cur === 'bath' && st.phase === 'scrub') {
       for (const m of st.mud) if (m.left > 0 && Math.hypot(m.x - p.x, m.y - p.y) < m.r + 22) {
         m.left -= d / 140; if (Math.random() < 0.5) bubbles.push({ x: p.x + rnd(-14, 14), y: p.y + rnd(-10, 10), r: rnd(4, 10), vy: rnd(-30, -10), life: rnd(1.5, 3) });
@@ -161,7 +166,7 @@ const CareGamesUI = (() => {
     st.list.push({ x: Math.round(p.x), y: Math.round(p.y), color: bowPick.color, kind: bowPick.kind }); snd.chime(st.list.length);
     for (let i = 0; i < 6; i++) sparkles.push({ x: p.x + rnd(-12, 12), y: p.y + rnd(-12, 12), life: 0.7, t: 0 });
     saveBows(); render();
-    if (st.list.length === 3) say('So pretty! Press the big tick when you are done.');
+    if (st.list.length === 2) say('So pretty! Press the big tick when you are done.');
   }
   const S = PH / 70;                                                                 // renderAnimalPortrait's scale: the pony's own pixels -> picture pixels
   const toLocal = (x, y) => ({ x: Math.round(((x - box.ox) / K - (PW / 2 - 2 * S)) / S), y: Math.round(((y - box.oy) / K - (PH - 6 * S)) / S) });
@@ -192,6 +197,60 @@ const CareGamesUI = (() => {
     const cols = { D: dk, C: c, W: '#ffffff', K: dk, T: dk }, x0 = x - 4.5 * P, y0 = y - 3.5 * P;
     BOW.forEach((row, r) => [...row].forEach((ch, q) => { if (ch !== '.') px(x0 + (q - 0.5) * P, y0 + (r - 0.5) * P, 2 * P, 2 * P, '#3a2a1a'); }));   // the outline: every cell, a little bigger, in brown
     BOW.forEach((row, r) => [...row].forEach((ch, q) => { if (ch !== '.') px(x0 + q * P, y0 + r * P, P, P, cols[ch]); }));
+  }
+  /** The pixel brush with its bristles at (x, y). */
+  function drawBrush(x, y, a) { const P = 3; ctx.globalAlpha = a; BRUSH.forEach((row, r) => [...row].forEach((ch, q) => { if (ch !== '.') px(x + (q - 7) * P, y + (r - 3) * P, P, P, BRUSH_COL[ch]); })); ctx.globalAlpha = 1; }
+
+  /* ---- hints: rings round what to touch, a bouncing arrow, and a see-through hand (or sponge, or brush) showing how, once the child has
+   *      stopped for a moment ---- */
+  let lastAct = 0;
+  const idle = () => now() - lastAct > 1300;
+  function ring(x, y, r, T, strong) {
+    const k = (Math.sin(T * 5) + 1) / 2;
+    ctx.save(); ctx.globalAlpha = strong ? 1 : 0.45; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -T * 30;
+    ctx.lineWidth = strong ? 6 : 4; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.arc(x, y, r + k * 5, 0, 6.283); ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#ffb800'; ctx.stroke(); ctx.restore();
+  }
+  const ARROW = ['..XXX..', '..XXX..', '..XXX..', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+  /** A chunky pink arrow bouncing towards (x, y): from above, or from below when the spot is near the top. */
+  function arrow(x, y, T, gap = 18) {
+    const P = 5, up = y - gap - 7 * P - 10 < 0, b = Math.abs(Math.sin(T * 5)) * 8, tipY = up ? y + gap + b : y - gap - b;
+    const cell = (q, r) => ({ x: x + (q - 3) * P, y: up ? tipY + (6 - r) * P : tipY - (6 - r) * P - P });
+    ARROW.forEach((row, r) => [...row].forEach((ch, q) => { if (ch === 'X') { const c = cell(q, r); px(c.x - 3, c.y - 3, P + 6, P + 6, '#ffffff'); } }));
+    ARROW.forEach((row, r) => [...row].forEach((ch, q) => { if (ch === 'X') { const c = cell(q, r); px(c.x, c.y, P, P, q <= 2 && r < 4 ? '#ffd0e6' : '#ff4f9a'); } }));
+  }
+  /** The pointing hand, see-through, with its fingertip at (x, y). */
+  const hand = (x, y, a = 0.75) => { ctx.globalAlpha = a; emoji('\u{1F446}', x + 4, y + 18, 34); ctx.globalAlpha = 1; };
+  /** A dotted path of marching dots from a to b over a hump, with an arrowhead at b (food to the mouth). */
+  function path(ax, ay, bx, by, T) {
+    const cx = (ax + bx) / 2, cy = Math.min(ay, by) - 70, at = k => ({ x: (1 - k) * (1 - k) * ax + 2 * (1 - k) * k * cx + k * k * bx, y: (1 - k) * (1 - k) * ay + 2 * (1 - k) * k * cy + k * k * by });
+    const off = (T * 0.6) % (1 / 14);
+    for (let k = off; k < 0.88; k += 1 / 14) { const p = at(k); px(p.x - 6, p.y - 6, 12, 12, '#ffffff'); px(p.x - 4, p.y - 4, 8, 8, '#ff4f9a'); }
+    const p1 = at(0.86), p2 = at(1), ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    ctx.save(); ctx.translate(p2.x, p2.y); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-18, -14); ctx.lineTo(-18, 14); ctx.closePath();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke(); ctx.fillStyle = '#ff4f9a'; ctx.fill(); ctx.restore();
+    return at;
+  }
+  function drawHints(T) {
+    if (!st || !cur || st.phase === 'done') return;
+    const quiet = idle() && !(ptr && ptr.down);
+    if (cur === 'bath' && st.phase === 'scrub') {
+      const left = st.mud.filter(m => m.left > 0), m = left[0]; left.forEach(q => ring(q.x, q.y, q.r + 8, T, q === m));
+      if (m && quiet) { arrow(m.x, m.y, T, m.r + 16); ctx.globalAlpha = 0.7; emoji('\u{1F9FD}', m.x + Math.sin(T * 9) * 16, m.y, 34); ctx.globalAlpha = 1; }
+    } else if (cur === 'bath' && st.phase === 'rinse' && !(ptr && ptr.down)) {
+      const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+      ring(cx, cy, 34, T, true); if (quiet) { arrow(cx, cy, T, 44); const push = (Math.sin(T * 4) + 1) / 2; hand(cx, cy + push * 6, 0.6 + push * 0.3); }
+    } else if (cur === 'brush' && st.phase === 'brush') {
+      const left = st.knots.filter(k => k.left > 0), k = left[0]; left.forEach(q => ring(q.x, q.y, 24, T, q === k));
+      if (k && quiet) { arrow(k.x, k.y, T, 32); drawBrush(k.x + Math.sin(T * 8) * 14, k.y + Math.cos(T * 8) * 4, 0.7); }
+    } else if (cur === 'snack' && st.phase === 'want' && !st.drag && !st.fly) {
+      const t = st.tray.find(q => q.f.id === st.want.id); if (!t) return;
+      ring(t.x, trayY(), 28, T, true);
+      if (quiet) { const at = path(t.x, trayY() - 30, mouth.x + 8, mouth.y, T); ring(mouth.x, mouth.y, 20, T, false); const k = (T * 0.5) % 1, p = at(k); hand(p.x, p.y, 0.4 + 0.4 * Math.sin(k * Math.PI)); }
+    } else if (cur === 'bows' && st.phase === 'dress' && !st.list.length) {
+      if (!st.hintAt) st.hintAt = spots(1, 0.55, 0.85, 0.05, 0.35)[0] || { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
+      const h = st.hintAt; ring(h.x, h.y, 22, T, true); if (quiet) { arrow(h.x, h.y, T, 30); const tap = (Math.sin(T * 5) + 1) / 2; hand(h.x, h.y + tap * 5, 0.5 + tap * 0.4); }
+    }
   }
   function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const r = Math.round(((n >> 16) & 255) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k); return `rgb(${r},${g},${b})`; }
   function emoji(e, x, y, size) { ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e, x, y); }
@@ -254,8 +313,9 @@ const CareGamesUI = (() => {
       ctx.globalAlpha = k; px(s.x - P * 2, s.y, P * 5, P, '#fff6a0'); px(s.x, s.y - P * 2, P, P * 5, '#fff6a0'); px(s.x, s.y, P, P, '#ffffff'); ctx.globalAlpha = 1;
     }
     if (cur === 'snack') drawSnack(T, dt, bob, sway);
+    drawHints(T);
     if (cur === 'bath' && st.phase === 'scrub' && ptr) emoji('\u{1F9FD}', ptr.x, ptr.y, 34);
-    if (cur === 'brush' && st.phase === 'brush' && ptr) emoji('\u{1FAAE}', ptr.x + 6, ptr.y - 6, 34);
+    if (cur === 'brush' && st.phase === 'brush' && ptr) drawBrush(ptr.x, ptr.y, 1);
     if (cur === 'bows' && ptr && !ptr.down) { ctx.globalAlpha = 0.5; drawBow({ x: ptr.x, y: ptr.y, color: bowPick.color, kind: bowPick.kind }); ctx.globalAlpha = 1; }
     for (let i = confetti.length - 1; i >= 0; i--) { const c = confetti[i]; c.vy += 500 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += dt * 8; c.life -= dt; if (c.life <= 0) { confetti.splice(i, 1); continue; } ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-4, -2, 8, 4); ctx.restore(); }
     if (st.phase === 'done') { ctx.globalAlpha = Math.min(1, (t - st.doneAt) / 300); emoji('\u2B50', W / 2, 60 + Math.sin(T * 4) * 4, 54); ctx.globalAlpha = 1; }
@@ -286,16 +346,18 @@ const CareGamesUI = (() => {
   /* ---- the window and the button ---- */
   function render() {
     if (!panel) return;
-    const tabs = GAMES.map(g => `<button class="cgTab${g.id === cur ? ' on' : ''}${doneNow[g.id] ? ' done' : ''}" data-game="${g.id}"><span class="cgIcon">${g.icon}</span><span>${g.name}</span>${doneNow[g.id] ? '<i>\u2714</i>' : ''}</button>`).join('');
+    const tabs = GAMES.map(g => `<button class="cgTab${g.id === cur ? ' on' : ''}${doneNow[g.id] ? ' done' : ''}" data-game="${g.id}"><span class="cgIcon">${g.icon || brushSvg}</span><span>${g.name}</span>${doneNow[g.id] ? '<i>\u2714</i>' : ''}</button>`).join('');
     const bowBar = cur === 'bows' ? `<div class="cgBows">${BOW_COLORS.map(c => `<button class="cgSw${c === bowPick.color ? ' on' : ''}" data-color="${c}" style="--c:${c}" aria-label="colour"></button>`).join('')}<span class="cgSep"></span>${BOW_KINDS.map(k => `<button class="cgKind${k.id === bowPick.kind ? ' on' : ''}" data-kind="${k.id}">${k.e}</button>`).join('')}<button class="cgDone" data-act="bowsDone"${st && st.list && st.list.length && st.phase !== 'done' ? '' : ' disabled'}>\u2714</button></div>` : '';
     const again = st && st.phase === 'done' ? `<button class="cgAgain" data-act="again">\u{1F504} Again!</button>` : '';
     panel.querySelector('.cgTabs').innerHTML = tabs;
     panel.querySelector('.cgUnder').innerHTML = bowBar + again;
     panel.querySelector('.cgName').textContent = nameOf(pony);
     panel.querySelector('.cgPick').hidden = !!cur;
+    panel.classList.toggle('cgWait', !cur);                                              // (the game buttons glow until one is picked)
+    const tick = panel.querySelector('.cgDone'); if (tick) tick.classList.toggle('cgGlow', !tick.disabled && st.list.length >= 2);
   }
   function choose(id) {
-    cur = id; confetti = []; sparkles = []; bubbles = []; drops = []; ptr = null;
+    cur = id; confetti = []; sparkles = []; bubbles = []; drops = []; ptr = null; lastAct = now() - 700;
     if (START[id]) START[id]();
     render(); if (!raf) raf = requestAnimationFrame(frame);
   }
@@ -306,12 +368,12 @@ const CareGamesUI = (() => {
     attach(g) {
       game = g;
       btn = document.createElement('button'); btn.id = 'careBtn'; btn.hidden = true; btn.type = 'button';
-      btn.innerHTML = '<span class="cbArt"></span><span class="cbText">\u{1FAE7} Care</span>';
+      btn.innerHTML = '<span class="cbArt"></span><span class="cbText">\u{1F496} Care</span>';
       btn.addEventListener('click', e => { e.stopPropagation(); api.open(near); });
       document.body.appendChild(btn);
       panel = document.createElement('div'); panel.id = 'carePanel'; panel.style.display = 'none';
       panel.innerHTML = '<div class="cgHead"><span class="cgName"></span><button class="cgClose" aria-label="Close">\u2715</button></div><div class="cgTabs"></div>' +
-        `<div class="cgStageWrap"><canvas class="cgStage" width="${W}" height="${H}"></canvas><div class="cgPick">\u{1F446} Pick a game!</div></div><div class="cgUnder"></div>`;
+        `<div class="cgStageWrap"><canvas class="cgStage" width="${W}" height="${H}"></canvas><div class="cgPick"><span class="cgPickArrow"></span> Pick a game!</div></div><div class="cgUnder"></div>`;
       document.body.appendChild(panel);
       stage = panel.querySelector('.cgStage'); ctx = stage.getContext('2d');
       stage.addEventListener('pointerdown', down); stage.addEventListener('pointermove', move); stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);

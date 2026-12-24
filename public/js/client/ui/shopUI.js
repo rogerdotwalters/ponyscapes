@@ -99,8 +99,8 @@ class ShopUI {
   _reject(t, slot) {
     const pay = this.paying, note = this.body.querySelector('#shopPaid'); if (!pay || !note) return;
     const name = Coins.TIERS[t].name, need = Coins.fromTotal(pay.copper);
-    pay.note = slot >= 0 && slot !== t ? `That slot takes ${Coins.TIERS[slot].name} coins. Break or merge coins in your bag to get the right kind.`
-      : need[t] > 0 ? `You have already put down all the ${name} coins it asks for.` : `This price does not use ${name} coins. Break or merge coins in your bag to get the kinds it asks for.`;
+    pay.note = slot >= 0 && slot !== t ? `That slot takes ${Coins.TIERS[slot].name} coins.`
+      : need[t] > 0 ? `You have already put down all the ${name} coins it asks for.` : `This price does not use ${name} coins.`;
     note.textContent = pay.note; note.classList.add('warn'); clearTimeout(pay.noteTimer); pay.noteTimer = setTimeout(() => { if (this.paying === pay) { pay.note = ''; this._drawPay(); } }, 3200);
   }
   _drawPay() {
@@ -121,7 +121,7 @@ class ShopUI {
       const cart = this.paying.cart, [id] = cart[0], count = cart.reduce((sum, [, n]) => sum + n, 0), title = cart.length === 1 && cart[0][1] === 1 ? ItemDefs[id].name : `Your cart (${count} items)`;
       this.body.innerHTML = `<div class="payTitle"><img alt="" src="${ItemIcons.url(id)}"><span>${title}</span><small>${this.name || (site ? site.def.name : 'Shop')}</small></div>` +
         `<div class="shopPay"><div class="askLine"><span>Put down:</span></div><div id="shopCounter"></div><div class="paidRow" id="shopPaid"></div>` +
-        `<div class="gempty">Hold a coin in your coin bag and drag it onto the slot of its own kind. Double-tap a coin to break it into smaller ones; Merge coins makes bigger ones.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
+        `<div class="gempty">Hold a coin in your coin bag and drag it onto the slot of its own kind. Take a coin out and there is another of that kind, as long as you have the money.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
       this._drawPay(); return;
     }
     if (this.tab === 'sell' && !(site && site.def.buys && CONFIG.playerSelling)) this.tab = 'buy';

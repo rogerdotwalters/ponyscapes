@@ -68,7 +68,7 @@ class AdventureUI {
     const clean = text.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim();
     if (!clean || (!force && clean === this.spoken)) return;
     this.spoken = clean;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(clean); u.rate = 0.9; u.pitch = 1.15; speechSynthesis.speak(u); } catch (e) {}
+    if (typeof ReadAloud !== 'undefined') ReadAloud.say(clean, { now: true, force: true });     // (the same natural voice as everything else: readAloud.js)
   }
 
   render() {

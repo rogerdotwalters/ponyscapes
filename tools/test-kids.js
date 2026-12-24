@@ -10,7 +10,7 @@ for (const f of ['readAloud.js', 'helperFriend.js', 'stickers.js', 'careGamesUI.
 ok(run(`ReadAloud.clean('\\u{1F98E} Caught a <b>sandy</b> lizard!  \\u2728')`) === 'Caught a sandy lizard!', 'read-aloud leaves out emoji and markup');
 const ideas = run(`HelperFriend.IDEAS.map(i => i.id)`);
 ok(ideas.length >= 8 && ideas.includes('hug') && ideas.includes('barn'), 'Twinkle has her ideas: ' + ideas.join(', '));
-ok(run(`HelperFriend.IDEAS.every(i => typeof i.say === 'string' && i.say.length < 110 && typeof i.can === 'function' && (i.done || i.arrive))`), 'every idea is short to say, and has a way to be done');
+ok(run(`HelperFriend.IDEAS.every(i => typeof i.say === 'string' && i.say.length < 110 && typeof i.can === 'function' && (i.done || i.arrive || i.finished))`), 'every idea is short to say, and has a way to be done');
 const fakeGame = `({ myId: 'p1', local: { x: 10, y: 10 }, grid: '', npcs: { n1: { x: 12, y: 10 } }, inventory: { slots: [{ id: 'apple' }] }, latestAnimals: () => ({ a1: { id: 'a1', type: Object.keys(AnimalDefs).find(k => AnimalDefs[k].pony), owner: 'p1', x: 11, y: 10 } }) })`;
 ok(run(`(() => { const g = ${fakeGame}, i = HelperFriend.IDEAS.find(x => x.id === 'hug'); return i.can(g) && i.done(g, { type: 'friend', to: 'p1', id: 'a1' }) && !i.done(g, { type: 'friend', to: 'p2', id: 'a1' }); })()`), 'hugging your pony finishes "hug" (and only for you)');
 ok(run(`(() => { const g = ${fakeGame}, i = HelperFriend.IDEAS.find(x => x.id === 'hello'); return i.done(g, { type: 'friend', to: 'p1', id: 'n1' }) && !i.done(g, { type: 'friend', to: 'p1', id: 'a1' }); })()`), 'saying hello to a villager finishes "hello", not your own pony');

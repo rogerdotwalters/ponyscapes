@@ -157,6 +157,7 @@ class ClientGame {
   dropItem(slot, count, pack = false, chest = false) { this.net.sendCommand({ type: 'drop', slot, count, pack: !!pack, chest: !!chest }); }
   destroyItem(slot, count, pack = false, chest = false) { this.net.sendCommand({ type: 'destroy', slot, count, pack: !!pack, chest: !!chest }); }
   /** Move a stack between your bag and your pony's pack: { pack: bool, i } each end (to.i -1: wherever it fits). */
+  chestStoreAll() { this.net.sendCommand({ type: 'chestStoreAll' }); }
   packMove(from, to) { this.net.sendCommand({ type: 'packMove', from: { pack: !!from.pack, chest: !!from.chest, i: from.i }, to: { pack: !!to.pack, chest: !!to.chest, i: to.i } }); }
   /** Take the bag in this bag slot off the pony (into your bag). */
   ponyBagOff(index) { this.net.sendCommand({ type: 'ponyBagOff', index }); }
