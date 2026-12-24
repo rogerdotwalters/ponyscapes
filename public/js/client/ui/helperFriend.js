@@ -62,6 +62,10 @@ const HelperFriend = (() => {
       can: bagFull, target: chestWay, finished: g => !bagFull(g) },
     { id: 'sleep', icon: '\u{1F319}', urgent: true, say: 'It\u2019s getting dark! Time for bed. Go home to your bed, or put up your tent and camp with your friends.',
       can: g => bedtime(g) && (!g.grid || Sleep.bedOf(g.map)), target: bedWay, finished: g => !!(g.local && g.local.asleep) },
+    { id: 'torch', icon: '\u{1F526}', urgent: true,
+      get say() { return game && game.inventory && game.inventory.count('torch') ? 'It\u2019s dark! Take a torch out of your bag, so your pony can see far.' : 'It\u2019s dark! A torch lights the way. Make torches from a plank and a string at a crafting table.'; },
+      can: g => !g.grid && g.local && !g.local.asleep && g.local.held !== 'torch' && typeof LightSources !== 'undefined' && DayCycle.daylight(g.hour()) < CONFIG.sim.light.darkBelow,
+      finished: g => !!(g.local && g.local.held === 'torch') || DayCycle.daylight(g.hour()) >= CONFIG.sim.light.darkBelow },
     { id: 'hug', icon: '\u{1F496}', say: 'Let\u2019s give your pony a hug! Walk up to your pony and tap it.',
       can: g => mine(g).some(a => a.owner === g.myId && isPony(a)), target: g => near(g, mine(g).filter(a => a.owner === g.myId && isPony(a))),
       done: (g, e) => (e.type === 'animalReact' && e.to === g.myId) || (e.type === 'friend' && e.to === g.myId && (g.latestAnimals()[e.id] || {}).owner === g.myId) },
@@ -121,7 +125,7 @@ const HelperFriend = (() => {
     wingDown: ['', '', '', '', 'oooooo..', 'DDDDDDoo', 'oWwDWwDo', '.oWwDwDo', '..oWoWDo', '...o.oo.'],
     wingUp: ['o.......', 'Do......', 'DDo.....', 'DWDoo...', 'DWwDWoo.', 'DWwDwWDo', 'oWwDwWDo', '.oWoWWDo', '..o.oWDo', '.....oo.']
   });
-  let game = null, st = load(), cur = null, nextAt = 0, celebrateUntil = 0, card = null, fairy = null, friends = {}, lastIdea = '', remindAt = 0, fx = null;
+  let game = null, st = load(), cur = null, nextAt = 0, celebrateUntil = 0, card = null, fairy = null, friends = {}, lastIdea = '', remindAt = 0, fx = null, trip = null;
   const api = {
     IDEAS,
     get on() { try { return localStorage.getItem(ON_KEY) !== '0'; } catch (e) { return true; } },
@@ -142,6 +146,7 @@ const HelperFriend = (() => {
       card.addEventListener('click', () => { if (cur) ReadAloud.say(cur.say, { now: true, force: true }); });
       const watch = ['animalReact', 'friend', 'gain', 'apple', 'enteredBuilding', 'netted', 'caught', 'tamed', 'ponyCared'];
       for (const type of watch) g.events.on(type, e => api.event(Object.assign({ type }, e)));
+      g.events.on('puffFetch', e => api._fetch(e));                                     // she flies off to find something your pony needs (puffFetch.js)
       setInterval(() => api.tick(), 400);
     },
     /** "Not now": the card goes away and Puff waits a minute and a half before her next idea. */
@@ -212,7 +217,14 @@ const HelperFriend = (() => {
       const hx = isoX(L.x, L.y) - 74, hy = isoY(L.x, L.y) - 104;
       if (!fairy || Math.hypot(hx - fairy.x, hy - fairy.y) > 600) fairy = { x: hx, y: hy };
       const k = Math.min(1, dt * 3); fairy.x += (hx - fairy.x) * k; fairy.y += (hy - fairy.y) * k;
-      const fx0 = fairy.x + Math.sin(now / 700) * 6, fy0 = fairy.y + Math.sin(now / 260) * 3;
+      let fx0 = fairy.x + Math.sin(now / 700) * 6, fy0 = fairy.y + Math.sin(now / 260) * 3;
+      if (trip) {                                                                          // off to find something (puffFetch.js): up and away, then back with it
+        const off = !trip.back ? Math.min(1, (now - trip.go) / 1400) : Math.max(0, 1 - (now - trip.back) / 1100);
+        fx0 += off * off * 420; fy0 -= off * off * 520;
+        if (trip.back && now - trip.back > 5200) trip = null;
+        else if (!trip.back && now - trip.go > 20000) trip = null;                       // (never came back: a lost event)
+      }
+      const away = !!(trip && !trip.back && now - trip.go > 1400);
       const target = api.quiet() ? null : api._target(), happy = celebrateUntil > now;
       if (target && !happy) {                                                              // the way: sparkle dots towards it, and an arrow over it
         const tx = isoX(target.x, target.y), ty = isoY(target.x, target.y), px = isoX(L.x, L.y), py = isoY(L.x, L.y) - 10;
@@ -231,7 +243,9 @@ const HelperFriend = (() => {
         ctx.fillStyle = '#5a3a1a'; ctx.fillRect(ax - 4 * P, ay - P, 9 * P, P); ctx.fillRect(ax - P, ay + 10 * P, 3 * P, P);
         ctx.fillStyle = '#fff6c0'; ctx.fillRect(ax - 2 * P, ay + P, P, 2 * P);
       }
-      api._drawFairy(ctx, fx0, fy0, now, P, happy, 2 * P, true, api._pal(api._colorOf(L.appearance)));
+      if (trip && trip.back && now - trip.back > 600) api._carry(ctx, fx0 + 26, fy0 + 6, trip, now);                     // (beside her, so the idea card never hides it)
+      if (trip && now - (trip.back || trip.go) < 3200) api._bubble(ctx, fx0 + (trip.back ? 96 : 70), fy0 - 4, trip.back ? trip.found : trip.going);
+      if (!away) api._drawFairy(ctx, fx0, fy0, now, P, happy, typeof PixelUp !== 'undefined' ? 3 * PixelUp.PONY_PX : 2 * P, true, api._pal(api._colorOf(L.appearance)));
       // every other player has their own Puff too (in multiplayer each device thinks up its own ideas, so theirs is drawn without the arrow)
       const others = game.otherPlayers ? game.otherPlayers() : [], seen = {};
       for (const o of others) {
@@ -240,7 +254,7 @@ const HelperFriend = (() => {
         if (Math.hypot(ox - f.x, oy - f.y) > 600) { f.x = ox; f.y = oy; }                  // (they jumped far: she pops along)
         f.x += (ox - f.x) * k; f.y += (oy - f.y) * k;
         const ph = o.id.length * 977 + (o.id.charCodeAt(o.id.length - 1) || 0) * 131;     // (each Puff bobs and flaps a little out of step)
-        api._drawFairy(ctx, f.x + Math.sin((now + ph) / 700) * 6, f.y + Math.sin((now + ph) / 260) * 3, now + ph, P, false, 2 * P, true, api._pal(api._colorOf(o.look)));
+        api._drawFairy(ctx, f.x + Math.sin((now + ph) / 700) * 6, f.y + Math.sin((now + ph) / 260) * 3, now + ph, P, false, typeof PixelUp !== 'undefined' ? 3 * PixelUp.PONY_PX : 2 * P, true, api._pal(api._colorOf(o.look)));
       }
       for (const id in friends) if (!seen[id]) delete friends[id];
     },
@@ -268,11 +282,19 @@ const HelperFriend = (() => {
       const ox = Math.round(x / q) * q - 8 * q, oy = Math.round(y / q) * q - 8 * q;
       const paint = (rows, dy = 0, dx = 0) => rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) { const col = pal[row[c]]; if (col) { ctx.fillStyle = col; ctx.fillRect(ox + (c + dx) * q, oy + (r + dy) * q, q, q); } } });
       if (glow) { ctx.globalAlpha = 0.22; ctx.fillStyle = '#ffd6f0'; ctx.beginPath(); ctx.arc(ox + 8 * q, oy + 8 * q, 10 * q, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
-      const flap = Math.sin(now / (happy ? 55 : 110)) > 0;
-      paint(flap ? DRAGON.wingUp : DRAGON.wingDown, 0, -3);                                           // (the wings stick out past her back)
-      paint(DRAGON.body);
-      paint(happy ? DRAGON.happyEyes : DRAGON.eyes, 4);
-      const blink = !happy && (now % 3600) < 140; if (blink) paint(DRAGON.blink, 4);
+      const flap = Math.sin(now / (happy ? 55 : 110)) > 0, blink = !happy && (now % 3600) < 140;
+      if (typeof PixelUp !== 'undefined') {                                                   // at the ponies' pixel size (pixelUpscale.js): her whole picture, three times finer
+        const key = 'puff.' + (flap ? 1 : 0) + (happy ? 'h' : blink ? 'b' : 'e');
+        const layers = [{ rows: flap ? DRAGON.wingUp : DRAGON.wingDown, dx: 0 }, { rows: DRAGON.body, dx: 3 }, { rows: happy ? DRAGON.happyEyes : DRAGON.eyes, dx: 3, dy: 4 }].concat(blink ? [{ rows: DRAGON.blink, dx: 3, dy: 4 }] : []);
+        const c = PixelUp.sprite(key, () => PixelUp.art(key, layers, 19, 15), pal, pal.__key || (pal.__key = 'p' + Math.random().toString(36).slice(2)), false), s = q / PixelUp.N;
+        const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(c, ox - 3 * q - s, oy - s, c.width * s, c.height * s); ctx.imageSmoothingEnabled = was;
+      } else {
+        paint(flap ? DRAGON.wingUp : DRAGON.wingDown, 0, -3);                                         // (the wings stick out past her back)
+        paint(DRAGON.body);
+        paint(happy ? DRAGON.happyEyes : DRAGON.eyes, 4);
+        if (blink) paint(DRAGON.blink, 4);
+      }
       const t = (now % 2400) / 2400;                                                                                     // a little puff from her nose now and then (always, when happy)
       if (happy || t < 0.3) {
         const k = happy ? (now % 700) / 700 : t / 0.3, a = 1 - k;
@@ -281,6 +303,37 @@ const HelperFriend = (() => {
         ctx.globalAlpha = 1;
       }
       if (happy) { const tw = (Math.sin(now / 120) + 1) / 2; ctx.fillStyle = tw > 0.5 ? '#fff6a0' : '#ffffff'; ctx.fillRect(ox + 1 * q, oy + 1 * q, q, 3 * q); ctx.fillRect(ox, oy + 2 * q, 3 * q, q); }
+    },
+    /** A fetch trip (puffFetch.js): { phase: 'go' | 'back', item, count }. */
+    _fetch(e) {
+      if (!e || !e.item || !ItemDefs[e.item]) return;
+      const now = performance.now(), name = ItemDefs[e.item].name.toLowerCase(), a = /^[aeiou]/.test(name) ? 'an' : 'a';
+      if (e.phase === 'go') {
+        trip = { item: e.item, go: now, back: 0, going: `I\u2019ll find you ${a} ${name}!` };
+        ReadAloud.say(`Wait here! I\u2019ll go and find you ${a} ${name}!`, { now: true });
+      } else if (e.phase === 'back') {
+        if (!trip) trip = { item: e.item, go: now - 8000 };
+        trip.back = now; trip.count = e.count || 1;
+        trip.found = trip.count > 1 ? `${trip.count} for you!` : 'For you!';
+        celebrateUntil = now + 2600;
+        ReadAloud.say(`Look what I found! ${trip.count > 1 ? trip.count + ' ' + (name.endsWith('s') ? name : name + 's') : (a + ' ' + name)} for you!`, { now: true });
+      }
+    },
+    /** What she brought, held up over her head. */
+    _carry(ctx, x, y, t, now) {
+      const icons = api._icons || (api._icons = {});
+      let img = icons[t.item]; if (!img) { img = icons[t.item] = new Image(); img.src = ItemIcons.url(t.item); }
+      if (!img.complete) return;
+      const s = 26, bob = Math.sin(now / 200) * 2, was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff6c0'; ctx.beginPath(); ctx.arc(x, y + bob, s * 0.75, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.drawImage(img, Math.round(x - s / 2), Math.round(y - s / 2 + bob), s, s); ctx.imageSmoothingEnabled = was;
+    },
+    /** A little speech bubble over her. */
+    _bubble(ctx, x, y, text) {
+      if (!text) return;
+      ctx.save(); ctx.font = '800 11px system-ui, sans-serif'; const w = Math.ceil(ctx.measureText(text).width) + 14, h = 18, bx = Math.round(x - w / 2), by = Math.round(y - h);
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#c9a0f0'; ctx.lineWidth = 2; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, w, h, 8); else ctx.rect(bx, by, w, h); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5a3a6a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, by + h / 2 + 0.5); ctx.restore();
     },
     /** Her picture on the card (a small canvas, painted once). */
     _portrait() {

@@ -29,7 +29,7 @@ test('a dress dragged onto your pony: it wears it, a second swaps back into your
     const a = pony(P.x + 1, P.y); INV.add('dress_party', 1); INV.add('dress_tutu', 1);
     S._feedPonyItem(A, a.id, slotOf('dress_party')); const first = a.outfit, left1 = INV.count('dress_party');
     S._feedPonyItem(A, a.id, slotOf('dress_tutu')); const second = a.outfit, back = INV.count('dress_party');
-    S._undressPony(A, { animal: a.id }); const off = a.outfit, tutu = INV.count('dress_tutu');
+    S._undressPony(A, { animal: a.id }); const off = a.outfit, tutu = INV.count('dress_tutu') + (S.closetOf(A).dress_tutu || 0);     // (taken off: into the wardrobe at home, closetSystem.js)
     const seen = (() => { a.outfit = 'dress_gala'; return S.animals.states([P])[a.id].wear; })();
     return { first, left1, second, back, off: off || '', tutu, seen };
   })()`);

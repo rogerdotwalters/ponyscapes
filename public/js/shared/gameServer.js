@@ -247,6 +247,7 @@ class GameServer {
     if (boat) boat.occupant = '';
     [this.players, this.inputQueues, this.inventories, this.coinsSent, this.inventoryRev, this.inventorySentRev, this.packSent, this.packCheck, this.builtSentRev, this.floorsSentRev, this.stockSentRev, this.carryNoticeAt, this.progressSent, this.treasureMaps, this.treasureRev, this.treasureSent, this.rideAcc]
       .forEach(t => delete t[id]);
+    if (this.closets) delete this.closets[id]; if (this.closetSent) delete this.closetSent[id]; if (this._closetSeen) delete this._closetSeen[id];
     delete this.ringsSentRev[id]; delete this.settingsSentRev[id]; delete this.interiors.versionsSent[id];
     delete this.progress.data[id]; delete this.progress.rev[id]; delete this.everTamed[id]; delete this.everVariants[id]; delete this.posterCoins[id]; delete this.leashLog[id];   // (else the next person to sit here would inherit this one's skills and Pony Book)
   }
@@ -375,7 +376,12 @@ class GameServer {
       case 'talkTo': this._talkTo(id, cmd.npc, cmd.act === 'gift' ? 'gift' : 'talk'); break;                                                       // a click / tap on a villager (tapActions.js)
       case 'ponyBows': if (this._ponyBows) this._ponyBows(id, cmd); break;                                         // the bows it wears (careGames.js)
       case 'careGame': if (this._careGame) this._careGame(id, cmd); break;                                            // a care game with your pony finished (careGames.js)
-      case 'undressPony': this._undressPony(id, cmd); break;                                                        // (tapActions.js)
+      case 'undressPony': this._undressPony(id, cmd); break;
+      case 'closetWear': this._closetWear(id, cmd); break;                                                          // the wardrobe at home (closetSystem.js)
+      case 'closetOff': this._closetOff(id, cmd); break;
+      case 'closetDress': this._closetDress(id, cmd); break;
+      case 'closetWrap': this._closetWrap(id, cmd); break;
+      case 'restyle': this._restyle(id, cmd); break;                                                        // (tapActions.js)
       case 'feedPony': this._feedPonyItem(id, cmd.animal, Number.isInteger(cmd.slot) ? cmd.slot : -1); break;     // food dragged from the bag onto a pony (tapActions.js)
       case 'animalAct': this._animalAct(id, cmd.animal, cmd.act === 'feed' ? 'feed' : 'pet'); break;       // ...and on an animal
       case 'tradeRequest': this.trade.request(id, cmd.target); break;
@@ -607,6 +613,7 @@ class GameServer {
     const gear = this.players[id].gear, item = gear[slot];
     if (slot === 'bag') { if (item) this._notice(id, 'You always carry a bag: wear a bigger one to swap it'); return; }
     if (!item || !(WardrobeSlots.includes(slot) || Wardrobe.isToolSlot(slot))) return;
+    if (WardrobeSlots.includes(slot)) { this._closetOff(id, { slot }); return; }                // (clothes go to the wardrobe at home: closetSystem.js)
     if (inventory.add(item, 1) > 0) { this._notice(id, 'Inventory full'); return; }
     gear[slot] = '';
     this.inventoryRev[id]++;
@@ -616,7 +623,7 @@ class GameServer {
   fitWardrobe(id) {
     const p = this.players[id], inventory = this.inventories[id];
     if (!p || !inventory) return;
-    for (const slot of WardrobeSlots) { const item = p.gear[slot]; if (item && !Wardrobe.fits(item, p.appearance)) { if (inventory.add(item, 1) === 0) { p.gear[slot] = ''; this.inventoryRev[id]++; } } }
+    for (const slot of WardrobeSlots) { const item = p.gear[slot]; if (item && !Wardrobe.fits(item, p.appearance)) this._closetOff(id, { slot }); }        // (into the wardrobe at home: closetSystem.js)
   }
 
   _heldFor(id, p, inventory, input) {
@@ -724,6 +731,8 @@ class GameServer {
       const boat = this.boats[id];
       if (!boat.occupant && (boat.vx !== 0 || boat.vy !== 0)) stepBoat(boat, NO_INPUT, TICK_DT, this.map);
     }
+    this._closetSweep();
+    if (this._puffFetchTick) this._puffFetchTick();                                  // Puff flies off to find what your pony needs (puffFetch.js)                                                              // clothes that landed in a bag go to the wardrobe at home (closetSystem.js)
     for (const id in this.players) this.vitals.drain(this.players[id], TICK_DT);      // hunger / thirst drain for everyone
     this.lightCache = LightSources.collect(this.map, Object.values(this.players), this.animals.animals, LightSources.isDark(this.tick));
     if (this.tick % 10 === 0) this._updateCompanions();

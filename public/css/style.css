@@ -2170,3 +2170,44 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 #townBody .tkts{display:flex;gap:10px;font-size:14px;font-weight:800}
 @media (max-height:520px){#townBody .tktown{min-height:42px;font-size:14px}#townBody .tkts{gap:6px;font-size:12px}}
 #townBody .tkpile{margin:4px 0;padding:6px 8px;border-radius:12px;background:rgba(0,0,0,.18)}
+/* the Wardrobe window at home (closetUI.js) */
+#closetPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:32;width:min(640px,calc(100vw - 24px));max-height:90vh;display:flex;flex-direction:column;padding:12px 14px;border-radius:24px;background:#fff8ec;border:4px solid #c9a0f0;box-shadow:0 6px 0 #a880d8,0 14px 40px rgba(40,30,50,.35);color:#4a3a5a;font:800 15px/1.2 var(--kid-font)}
+#closetPanel .clTop{display:flex;align-items:center;gap:10px}
+#closetPanel #closetPreview{width:84px;height:106px;image-rendering:pixelated;background:radial-gradient(#fff,#f3e6ff);border-radius:18px;border:3px solid #e6d4fa}
+#closetPanel .clTitle{flex:1;font-size:26px}
+#closetPanel .clTitle small{display:block;font-size:14px;color:#9a80b8}
+#closetPanel .clClose{width:48px;height:48px;border-radius:14px;border:2px solid #dcc4f4;background:#fff;font-size:20px;box-shadow:0 3px 0 #c8a8e8;cursor:pointer}
+#closetPanel .clTabs{display:flex;gap:8px;margin:10px 0}
+#closetPanel .clTabs button{flex:1;min-height:50px;border-radius:16px;border:3px solid #dcc4f4;background:#fff;font:900 17px var(--kid-font);color:#7a5a9a;box-shadow:0 4px 0 #d0b8ec;cursor:pointer}
+#closetPanel .clTabs button.on{background:#ecdcff;border-color:#a880d8;color:#4a2a6a}
+#closetPanel .clBody{overflow-y:auto;touch-action:pan-y;flex:1;min-height:0}
+#closetPanel .clRow{display:flex;gap:10px;justify-content:center;margin-bottom:10px}
+#closetPanel .clWorn{position:relative;width:72px;height:72px;border-radius:18px;border:3px dashed #dcc4f4;background:#faf4ff;font-size:30px;cursor:pointer}
+#closetPanel .clWorn.on{border:3px solid #a880d8;background:#fff;box-shadow:0 4px 0 #d0b8ec}
+#closetPanel .clWorn img{width:52px;height:52px;image-rendering:pixelated}
+#closetPanel .clWorn b{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:12px;background:#ff8fbd;color:#fff;font-size:13px;line-height:24px}
+#closetPanel .clGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+#closetPanel .clCard{display:flex;flex-direction:column;border-radius:18px;background:#fff;border:3px solid #eee0fa;box-shadow:0 3px 0 #e2d2f2}
+#closetPanel .clCard.pick{border-color:#ff8fbd}
+#closetPanel .clCard.no{opacity:.5}
+#closetPanel .clWear{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 4px;border:0;background:none;font:800 12px/1.1 var(--kid-font);color:#4a3a5a;cursor:pointer;touch-action:pan-y}
+#closetPanel .clWear img{width:56px;height:56px;image-rendering:pixelated}
+#closetPanel .clWear i{position:absolute;top:4px;right:6px;font-style:normal;background:#fff3c0;border-radius:10px;padding:1px 6px;color:#b07a10}
+#closetPanel .clMini{display:flex;gap:6px;justify-content:center;padding:0 4px 6px}
+#closetPanel .clMini:empty{display:none}
+#closetPanel .clMini button{width:42px;height:38px;border-radius:12px;border:2px solid #eedcf8;background:#faf4ff;font-size:20px;cursor:pointer}
+#closetPanel .clPick{margin:0 0 10px;padding:8px;border-radius:18px;background:#fff0f6;border:3px solid #ffc4dc}
+#closetPanel .clPickHead{text-align:center;margin-bottom:6px}
+#closetPanel .clPonies{display:flex;gap:8px;overflow-x:auto}
+#closetPanel .clPonies button{display:flex;flex-direction:column;align-items:center;border-radius:16px;border:3px solid #ffd0e4;background:#fff;padding:4px;font:800 12px var(--kid-font);color:#6a3a5a;cursor:pointer}
+#closetPanel .clPonies canvas{width:76px;height:66px;image-rendering:pixelated}
+#closetPanel .clEmpty{text-align:center;color:#8a70a8;padding:20px 10px}
+#closetPanel .clHead{margin:8px 0 6px;font-size:18px}
+#closetPanel .clChips{display:flex;flex-wrap:wrap;gap:8px}
+#closetPanel .clChip{min-width:48px;min-height:48px;border-radius:16px;border:3px solid #eee0fa;background:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;font:800 11px var(--kid-font);color:#5a4a6a;touch-action:pan-y}
+#closetPanel .clChip.on{border-color:#a880d8;background:#ecdcff;box-shadow:0 0 0 3px #d8c0f6}
+#closetPanel .clChip i{display:block;width:32px;height:32px;border-radius:50%;border:2px solid rgba(0,0,0,.15);font-style:normal;line-height:30px}
+#closetPanel .clChip i.none{background:#fff;color:#c09ad8}
+#closetPanel .clChips.styles canvas{width:60px;height:74px;image-rendering:pixelated}
+#closetPanel .clChips.puffs canvas{width:56px;height:56px;image-rendering:pixelated}
+@media (max-height:520px){#closetPanel{max-height:96vh;padding:8px 10px}#closetPanel #closetPreview{width:56px;height:70px}#closetPanel .clTabs button{min-height:42px}}

@@ -167,7 +167,8 @@ function launch(choice, query) {
     if (game.session) sessionUI = new SessionUI({ panel: $('sessionPanel'), body: $('sessionBody'), closeButton: $('sessionClose'), badge: $('sessionBadge'), endOverlay: $('endOverlay'), adapter, toasts, confirm: confirmUI });
     if (typeof ReadAloud !== 'undefined') ReadAloud.attach(game);                                // messages, villagers' answers and your ponies' words are read out (readAloud.js)
     if (typeof HelperFriend !== 'undefined') HelperFriend.attach(game);                          // Puff the baby dragon: an idea of something to do, with the way to it (helperFriend.js)
-    if (typeof Stickers !== 'undefined') Stickers.attach(game);                                  // the sticker book (stickers.js)
+    if (typeof Stickers !== 'undefined') Stickers.attach(game);
+    if (typeof ClosetUI !== 'undefined') ClosetUI.attach(game);                                  // the wardrobe at home (closetUI.js)                                  // the sticker book (stickers.js)
     if (typeof CareGamesUI !== 'undefined') CareGamesUI.attach(game);                            // pony care games: bath, brush, snack, bows (careGamesUI.js)
     const dialogueUI = new DialogueUI({ panel: $('dialoguePanel'), title: $('dialogueTitle'), body: $('dialogueBody'), closeButton: $('dialogueClose'), game, requestOpen: () => panels.open('dialogue') });
     bus.on('talkTo', npc => { dialogueUI.talk(npc); worldSfx.talk(npc); });
@@ -180,7 +181,7 @@ function launch(choice, query) {
     game.events.on('openCoins', () => panels.open('coins'));
     game.events.on('openPonyCoins', () => panels.open('ponyCoins'));            // (the coin bags are opened from the Bag window)
     game.events.on('openPoster', () => panels.open('poster'));
-    game.events.on('openWardrobe', () => panels.open('gear')); game.events.on('openChest', () => panels.open('inventory'));       // (the wardrobe and the worn chest in your home)
+    if (typeof ClosetUI !== 'undefined') panels.register('closet', ClosetUI); game.events.on('openWardrobe', () => panels.open(typeof ClosetUI !== 'undefined' ? 'closet' : 'gear')); game.events.on('openChest', () => panels.open('inventory'));       // (the wardrobe and the worn chest in your home)
     if (typeof Stickers !== 'undefined') panels.register('stickers', Stickers); if (typeof CareGamesUI !== 'undefined') { panels.register('care', CareGamesUI); CareGamesUI.panels = panels; }     panels.register('coins', coinBagUI); panels.register('ponyCoins', ponyBagUI); panels.register('poster', posterUI); panels.register('connect4', connect4UI); connect4UI.attach(panels); panels.register('memory', memoryUI); memoryUI.attach(panels); panels.register('garden', gardenUI); panels.register('inventory', inventoryUI); panels.register('crafting', craftingUI); panels.register('settings', settingsUI); panels.register('gear', gearUI); panels.register('ponies', ponyUI); panels.register('journal', journalUI); panels.register('menu', menuUI); if (sessionUI) panels.register('session', sessionUI); panels.register('confirm', confirmUI); panels.register('stable', stableUI); panels.register('map', mapUI); panels.register('trade', tradeUI); panels.register('town', townUI); panels.register('shop', shopUI); panels.register('controls', controlsUI); panels.register('dialogue', dialogueUI); panels.register('puzzle', puzzleUI);
     /** The Menu: every section opens from here (and closes the menu). */
     function openSection(section) {

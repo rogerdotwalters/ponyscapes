@@ -68,6 +68,7 @@ class WardrobeUI {
       `<div class="gpreview"><canvas id="wardrobePreview" width="120" height="152"></canvas><div><div class="gsum">${WardrobeUI.worn(gear)}</div><small class="gwho">${PLAYER_PONY.on ? (L => CharacterPalette.ponyKinds[L.pony.kind] + (L.princess ? ' mare' : ' stallion'))(CharacterLook.describe(appearance)) : CharacterLook.describe(appearance).body}${gear.cape ? ` &middot; Power ${Math.round(Wardrobe.power(gear) * 100)}% &middot; Def ${Wardrobe.def(gear)} (${Math.round(Wardrobe.damageReduction(gear) * 100)}% less damage)` : ''}</small></div></div>` +
       `<div class="ggrid">${WardrobeSlots.concat('bag').map(slotHtml).join('')}</div>` +
       `<small class="gwho">${WardrobeUI.lassoLine(gear.lasso)} ${WardrobeUI.bagLine(gear.bag)}</small>` +
+      `<div class="gwho">\u{1F457} Your clothes are in the <b>wardrobe at home</b>${Closet.total(g.closet) ? ` (${Closet.total(g.closet)})` : ''}: change there.</div>` +
       `<div class="gtitle">In your bag</div>` +
       (wearable.length ? wearable.map(w => `<div class="grow"><img alt="" src="${ItemIcons.url(w.id)}"><span>${ItemDefs[w.id].name}<small>${WardrobeUI.describe(w.id, gear)}</small></span>${w.fits ? `<button data-equip="${w.i}">${ItemDB.getLasso(w.id) ? 'Equip' : Bags.isPlayerBag(w.id) ? 'Swap bag' : Wardrobe.isToolSlot(Wardrobe.slotFor(w.id)) ? 'Equip' : 'Wear'}</button>` : '<em>not for you</em>'}</div>`).join('') : '<div class="gnone">Nothing to wear or equip yet. Make crowns, dresses, garb and capes at a crafting table; buy tools at the shops.</div>');
   }

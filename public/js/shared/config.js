@@ -95,7 +95,7 @@ const CONFIG = {
     drops: { max: 400, pickupRange: 1.3, gatherRange: 2.6, coinRange: 1.1, throwRange: 4 },             // items dropped on the ground (kept in the world save)
     // Animal levels rise with distance from the ORIGIN (the starting village): one level per `tilesPerLevel` tiles, on top of each species' own base level
     levels: { origin: { x: 20.5, y: 26.5 }, tilesPerLevel: 60, max: 99 },     // zones are wide: one level per 60 tiles
-    light: { torchRadius: 6, campfireRadius: 8, torchSeconds: 120, darkBelow: 0.35 },   // tiles; a torch burns out after torchSeconds of use; "dark" = daylight below darkBelow
+    light: { torchRadius: 6, glowRadius: 2.2, campfireRadius: 8, torchSeconds: 120, darkBelow: 0.35 },   // tiles; a torch burns out after torchSeconds of use; "dark" = daylight below darkBelow
     emoteSeconds: 3, tradeRange: 4,
     hunger: { max: 100, decayPerSecond: 0.15, lowThreshold: 30, starvingSpeedFactor: 0.7, eatSeconds: 0.6 },   // full -> empty in ~11 minutes
     thirst: { max: 100, decayPerSecond: 0.22, lowThreshold: 30, slowFactor: 0.8 },                           // full -> empty in ~7.5 minutes

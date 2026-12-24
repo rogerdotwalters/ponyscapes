@@ -155,12 +155,16 @@ class Renderer {
         found.push({ x: site.facing === 'e' ? site.doorX + 1 : site.doorX + 0.5, y: site.facing === 'e' ? site.doorY + 0.5 : site.doorY + 1, radius: 4.5, kind: 'lantern' });
       }
     }
+    for (const p of Object.values(state.players)) {                                                      // every pony glows a little in the dark so it can see its hooves (less than a torch; looks only: spiders ignore it)
+      if (!p || p.held === 'torch' || gridOf(p) !== (this.game.map.grid || '')) continue;
+      found.push({ x: p.x, y: p.y, radius: CONFIG.sim.light.glowRadius || 2.2, kind: 'glow' });
+    }
     if (found.length > CONFIG.view.maxLightsTouch && matchMedia('(pointer: coarse)').matches) {          // phones: each light is a full-screen gradient, so keep the nearest few
       const near = l => Math.hypot(l.x - me.x, l.y - me.y);
       found = found.sort((a, b) => near(a) - near(b)).slice(0, CONFIG.view.maxLightsTouch);
     }
     const lights = found.map(l => {
-      const [x, y] = toScreen(l.x, l.y, l.kind === 'torch' ? 24 : l.kind === 'lantern' ? 30 : l.kind === 'pony' ? 22 : 6);
+      const [x, y] = toScreen(l.x, l.y, l.kind === 'torch' ? 24 : l.kind === 'lantern' ? 30 : l.kind === 'pony' || l.kind === 'glow' ? 22 : 6);
       const flick = lightFlicker(l.kind, l.x, l.y, performance.now());                // the flame's brightness; the pool of light breathes with it
       return { x, y, radius: l.radius * TILE_TO_SCREEN * TILE_HALF_W * s * (1 + (flick - 1) * 0.5), kind: l.kind, flick, rgb: l.look ? PonyLook.auraRgb(l.look) : undefined };   // (a pony's light shines in its own colour)
     });

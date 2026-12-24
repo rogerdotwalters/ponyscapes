@@ -265,7 +265,7 @@ const SaveData = {
     return {
       v: SaveData.VERSION, savedAt: Date.now(), cid: server.charIds[id],
       x: spot.x, y: spot.y, hp: p.hp, hunger: p.hunger, thirst: p.thirst, sel: p.sel, toolSlots: 1,
-      inventory: inventory.toJSON(), coins: (inventory.coins || Coins.empty()).slice(), gear: Object.assign({}, p.gear),
+      inventory: inventory.toJSON(), coins: (inventory.coins || Coins.empty()).slice(), gear: Object.assign({}, p.gear), closet: Object.assign({}, server.closetOf ? server.closetOf(id) : {}),
       xp: { s: Object.assign({}, xp.s), a: Object.assign({}, xp.a) },
       maps: (server.treasureMaps[id] || []).map(m => Object.assign({ key: m.key, tx: m.tx, ty: m.ty }, m.kind === 'dungeon' ? { kind: 'dungeon', ring: m.ring } : {})),
       looted: !!p.looted, gifts: Array.isArray(p.gifts) && p.gifts.length ? p.gifts.slice(0, 30) : undefined, appearance: p.appearance ? p.appearance.slice() : null,
@@ -296,6 +296,7 @@ const SaveData = {
       if (i < total) { out.inventory.push(def ? { id: slot.id, count: Math.min(count, def.maxStack) } : null); if (!def && slot && typeof slot.id === 'string') refund(slot.id, Math.min(count, 99)); }
       else if (slot && typeof slot.id === 'string') refund(slot.id, Math.min(count, 999));          // (an older, bigger inventory: what does not fit goes to the pony: overflow)
     }
+    out.closet = typeof Closet !== 'undefined' ? Closet.sanitize(data.closet) : {};                    // the wardrobe at home (closetSystem.js)
     out.overflow = [];
     for (const r of refunds.slice(0, 200)) {                                                           // put refunds into stacks / free slots; the rest is overflow
       const max = ItemDefs[r.id].maxStack; let left = r.count;
@@ -331,6 +332,7 @@ const SaveData = {
     server.inventories[id] = Inventory.fromJSON(c.inventory).openPurse(c.coins); server.inventoryRev[id]++;
     for (const k of Object.keys(p.gear)) delete p.gear[k];
     Object.assign(p.gear, c.gear);
+    if (server.closetOf) { const cl = server.closetOf(id); for (const k of Object.keys(cl)) delete cl[k]; Object.assign(cl, c.closet); if (server._closetSeen) delete server._closetSeen[id]; }
     if (!c.toolSlots) Wardrobe.autoEquip(p.gear, server.inventories[id]);        // (an older save kept its tools in the belt: each goes into its tool slot)
     p.sel = c.sel; p.looted = c.looted; if (c.gifts && c.gifts.length) p.gifts = c.gifts.slice(); if (c.appearance) p.appearance = c.appearance;
     const ledger = server.progress.ensure(id); ledger.s = c.xp.s; ledger.a = c.xp.a; server.progress.rev[id] = (server.progress.rev[id] || 0) + 1;

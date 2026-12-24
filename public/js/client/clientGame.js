@@ -35,6 +35,7 @@ class ClientGame {
     this.chest = null;                                 // the chest you have open (homeCrafts.js)
     this.pack = null;                                  // the pack of the pony you ride or stand next to: { id, name, bags, riding, inventory } (packSystem.js)
     this.localSwingT = 0;                              // cosmetic swing so our own tool feels instant
+    this.closet = {};                                                                  // the wardrobe at home: { itemId: count } (closetSystem.js)
     this.pets = []; this.book = []; this.varieties = []; this.questMarks = [];   // questMarks: lost young you have tracked (map)
                        // the Pony Book: your tamed animals and which pony kinds you have kept
     this.buildTarget = null;                           // { tx, ty, side, structure, valid, reason } while holding a placeable item
@@ -219,6 +220,12 @@ class ClientGame {
   /* ---- wardrobe, emotes, trading (all decided by the server) ---- */
   equip(inventoryIndex) { this.net.sendCommand({ type: 'equip', from: inventoryIndex }); }
   unequip(slot) { this.net.sendCommand({ type: 'unequip', slot }); }
+  /* the wardrobe at home (closetSystem.js) */
+  closetWear(item) { this.net.sendCommand({ type: 'closetWear', item }); }
+  closetOff(slot) { this.net.sendCommand({ type: 'closetOff', slot }); }
+  closetDress(item, animal) { this.net.sendCommand({ type: 'closetDress', item, animal }); }
+  closetWrap(item) { this.net.sendCommand({ type: 'closetWrap', item }); }
+  restyle(part, v) { this.net.sendCommand({ type: 'restyle', part, v }); }
   emote(id) { this.net.sendCommand({ type: 'emote', id }); }
   /** Id of the nearest other player within trading range, or null. */
   nearestTrader() {
@@ -604,6 +611,7 @@ class ClientGame {
     if (snapshot.adventure) { this.adventure = snapshot.adventure; this.events.emit('adventureChanged'); }        // the pony adventure under way (adventureSystem.js)
     if (Array.isArray(snapshot.coins)) { this.inventory.setCoins(snapshot.coins); this.events.emit('inventoryChanged'); }
     else if (this.inventory.carryStacks !== this.local.carryStacks) { this.inventory.carryStacks = this.local.carryStacks; this.events.emit('inventoryChanged'); }
+    if (snapshot.closet) { this.closet = snapshot.closet; this.events.emit('closetChanged'); }
     if (snapshot.pack !== undefined) this._applyPack(snapshot.pack);
     if (snapshot.chest !== undefined) this._applyChest(snapshot.chest);
     if (snapshot.progress) { this.progress = snapshot.progress; this.events.emit('progressChanged'); }

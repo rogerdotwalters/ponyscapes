@@ -43,13 +43,13 @@ Object.assign(GameServer.prototype, {
     this._ponySay(a, 'dressed', true);
     this.pendingEvents.push({ type: 'animalReact', to: id, id: a.id, x: a.x, y: a.y, mood: 'feed' });
   },
-  /** Take one of your ponies' dress off, back into your bag: { animal }. */
+  /** Take one of your ponies' dress off, into your wardrobe at home: { animal }. */
   _undressPony(id, cmd) {
     const a = cmd && typeof cmd.animal === 'string' ? this.animals.animals[cmd.animal] : null, inventory = this.inventories[id];
     if (!a || a.owner !== id || !a.outfit || !inventory) return;
-    if (inventory.add(a.outfit, 1) > 0) { this._notice(id, 'Your bag is full'); return; }
-    this._notice(id, `${Stable.nameOf(a)} took off the ${ItemDefs[a.outfit].name}`);
-    delete a.outfit; this.inventoryRev[id]++; this._petsMemo = null;
+    this._closetPut(id, a.outfit);                                                          // (into the wardrobe at home: closetSystem.js)
+    this._notice(id, `${Stable.nameOf(a)} took off the ${ItemDefs[a.outfit].name}: it is in your wardrobe`);
+    delete a.outfit; this._petsMemo = null;
   },
   /** Food for a pony: a tap with food in hand (slot -1: what you hold), or a stack dragged from the bag onto it (its bag slot). Your own pony: an apple
    *  heals it and fills it up (appleSystem.js); any other food fills its belly and makes it fonder of you. A wild pony on your lasso: its apple gentles it. */

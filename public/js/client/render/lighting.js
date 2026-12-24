@@ -24,7 +24,8 @@ const LIGHT_LOOK = {
   torch:    { rgb: [255, 150, 55],  glow: 0.36, flicker: 1 },
   campfire: { rgb: [255, 125, 40],  glow: 0.42, flicker: 0.8 },
   lantern:  { rgb: [255, 195, 95],  glow: 0.30, flicker: 0.35 },
-  pony:     { rgb: [255, 240, 170], glow: 0.20, flicker: 0.25 }
+  pony:     { rgb: [255, 240, 170], glow: 0.20, flicker: 0.25 },
+  glow:     { rgb: [255, 236, 200], glow: 0.10, flicker: 0.1 }          // (the faint light every pony has in the dark: renderer.js)
 };
 /** A flame's brightness at time t (ms) as a multiplier around 1: a few sines at unrelated speeds read as random, and every light has its own phase. */
 function lightFlicker(kind, x, y, t) {
