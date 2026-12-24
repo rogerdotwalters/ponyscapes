@@ -1,7 +1,8 @@
 'use strict';
 /* CLIENT - the Shop window: opens at a shop counter (the General Store's: shopSystem.js). What is for sale and what it costs, as the COINS the shop asks
  * for ("x2" beside the coin's picture, the same coin you have in your coin bag). Press Buy and the coin bag opens beside the window, just as it always looks,
- * and the counter fills a bar as you go. HOLD any coin and drag it onto the counter: every coin counts for what it is worth. When the bar is full the shop
+ * and the counter shows a faded picture of each coin the price takes (the real kinds, as on the price tag), so a small child can match and drag them; a
+ * picture lights up when its coin is dropped, and a bar fills. Any coin dropped counts for what it is worth. When the bar is full the shop
  * takes the coins, hands over the goods and gives back the change. Click a slot to take a coin back. It closes when you walk away from the
  * counter. The server decides (shopSystem.js). */
 class ShopUI {
@@ -42,14 +43,12 @@ class ShopUI {
     return `A pony bag: ${bag.slots} pack slots (ponies wear two or more)`;
   }
 
-  /** "x2 [coin]" for each kind of coin a price asks for (a price in gold is shown in the biggest coins that make it: 25 gold is x2 platinum and x5 gold). */
-  static askChips(copper, offered = null) {                                          // a price: a coin and how many (whole coins: Shops.coinPrice)
-    const n = Coins.kid(copper).coins, met = offered && Coins.total(offered) >= copper;
-    return `<span class="coinChip kid${met ? ' met' : ''}" title="${n} coin${n === 1 ? '' : 's'}"><img alt="" src="${ItemIcons.url('gold_coin')}"><b style="color:${n <= 10 ? Numbers.color(n) : '#b8860b'}">${n.toLocaleString()}</b></span>`;
+  /** A price as the real coins it takes, biggest first: "[gold] x2 [silver] x3" (the same coins as in the coin bag, so a small child can match and drag them). */
+  static askChips(copper, offered = null) {
+    const need = Coins.fromTotal(copper), met = offered && Coins.total(offered) >= copper, out = [];
+    for (let t = Coins.N - 1; t >= 0; t--) if (need[t]) out.push(`<span class="coinChip kid${met ? ' met' : ''}" title="${need[t]} ${Coins.TIERS[t].name} coin${need[t] === 1 ? '' : 's'}"><img alt="${Coins.TIERS[t].name}" src="${ItemIcons.url(Coins.TIERS[t].id)}"><b style="color:${need[t] <= 10 ? Numbers.color(need[t]) : '#b8860b'}">x${need[t]}</b></span>`);
+    return `<span class="coinChips">${out.join('')}</span>`;
   }
-
-
-  /* ---- the cart ---- */
   _cartAdd(id, by) {
     const n = Math.max(0, Math.min(99, (this.cart.get(id) || 0) + by));
     if (n) this.cart.set(id, n); else this.cart.delete(id);
@@ -99,16 +98,19 @@ class ShopUI {
     pay.note = 'That is enough coins!'; clearTimeout(pay.noteTimer); pay.noteTimer = setTimeout(() => { if (this.paying === pay) { pay.note = ''; this._drawPay(); } }, 2500);
     this._drawPay();
   }
-  /** The counter: the coins put down so far (tap one to take it back) and how far they go toward the price. */
+  /** The counter: a faded picture of every coin the price takes (the real kinds, biggest first), lit up as you drop that kind on it (tap a lit one to take
+   *  it back); any other coin you drop still counts and sits at the end. And how far it all goes toward the price. */
   _drawPay() {
     const pay = this.paying, zone = this.body.querySelector('#shopCounter'); if (!pay || !zone) return;
-    const got = Coins.total(pay.offered), part = Math.min(1, got / (pay.copper || 1)), chips = [];
-    for (let t = Coins.N - 1; t >= 0; t--) if (pay.offered[t]) chips.push(`<span class="payCoin" data-take="${t}" title="Take one back"><img alt="${Coins.TIERS[t].name}" src="${ItemIcons.url(Coins.TIERS[t].id)}"><b>x${pay.offered[t]}</b></span>`);
-    zone.innerHTML = pay.sent ? '<span class="paying">Paying...</span>' : chips.join('') || '<span class="payDrop">Drop coins here</span>';
+    const got = Coins.total(pay.offered), part = Math.min(1, got / (pay.copper || 1)), need = Coins.fromTotal(pay.copper), cells = [];
+    const pic = (t, cls, take) => `<span class="payGhost ${cls}"${take ? ` data-take="${t}" title="Take it back"` : ''}><img alt="${Coins.TIERS[t].name}" src="${ItemIcons.url(Coins.TIERS[t].id)}"></span>`;
+    for (let t = Coins.N - 1; t >= 0; t--) for (let i = 0; i < need[t]; i++) cells.push(pic(t, i < pay.offered[t] ? 'lit' : '', i < pay.offered[t]));
+    for (let t = Coins.N - 1; t >= 0; t--) for (let i = need[t]; i < pay.offered[t]; i++) cells.push(pic(t, 'lit extra', true));
+    zone.innerHTML = pay.sent ? '<span class="paying">Paying...</span>' : cells.join('');
     const bar = this.body.querySelector('#payBar'); if (bar) { bar.style.setProperty('--p', (part * 100).toFixed(1) + '%'); bar.classList.toggle('full', part >= 1); }
     const sum = this.body.querySelector('#paySum'); if (sum) sum.innerHTML = `<img alt="" src="${ItemIcons.url('gold_coin')}"> ${Coins.format(got, true)} / ${Coins.format(pay.copper, true)}`;
     const note = this.body.querySelector('#shopPaid'); note.classList.toggle('warn', !!pay.note);
-    note.textContent = pay.sent ? '' : pay.note || (got > pay.copper ? 'You get change back' : 'Drag coins from your bag onto the counter');
+    note.textContent = pay.sent ? '' : pay.note || (got > pay.copper ? 'You get change back' : 'Drag each coin from your bag onto its picture');
   }
 
   refresh() {
@@ -117,7 +119,7 @@ class ShopUI {
       const cart = this.paying.cart, [id] = cart[0], count = cart.reduce((sum, [, n]) => sum + n, 0), title = cart.length === 1 && cart[0][1] === 1 ? ItemDefs[id].name : `Your cart (${count} items)`;
       this.body.innerHTML = `<div class="payTitle"><img alt="" src="${ItemIcons.url(id)}"><span>${title}</span><small>${this.name || (site ? site.def.name : 'Shop')}</small></div>` +
         `<div class="shopPay"><div class="askLine"><span>Put down:</span><span class="paySum" id="paySum"></span></div><div class="payBar" id="payBar"><i></i></div><div id="shopCounter"></div><div class="paidRow" id="shopPaid"></div>` +
-        `<div class="gempty">Drag any coins from your coin bag onto the counter until the bar is full. Too much? The shop gives you change.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
+        `<div class="gempty">Drag the same coins from your coin bag onto their pictures. Any coin counts, and the shop gives change.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
       this._drawPay(); return;
     }
     if (this.tab === 'sell' && !(site && site.def.buys && CONFIG.playerSelling)) this.tab = 'buy';

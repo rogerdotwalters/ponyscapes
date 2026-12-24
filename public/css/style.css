@@ -783,6 +783,12 @@ select,.playerRow select{background:#2a1b10;color:var(--parch);border:2px solid 
 .payCoin{display:inline-flex;align-items:center;gap:2px;padding:2px 6px 2px 2px;border:2px solid #d9a441;border-radius:999px;background:rgba(20,10,4,.55);cursor:pointer;font:800 14px var(--font-title,var(--kid-font));color:#f2cf7a;font-style:normal}
 .payCoin img{width:30px;height:30px;image-rendering:pixelated}
 .payDrop{opacity:.75}
+.coinChips{display:inline-flex;flex-wrap:wrap;gap:4px}
+.payGhost{display:inline-flex;width:40px;height:40px;align-items:center;justify-content:center;border:2px dashed rgba(242,207,122,.55);border-radius:50%}
+.payGhost img{width:36px;height:36px;image-rendering:pixelated;opacity:.35;filter:grayscale(.6)}
+.payGhost.lit{border:2px solid #bfe8b0;background:rgba(79,122,58,.45);cursor:pointer}
+.payGhost.lit img{opacity:1;filter:none}
+.payGhost.extra{border-color:#f2cf7a;background:rgba(217,164,65,.35)}
 .paySum{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font:800 16px var(--font-title,var(--kid-font));color:#f2cf7a}
 .paySum img{width:22px;height:22px;image-rendering:pixelated}
 .payBar{height:14px;margin-top:4px;border:2px solid #1d120a;border-radius:999px;background:#3a2614;overflow:hidden}
