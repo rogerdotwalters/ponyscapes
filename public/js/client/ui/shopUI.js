@@ -2,8 +2,8 @@
 /* CLIENT - the Shop window: opens at a shop counter (the General Store's: shopSystem.js). What is for sale and what it costs, as the COINS the shop asks
  * for ("x2" beside the coin's picture, the same coin you have in your coin bag). Press Buy and the coin bag opens beside the window, just as it always looks,
  * and the counter shows a faded picture of each coin the price takes (the real kinds, as on the price tag), so a small child can match and drag them; a
- * picture lights up when its coin is dropped, and a bar fills. Any coin dropped counts for what it is worth. When the bar is full the shop
- * takes the coins, hands over the goods and gives back the change. Click a slot to take a coin back. It closes when you walk away from the
+ * picture lights up when its coin is dropped, and a bar fills. Only a coin that matches a waiting picture goes down (any other goes back in the bag).
+ * When every picture is lit the shop takes the coins and hands over the goods. Click a slot to take a coin back. It closes when you walk away from the
  * counter. The server decides (shopSystem.js). */
 class ShopUI {
   constructor({ panel, body, closeButton, game, requestOpen, coinBag }) {
@@ -72,11 +72,12 @@ class ShopUI {
     this.panel.classList.add('paying');
     this.refresh();
     const zone = this.body.querySelector('#shopCounter');
-    this.coinBag.startPay({                                                              // any coin from the bag goes on the counter (the shop gives change)
+    const need = Coins.fromTotal(copper);
+    this.coinBag.startPay({                                                              // only the coins on the counter's pictures go on it (match the coin!)
       zone, onOffer: offered => this._offered(offered),
       slotAt: () => -1,
-      accepts: () => !!this.paying && Coins.total(this.paying.offered) < this.paying.copper,
-      onReject: () => this._reject(),
+      accepts: t => !!this.paying && this.paying.offered[t] < need[t],
+      onReject: t => this._reject(t),
       onOver: () => {}
     });
   }
@@ -92,25 +93,25 @@ class ShopUI {
     }
     this._drawPay();
   }
-  /** A coin let go on the counter when it already holds enough: it goes back in the bag. */
-  _reject() {
+  /** A coin that matches no picture still waiting on the counter: it goes back in the bag, and the counter says so. */
+  _reject(t) {
     const pay = this.paying; if (!pay) return;
-    pay.note = 'That is enough coins!'; clearTimeout(pay.noteTimer); pay.noteTimer = setTimeout(() => { if (this.paying === pay) { pay.note = ''; this._drawPay(); } }, 2500);
+    const need = Coins.fromTotal(pay.copper);
+    pay.note = need[t] ? `That is all the ${Coins.TIERS[t].name} coins!` : 'Find a coin that matches a picture!'; clearTimeout(pay.noteTimer); pay.noteTimer = setTimeout(() => { if (this.paying === pay) { pay.note = ''; this._drawPay(); } }, 2500);
     this._drawPay();
   }
   /** The counter: a faded picture of every coin the price takes (the real kinds, biggest first), lit up as you drop that kind on it (tap a lit one to take
-   *  it back); any other coin you drop still counts and sits at the end. And how far it all goes toward the price. */
+   *  it back): only a coin that matches a waiting picture goes down. And how far it all goes toward the price. */
   _drawPay() {
     const pay = this.paying, zone = this.body.querySelector('#shopCounter'); if (!pay || !zone) return;
     const got = Coins.total(pay.offered), part = Math.min(1, got / (pay.copper || 1)), need = Coins.fromTotal(pay.copper), cells = [];
     const pic = (t, cls, take) => `<span class="payGhost ${cls}"${take ? ` data-take="${t}" title="Take it back"` : ''}><img alt="${Coins.TIERS[t].name}" src="${ItemIcons.url(Coins.TIERS[t].id)}"></span>`;
     for (let t = Coins.N - 1; t >= 0; t--) for (let i = 0; i < need[t]; i++) cells.push(pic(t, i < pay.offered[t] ? 'lit' : '', i < pay.offered[t]));
-    for (let t = Coins.N - 1; t >= 0; t--) for (let i = need[t]; i < pay.offered[t]; i++) cells.push(pic(t, 'lit extra', true));
     zone.innerHTML = pay.sent ? '<span class="paying">Paying...</span>' : cells.join('');
     const bar = this.body.querySelector('#payBar'); if (bar) { bar.style.setProperty('--p', (part * 100).toFixed(1) + '%'); bar.classList.toggle('full', part >= 1); }
     const sum = this.body.querySelector('#paySum'); if (sum) sum.innerHTML = `<img alt="" src="${ItemIcons.url('gold_coin')}"> ${Coins.format(got, true)} / ${Coins.format(pay.copper, true)}`;
     const note = this.body.querySelector('#shopPaid'); note.classList.toggle('warn', !!pay.note);
-    note.textContent = pay.sent ? '' : pay.note || (got > pay.copper ? 'You get change back' : 'Drag each coin from your bag onto its picture');
+    note.textContent = pay.sent ? '' : pay.note || 'Drag each coin from your bag onto its picture';
   }
 
   refresh() {
@@ -119,7 +120,7 @@ class ShopUI {
       const cart = this.paying.cart, [id] = cart[0], count = cart.reduce((sum, [, n]) => sum + n, 0), title = cart.length === 1 && cart[0][1] === 1 ? ItemDefs[id].name : `Your cart (${count} items)`;
       this.body.innerHTML = `<div class="payTitle"><img alt="" src="${ItemIcons.url(id)}"><span>${title}</span><small>${this.name || (site ? site.def.name : 'Shop')}</small></div>` +
         `<div class="shopPay"><div class="askLine"><span>Put down:</span><span class="paySum" id="paySum"></span></div><div class="payBar" id="payBar"><i></i></div><div id="shopCounter"></div><div class="paidRow" id="shopPaid"></div>` +
-        `<div class="gempty">Drag the same coins from your coin bag onto their pictures. Any coin counts, and the shop gives change.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
+        `<div class="gempty">Find the same coins in your coin bag and drag each one onto its picture.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
       this._drawPay(); return;
     }
     if (this.tab === 'sell' && !(site && site.def.buys && CONFIG.playerSelling)) this.tab = 'buy';
