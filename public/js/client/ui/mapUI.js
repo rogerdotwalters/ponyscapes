@@ -312,14 +312,15 @@ class MapUI {
       }
     }
     const P = this.prefs, labels = [], places = this._places(g, far), hits = this.hits = [];
-    if (P && P.target && P.route && !g.grid) {                                                                // the road route to the picked place, like a GPS
-      const live = places.find(p => p.id === P.target.id), R = P.route(g, me, live ? Object.assign({}, P.target, { x: live.x, y: live.y }) : P.target, now);
-      if (R) {
+    if (P && P.route && !g.grid) {                                                                            // road routes, like a GPS: the picked place's, and each quest place's
+      const ways = places.filter(p => p.group === 'quest' && !p.follow);
+      if (P.target && !ways.some(p => p.id === P.target.id)) { const live = places.find(p => p.id === P.target.id); ways.push(Object.assign({}, P.target, live ? { x: live.x, y: live.y } : {})); }
+      for (const wp of ways) {
+        const R = P.route(g, me, wp, now); if (!R) continue;
         const pts = R.pts.map(([x, y]) => toMap(x, y)), line = () => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
         ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; line();
-        ctx.strokeStyle = P.target.color || '#ff7ab8'; ctx.lineWidth = 4; line();
-        ctx.setLineDash([2, 7]); ctx.lineDashOffset = -now / 60; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; line();
+        if (wp.group === 'quest') { ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 7; line(); ctx.setLineDash([0.1, 7]); ctx.lineDashOffset = -now / 60; ctx.strokeStyle = wp.color || '#ffd24a'; ctx.lineWidth = 5; line(); }   // (a quest: a trail of beads)
+        else { ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; line(); ctx.strokeStyle = wp.color || '#ff7ab8'; ctx.lineWidth = 4; line(); ctx.setLineDash([2, 7]); ctx.lineDashOffset = -now / 60; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; line(); }
         ctx.restore();
       }
     }

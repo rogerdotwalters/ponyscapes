@@ -40,8 +40,8 @@ const Waypoints = {
   questSpot(game, q, step) {
     const map = game.worldMap;
     switch (step.type) {
-      case 'deliver': return Waypoints.npcSpot(game, q.giver);
-      case 'talk': return Waypoints.npcSpot(game, step.npc);
+      case 'deliver': { const n = Waypoints.npcSpot(game, q.giver); return n && Object.assign({ follow: true }, n); }   // (a pony who walks about: a straight guide, not a road route)
+      case 'talk': { const n = Waypoints.npcSpot(game, step.npc); return n && Object.assign({ follow: true }, n); }
       case 'minigame': return { x: Village.roundup.gate.x, y: Village.roundup.gate.y, near: 3 };                // (the Round-Up: the gate of the old fence)
       case 'puzzle': { const n = PuzzleNodes.get(step.node); return n ? { x: n.x, y: n.y } : null; }
       case 'visit': { const spot = QuestWhere.ofStep(map, step); return spot && Object.assign({ near: step.radius || 3 }, spot); }
@@ -51,7 +51,7 @@ const Waypoints = {
           const me = game.local || { x: 0, y: 0 };
           let best = null;
           for (const m of game.questMarks || []) if (m.ring === ring) { const d = Math.hypot(m.x - me.x, m.y - me.y); if (!best || d < best.d) best = { d, x: m.x + 0.5, y: m.y + 0.5 }; }
-          if (best) return { x: best.x, y: best.y };
+          if (best) return { x: best.x, y: best.y, follow: true };
         }
         return QuestWhere.resolve(map, 'cave:' + ring);
       }
@@ -67,12 +67,12 @@ const Waypoints = {
       const cur = QuestLog.current(game.questLog, q);
       if (!cur) continue;
       const spot = Waypoints.questSpot(game, q, cur.step);
-      if (spot) out.push({ id: 'q:' + q.id, group: 'quest', x: spot.x, y: spot.y, near: spot.near, label: q.title, sub: cur.step.text + QuestLog.countText(cur.step, cur.progress), color: C.quest, glyph: cur.step.type === 'talk' || cur.step.type === 'deliver' ? '?' : '!', icon: cur.step.type === 'talk' || cur.step.type === 'deliver' ? '\u2753' : '\u2757' });
+      if (spot) out.push({ id: 'q:' + q.id, group: 'quest', x: spot.x, y: spot.y, near: spot.near, follow: !!spot.follow, label: q.title, sub: cur.step.text + QuestLog.countText(cur.step, cur.progress), color: C.quest, glyph: cur.step.type === 'talk' || cur.step.type === 'deliver' ? '?' : '!', icon: cur.step.type === 'talk' || cur.step.type === 'deliver' ? '\u2753' : '\u2757' });
     }
     const adv = game.adventure;                                                                       // a pony adventure: an arrow to the leader while you are far from them, else to what to do
     if (adv && adv.on && !game.grid) {
       const lead = game.npcs && game.npcs[adv.lead], far = lead && Math.hypot(lead.x - me.x, lead.y - me.y) > 10, at = far || !adv.goal ? lead : adv.goal;
-      if (at) out.push({ id: 'adv', group: 'quest', x: at.x, y: at.y, near: 3, label: adv.icon + ' ' + adv.title, sub: far ? 'your friends are waiting' : 'Part ' + adv.chapter, color: '#ff9ad5', glyph: '\u2605', icon: adv.icon });
+      if (at) out.push({ id: 'adv', group: 'quest', x: at.x, y: at.y, near: 3, follow: at === lead, label: adv.icon + ' ' + adv.title, sub: far ? 'your friends are waiting' : 'Part ' + adv.chapter, color: '#ff9ad5', glyph: '\u2605', icon: adv.icon });
     }
     for (const t of Object.values(game.worldMap.townInfo || {})) {                                   // a shapeshifter attack: an arrow to the town, like a quest's
       if (!t.shift) continue;

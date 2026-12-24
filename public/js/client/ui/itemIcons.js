@@ -599,7 +599,9 @@ const ItemIcons = (() => {
   }
   for (const f of Foods.all()) if (f.category === 'mushroom') painters[f.id] = mushroomPainter(f.color);
   /** The coin system's coins (coins.js): one big pixel coin of the kind (coinArt.js), so a shop's "x2 [coin]" is the coin you drag from the bag. */
-  Coins.TIERS.forEach((t, i) => { painters[t.id] = ctx => { ctx.imageSmoothingEnabled = false; CoinArt.draw(ctx, 24, 25, 16, 0.9, i); }; });
+  /** The coin exactly as the coin bag draws it (its own radius, coinBagUI.js radiusOf), blown up (sharp pixels) to fill the icon: the same stamp, the same proportions. */
+  const bagCoin = (ctx, tier, r) => { const c = CoinArt.canvas(tier, r, 1), k = Math.min(46 / c.width, 46 / c.height), w = Math.round(c.width * k), h = Math.round(c.height * k); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, Math.round((SIZE - w) / 2), Math.round((SIZE - h) / 2), w, h); };
+  Coins.TIERS.forEach((t, i) => { painters[t.id] = ctx => bagCoin(ctx, i, 8 + 0.9 * i); });
   for (const vid of PonyCoins.ids) painters['pony_coin_' + vid] = ctx => { ctx.imageSmoothingEnabled = false; CoinArt.draw(ctx, 24, 25, 16, 0.9, { pony: vid }); };   // a collector coin per pony variety
   painters.stockpile_wood = ctx => stockpileIcon(ctx, 'wood');
   painters.stockpile_stone = ctx => stockpileIcon(ctx, 'stone');

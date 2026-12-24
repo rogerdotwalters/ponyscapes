@@ -40,14 +40,14 @@ test('step 3 counts the cubs brought home, shows them on the way, and points at 
   assert.strictEqual(step(), 2); assert.strictEqual(run(`QuestLog.current(S.quests.log, QuestDefs.get('bear_cubs')).progress`), 2);
   assert.strictEqual(run(`QuestLog.countText(QuestLog.current(S.quests.log, QuestDefs.get('bear_cubs')).step, 2)`), ' (2/3)');
   const at = J(run(`(() => { const g = { questLog: S.quests.log, npcs: {}, worldMap: S.map, local: PA, treasureMaps: [], questMarks: [{ x: 70, y: 80, ring: 0, kind: 'lost' }] }; return Waypoints.questSpot(g, QuestDefs.get('bear_cubs'), QuestLog.current(S.quests.log, QuestDefs.get('bear_cubs')).step); })()`));
-  assert.deepStrictEqual(at, { x: 70.5, y: 80.5 });
+  assert.deepStrictEqual(at, { x: 70.5, y: 80.5, follow: true });
   run(`S.wants.progress[0] = 3`); tick();
   assert.strictEqual(step(), 3);
 });
 
 test('the last step goes back to the vet, who is where the villagers are; talking finishes it and pays out', () => {
   const at = J(run(`Waypoints.questSpot({ npcs: { n_v: { type: 'veterinarian', x: 33, y: 29 } }, worldMap: S.map }, QuestDefs.get('bear_cubs'), QuestDefs.get('bear_cubs').steps[3])`));
-  assert.deepStrictEqual(at, { x: 33, y: 29 });
+  assert.deepStrictEqual(at, { x: 33, y: 29, follow: true });
   assert.strictEqual(run(`QuestLog.markerFor(S.quests.log, 'veterinarian')`), '?');
   const coins = run(`S.inventories[A].count('gold_coin')`);
   run(`S.quests.onTalk(A, vet)`);

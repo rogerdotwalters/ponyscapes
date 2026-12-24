@@ -135,20 +135,7 @@
     for (const [x, y] of [[16, 6], [13, 10], [11, 13]]) g.line(x, y, x - 2, y - 1, f.d);
   });
 
-  /* ================================================ COINS ================================================ */
-  const METAL = { gold_coin: '#e8b830', copper_coin: '#c8743a', silver_coin: '#c0c8d0', platinum_coin: '#dce8f2', titanium_coin: '#7a8494' };
-  const GEM = { ruby_coin: '#d8283a', sapphire_coin: '#2f5fd8', emerald_coin: '#2fb060', amethyst_coin: '#9a4ae0', diamond_coin: '#bff2ff' };
-  const coin = (metal, gem) => ctx => icon(ctx, g => {
-    const m = T(metal, 0.4, 0.66);
-    g.fill(ell(12, 13, 9.5, 9), flat(shade(metal, 0.62)));                                               // the coin's edge
-    g.fill(ell(12, 11.5, 9.5, 9), m);
-    g.fill(ring(12, 11.5, 7.5, 7, 1), flat(shade(metal, 0.8)));                                           // the raised rim
-    if (gem) { const t = T(gem, 0.5, 0.62); g.fill(poly([[12, 6.5], [16, 11], [12, 16.5], [8, 11]]), t); g.px(11, 9, '#ffffff'); }
-    else { g.fill(or(cap(9, 9, 9, 14, 0.8), cap(15, 9, 15, 14, 0.8), cap(9, 14, 15, 14, 0.8)), flat(shade(metal, 0.72))); }   // a horseshoe stamped on it
-    g.px(7, 7, '#ffffff'); g.px(8, 6, '#ffffff');
-  });
-  for (const id in METAL) add(id, coin(METAL[id]));
-  for (const id in GEM) add(id, coin('#e8b830', GEM[id]));
+  /* COINS: none here: a coin's icon is the coin from the coin bag itself (coinArt.js, painted in itemIcons.js), so they always match. */
 
   /* ================================================ FOOD ================================================ */
   family((id, d) => d.kind === 'berry', (id, d) => ctx => icon(ctx, g => {
