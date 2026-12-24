@@ -2032,3 +2032,42 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 #carePanel .cgSep{width:8px}
 #carePanel .cgDone,#carePanel .cgAgain{min-width:64px;height:48px;border-radius:16px;border:3px solid #fff;background:linear-gradient(#7ee08a,#4fbf5c);box-shadow:0 4px 0 #3a9a46;color:#fff;font:900 20px var(--kid-font);cursor:pointer;padding:0 14px}
 #carePanel .cgDone:disabled{filter:grayscale(1);opacity:.5}
+/* little screens (a phone on its side): Twinkle's card stays small at the top and keeps clear of the middle, where your pony is */
+@media (max-height:520px){
+  #helperCard{top:6px;left:45%;max-width:min(480px,44vw);gap:5px;padding:4px 6px 4px 8px;border-radius:16px;font-size:12.5px;line-height:1.2;box-shadow:0 3px 0 #e48ab3,0 5px 12px rgba(40,30,50,.25)}
+  #helperCard .hfFairy{font-size:20px}
+  #helperCard .hfIcon{display:none}
+  #helperCard button{width:30px;height:30px;border-radius:10px;font-size:15px;box-shadow:0 2px 0 #e0a0c0}
+  #helperCard .hfStars{font-size:12px;padding:2px 6px}
+  #helperCard.yay .hfText{font-size:15px}
+  #careBtn{padding:3px 12px 3px 5px;font-size:16px;border-width:3px}
+  #careBtn .cbArt canvas{width:36px;height:31px}
+}
+/* the 'turn me sideways' screen: a picture of a phone that turns over by itself, and three words */
+#portraitHint{background:linear-gradient(#bfe6ff,#ffe3f1) !important;color:#7a3a5e;font:900 30px var(--kid-font)}
+#portraitHint .phPic{width:170px;height:170px;display:flex;align-items:center;justify-content:center}
+#portraitHint .phPhone{width:78px;height:134px;border-radius:16px;background:#fff;border:7px solid #6a4a8a;box-shadow:0 6px 0 #4a2f66;display:flex;align-items:center;justify-content:center;animation:phTurn 2.6s ease-in-out infinite}
+#portraitHint .phPony{font-size:40px;animation:phTurnBack 2.6s ease-in-out infinite}
+@keyframes phTurn{0%,25%{transform:rotate(0)}50%,90%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@keyframes phTurnBack{0%,25%{transform:rotate(0)}50%,90%{transform:rotate(90deg)}100%{transform:rotate(0)}}
+#portraitFs{font:900 24px var(--kid-font) !important;padding:14px 34px !important;border-radius:22px !important;border:4px solid #fff !important;background:linear-gradient(#7ff07a,#38c04a) !important;color:#fff !important;text-shadow:0 2px 0 #208a30;box-shadow:0 5px 0 #24963a !important}
+/* the care window on a phone on its side: the games down the left, the picture as tall as the screen allows, its buttons down the right */
+@media (max-height:520px){
+  #carePanel{width:auto;max-width:calc(100vw - 12px);max-height:calc(100vh - 8px);padding:5px 8px 8px;border-radius:18px;display:grid;grid-template-columns:auto auto auto;grid-template-rows:auto auto;column-gap:8px;align-items:start}
+  #carePanel .cgHead{grid-column:1 / -1;margin-bottom:4px}
+  #carePanel .cgName{font-size:18px}
+  #carePanel .cgClose{width:36px;height:36px}
+  #carePanel .cgTabs{grid-column:1;grid-row:2;grid-template-columns:1fr;gap:5px;margin:0}
+  #carePanel .cgTab{min-height:0;width:64px;padding:2px 0;border-radius:14px;font-size:12px;flex-direction:column}
+  #carePanel .cgTab .cgIcon{font-size:24px}
+  #carePanel .cgStageWrap{grid-column:2;grid-row:2}
+  #carePanel .cgStage{width:auto;height:calc(100vh - 72px);max-height:340px}
+  #carePanel .cgPick{font-size:14px;top:8px}
+  #carePanel .cgUnder{grid-column:3;grid-row:2;flex-direction:column;flex-wrap:nowrap;margin:0;gap:5px;max-height:calc(100vh - 72px)}
+  #carePanel .cgUnder:empty{display:none}
+  #carePanel .cgBows{display:grid;grid-template-columns:repeat(2,34px);gap:5px}
+  #carePanel .cgSw{width:34px;height:34px}
+  #carePanel .cgKind{width:34px;height:34px;font-size:18px;border-radius:10px;padding:0}
+  #carePanel .cgSep{display:none}
+  #carePanel .cgDone,#carePanel .cgAgain{min-width:0;height:38px;font-size:16px;padding:0 8px;grid-column:1 / -1}
+}

@@ -154,6 +154,15 @@ class LobbyUI {
     swatches('coatColors', P.ponyCoats, O + 1, P.ponyCoatNames); swatches('maneColors', P.hairColors, O + 2, P.hairColorNames);
     swatches('streakColors', ['none'].concat(P.hairColors), O + 3, ['No streak'].concat(P.hairColorNames)); this.$('#streakColors button').classList.add('none');
     swatches('ponyEyeColors', P.ponyEyes, O + 4, P.ponyEyeNames); swatches('markColors', P.markColors, O + 6, P.markColorNames);
+    // even rows of colours: never one or two left on a row of their own
+    const balance = () => this.root.querySelectorAll('.swatches').forEach(el => {
+      el.style.maxWidth = ''; const b = el.firstElementChild; if (!b || !el.offsetWidth) return;
+      const gap = parseFloat(getComputedStyle(el).columnGap) || 6, w = b.offsetWidth + gap, n = el.children.length;
+      const fit = Math.max(1, Math.floor((el.offsetWidth + gap) / w)), rows = Math.ceil(n / fit);
+      if (rows > 1) el.style.maxWidth = (Math.ceil(n / rows) * w - gap + 1) + 'px';
+    });
+    requestAnimationFrame(balance); if (!this._balanceHooked) { this._balanceHooked = true; addEventListener('resize', () => this._balance && this._balance()); }
+    this._balance = balance;
     const marks = this.$('#markShapes'); marks.innerHTML = '';
     P.markShapes.forEach((m, i) => { const b = document.createElement('button'); b.type = 'button'; b.title = P.markNames[i]; b.appendChild(thumb(14, 14)); b.onclick = () => { T.look[O + 5] = i; refresh(); }; marks.appendChild(b); });
     const drawMark = (c, rows, color) => { const x = c.getContext('2d'); x.clearRect(0, 0, 14, 14); (rows || []).forEach((r, y) => [...r].forEach((ch, xx) => { if (ch === '.') return; x.fillStyle = ch === '#' ? color : '#ffffff'; x.fillRect(2 + xx * 2, 2 + y * 2, 2, 2); })); };

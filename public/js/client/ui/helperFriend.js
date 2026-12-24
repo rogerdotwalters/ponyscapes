@@ -157,7 +157,7 @@ const HelperFriend = (() => {
           const ox = Math.round(x / P) * P, oy = Math.round(y / P) * P; ctx.fillRect(ox - P, oy, 3 * P, P); ctx.fillRect(ox, oy - P, P, 3 * P);
         }
         ctx.globalAlpha = 1;
-        const bob = Math.abs(Math.sin(now / 260)) * 10, ax = Math.round(tx / P) * P, ay = Math.round((ty - 64 - bob) / P) * P;
+        const bob = Math.abs(Math.sin(now / 260)) * 10, ax = Math.round(tx / P) * P, ay = Math.round((api._overTags(tx, ty, P) - bob) / P) * P;
         const rows = [[-3, 3], [-3, 3], [-3, 3], [-6, 6], [-5, 5], [-4, 4], [-3, 3], [-2, 2], [-1, 1], [0, 0]];       // a fat pixel arrow pointing down
         rows.forEach(([a, b], r) => { ctx.fillStyle = '#5a3a1a'; ctx.fillRect(ax + (a - 1) * P, ay + r * P, (b - a + 3) * P, P); });
         rows.forEach(([a, b], r) => { ctx.fillStyle = r < 3 ? '#ffd84a' : '#ffb020'; ctx.fillRect(ax + a * P, ay + r * P, (b - a + 1) * P, P); });
@@ -165,6 +165,13 @@ const HelperFriend = (() => {
         ctx.fillStyle = '#fff6c0'; ctx.fillRect(ax - 2 * P, ay + P, P, 2 * P);
       }
       api._drawFairy(ctx, fx0, fy0, now, P, happy);
+    },
+    /** Where the arrow's top goes over a thing at (tx, ty): above its head, and above any name tag drawn over it this frame. */
+    _overTags(tx, ty, P) {
+      let top = ty - 64;
+      const tags = typeof SpriteCache !== 'undefined' && SpriteCache.tags || [];
+      for (const t of tags) if (Math.abs(t.x - tx) < t.w / 2 + 6 && t.top < ty && t.top > ty - 110) top = Math.min(top, t.top - 12 * P - 2);
+      return top;
     },
     /** A tiny fairy in chunky pixels: a pink dress, a round face, yellow hair, wings that flap, a glow, and a sparkle on her wand. */
     _drawFairy(ctx, x, y, now, P, happy) {

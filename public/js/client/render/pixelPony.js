@@ -736,7 +736,7 @@ const PixelPony = (() => {
         if (!anim.lift) SpriteCache.shadow(ctx, sx, sy + 1, view === 'right' ? 20 : 11, 6, 0.24);
         ctx.figure({ frame: fig.frame, lut: fig.lut, wash: 0, mirror: dir === 'left', dx: sx - w / 2, dy: top, dw: w, dh: h });
         drawFx(ctx, look, dir, view, sx, top + TOP * PX, anim.now, anim.seed, kind, anim.moving);
-        return { top: top + TOP * PX, h: (GROUND + 1) * PX };
+        return { top: top + TOP * PX, h: (GROUND + 1) * PX, bob: F.bob * PX };
       }
     }
     let canvas = cache.get(key), drawKey = key;
@@ -760,7 +760,7 @@ const PixelPony = (() => {
     ctx.drawImage(dir === 'left' ? SpriteCache.mirror(drawKey, canvas) : canvas, sx - w / 2, top, w, h);   // (facing left: a mirrored copy, made once)
     ctx.imageSmoothingEnabled = smooth;
     drawFx(ctx, look, dir, view, sx, top + TOP * PX, anim.now, anim.seed, kind, anim.moving);
-    return { top: top + TOP * PX, h: (GROUND + 1) * PX };
+    return { top: top + TOP * PX, h: (GROUND + 1) * PX, bob: F.bob * PX };   // (bob: how far the body is up this frame, for what is worn on it)
   }
 
   /** A PLAYER drawn as a pony (CharacterLook.ponyOf): the same show-style sprite, from colours chosen on the character screen rather than genes.

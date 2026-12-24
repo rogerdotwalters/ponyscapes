@@ -31,7 +31,7 @@ class SeasonUI {
     this.root = root; this.game = game || null; this.shown = ''; this.season = null; this.cells = []; this.cellsFor = 0; this.info = null; this.openDay = 0; this.bdays = {};
     const head = root.querySelector('.sbHead');
     if (head && !head.querySelector('.sbFold')) { const f = document.createElement('span'); f.className = 'sbFold'; f.textContent = '\u25BE'; head.appendChild(f); }
-    try { if (localStorage.getItem(CALENDAR_FOLD_KEY) === '1') root.classList.add('folded'); } catch (e) { /* shown */ }
+    try { const k = localStorage.getItem(CALENDAR_FOLD_KEY); if (k === '1' || (k === null && innerHeight < 520)) root.classList.add('folded'); } catch (e) { /* shown */ }   // (folded to start with on a little screen)
     if (head) head.addEventListener('click', () => this.fold(!root.classList.contains('folded')));          // tap the season's name: the calendar folds away (or comes back)
     const cal = root.querySelector('.sbCal');
     if (cal) cal.addEventListener('click', e => { const c = e.target.closest('i[data-day]'); if (c) this.showDay(+c.dataset.day); });

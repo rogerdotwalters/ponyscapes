@@ -139,6 +139,7 @@ const CareGamesUI = (() => {
       if (st.drag) { const t = st.drag.t, moved = Math.hypot(p.x - ptr.sx, p.y - ptr.sy) > 12; if (!moved || Math.hypot(p.x - mouth.x, p.y - mouth.y) < 70) offer(t.f, st.drag.x, st.drag.y); st.drag = null; }
     }
     ptr.down = false;
+    if (e.pointerType && e.pointerType !== 'mouse') ptr = null;                         // (a finger lifted is gone: no see-through bow left where it was)
   }
   const trayY = () => H - 30;
   /** A food to the pony: it flies to the mouth, then is eaten (the right one) or turned down (the wrong one). */
@@ -335,10 +336,15 @@ const CareGamesUI = (() => {
         if (!a || a.owner !== game.myId || a.away || !AnimalDefs[a.type] || !AnimalDefs[a.type].pony) continue;
         const d = Math.hypot(a.x - L.x, a.y - L.y); if (d < bd) { bd = d; best = a; }
       }
-      const busy = api.isOpen || [...document.querySelectorAll('[id$="Panel"]:not([hidden]), #lobby:not([hidden])')].some(el => el.offsetParent !== null && el.getBoundingClientRect().width > 40);
+      const busy = api.isOpen || (api.panels && api.panels.anyOpen()) || [...document.querySelectorAll('[id$="Panel"]:not([hidden]), #lobby:not([hidden])')].some(el => el.offsetParent !== null && el.getBoundingClientRect().width > 40);
       if (best && (!near || near.id !== best.id)) { const c = document.createElement('canvas'); c.width = 46; c.height = 40; try { renderAnimalPortrait(c, best.type, best.look); } catch (e) { /* (no picture) */ } const art = btn.querySelector('.cbArt'); art.innerHTML = ''; art.appendChild(c); }
       near = best;
       btn.hidden = !best || busy;
+      if (!btn.hidden) {                                                                   // (with the touch stick down there, sit just above the item bar instead)
+        const joy = document.getElementById('joyZone'), bar = document.getElementById('toolbar'), touch = joy && joy.offsetWidth && !document.getElementById('touchUI').hidden;
+        const r = touch && bar && bar.getBoundingClientRect();
+        if (r && r.width) { btn.style.left = Math.round(r.left) + 'px'; btn.style.bottom = Math.round(innerHeight - r.top + 8) + 'px'; } else { btn.style.left = btn.style.bottom = ''; }
+      }
       if (api.isOpen && pony) { const a = game.latestAnimals()[pony.id]; if (!a || Math.hypot(a.x - L.x, a.y - L.y) > 6) api.close(); }
     },
     open(a) {

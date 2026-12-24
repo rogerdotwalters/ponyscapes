@@ -112,9 +112,9 @@ class AnimalSprite {
     }
     const behind = animal.act && dir === 'up';                                  // (seen from behind, what it holds is drawn first)
     if (behind && typeof EventSprites !== 'undefined') EventSprites.prop(ctx, animal.act, dir, sx, sy, now, look, animal.facing);
-    PixelPony.draw(ctx, look, dir, sx, sy, { moving, phase, now, seed: seed * 0.13, lift: animal.lift, flying: !!animal.flying, dress: AnimalSprite.dressOf(animal.wear, look),
+    const drawn = PixelPony.draw(ctx, look, dir, sx, sy, { moving, phase, now, seed: seed * 0.13, lift: animal.lift, flying: !!animal.flying, dress: AnimalSprite.dressOf(animal.wear, look),
       kind: { wings: !!def.wings, horn: !!def.horn, mystical: !!def.mystical } });
-    if (animal.bows && typeof CareGamesUI !== 'undefined') CareGamesUI.drawWorldBows(ctx, animal, dir, sx, sy);   // the bows from the care games (careGamesUI.js)
+    if (animal.bows && typeof CareGamesUI !== 'undefined') CareGamesUI.drawWorldBows(ctx, animal, dir, sx, sy + (drawn && drawn.bob || 0));   // the bows from the care games (careGamesUI.js)
     if (animal.act && !behind && typeof EventSprites !== 'undefined') EventSprites.prop(ctx, animal.act, dir, sx, sy, now, look, animal.facing);   // a cone, pizza, a rod, a trowel at a town event
   }
 

@@ -26,7 +26,7 @@ Object.assign(GameServer.prototype, {
       if (ch.length) opts.push(['eat', a.partyHonor ? 4 : 3]);
       const gs = P.festival ? [] : L.games.map((g, i) => i).filter(i => (games[i] || 0) < L.games[i].spots.length);
       if (gs.length) opts.push(['game', 2.5]);
-      const pal = guests.find(b => b !== a && free(b) && !fixed(b) && b.party === a.party);
+      const pal = guests.find(b => b !== a && (free(b) || b.pAct.k === 'dance') && !fixed(b) && b.party === a.party);   // (a dancer can be called over too, so chats happen)
       if (pal) opts.push(['chat', 2]);
       const room = P.homeParty && this._homeRoomFor ? this._homeRoomFor(P, guests) : null;            // (off into the Sunroom or the Playroom built onto the home: homeModules.js)
       if (room) opts.push(['room', 2.5]);
