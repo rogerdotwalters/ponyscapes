@@ -21,9 +21,11 @@ class MorningReportUI {
   constructor(game) {
     this.game = game;
     game.events.on('morningReport', e => this.show(e));
+    game.events.on('adventureChanged', () => { if (this.held && !(game.adventure && game.adventure.on)) { const e = this.held; this.held = null; this.show(e); } });   // (held during a quest: shown when it is over)
   }
   show(e) {
     if (!e.towns || !e.towns.length) return;
+    if (this.game.adventure && this.game.adventure.on) { this.held = e; return; }
     this.close();
     const el = document.createElement('div');
     el.className = 'mreport';

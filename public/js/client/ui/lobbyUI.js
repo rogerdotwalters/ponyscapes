@@ -154,6 +154,7 @@ class LobbyUI {
     swatches('coatColors', P.ponyCoats, O + 1, P.ponyCoatNames); swatches('maneColors', P.hairColors, O + 2, P.hairColorNames);
     swatches('streakColors', ['none'].concat(P.hairColors), O + 3, ['No streak'].concat(P.hairColorNames)); this.$('#streakColors button').classList.add('none');
     swatches('ponyEyeColors', P.ponyEyes, O + 4, P.ponyEyeNames); swatches('markColors', P.markColors, O + 6, P.markColorNames);
+    swatches('puffColors', P.puffColors.map(c => c[0]), O + 8, P.puffColorNames);                 // Puff the helper dragon's colour (helperFriend.js)
     // even rows of colours: never one or two left on a row of their own
     const balance = () => this.root.querySelectorAll('.swatches').forEach(el => {
       el.style.maxWidth = ''; const b = el.firstElementChild; if (!b || !el.offsetWidth) return;
@@ -178,7 +179,7 @@ class LobbyUI {
         seg.querySelectorAll('button').forEach((b, i) => { b.lastChild.textContent = i === 1 ? 'Mare' : 'Stallion'; });
         this.$('#ponyKinds').querySelectorAll('button').forEach((b, i) => { const look = l.slice(); look[O] = i; b.classList.toggle('on', i === l[O]); renderCharacterPortrait(b.querySelector('canvas'), look, 0, 1000, {}, { dir: 'right' }); });
         this.$('#maneStyles').querySelectorAll('button').forEach((b, i) => { const look = l.slice(); look[O + 7] = i; b.classList.toggle('on', i === l[O + 7]); renderCharacterPortrait(b.querySelector('canvas'), look, 0, 1000, {}, { dir: 'down', crop: 22 }); });
-        for (const [id, idx] of [['coatColors', O + 1], ['maneColors', O + 2], ['streakColors', O + 3], ['ponyEyeColors', O + 4], ['markColors', O + 6]]) T.root.querySelectorAll('#' + id + ' button').forEach((b, i) => b.classList.toggle('on', i === l[idx]));
+        for (const [id, idx] of [['coatColors', O + 1], ['maneColors', O + 2], ['streakColors', O + 3], ['ponyEyeColors', O + 4], ['markColors', O + 6], ['puffColors', O + 8]]) T.root.querySelectorAll('#' + id + ' button').forEach((b, i) => b.classList.toggle('on', i === l[idx]));
         marks.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', i === l[O + 5]); drawMark(b.querySelector('canvas'), PixelPony.marks[P.markShapes[i]], P.markColors[l[O + 6]]); });
       }
     };

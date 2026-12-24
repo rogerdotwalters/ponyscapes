@@ -86,7 +86,7 @@ const ReadAloud = (() => {
       game.events.on('notice', e => { if (e && e.to === game.myId && e.text && near(e) && !dull.test(e.text)) api.say(e.text); });
       game.events.on('ponySay', e => {                                                  // your own pony talking to you
         const a = e && game.latestAnimals && game.latestAnimals()[e.id];
-        if (a && a.owner === game.myId && e.text) api.say(e.text);
+        if (a && a.owner === game.myId && e.text && !(game.adventure && game.adventure.on)) api.say(e.text);     // (not during a quest: the quest's own words come first)
       });
       let asked = null;                                                                 // the villager you just spoke to: their answer is read out
       const talk = game.talkTo && game.talkTo.bind(game);

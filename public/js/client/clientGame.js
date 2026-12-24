@@ -402,7 +402,7 @@ class ClientGame {
   /** The other people on our grid, from the newest snapshot: [{ id, x, y, color, name }] (nobody who is somewhere else: a snapshot only holds our own grid). */
   otherPlayers() {
     const last = this.snapshots[this.snapshots.length - 1], out = [];
-    if (last && last.players) for (const id in last.players) { const p = last.players[id]; if (id !== this.myId && p && true) out.push({ id, x: p.x, y: p.y, color: p.color || CONFIG.sim.slotColors[p.slot] || '#fff', name: p.name || '' }); }
+    if (last && last.players) for (const id in last.players) { const p = last.players[id]; if (id !== this.myId && p && true) out.push({ id, x: p.x, y: p.y, color: p.color || CONFIG.sim.slotColors[p.slot] || '#fff', name: p.name || '', look: p.appearance }); }
     return out;
   }
   playerName(id) { const last = this.snapshots[this.snapshots.length - 1], p = last && last.players && last.players[id]; return (p && p.name) || 'P' + (id.slice(1) | 0); }

@@ -115,7 +115,9 @@ const MlpPony = (() => {
 
   function render(spec) {
     const B = canvasBuf(), coat = tones(spec.coat), far = { b: shade(spec.coat, 0.9), l: shade(spec.coat, 0.95), m: shade(spec.coat, 0.82), d: shade(spec.coat, 0.8), o: shade(spec.coat, 0.6) };
-    const manes = spec.mane.map(tones), n = manes.length, tails = (spec.tail || spec.mane).map(tones), style = spec.maneStyle || 'curly', F = spec.frame || { a: 0, b: 0, lift: [0, 0, 0, 0], bob: 0 }, y0 = F.bob || 0, yb = y0 - 2, hy = y0 + 1;
+    const manes = spec.mane.map(tones), n = manes.length, tails = (spec.tail || spec.mane).map(tones), style0 = spec.maneStyle || 'curly',
+      // the stallion styles: a mohawk, a buzz cut, slicked back, shaggy. Each draws its own mane and forelock; its tail borrows one of the four first styles.
+      MANE4 = { mohawk: 'spiky', buzz: 'straight', slick: 'straight', shaggy: 'spiky' }, extra = MANE4[style0] ? style0 : '', style = MANE4[style0] || style0, F = spec.frame || { a: 0, b: 0, lift: [0, 0, 0, 0], bob: 0 }, y0 = F.bob || 0, yb = y0 - 2, hy = y0 + 1;
     let hair = manes, hn = n;                                                                   // the colours the hair being drawn uses (the tail can have its own)
     const R = (p0, p1, p2, p3, w0, w1, part, o = {}) => { if (Array.isArray(o)) o = { bands: o }; ribbon(B, p0, p1, p2, p3, w0, w1, hair, o.bands || bandsOf(hn), part, o.bulge || 0, o.full || 0, !!o.soft); };
     /** A leg with joints, still sturdy: a muscled forearm (or gaskin) tapering to the knee (or the hock, which juts back on a hind leg), a cannon, the
@@ -198,6 +200,11 @@ const MlpPony = (() => {
     };
     /** A crown from the wardrobe (spec.crown = { style, color, gem }), on the head between the ears: a crown with points, a tiara rising to the
      *  middle, a plain circlet or a spiked crown, in its colour, with its gem at the front (not seen from behind). Never over the guard's helmet. */
+    /** Locks for the stallion styles: each [[bx, by], [tx, ty], width] from its base to its tip (y gets hy added); bend pushes the middle sideways. */
+    const locks = (list, part, opts = {}) => list.forEach(([a, b, w, bend = 0], i) => {
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * bend, ny = dx / L * bend;
+      R([a[0], a[1] + hy], [(a[0] + mx) / 2 + nx, (a[1] + my) / 2 + hy + ny], [(mx + b[0]) / 2 + nx, (my + b[1]) / 2 + hy + ny], [b[0], b[1] + hy], w, opts.end || 1, part, { bands: [i % n], bulge: opts.bulge || 0.35 });
+    });
     const crown = () => {
       const C = spec.crown; if (!C || (spec.dress && spec.dress.style === 'armor')) return;
       const side = view === 'right', t = tones(C.color || '#f2c14e'), g = C.gem && view !== 'up' ? tones(C.gem) : null;
@@ -241,7 +248,13 @@ const MlpPony = (() => {
     // the mane behind the head, in its style
     B.xf = { cx: 72, cy: 47 + hy, k: HEAD };
     { const mp = B.next();
-      if (style === 'curly') [[64, 16, 8], [55, 18, 8.5], [49, 27, 8.5], [48, 38, 8], [52, 48, 7.5], [59, 55, 6.5], [62, 24, 7]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[i % n], mp));
+      if (extra === 'mohawk') { R([70, 12 + hy], [58, 12 + hy], [52, 30 + hy], [58, 50 + hy], 8, 6, mp, { bulge: 0.3 });
+        locks([[[70, 11], [72, -6], 9], [[64, 12], [59, -4], 9], [[58, 16], [47, 3], 9], [[55, 24], [41, 15], 9], [[53, 33], [39, 29], 8], [[54, 42], [42, 44], 8], [[58, 50], [48, 57], 7]], mp); }
+      else if (extra === 'buzz') R([68, 13 + hy], [58, 14 + hy], [54, 32 + hy], [60, 48 + hy], 9, 6, mp, { bulge: 0.3 });
+      else if (extra === 'slick') { R([70, 9 + hy], [50, 4 + hy], [41, 28 + hy], [45, 52 + hy], 16, 5, mp, { bulge: 0.4 }); R([68, 13 + hy], [56, 10 + hy], [50, 30 + hy], [52, 46 + hy], 8, 2, B.next(), { bulge: 0.3, soft: true, bands: [n > 1 ? 1 : 0] }); }
+      else if (extra === 'shaggy') { R([68, 14 + hy], [58, 16 + hy], [54, 36 + hy], [60, 52 + hy], 12, 6, mp, { bulge: 0.4 });
+        locks([[[68, 12], [43, 20], 13, 4], [[66, 18], [41, 36], 13, -4], [[64, 26], [43, 48], 12, 4], [[64, 34], [49, 57], 11, -3], [[66, 42], [58, 61], 10, 3]], mp, { end: 3, bulge: 0.6 }); }
+      else if (style === 'curly') [[64, 16, 8], [55, 18, 8.5], [49, 27, 8.5], [48, 38, 8], [52, 48, 7.5], [59, 55, 6.5], [62, 24, 7]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[i % n], mp));
       else if (style === 'spiky') [[[68, 14], [42, 10], 18], [[66, 20], [38, 24], 18], [[66, 26], [40, 38], 17], [[66, 32], [44, 50], 16], [[66, 40], [54, 58], 13]].forEach(([a, b, w], i) =>
         R([a[0], a[1] + hy], [(a[0] + b[0]) / 2, a[1] + hy - 3], [(a[0] + b[0]) / 2 - 2, (a[1] + b[1]) / 2 + hy], [b[0], b[1] + hy], w, 1, mp, { bands: [i % n], bulge: 0.5 }));
       else { R([66, 22 + hy], [56, 26 + hy], [54, 42 + hy], [62, 54 + hy], 12, 3, mp, { bulge: 0.6, bands: [n > 1 ? 1 : 0] }); R([70, 12 + hy], [44, 5 + hy], [38, 34 + hy], [52, 53 + hy], 17, 6, mp, { bulge: 0.7 }); R([69, 15 + hy], [54, 12 + hy], [49, 32 + hy], [57, 47 + hy], 9, 2, B.next(), { bulge: 0.5, soft: true }); if (style === 'swoop') R([50, 48 + hy], [48, 62 + hy], [64, 63 + hy], [62, 52 + hy], 10, 2, B.next(), { bulge: 0.3 }); else R([52, 51 + hy], [53, 58 + hy], [61, 59 + hy], [63, 52 + hy], 7, 1.5, mp); }
@@ -276,7 +289,11 @@ const MlpPony = (() => {
     B.set(100, 37 + hy, coat.o, hp, coat.o);                                                               // the nostril
     // the forelock over the brow, above the eye, in the mane's style
     { const fp = B.next();
-      if (style === 'curly') [[64, 16, 5.5], [72, 13, 5.5], [80, 12, 5.5], [87, 15, 5], [91, 21, 4]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[(i + 1) % n], fp));
+      if (extra === 'mohawk') locks([[[71, 14], [79, -9], 10]], fp);
+      else if (extra === 'buzz') R([64, 14 + hy], [72, 8 + hy], [82, 8 + hy], [86, 15 + hy], 8, 2, fp, { bulge: 0.4 });
+      else if (extra === 'slick') { R([90, 20 + hy], [95, 5 + hy], [80, -3 + hy], [64, 8 + hy], 12, 5, fp, { bulge: 0.5 }); R([86, 18 + hy], [89, 9 + hy], [78, 3 + hy], [68, 10 + hy], 6, 2, B.next(), { soft: true, bands: [n > 1 ? 1 : 0] }); }
+      else if (extra === 'shaggy') { R([62, 15 + hy], [78, 6 + hy], [94, 12 + hy], [92, 27 + hy], 12, 3, fp, { bulge: 0.5 }); locks([[[70, 14], [77, 27], 8, 2], [[78, 12], [88, 24], 7, -2]], B.next(), { end: 2 }); }
+      else if (style === 'curly') [[64, 16, 5.5], [72, 13, 5.5], [80, 12, 5.5], [87, 15, 5], [91, 21, 4]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[(i + 1) % n], fp));
       else if (style === 'spiky') [[[62, 15], [90, 8], 11], [[66, 18], [95, 13], 10], [[70, 20], [96, 22], 8]].forEach(([a, b, w], i) => R([a[0], a[1] + hy], [(a[0] + b[0]) / 2, a[1] + hy - 5], [(a[0] + b[0]) / 2 + 3, (a[1] + b[1]) / 2 + hy - 2], [b[0], b[1] + hy], w, 1, fp, { bands: [i % n], bulge: 0.4 }));
       else { R([62, 15 + hy], [76, 5 + hy], [97, 8 + hy], [93, 24 + hy], 13, 3, fp, { bulge: 0.5 }); R([68, 18 + hy], [79, 11 + hy], [89, 14 + hy], [87, 24 + hy], 7, 1.5, B.next(), { bands: [n > 1 ? 1 : 0], soft: true });
         if (style === 'swoop') R([91, 20 + hy], [94, 30 + hy], [86, 33 + hy], [86, 26 + hy], 7, 1.5, B.next()); }
@@ -311,7 +328,11 @@ const MlpPony = (() => {
         // the mane behind the head, falling to the shoulders
         B.xf = { cx: 52, cy: 50 + hy, k: HEAD };
         { const mp = B.next();
-          if (style === 'curly') [[34, 18, 8], [30, 30, 8], [32, 42, 7.5], [70, 18, 8], [74, 30, 8], [72, 42, 7.5], [52, 10, 8]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[i % n], mp));
+          if (extra === 'mohawk') locks([[[52, 14], [52, -10], 12], [[47, 16], [45, -2], 8], [[57, 16], [59, -2], 8]], mp);
+          else if (extra === 'buzz') { R([40, 12 + hy], [32, 14 + hy], [32, 26 + hy], [36, 34 + hy], 8, 4, mp); R([64, 12 + hy], [72, 14 + hy], [72, 26 + hy], [68, 34 + hy], 8, 4, mp); }
+          else if (extra === 'slick') { R([46, 8 + hy], [30, 6 + hy], [26, 30 + hy], [32, 46 + hy], 14, 4, mp, { bulge: 0.5 }); R([58, 8 + hy], [74, 6 + hy], [78, 30 + hy], [72, 46 + hy], 14, 4, mp, { bulge: 0.5 }); }
+          else if (extra === 'shaggy') locks([[[42, 10], [23, 31], 14, 3], [[62, 10], [81, 31], 14, -3], [[40, 16], [27, 47], 13, -3], [[64, 16], [77, 47], 13, 3]], mp, { end: 3, bulge: 0.6 });
+          else if (style === 'curly') [[34, 18, 8], [30, 30, 8], [32, 42, 7.5], [70, 18, 8], [74, 30, 8], [72, 42, 7.5], [52, 10, 8]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[i % n], mp));
           else if (style === 'spiky') [[[40, 12], [22, 18], 15], [[64, 12], [82, 18], 15], [[42, 18], [26, 40], 14], [[62, 18], [78, 40], 14]].forEach(([a, b, w], i) => R([a[0], a[1] + hy], [(a[0] + b[0]) / 2, a[1] + hy - 3], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + hy], [b[0], b[1] + hy], w, 1, mp, { bands: [i % n], bulge: 0.5 }));
           else { R([48, 10 + hy], [28, 6 + hy], [22, 36 + hy], [30, 56 + hy], 17, 5, mp, { bulge: 0.6 }); R([58, 10 + hy], [74, 8 + hy], [80, 32 + hy], [74, 50 + hy], 14, 4, mp, { bulge: 0.5 });
             if (style === 'swoop') R([30, 54 + hy], [26, 64 + hy], [38, 66 + hy], [38, 56 + hy], 8, 2, B.next()); } }
@@ -340,7 +361,11 @@ const MlpPony = (() => {
         else for (const [x, y] of [[49, 48.5], [52, 49.5], [55, 48.5]]) B.set(x, y + hy, coat.o, hp, coat.o);     // a smile
         // the bangs, in the mane's style
         { const fp = B.next();
-          if (style === 'curly') [[38, 14, 5.5], [45, 9, 6], [53, 8, 6], [61, 10, 6], [67, 16, 5]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[(i + 1) % n], fp));
+          if (extra === 'mohawk') locks([[[52, 19], [52, -8], 9]], fp);
+          else if (extra === 'buzz') R([60, 13 + hy], [54, 7 + hy], [46, 8 + hy], [44, 15 + hy], 8, 2, fp, { bulge: 0.4 });
+          else if (extra === 'slick') R([42, 18 + hy], [41, 2 + hy], [58, -4 + hy], [64, 12 + hy], 12, 4, fp, { bulge: 0.5 });
+          else if (extra === 'shaggy') locks([[[42, 10], [35, 27], 10, 2], [[52, 8], [50, 25], 10, -2], [[62, 10], [67, 26], 10, 2]], fp, { end: 2 });
+          else if (style === 'curly') [[38, 14, 5.5], [45, 9, 6], [53, 8, 6], [61, 10, 6], [67, 16, 5]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[(i + 1) % n], fp));
           else if (style === 'spiky') [[[50, 16], [36, 4], 10], [[52, 14], [54, 0], 10], [[54, 16], [68, 5], 9]].forEach(([a, b, w], i) => R([a[0], a[1] + hy], [(a[0] + b[0]) / 2, a[1] + hy - 3], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + hy], [b[0], b[1] + hy], w, 1, fp, { bands: [i % n], bulge: 0.4 }));
           else { R([66, 12 + hy], [56, 3 + hy], [38, 7 + hy], [35, 24 + hy], 13, 3, fp, { bulge: 0.5 }); R([60, 14 + hy], [52, 9 + hy], [45, 13 + hy], [43, 22 + hy], 7, 1.5, B.next(), { bands: [n > 1 ? 1 : 0], soft: true });
             if (style === 'swoop') R([36, 22 + hy], [32, 30 + hy], [40, 33 + hy], [40, 26 + hy], 6, 1.5, B.next()); } }
@@ -354,7 +379,10 @@ const MlpPony = (() => {
         ears(hp);
         // the mane down the back of the head and neck
         { const mp = B.next();
-          if (style === 'curly') [[46, 16, 8], [58, 16, 8], [44, 28, 8], [60, 28, 8], [48, 40, 7.5], [56, 40, 7.5], [52, 50, 6.5]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[i % n], mp));
+          if (extra === 'mohawk') { R([52, -4 + hy], [52, 14 + hy], [52, 34 + hy], [52, 52 + hy], 10, 6, mp); locks([[[52, 14], [52, -10], 11]], B.next()); }
+          else if (extra === 'buzz') R([52, 12 + hy], [46, 20 + hy], [48, 36 + hy], [51, 50 + hy], 14, 7, mp, { bulge: 0.3 });
+          else if (extra === 'shaggy') locks([[[48, 12], [37, 41], 12, 3], [[56, 12], [67, 41], 12, -3], [[44, 20], [41, 51], 11, 2], [[60, 20], [63, 51], 11, -2], [[52, 20], [50, 57], 12, 2]], mp, { end: 3, bulge: 0.6 });
+          else if (style === 'curly') [[46, 16, 8], [58, 16, 8], [44, 28, 8], [60, 28, 8], [48, 40, 7.5], [56, 40, 7.5], [52, 50, 6.5]].forEach(([x, y, r], i) => puff(B, x, y + hy, r, manes[i % n], mp));
           else if (style === 'spiky') [[[52, 12], [40, 34], 14], [[52, 14], [62, 38], 14], [[52, 22], [50, 52], 12]].forEach(([a, b, w], i) => R([a[0], a[1] + hy], [a[0], (a[1] + b[1]) / 2 + hy], [(a[0] + b[0]) / 2, b[1] + hy - 6], [b[0], b[1] + hy], w, 1, mp, { bands: [i % n], bulge: 0.5 }));
           else { R([52, 10 + hy], [42, 18 + hy], [44, 40 + hy], [50, 56 + hy], 22, 7, mp, { bulge: 0.3 }); R([54, 14 + hy], [58, 26 + hy], [56, 40 + hy], [53, 50 + hy], 9, 2, B.next(), { bands: [n > 1 ? 1 : 0], soft: true });
             if (style === 'swoop') R([50, 54 + hy], [44, 62 + hy], [56, 64 + hy], [56, 56 + hy], 8, 2, B.next()); } }

@@ -36,14 +36,18 @@ const CharacterPalette = Object.freeze({
   markNames:      Object.freeze(['Star', 'Heart', 'Flower', 'Moon', 'Cloud', 'Apple', 'Raindrop', 'Music note', 'Snowflake', 'Flame', 'Sun', 'Gem', 'Leaf', 'Wheat', 'Fish', 'Coin', 'Horseshoe', 'Sparkle']),
   markColors:     Object.freeze(['#e8388f', '#f2c230', '#3a8af2', '#9a4ae0', '#e8403a', '#3fb872', '#ff8a1c', '#2fb8c9', '#ffffff', '#1b1b2a', '#8a4b24', '#f08cc0']),
   markColorNames: Object.freeze(['Magenta', 'Gold', 'Blue', 'Purple', 'Red', 'Green', 'Orange', 'Teal', 'White', 'Black', 'Brown', 'Pink']),
-  maneStyles:     Object.freeze(['straight', 'curly', 'swoop', 'spiky']),
-  maneStyleNames: Object.freeze(['Straight', 'Curly', 'Swoop', 'Spiky'])
+  maneStyles:     Object.freeze(['straight', 'curly', 'swoop', 'spiky', 'mohawk', 'buzz', 'slick', 'shaggy']),     // (the last four: the stallion styles, any pony may wear them)
+  maneStyleNames: Object.freeze(['Straight', 'Curly', 'Swoop', 'Spiky', 'Mohawk', 'Buzz cut', 'Slicked back', 'Shaggy']),
+  // Puff the helper dragon's colours (helperFriend.js): [scales, tummy, wings]; everyone sees your Puff in your colour
+  puffColors:     Object.freeze([['#b98ce8', '#bff2d8', '#ff8fc8'], ['#7fd8a8', '#fff0c8', '#ffa8cc'], ['#7ab8f0', '#fff3c0', '#ffc94a'], ['#f08cb8', '#fff0c8', '#b98ce8'],
+                                 ['#f5c84a', '#fff6d8', '#ff8f6a'], ['#f5a878', '#fff0c8', '#6fd0c8'], ['#e0505a', '#ffd890', '#ffb040'], ['#4a4e8a', '#c8d0ff', '#9a7af0']]),
+  puffColorNames: Object.freeze(['Lilac', 'Mint', 'Sky', 'Rose', 'Sunny', 'Peach', 'Ruby', 'Midnight'])
 });
 
 const CharacterLook = {
   PRINCE: 0, PRINCESS: 1,
   /** How many choices each of the six slots has. */
-  SIZES: Object.freeze([2, 8, 16, 8, 18, 12, 14, 10, 10, 3, 3, 3, 16, 16, 17, 12, 18, 12, 4]),
+  SIZES: Object.freeze([2, 8, 16, 8, 18, 12, 14, 10, 10, 3, 3, 3, 16, 16, 17, 12, 18, 12, 8, 8]),       // (the last: Puff's colour)
   PONY: 11,                                                                    // the first pony slot: kind, coat, mane, streak (0 none), eyes, mark, mark colour, mane style
   /** A different-looking default for each seat (?solo=1 uses these). */
   defaultFor(slot) { return [[0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0], [1, 1, 4, 0, 3, 1, 9, 3, 3, 0, 0], [0, 2, 2, 3, 2, 0, 4, 5, 1, 1, 1], [1, 5, 6, 2, 1, 2, 1, 1, 8, 2, 2]][((slot | 0) % 4 + 4) % 4].slice(); },
@@ -59,7 +63,7 @@ const CharacterLook = {
   /** Pony slots for a look made before players were ponies: worked out from its hair, skin and eye colours, so old characters keep some variety. */
   ponyDefaults(l) {
     const h = ((l[2] | 0) * 7 + (l[3] | 0) * 13 + (l[4] | 0) * 5 + (l[1] | 0) * 3) >>> 0;
-    return [h % 3, ((l[3] | 0) * 2 + (l[4] | 0)) % 16, (l[2] | 0) % 16, 0, ((l[7] | 0) * 5 + 1) % 12, h % 18, (l[5] | 0) % 12, (l[1] | 0) % 4];
+    return [h % 3, ((l[3] | 0) * 2 + (l[4] | 0)) % 16, (l[2] | 0) % 16, 0, ((l[7] | 0) * 5 + 1) % 12, h % 18, (l[5] | 0) % 12, (l[1] | 0) % 4, 0];
   },
   random(rng = Math.random) { return CharacterLook.SIZES.map(n => Math.floor(rng() * n)); },
   describe(a) {
@@ -72,6 +76,6 @@ const CharacterLook = {
   ponyOf(l) {
     const P = CharacterPalette, o = CharacterLook.PONY, mane = P.hairColors[l[o + 2]];
     return { kind: l[o], wings: l[o] === 1, horn: l[o] === 2, coat: P.ponyCoats[l[o + 1]], mane: l[o + 3] ? [mane, P.hairColors[l[o + 3] - 1]] : [mane], eye: P.ponyEyes[l[o + 4]],
-      mark: P.markShapes[l[o + 5]], markColor: P.markColors[l[o + 6]], style: P.maneStyles[l[o + 7]], sex: l[0] === 1 ? 'f' : 'm', key: l.slice(0, 1).concat(l.slice(o)).join('.') };
+      mark: P.markShapes[l[o + 5]], markColor: P.markColors[l[o + 6]], style: P.maneStyles[l[o + 7]], sex: l[0] === 1 ? 'f' : 'm', key: l.slice(0, 1).concat(l.slice(o, o + 8)).join('.') };
   }
 };

@@ -105,10 +105,11 @@ const HelperFriend = (() => {
     eyes: ['.........es.....', '.........ee.....'],
     happyEyes: ['................', '........e.e.....'],
     blink: ['.........PP.....', '.........ee.....'],
-    wingDown: ['', '', '', '', '', '', '.WW.............', 'WwwW............', 'WwwwW...........', '.Wwww...........', '..W.............'],
-    wingUp: ['', '', '', 'WW..............', 'WwW.............', 'WwwW............', '.WwwW...........', '..WwwW..........', '....W...........']
+    // dragon wings (not fairy wings): a bony strut (D) along the top and fingers down from it, pink webbing (W, w) between, a scalloped edge
+    wingDown: ['', '', '', '', 'oooooo..', 'DDDDDDoo', 'oWwDWwDo', '.oWwDwDo', '..oWoWDo', '...o.oo.'],
+    wingUp: ['o.......', 'Do......', 'DDo.....', 'DWDoo...', 'DWwDWoo.', 'DWwDwWDo', 'oWwDwWDo', '.oWoWWDo', '..o.oWDo', '.....oo.']
   });
-  let game = null, st = load(), cur = null, nextAt = 0, celebrateUntil = 0, card = null, fairy = null, lastIdea = '', remindAt = 0, fx = null;
+  let game = null, st = load(), cur = null, nextAt = 0, celebrateUntil = 0, card = null, fairy = null, friends = {}, lastIdea = '', remindAt = 0, fx = null;
   const api = {
     IDEAS,
     get on() { try { return localStorage.getItem(ON_KEY) !== '0'; } catch (e) { return true; } },
@@ -119,19 +120,25 @@ const HelperFriend = (() => {
     attach(g) {
       game = g; nextAt = performance.now() + 6000;
       card = document.createElement('div'); card.id = 'helperCard'; card.hidden = true;
-      card.innerHTML = '<span class="hfFairySlot"></span><span class="hfIcon"></span><span class="hfText"></span><button type="button" class="hfAgain" aria-label="Say it again">\u{1F50A}</button><button type="button" class="hfNext" aria-label="Another idea">\u{1F500}</button><span class="hfStars"></span>';
+      card.innerHTML = '<span class="hfFairySlot"></span><span class="hfIcon"></span><span class="hfText"></span><button type="button" class="hfAgain" aria-label="Say it again">\u{1F50A}</button><button type="button" class="hfNext" aria-label="Another idea">\u{1F500}</button><button type="button" class="hfClose" aria-label="Not now">\u2715</button><span class="hfStars"></span>';
       card.querySelector('.hfFairySlot').replaceWith(api._portrait());
       document.body.appendChild(card);
       card.querySelector('.hfAgain').addEventListener('click', e => { e.stopPropagation(); if (cur) ReadAloud.say(cur.say, { now: true, force: true }); });
       card.querySelector('.hfNext').addEventListener('click', e => { e.stopPropagation(); api.pick(true); });
+      card.querySelector('.hfClose').addEventListener('click', e => { e.stopPropagation(); api.hush(); });
+      addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) api.hush(); });
       card.addEventListener('click', () => { if (cur) ReadAloud.say(cur.say, { now: true, force: true }); });
       const watch = ['animalReact', 'friend', 'gain', 'apple', 'enteredBuilding', 'netted', 'caught', 'tamed', 'ponyCared'];
       for (const type of watch) g.events.on(type, e => api.event(Object.assign({ type }, e)));
       setInterval(() => api.tick(), 400);
     },
+    /** "Not now": the card goes away and Puff waits a minute and a half before her next idea. */
+    hush() { cur = null; celebrateUntil = 0; nextAt = performance.now() + 90000; if (typeof ReadAloud !== 'undefined' && ReadAloud.stop) ReadAloud.stop(); api._card(); if (card) card.hidden = true; },
+    /** Is a quest (an adventure) on for us? Then Puff is quiet: no idea, no card, no arrow, nothing said, until it is over. */
+    quiet() { const a = game && game.adventure; return !!(a && a.on); },
     /** A new idea: the next one not yet done (the first time round), else any but the last; skip: the child asked for another. */
     pick(skip) {
-      if (!game || !api.on) return;
+      if (!game || !api.on || api.quiet()) return;
       const possible = IDEAS.filter(i => { try { return i.can(game) && (!skip || !cur || i.id !== cur.id); } catch (e) { return false; } });
       if (!possible.length) { cur = null; nextAt = performance.now() + 8000; api._card(); return; }
       const urgent = possible.find(i => i.urgent);
@@ -153,6 +160,8 @@ const HelperFriend = (() => {
       if (!game || !card) return;
       const t = performance.now();
       if (!api.on) { if (!card.hidden) card.hidden = true; return; }
+      { const c = card.querySelector('canvas.hfDragon'), k = game.local ? api._colorOf(game.local.appearance) : 0; if (c && +c.dataset.k !== k) api._paintPortrait(c, k); }   // (her picture in your colour)
+      if (api.quiet()) { if (cur) { cur = null; api._card(); } card.hidden = true; nextAt = t + 20000; return; }   // (a quest is on: Puff waits until 20 s after it ends)
       if (celebrateUntil < t && bagFull(game) && (!cur || cur.id !== 'full')) api.pick();                // (a full bag comes first)
       if (cur && cur.finished && celebrateUntil < t && cur.finished(game)) { api._yay(); return; }
       if (cur && cur.arrive && celebrateUntil < t) {
@@ -189,10 +198,10 @@ const HelperFriend = (() => {
       if (!game || !api.on || !game.local) return;
       const L = game.local, now = performance.now(), P = typeof PixelDecor !== 'undefined' ? PixelDecor.ART : 1.5;
       const hx = isoX(L.x, L.y) - 74, hy = isoY(L.x, L.y) - 104;
-      if (!fairy) fairy = { x: hx, y: hy };
+      if (!fairy || Math.hypot(hx - fairy.x, hy - fairy.y) > 600) fairy = { x: hx, y: hy };
       const k = Math.min(1, dt * 3); fairy.x += (hx - fairy.x) * k; fairy.y += (hy - fairy.y) * k;
       const fx0 = fairy.x + Math.sin(now / 700) * 6, fy0 = fairy.y + Math.sin(now / 260) * 3;
-      const target = api._target(), happy = celebrateUntil > now;
+      const target = api.quiet() ? null : api._target(), happy = celebrateUntil > now;
       if (target && !happy) {                                                              // the way: sparkle dots towards it, and an arrow over it
         const tx = isoX(target.x, target.y), ty = isoY(target.x, target.y), px = isoX(L.x, L.y), py = isoY(L.x, L.y) - 10;
         const d = Math.hypot(tx - px, ty - py);
@@ -210,7 +219,18 @@ const HelperFriend = (() => {
         ctx.fillStyle = '#5a3a1a'; ctx.fillRect(ax - 4 * P, ay - P, 9 * P, P); ctx.fillRect(ax - P, ay + 10 * P, 3 * P, P);
         ctx.fillStyle = '#fff6c0'; ctx.fillRect(ax - 2 * P, ay + P, P, 2 * P);
       }
-      api._drawFairy(ctx, fx0, fy0, now, P, happy);
+      api._drawFairy(ctx, fx0, fy0, now, P, happy, 2 * P, true, api._pal(api._colorOf(L.appearance)));
+      // every other player has their own Puff too (in multiplayer each device thinks up its own ideas, so theirs is drawn without the arrow)
+      const others = game.otherPlayers ? game.otherPlayers() : [], seen = {};
+      for (const o of others) {
+        seen[o.id] = 1;
+        const ox = isoX(o.x, o.y) - 74, oy = isoY(o.x, o.y) - 104, f = friends[o.id] || (friends[o.id] = { x: ox, y: oy });
+        if (Math.hypot(ox - f.x, oy - f.y) > 600) { f.x = ox; f.y = oy; }                  // (they jumped far: she pops along)
+        f.x += (ox - f.x) * k; f.y += (oy - f.y) * k;
+        const ph = o.id.length * 977 + (o.id.charCodeAt(o.id.length - 1) || 0) * 131;     // (each Puff bobs and flaps a little out of step)
+        api._drawFairy(ctx, f.x + Math.sin((now + ph) / 700) * 6, f.y + Math.sin((now + ph) / 260) * 3, now + ph, P, false, 2 * P, true, api._pal(api._colorOf(o.look)));
+      }
+      for (const id in friends) if (!seen[id]) delete friends[id];
     },
     /** Where the arrow's top goes over a thing at (tx, ty): above its head, and above any name tag drawn over it this frame. */
     _overTags(tx, ty, P) {
@@ -221,12 +241,23 @@ const HelperFriend = (() => {
     },
     /** Puff, a baby dragon girl in chunky pixels: lilac scales, a mint tummy, a pink bow between her little horns, pink wings that flap, a curly tail,
      *  and (when she is happy) a puff of sparkly pink smoke. `q` is one of her pixels, in canvas pixels. */
-    _drawFairy(ctx, x, y, now, P, happy, q = 2 * P, glow = true) {
+    /** Puff's palette in colour `k` (CharacterPalette.puffColors: scales, tummy, wings); 0 is her own lilac. */
+    _pal(k) {
+      const C = typeof CharacterPalette !== 'undefined' && CharacterPalette.puffColors, c = C && C[k | 0];
+      if (!c || !(k | 0)) return DRAGON.pal;
+      const cache = api._palCache || (api._palCache = {}); if (cache[k]) return cache[k];
+      const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), hx = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+      const lt = (h, f) => hx(rgb(h).map(v => v + (255 - v) * f)), dk = (h, f) => hx(rgb(h).map(v => v * f));
+      return (cache[k] = Object.assign({}, DRAGON.pal, { P: c[0], L: lt(c[0], 0.4), D: dk(c[0], 0.75), c: lt(c[2], 0.2), n: dk(c[0], 0.5), o: dk(c[0], 0.32), B: c[1], W: c[2], w: lt(c[2], 0.5) }));
+    },
+    /** The colour a look picks for Puff (its last slot). */
+    _colorOf(look) { return Array.isArray(look) && Number.isInteger(look[19]) ? look[19] : 0; },
+    _drawFairy(ctx, x, y, now, P, happy, q = 2 * P, glow = true, pal = DRAGON.pal) {
       const ox = Math.round(x / q) * q - 8 * q, oy = Math.round(y / q) * q - 8 * q;
-      const paint = (rows, dy = 0) => rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) { const col = DRAGON.pal[row[c]]; if (col) { ctx.fillStyle = col; ctx.fillRect(ox + c * q, oy + (r + dy) * q, q, q); } } });
+      const paint = (rows, dy = 0, dx = 0) => rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) { const col = pal[row[c]]; if (col) { ctx.fillStyle = col; ctx.fillRect(ox + (c + dx) * q, oy + (r + dy) * q, q, q); } } });
       if (glow) { ctx.globalAlpha = 0.22; ctx.fillStyle = '#ffd6f0'; ctx.beginPath(); ctx.arc(ox + 8 * q, oy + 8 * q, 10 * q, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
       const flap = Math.sin(now / (happy ? 55 : 110)) > 0;
-      paint(flap ? DRAGON.wingUp : DRAGON.wingDown);
+      paint(flap ? DRAGON.wingUp : DRAGON.wingDown, 0, -3);                                           // (the wings stick out past her back)
       paint(DRAGON.body);
       paint(happy ? DRAGON.happyEyes : DRAGON.eyes, 4);
       const blink = !happy && (now % 3600) < 140; if (blink) paint(DRAGON.blink, 4);
@@ -242,8 +273,10 @@ const HelperFriend = (() => {
     /** Her picture on the card (a small canvas, painted once). */
     _portrait() {
       const c = document.createElement('canvas'), q = 3; c.width = c.height = 20 * q; c.className = 'hfFairy hfDragon';
-      const g = c.getContext('2d'); g.imageSmoothingEnabled = false; api._drawFairy(g, 10 * q, 10 * q, 1000, 1, false, q, false);
-      return c;
+      api._paintPortrait(c, 0); return c;
+    },
+    _paintPortrait(c, k) {
+      const q = 3, g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false; api._drawFairy(g, 10 * q, 10 * q, 1000, 1, false, q, false, api._pal(k)); c.dataset.k = k;
     }
   };
   return api;
