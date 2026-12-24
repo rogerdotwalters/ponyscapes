@@ -17,6 +17,8 @@ class DownedUI {
     if (text === this.shown) return;
     this.shown = text;
     this.root.classList.toggle('on', down);
+    if (down && !this.wasDown && typeof ReadAloud !== 'undefined') ReadAloud.hint('Oh no, you are down! Eat a snack to get up sooner, or rest a little.');
+    this.wasDown = down;
     if (!down) return;
     this.time.textContent = `Getting up in ${Math.ceil(p.down)}s`;
     this.hint.textContent = p.downHp > 0 ? `Resting: you will get up with ${Math.round(Math.max(p.downHp, p.maxHp * Downed.rules().reviveFraction))} hp` : 'Eat a snack to get up sooner, or wait for a friend to pick you up';

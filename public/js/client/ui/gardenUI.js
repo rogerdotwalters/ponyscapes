@@ -89,6 +89,7 @@ class GardenUI {
   }
   /** Say something under the bed; `warn` (a reason a job did not work) shows in red and is kept for a few seconds before the pointer's own hints take over again. */
   _say(text, warn = false) {
+    if (text && typeof ReadAloud !== 'undefined') ReadAloud.hint(text);
     this.hintEl.classList.toggle('warn', !!warn); this.warnUntil = warn ? performance.now() + 3500 : 0;
     this.hintEl.textContent = text || 'Drag a tool from the drawer onto a plot. Tap a plot to pick, cover or clear. Open a seed pack and drag its seeds into the holes you dig.';
   }

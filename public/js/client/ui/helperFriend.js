@@ -144,11 +144,11 @@ const HelperFriend = (() => {
       card.innerHTML = '<span class="hfFairySlot"></span><span class="hfIcon"></span><span class="hfText"></span><button type="button" class="hfAgain" aria-label="Say it again">\u{1F50A}</button><button type="button" class="hfNext" aria-label="Another idea">\u{1F500}</button><button type="button" class="hfClose" aria-label="Not now">\u2715</button><span class="hfStars"></span>';
       card.querySelector('.hfFairySlot').replaceWith(api._portrait());
       document.body.appendChild(card);
-      card.querySelector('.hfAgain').addEventListener('click', e => { e.stopPropagation(); if (cur) ReadAloud.say(cur.say, { now: true, force: true }); });
+      card.querySelector('.hfAgain').addEventListener('click', e => { e.stopPropagation(); if (cur) ReadAloud.say(cur.say, { now: true, hint: true }); });
       card.querySelector('.hfNext').addEventListener('click', e => { e.stopPropagation(); api.pick(true); });
       card.querySelector('.hfClose').addEventListener('click', e => { e.stopPropagation(); api.hush(); });
       addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) api.hush(); });
-      card.addEventListener('click', () => { if (cur) ReadAloud.say(cur.say, { now: true, force: true }); });
+      card.addEventListener('click', () => { if (cur) ReadAloud.say(cur.say, { now: true, hint: true }); });
       const watch = ['animalReact', 'friend', 'gain', 'apple', 'enteredBuilding', 'netted', 'caught', 'tamed', 'ponyCared'];
       for (const type of watch) g.events.on(type, e => api.event(Object.assign({ type }, e)));
       g.events.on('puffFetch', e => api._fetch(e));                                     // she flies off to find something your pony needs (puffFetch.js)
@@ -164,12 +164,12 @@ const HelperFriend = (() => {
       const possible = IDEAS.filter(i => { try { return i.can(game) && (!skip || !cur || i.id !== cur.id); } catch (e) { return false; } });
       if (!possible.length) { cur = null; nextAt = performance.now() + 8000; api._card(); return; }
       const urgent = possible.find(i => i.urgent);
-      if (urgent) { cur = urgent; lastIdea = cur.id; remindAt = performance.now() + 45000; ReadAloud.say(cur.say, { now: true }); api._card(); return; }
+      if (urgent) { cur = urgent; lastIdea = cur.id; remindAt = performance.now() + 45000; ReadAloud.say(cur.say, { now: true, hint: true }); api._card(); return; }
       const fresh = possible.filter(i => !st.done.includes(i.id));
       const pool = fresh.length ? fresh.slice(0, 1) : possible.filter(i => i.id !== lastIdea);
       cur = (pool.length ? pool : possible)[Math.floor(Math.random() * (pool.length ? pool.length : possible.length))];
       lastIdea = cur.id; remindAt = performance.now() + 75000;
-      ReadAloud.say(cur.say, { now: true });
+      ReadAloud.say(cur.say, { now: true, hint: true });
       api._card();
     },
     /** A game event: does it finish the idea? */
@@ -191,7 +191,7 @@ const HelperFriend = (() => {
       }
       if (cur && celebrateUntil < t) { let can = true; try { can = cur.can(game); } catch (e) { can = false; } if (!can && !cur.target(game)) { cur = null; nextAt = t + 3000; } }
       if (!cur && t >= nextAt && celebrateUntil < t) api.pick();
-      if (cur && t > remindAt) { remindAt = t + 75000; ReadAloud.say(cur.say); }
+      if (cur && t > remindAt) { remindAt = t + 75000; ReadAloud.say(cur.say, { hint: true }); }
       const busy = [...document.querySelectorAll('[id$="Panel"]:not([hidden]), #lobby:not([hidden])')].some(el => el.offsetParent !== null && el.getBoundingClientRect().width > 40);   // (a window is open: Twinkle waits)
       card.hidden = busy || (!cur && celebrateUntil < t);
     },
@@ -201,7 +201,7 @@ const HelperFriend = (() => {
       st.stars++; st.count[cur.id] = (st.count[cur.id] || 0) + 1; if (!st.done.includes(cur.id)) st.done.push(cur.id); save(st);
       celebrateUntil = t + 3500; nextAt = t + 7000;
       if (fx) { fx._burst(L.x, L.y, 26, ['#ffe066', '#ffffff', '#ff9ad5', '#9ad8ff'], 30); fx._floatAt(L.x, L.y - 0.4, '\u2B50 Yay!', 'count', 'You did it!'); }
-      ReadAloud.say(['Hooray! You did it!', 'Yay! Well done!', 'You are amazing!', 'Great job!'][st.stars % 4], { now: true });
+      ReadAloud.say(['Hooray! You did it!', 'Yay! Well done!', 'You are amazing!', 'Great job!'][st.stars % 4], { now: true, hint: true });
       if (typeof Stickers !== 'undefined') Stickers.award('idea_' + cur.id);
       const done = cur; cur = null; api._card(done);
     },
@@ -315,13 +315,13 @@ const HelperFriend = (() => {
       const now = performance.now(), name = ItemDefs[e.item].name.toLowerCase(), a = /^[aeiou]/.test(name) ? 'an' : 'a';
       if (e.phase === 'go') {
         trip = { item: e.item, go: now, back: 0, going: `I\u2019ll find you ${a} ${name}!` };
-        ReadAloud.say(`Wait here! I\u2019ll go and find you ${a} ${name}!`, { now: true });
+        ReadAloud.say(`Wait here! I\u2019ll go and find you ${a} ${name}!`, { now: true, hint: true });
       } else if (e.phase === 'back') {
         if (!trip) trip = { item: e.item, go: now - 8000 };
         trip.back = now; trip.count = e.count || 1;
         trip.found = trip.count > 1 ? `${trip.count} for you!` : 'For you!';
         celebrateUntil = now + 2600;
-        ReadAloud.say(`Look what I found! ${trip.count > 1 ? trip.count + ' ' + (name.endsWith('s') ? name : name + 's') : (a + ' ' + name)} for you!`, { now: true });
+        ReadAloud.say(`Look what I found! ${trip.count > 1 ? trip.count + ' ' + (name.endsWith('s') ? name : name + 's') : (a + ' ' + name)} for you!`, { now: true, hint: true });
       }
     },
     /** What she brought, held up over her head. */

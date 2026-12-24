@@ -48,6 +48,8 @@ class BlueprintUI {
       this.el.querySelector('.bpName').textContent = `\u{1F4D0} ${def.name}` + (b.key ? ' (moving)' : '');
       this.el.querySelector('.bpWhy').textContent = check.ok ? 'Clear: tap Build to lay it here' : check.reason;
       this.el.classList.toggle('bad', !check.ok);
+      if (!check.ok && check.reason && check.reason !== this.saidWhy && typeof ReadAloud !== 'undefined') ReadAloud.hint(check.reason);
+      this.saidWhy = check.ok ? '' : check.reason;
       this.el.querySelector('.bpBuild').disabled = !check.ok;
       for (const t of this.el.querySelectorAll('[data-bp^="turn"]')) t.disabled = !StructureDefs[b.type + '_e'];
     }

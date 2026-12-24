@@ -73,6 +73,7 @@ class ShopUI {
     this.refresh();
     const zone = this.body.querySelector('#shopCounter');
     const need = Coins.fromTotal(copper);
+    if (typeof ReadAloud !== 'undefined') ReadAloud.hint('Find the same coins in your bag and drag each one onto its picture.');
     this.coinBag.startPay({                                                              // only the coins on the counter's pictures go on it (match the coin!)
       zone, onOffer: offered => this._offered(offered),
       slotAt: () => -1,
@@ -97,7 +98,8 @@ class ShopUI {
   _reject(t) {
     const pay = this.paying; if (!pay) return;
     const need = Coins.fromTotal(pay.copper);
-    pay.note = need[t] ? `That is all the ${Coins.TIERS[t].name} coins!` : 'Find a coin that matches a picture!'; clearTimeout(pay.noteTimer); pay.noteTimer = setTimeout(() => { if (this.paying === pay) { pay.note = ''; this._drawPay(); } }, 2500);
+    pay.note = need[t] ? `That is all the ${Coins.TIERS[t].name} coins!` : 'Find a coin that matches a picture!';
+    if (typeof ReadAloud !== 'undefined') ReadAloud.hint(pay.note); clearTimeout(pay.noteTimer); pay.noteTimer = setTimeout(() => { if (this.paying === pay) { pay.note = ''; this._drawPay(); } }, 2500);
     this._drawPay();
   }
   /** The counter: a faded picture of every coin the price takes (the real kinds, biggest first), lit up as you drop that kind on it (tap a lit one to take

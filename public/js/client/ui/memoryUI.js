@@ -63,7 +63,7 @@ class MemoryUI {
   _mine() { const m = this.game.memory; return !!m && m.status === 'playing' && m.turn === m.seat; }
 
   /* ---------------------------------------- what you do ---------------------------------------- */
-  _say(text) { this.msg = text; this.msgAt = performance.now(); }
+  _say(text) { this.msg = text; this.msgAt = performance.now(); if (text && typeof ReadAloud !== 'undefined') ReadAloud.hint(text); }
   _flip(i) {
     const m = this.game.memory; if (!m) return;
     if (m.status === 'waiting') { this._say('Wait for somebody to sit across the table, or play alone'); return; }

@@ -58,6 +58,8 @@ class RoundupUI {
     this.big.textContent = big; this.big.classList.toggle('on', !!big);
     this.hint.textContent = 'Lasso a sheep (L, right click or the lasso button) and stay close till it calms. Lead it to your pole and press Use. Cross a rival’s rope to cut it. If you both rope one sheep, mash Use! The golden sheep is worth 3.';
     this.hint.classList.toggle('on', showHint);
+    if (showHint && !this.hintSaid && typeof ReadAloud !== 'undefined') { this.hintSaid = true; ReadAloud.hint('Lasso a sheep and stay close till it calms. Then lead it to your pole.'); }
+    if (ru.ph === 'over') this.hintSaid = false;
     if (ru.ph === 'over' && ru.res) {
       const r = ru.res, mine = ru.you, won = r.winner === mine;
       this.result.querySelector('h2').textContent = r.winner < 0 ? 'A draw!' : `${ru.teams[r.winner].n} wins!`;

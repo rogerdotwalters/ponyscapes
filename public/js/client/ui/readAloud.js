@@ -7,7 +7,8 @@
  *   - any text in a window you press and hold (a long press: half a second), or tap with the speaker button.
  * Settings > Read to me turns it off (kept in this browser). Emoji and symbols are left out of what is said, a message is not said twice in a row
  * within a few seconds, and only the newest few wait their turn.
- * HINTS (say with opts.hint: the pony care games, careGamesUI.js) are always said. VOICE below switches everything else off in one place (then
+ * HINTS (ReadAloud.hint, or say with opts.hint) are always said, with the same natural voice: every hint in the game goes through it (the care games,
+ * Puff's ideas and finds, the shop counter, the garden, the memory game, the Round-Up, the blueprint, getting up when you are down). VOICE below switches everything else off in one place (then
  * press-and-hold does nothing and the speaker buttons and "Read to me" switches are hidden).
  * LESS ROBOTIC: the browser's best voice is chosen by score (the natural, neural, enhanced and premium voices first: Edge's "Natural" voices,
  * Apple's Enhanced and Premium ones, Google's), it speaks at a natural pitch and pace, and a long text is said a sentence at a time, which gives
@@ -15,6 +16,7 @@
  * Accessibility > Spoken Content > Voices (download an Enhanced or Premium voice such as Ava or Serena); on Windows, Edge's Natural voices. */
 const ReadAloud = (() => {
   const KEY = 'ponyscapes.readAloud', SPEED_KEY = 'ponyscapes.readAloudSlow';
+  const HINTY = /\b(full|need|needs|cannot|can't|can not|try|first|find|put|take|drag|tap|go to|walk|bring|no room|too|not enough)\b/i;   // (a notice that tells you what to do)
   const VOICE = true;                                                                   // (false: only hints are said)
   const ok = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
   let voice = null, last = '', lastAt = 0, queue = 0;
@@ -53,6 +55,14 @@ const ReadAloud = (() => {
     get slow() { return load(SPEED_KEY) === '1'; },
     set slow(v) { save(SPEED_KEY, v ? '1' : '0'); },
     clean,
+    /** A hint: said now, even with Read to me off; the same hint is not said again within a few seconds. */
+    hint(text) {
+      const w = clean(text || ''), t = performance.now();
+      if (!w || (w === api._lastHint && t - api._lastHintAt < 5000)) return false;
+      api._lastHint = w; api._lastHintAt = t;
+      return api.say(text, { now: true, hint: true });
+    },
+    _lastHint: '', _lastHintAt: 0,
     /** Say something. opts.now: stop what is being said first (a press-and-hold); opts.force: even with Read to me off (the speaker button);
      *  opts.hint: a care game hint, said even while the voice is off for everything else. */
     say(text, opts = {}) {
@@ -83,7 +93,7 @@ const ReadAloud = (() => {
     attach(game) {
       const near = e => !Number.isFinite(e.x) || !game.local || Math.hypot(e.x - game.local.x, e.y - game.local.y) < 14;
       const dull = /A new pony came to|moved into a free bed|camps; build|treasury|wage|profession|Lv ?\d|XP\b|\bstall\b/i;   // (town bookkeeping far away: shown, not read out)
-      game.events.on('notice', e => { if (e && e.to === game.myId && e.text && near(e) && !dull.test(e.text)) api.say(e.text); });
+      game.events.on('notice', e => { if (e && e.to === game.myId && e.text && near(e) && !dull.test(e.text)) { if (HINTY.test(e.text)) api.hint(e.text); else api.say(e.text); } });   // (a notice that tells you what to do is a hint: always said)
       game.events.on('ponySay', e => {                                                  // your own pony talking to you
         const a = e && game.latestAnimals && game.latestAnimals()[e.id];
         if (a && a.owner === game.myId && e.text && !(game.adventure && game.adventure.on)) api.say(e.text);     // (not during a quest: the quest's own words come first)
