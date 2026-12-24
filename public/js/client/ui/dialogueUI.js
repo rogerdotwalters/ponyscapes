@@ -34,6 +34,7 @@ class DialogueUI {
     const story = Adventures.story(def.id), adv = game.adventure || {};
     if (story.length) {                                                            // a main character's story, told a chapter at a time (adventureSystem.js)
       if (adv.on && adv.giver === def.id && adv.owner === game.myId) out.push({ id: 'advstop', label: '\u{1F3E0} Stop the adventure' });
+      else if (!adv.on && adv.visit && adv.visit.who === def.id && adv.visit.help) out.push({ id: 'adv', label: `\u{1F198} ${adv.visit.help.icon} Help ${adv.visit.help.town}!` });   // (they came to find you: a town needs help, visitors.js)
       else if (!adv.on) { const next = Adventures.next(def.id, adv.done); out.push({ id: 'adv', label: next ? `\u{1F5FA}\uFE0F Adventure! (Part ${next.chapter})` : '\u{1F5FA}\uFE0F Adventure again!' }); }
     }
     if (site && Shops.stock(site).length) out.push({ id: 'shop', label: '\u{1F6D2} Shop' });
@@ -94,6 +95,9 @@ class DialogueUI {
   _advView() {
     const def = this._def(), adv = this.game.adventure || {};
     if (!def || adv.on) return '';
+    const help = adv.visit && adv.visit.who === def.id && adv.visit.help;
+    if (help) return `<div class="advStory">\u{1F198} ${help.town} needs help!</div><div class="advPart">${help.icon} ${help.title}</div><div class="dlgLine">${help.ask}</div>` +
+      `<div class="dlgOpts"><button data-opt="advgo" class="advGo" tabindex="-1">\u2705 Let\u2019s go!</button><button data-opt="back" tabindex="-1">Not now</button></div>`;
     const next = Adventures.next(def.id, adv.done);
     const stars = Adventures.story(def.id).map(a => `<span class="advStar${adv.done && adv.done[a.id] ? ' on' : ''}${next && next.id === a.id ? ' now' : ''}">${adv.done && adv.done[a.id] ? '\u2B50' : '\u2606'}<b style="color:${Numbers.color(a.chapter)}">${a.chapter}</b></span>`).join('');   // (a numbered star for each part)
     const head = `<div class="advStory">\u{1F4D6} ${NameArt.html(Adventures.storyTitle(def.id), def.id)} <span class="advStars">${stars}</span></div>`;

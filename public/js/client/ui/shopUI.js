@@ -75,7 +75,7 @@ class ShopUI {
     this.refresh();
     const zone = this.body.querySelector('#shopCounter'), need = Coins.fromTotal(copper);
     this.coinBag.startPay({
-      zone, onOffer: offered => this._offered(offered),
+      zone, need, onOffer: offered => this._offered(offered),
       slotAt: q => { for (const el of zone.querySelectorAll('[data-slot]')) { const r = el.getBoundingClientRect(); if (q.x >= r.left - 6 && q.x <= r.right + 6 && q.y >= r.top - 6 && q.y <= r.bottom + 6) return Number(el.dataset.slot); } return -1; },
       hasSlot: t => need[t] > 0,
       accepts: t => need[t] > 0 && this.paying && this.paying.offered[t] < need[t],
@@ -121,7 +121,7 @@ class ShopUI {
       const cart = this.paying.cart, [id] = cart[0], count = cart.reduce((sum, [, n]) => sum + n, 0), title = cart.length === 1 && cart[0][1] === 1 ? ItemDefs[id].name : `Your cart (${count} items)`;
       this.body.innerHTML = `<div class="payTitle"><img alt="" src="${ItemIcons.url(id)}"><span>${title}</span><small>${this.name || (site ? site.def.name : 'Shop')}</small></div>` +
         `<div class="shopPay"><div class="askLine"><span>Put down:</span></div><div id="shopCounter"></div><div class="paidRow" id="shopPaid"></div>` +
-        `<div class="gempty">Hold a coin in your coin bag and drag it onto the slot of its own kind. Take a coin out and there is another of that kind, as long as you have the money.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
+        `<div class="gempty">Hold a coin in your coin bag and drag it onto the slot of its own kind. Your bag holds the coins it costs, and a few more.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
       this._drawPay(); return;
     }
     if (this.tab === 'sell' && !(site && site.def.buys && CONFIG.playerSelling)) this.tab = 'buy';

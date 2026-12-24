@@ -13,7 +13,7 @@ Object.assign(GameServer.prototype, {
   _spikeTick() {
     const n = this._spikeNpc(); if (!n) return;
     const S = this.spike || (this.spike = { t: this._spikeRand(SPIKE.first[0], SPIKE.first[1]), visit: null });
-    if (!S.visit) { if (!n.away) this._spikeHide(n); if ((S.t -= TICK_DT) <= 0) this._spikeCome(); return; }
+    if (!S.visit) { if (!n.away) this._spikeHide(n); return; }                     // (when he comes is up to visitors.js: one visitor at a time, needs first)
     const V = S.visit;
     if (n.adv) { V.stay = SPIKE.after; return; }                                  // on his adventure: adventureSystem.js moves him
     if (V.leaving) { if (!n.walk || (V.leaving -= TICK_DT) <= 0) this._spikeGone(); return; }
@@ -28,7 +28,7 @@ Object.assign(GameServer.prototype, {
   _spikeCome(forId) {
     const n = this._spikeNpc(), S = this.spike; if (!n || !S) return false;
     const ids = (forId ? [forId] : this.humanIds()).filter(id => { const p = this.players[id]; return p && !gridOf(p) && !p.asleep && !p.boat && !(p.down > 0); });
-    if (!ids.length || (this.adventures && this.adventures.cur)) { S.t = 30; return false; }                // (nobody out, or an adventure is on: try again soon)
+    if (!ids.length || (this.adventures && this.adventures.cur) || (this.visits && this.visits.cur)) { S.t = 30; return false; }                // (nobody out, or an adventure is on: try again soon)
     const id = ids[Math.floor(this.rng() * ids.length)], p = this.players[id];
     const home = this._spikeSpotBy(p, SPIKE.near), start = this._spikeSpotBy(p, SPIKE.from);
     Object.assign(n, { away: false, inside: false, grid: '', at: 'out', x: start.x, y: start.y, home: { x: home.x, y: home.y }, state: 'walk', keeper: null });

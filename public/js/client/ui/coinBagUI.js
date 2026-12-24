@@ -116,7 +116,16 @@ class CoinBagUI {
     this.hidden = 0;
     if (this.kind === 'pony') return Coins.empty();                                                                     // (this bag holds no money)
     const left = this._avail();
+    if (this.pay && this.pay.need) return this._payCoins(left);
     return Coins.TIERS.map(t => (left >= t.value ? 1 : 0));                                                             // one coin of every kind you can afford
+  }
+  /** At a shop counter: the coins the price still asks for, as many of each kind as it needs (as far as your money goes), and one more of each kind
+   *  you can still afford on top (so there is always a spare to drag); the kinds it does not ask for, one each. */
+  _payCoins(left) {
+    const need = this.pay.need, out = Coins.empty();
+    for (let t = Coins.N - 1; t >= 0; t--) { const v = Coins.TIERS[t].value, n = Math.min(Math.max(0, need[t] - this.offered[t] - this.pendingOut[t]), Math.floor(left / v)); out[t] = n; left -= n * v; }
+    for (let t = Coins.N - 1; t >= 0; t--) if (left >= Coins.TIERS[t].value) { out[t]++; left -= Coins.TIERS[t].value; }
+    return out;
   }
   /** Your money (copper) less the coins just dragged out (not yet confirmed) and those put on a shop counter. */
   _avail() {
@@ -346,7 +355,7 @@ class CoinBagUI {
       const q = this._pt(e), slot = this.pay.slotAt(q);
       if (slot >= 0 || this._inZone(q)) {
         const to = slot >= 0 ? slot : c.t;                                                                     // (over the counter but not a slot: its own slot, if there is one)
-        if (to === c.t && this.pay.accepts(c.t)) { this.coins.splice(this.coins.indexOf(c), 1); this.offered[c.t]++; this.pay.onOffer(this.offered.slice()); this._endDrag(); return; }
+        if (to === c.t && this.pay.accepts(c.t)) { this.coins.splice(this.coins.indexOf(c), 1); this.offered[c.t]++; this._endDrag(); this._reconcile(); if (this.pay) this.pay.onOffer(this.offered.slice()); return; }   // (and the bag fills up again: _desired)
         this.pay.onReject(c.t, slot);
       }
     } else if (!cancelled && !p.in && d.moved && !c.v) {                                                 // let go over the world (a pony coin goes back in the bag): drop it there

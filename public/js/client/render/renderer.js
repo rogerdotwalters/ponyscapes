@@ -414,7 +414,7 @@ class Renderer {
       NameArt.draw(c, label, n.type, 0, -10.5, 13, '#5a3d22');
     }, sx, tag);
     if (friend || close < 2.8) HeartMeter.draw(g.ctx, sx, top, friend, now);                                              // (the same heights as a person's: hearts above the tag)
-    const adv = this.game.adventure, mark = n.say ? '' : QuestLog.markerFor(this.game.questLog, n.type) || (adv && !adv.on && (adv.today === n.type || (n.type === 'spike' && adv.spike)) ? '\u2605' : '');   // (a star: the pony keen to go on an adventure today)
+    const adv = this.game.adventure, mark = n.say ? '' : QuestLog.markerFor(this.game.questLog, n.type) || (adv && !adv.on && (adv.today === n.type || (n.type === 'spike' && adv.spike) || (adv.visit && adv.visit.who === n.type)) ? '\u2605' : '');   // (a star: the pony keen to go on an adventure today)
     if (mark) QuestSprites.marker(g.ctx, sx, top - 12, mark, now);
     if (n.say) this._drawBubble(g, sx, top - 44, n.say);
   }

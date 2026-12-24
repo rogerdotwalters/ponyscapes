@@ -66,6 +66,11 @@ const HelperFriend = (() => {
       get say() { return game && game.inventory && game.inventory.count('torch') ? 'It\u2019s dark! Take a torch out of your bag, so your pony can see far.' : 'It\u2019s dark! A torch lights the way. Make torches from a plank and a string at a crafting table.'; },
       can: g => !g.grid && g.local && !g.local.asleep && g.local.held !== 'torch' && typeof LightSources !== 'undefined' && DayCycle.daylight(g.hour()) < CONFIG.sim.light.darkBelow,
       finished: g => !!(g.local && g.local.held === 'torch') || DayCycle.daylight(g.hour()) >= CONFIG.sim.light.darkBelow },
+    { id: 'visitor', icon: '\u{1F31F}', urgent: true,                               // a main character came to find you (visitors.js): go and talk to them
+      get say() { const v = game && game.adventure && game.adventure.visit, d = v && Npcs.get(v.who), who = d ? d.name.replace(/^Princess /, '') : 'A friend';
+        return v && v.help ? `${who} came to find you! ${v.help.town} needs help. Walk up and tap ${who}!` : `${who} came to find you! Walk up and tap them for an adventure!`; },
+      can: g => !g.grid && !!(g.adventure && !g.adventure.on && g.adventure.visit), target: g => { const v = g.adventure.visit; return Object.values(g.npcs || {}).find(n => n.type === v.who) || null; },
+      finished: g => !(g.adventure && !g.adventure.on && g.adventure.visit) },
     { id: 'hug', icon: '\u{1F496}', say: 'Let\u2019s give your pony a hug! Walk up to your pony and tap it.',
       can: g => mine(g).some(a => a.owner === g.myId && isPony(a)), target: g => near(g, mine(g).filter(a => a.owner === g.myId && isPony(a))),
       done: (g, e) => (e.type === 'animalReact' && e.to === g.myId) || (e.type === 'friend' && e.to === g.myId && (g.latestAnimals()[e.id] || {}).owner === g.myId) },

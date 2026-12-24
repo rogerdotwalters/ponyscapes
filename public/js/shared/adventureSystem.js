@@ -37,7 +37,7 @@ class AdventureSystem {
   start(pid, npcId) {
     const S = this.s, p = S.players[pid], n = S.npcs.npcs[npcId];
     if (!p || !n || !n.def) return false;
-    const a = this.chapterFor(n.def.id);
+    const a = (S._visitQuest && S._visitQuest(n.id)) || this.chapterFor(n.def.id);   // (a visitor with a help quest for a town: visitors.js)
     if (!a) return false;
     if (this.cur) { S._notice(pid, `${this._npcName(this.cur.lead)} is already on an adventure. Join them!`); return false; }
     if (gridOf(p) !== (n.grid || '') || Math.hypot(p.x - n.x, p.y - n.y) > CONFIG.sim.friendship.reach + 3) return false;
@@ -63,6 +63,7 @@ class AdventureSystem {
   _end() {
     const c = this.cur; if (!c) return;
     for (const id of c.foes) { const a = this.s.animals.animals[id]; if (a) delete this.s.animals.animals[id]; }
+    if (this.s._visitRestore) this.s._visitRestore(c);                            // (a visitor gets their own home back first: visitors.js)
     for (const id of c.party) this._release(this.s.npcs.npcs[id]);
     this.cur = null;
     this._changed();
@@ -285,7 +286,7 @@ class AdventureSystem {
   _finish() {
     const c = this.cur, S = this.s, a = c.def, r = a.reward || {}, lead = S.npcs.npcs[c.lead];
     this.done[a.id] = (this.done[a.id] || 0) + 1;
-    const again = this.done[a.id] > 1, coins = again ? Math.ceil((r.coins || 0) / 2) : (r.coins || 0);
+    const again = !a.help && this.done[a.id] > 1, coins = again ? Math.ceil((r.coins || 0) / 2) : (r.coins || 0);
     const near = S.humanIds().filter(id => { const p = S.players[id]; return p && (id === c.owner || (!gridOf(p) && lead && Math.hypot(p.x - lead.x, p.y - lead.y) < 18)); });
     for (const id of near) {
       const inv = S.inventories[id]; if (!inv) continue;
@@ -294,8 +295,8 @@ class AdventureSystem {
       S.inventoryRev[id]++;
       for (const pid of c.party) { const n = S.npcs.npcs[pid]; if (n && r.friendship) S.friendship.reward(id, n, pid === c.lead ? r.friendship : Math.ceil(r.friendship / 2)); }
       S.pendingEvents.push({ type: 'advDone', to: id, id: a.id, title: a.title, icon: a.icon, coins, items: again ? [] : (r.items || []), x: lead ? lead.x : 0, y: lead ? lead.y : 0 });
-      S._notice(id, `${a.icon} Chapter ${a.chapter} done: ${a.title}!`);
-      if (!again && !Adventures.next(a.giver, this.done)) { S.pendingEvents.push({ type: 'advStory', to: id, giver: a.giver, title: Adventures.storyTitle(a.giver) }); S._notice(id, `\u{1F4D6} You finished ${lead ? lead.name : 'their'}\u2019s story: ${Adventures.storyTitle(a.giver)}!`); }
+      S._notice(id, a.help ? `${a.icon} You did it: ${a.title}!` : `${a.icon} Chapter ${a.chapter} done: ${a.title}!`);
+      if (!a.help && !again && !Adventures.next(a.giver, this.done)) { S.pendingEvents.push({ type: 'advStory', to: id, giver: a.giver, title: Adventures.storyTitle(a.giver) }); S._notice(id, `\u{1F4D6} You finished ${lead ? lead.name : 'their'}\u2019s story: ${Adventures.storyTitle(a.giver)}!`); }
     }
     if (lead) S.npcs.speak(lead, a.thanks || 'Thank you, friend!');
     this._end();
@@ -469,11 +470,11 @@ class AdventureSystem {
   _changed() { this.rev++; }
   /** The adventure as the clients draw it (the card, the things lying about, the arrow), or null when none runs. */
   stateFor() {
-    const c = this.cur, base = { done: this.done, today: this.today ? this.today.giver : '', spike: !!(this.s._spikeHere && this.s._spikeHere()) };   // (spike: he is out visiting, spikeVisits.js)
+    const c = this.cur, base = { done: this.done, today: this.today ? this.today.giver : '', spike: !!(this.s._spikeHere && this.s._spikeHere()), visit: this.s._visitState ? this.s._visitState() : null };   // (visit: a main character who came to find you, visitors.js)   // (spike: he is out visiting, spikeVisits.js)
     if (!c) return Object.assign(base, { on: false });
     const step = c.def.steps[c.i] || null;
     return Object.assign(base, {
-      on: true, id: c.id, title: c.def.title, icon: c.def.icon, giver: c.def.giver, chapter: c.def.chapter, of: Adventures.story(c.def.giver).length, story: Adventures.storyTitle(c.def.giver), owner: c.owner, lead: c.lead, party: c.party.slice(), n: Math.max(0, c.i), steps: c.def.steps.length,
+      on: true, id: c.id, title: c.def.title, icon: c.def.icon, giver: c.def.giver, chapter: c.def.chapter, of: c.def.help ? 1 : Adventures.story(c.def.giver).length, story: c.def.help ? c.def.title : Adventures.storyTitle(c.def.giver), help: !!c.def.help, owner: c.owner, lead: c.lead, party: c.party.slice(), n: Math.max(0, c.i), steps: c.def.steps.length,
       step: step ? { do: step.do, who: step.who || '', by: step.by || '', look: step.look || '', foe: step.foe || '', to: step.to || '', q: step.q || '', options: step.do === 'choose' ? step.options.map(o => o.label) : null } : null,
       pause: c.phase === 'pause', got: c.got, need: c.need, choice: c.choice, waiting: !!c.waiting,
       objs: c.objs.map(o => ({ x: +o.x.toFixed(2), y: +o.y.toFixed(2), look: o.look, done: o.done })), goal: c.goal ? { x: +c.goal.x.toFixed(1), y: +c.goal.y.toFixed(1) } : null,

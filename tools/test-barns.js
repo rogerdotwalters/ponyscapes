@@ -7,7 +7,7 @@ let failed = 0;
 function test(name, fn) { try { fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, '\n   ', e.message); } }
 const J = code => JSON.parse(run(`JSON.stringify((() => { ${code} })())`));
 
-run(`globalThis.S = new GameServer(11); globalThis.A = S.addPlayer(); globalThis.P = S.players[A];
+run(`globalThis.S = new GameServer(11); globalThis.A = S.addPlayer(); globalThis.P = S.players[A]; S._puffFetchTick = null; S.visits = { t: 1e9, cur: null, asked: {} };   // (no Puff errands or visitors: they would bring things)
   globalThis.BARN = BuildingSites.list.find(s => s.id === 'village_barn'); globalThis.CRIT = BuildingSites.list.find(s => s.id === 'critter_house');
   globalThis.at = h => GameSettings.setClock(S.tick, Math.floor(GameSettings.totalHours(S.tick) / 24) * 24 + 24 + h);
   globalThis.step = n => { for (let i = 0; i < n; i++) S.step(); };

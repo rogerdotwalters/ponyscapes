@@ -10,6 +10,7 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { console.error('  FAIL ' + name + '\n       ' + (e.stack || e).split('\n').slice(0, 8).join('\n       ')); process.exitCode = 1; } };
 
 run(`globalThis.S = new GameServer(5); globalThis.A = S.addPlayer(); globalThis.P = S.players[A];
+  S.visits = { t: 1e9, cur: null, asked: {} };                                  // (no visitors on their own: visitors.js has its own test)
   GameSettings.setClock(S.tick, 10 * 24 + 9);
   globalThis.npc = id => S.npcs.npcs['n_' + id];
   globalThis.standBy = n => { P.x = n.x + 1; P.y = n.y; };
