@@ -49,7 +49,7 @@ test('every main character has a story of three chapters, and every pony, place,
     }
     return { bad, counts, n: Adventures.all().length }; })())`));
   assert.deepStrictEqual(r.bad, []);
-  assert.strictEqual(Object.keys(r.counts).length, 13);
+  assert.strictEqual(Object.keys(r.counts).length, 14);                     // (13 main characters, and Spike)
   for (const [g, c] of Object.entries(r.counts)) assert.strictEqual(c, '123', g);
 });
 
@@ -172,6 +172,31 @@ test('the card and the dialogue use few, kind words', () => {
   assert.strictEqual(line({ giver: 'luna', step: { do: 'shoo', foe: 'slime' } }, true)[1], 'Shoo the slimes!');
   assert.strictEqual(line({ giver: 'celestia', step: { do: 'meet', who: 'luna' } }, true)[1], 'Go with Celestia to find Luna');
   assert.match(line({ giver: 'celestia', step: { do: 'choose', q: 'Pick?' } }, false)[1], /your friend is choosing/);
+});
+
+test('Spike is away until he comes to find you; he walks up, says hello, has a star; his story starts by him; he goes away after', () => {
+  const r = JSON.parse(run(`JSON.stringify((() => {
+    S.adventures.stop();
+    for (let i = 0; i < 20 * 30 && S.adventures.cur; i++) S.step();
+    if (!S.players[A]) { globalThis.A = S.addPlayer(); globalThis.P = S.players[A]; }      // (the test before this one sent the first player away)
+    const sp = npc('spike'); S.spike = { t: 99999, visit: null }; S._spikeTick();
+    const hiddenAtFirst = !S.npcs.states()[sp.id] && !S.npcs.visible()[sp.id];
+    P.x = 10.5; P.y = 10.5;
+    const came = S._spikeCome(A);
+    const shown = !!S.npcs.states()[sp.id], said = sp.say, star = S.adventures.stateFor().spike;
+    for (let i = 0; i < 20 * 6; i++) { S._spikeTick(); S.npcs.update(S.tick, [P]); }
+    const close = Math.hypot(sp.x - P.x, sp.y - P.y);
+    standBy(sp); const started = S.adventures.start(A, sp.id), giver = S.adventures.cur && S.adventures.cur.def.giver;
+    S.adventures.stop(); for (let i = 0; i < 20 * 30 && S.adventures.cur; i++) S.step();
+    S.spike.visit.stay = 0; S._spikeTick();
+    for (let i = 0; i < 20 * 10; i++) { S._spikeTick(); S.npcs.update(S.tick, [P]); }
+    return { hiddenAtFirst, came, shown, said, star, close, started, giver, goneAfter: !S.npcs.states()[sp.id], next: S.spike.t };
+  })())`));
+  assert.ok(r.hiddenAtFirst, 'Spike is hidden while he is away');
+  assert.ok(r.came && r.shown && /Spike/.test(r.said) && r.star, 'he comes, is seen, says hello, with a star: ' + JSON.stringify(r));
+  assert.ok(r.close < 3, 'he walks up close to you: ' + r.close);
+  assert.ok(r.started && r.giver === 'spike', 'talking to him starts his adventure');
+  assert.ok(r.goneAfter && r.next > 60, 'after a while he waves bye and goes, and comes again later');
 });
 
 console.log(`${passed} passed`);

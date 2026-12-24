@@ -149,6 +149,7 @@ the window shows the story's name, a star for each part you have done, and what 
 * **Home again:** everyone walks back, the pony thanks you, and the coins, the treat and hearts with every pony in the party are shared with
   everyone close by. The next part of their story opens. Finish all three parts and you hear the end of their story; after that the parts can be
   played again (one at random, for half the coins).
+* **Spike comes to visit** (`shared/spikeVisits.js`, `data/npcs/spike.js`, drawn by `client/render/dragonSprite.js`). Spike the baby dragon lives nowhere you can walk to. A few minutes into play, then every ten minutes or so, he walks up to a player who is out in the world ("Hi! I'm Spike! Can you help me?") and waits by them with a star over his head; he follows if you wander off. Talk to him for **Spike's Big Day**: a gem snack hunt with Apple Bloom, a windy letter for Princess Celestia, and a surprise cake with Granny Smith. Nobody talks to him for four minutes and he waves bye and walks off; after an adventure he stays a moment, then goes.
 * **One adventure at a time** in the whole world, so they never overlap. Each day one pony whose story is not over is keen to go: they have a gold
   ★ over their head.
 * **The card** at the top of the screen: the adventure's name and part, a dot for each step, one short line with a picture saying what to do now,

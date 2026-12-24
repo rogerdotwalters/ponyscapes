@@ -401,7 +401,8 @@ class Renderer {
   _drawPonyVillager(item, n, def, sx, sy, friend, close, now) {
     const g = this.g, kind = PonyVillagers.kind(def.pony), cache = this._ponyLooks || (this._ponyLooks = {});
     const look = cache[def.pony] || (cache[def.pony] = PonyVillagers.look(def.pony) || PonyLook.fromGene(9100, 0));
-    this.animalSprite.draw({ type: kind, look, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', level: 1, wear: Renderer.villagerWear(def), dance: n.dance }, item.id, sx, sy, now, null);
+    if (def.dragon && typeof DragonSprite !== 'undefined') DragonSprite.draw(g.ctx, sx, sy, now, { walk: n.state === 'walk', left: Math.cos(n.facing || 0) - Math.sin(n.facing || 0) < 0 });   // Spike: a baby dragon, not a pony
+    else this.animalSprite.draw({ type: kind, look, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', level: 1, wear: Renderer.villagerWear(def), dance: n.dance }, item.id, sx, sy, now, null);
     const label = n.name, width = NameArt.width(label, n.type, 13, (f, t) => SpriteCache.textWidth(f, t)) + 18, lift = SpriteCache.liftTag(sx, sy - 63 - 25, width, 20), tag = sy - 63 + lift, top = tag - 40;   // (just the name, its capitals big, round and in the pony's colours: nameArt.js)
     SpriteCache.stamp(this.ctx, `v|${label}`, width, 32, width / 2, 30, g2 => {                                         // (the tag is painted once, then stamped)
       const c = g2.ctx;
@@ -409,7 +410,7 @@ class Renderer {
       NameArt.draw(c, label, n.type, 0, -10.5, 13, '#5a3d22');
     }, sx, tag);
     if (friend || close < 2.8) HeartMeter.draw(g.ctx, sx, top, friend, now);                                              // (the same heights as a person's: hearts above the tag)
-    const adv = this.game.adventure, mark = n.say ? '' : QuestLog.markerFor(this.game.questLog, n.type) || (adv && !adv.on && adv.today === n.type ? '\u2605' : '');   // (a star: the pony keen to go on an adventure today)
+    const adv = this.game.adventure, mark = n.say ? '' : QuestLog.markerFor(this.game.questLog, n.type) || (adv && !adv.on && (adv.today === n.type || (n.type === 'spike' && adv.spike)) ? '\u2605' : '');   // (a star: the pony keen to go on an adventure today)
     if (mark) QuestSprites.marker(g.ctx, sx, top - 12, mark, now);
     if (n.say) this._drawBubble(g, sx, top - 44, n.say);
   }

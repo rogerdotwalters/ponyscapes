@@ -739,7 +739,7 @@ class GameServer {
     this.forage.update(this.tick);
     this.sleep.update(this.tick);
     this.animals.update(this.tick, this._humans()); this.wildPonies.update(this.tick); this.nightEvents.update(this.tick); this.skyEvents.update(this.tick); this._breedTick(TICK_DT); if (this._barnTick) this._barnTick(); this._gateTick(); this._careTick(TICK_DT);
-    this.npcs.update(this.tick, this._humans()); this.friendship.update(this.tick); this.wants.update(this.tick); this.quests.update(this.tick); this.challenges.update(this.tick); this.adventures.update(this.tick);
+    this.npcs.update(this.tick, this._humans()); this.friendship.update(this.tick); this.wants.update(this.tick); this.quests.update(this.tick); this.challenges.update(this.tick); this.adventures.update(this.tick); this._spikeTick();
     if (this.tick % 4 === 0) this._gatherCoins();                                     // coins on the ground jump into purses nearby
     if (this.tick % 15 === 0) { this._keepMainPoniesClose(); this._ponyAwayTick(15 * TICK_DT); }      // (the villagers live in the overworld)
     this._streamWorld();

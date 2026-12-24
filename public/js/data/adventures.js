@@ -21,7 +21,7 @@ const Adventures = (() => {
   const STORIES = {                     // every main character's own story (their chapters below, `chapter: 1, 2, 3`)
     celestia: 'The Sun\u2019s Song', luna: 'The Dream Keeper', cheerilee: 'Teacher\u2019s Big Year', trixie: 'The Great and Powerful Comeback',
     starlight_glimmer: 'Friendship Lessons', zecora: 'Secrets of the Forest', derpy: 'Special Delivery', applejack: 'The Apple Family Farm',
-    apple_bloom: 'The Cutie Mark Quest', big_mac: 'The Quiet Giant', granny_smith: 'Granny\u2019s Tales', scootaloo: 'Wings of Courage', sweetie_belle: 'Sweetie\u2019s Song',
+    apple_bloom: 'The Cutie Mark Quest', big_mac: 'The Quiet Giant', granny_smith: 'Granny\u2019s Tales', scootaloo: 'Wings of Courage', sweetie_belle: 'Sweetie\u2019s Song', spike: 'Spike\u2019s Big Day',
   };
   return {
     register(a) { list.push(Object.freeze(a)); },
@@ -751,4 +751,55 @@ Adventures.LOOKS = Object.freeze({
   drum: ['\u{1FA98}', 'the drum', '#ffb06a', '\u{1F483}'], basket: ['\u{1F9FA}', 'the basket', '#ffc48a', '\u{1F9C1}'], medal: ['\u{1F3C5}', 'the medal', '#ffd24a', '\u{1F3C5}'],
   fence: ['\u{1F6A7}', 'the fence', '#d9a066', '\u2705'], table: ['\u{1F9FA}', 'the picnic table', '#ffc48a', '\u{1F967}'], sign: ['\u{1FAA7}', 'the sign', '#d9a066', '\u{1F31F}'],
   boulder: ['\u{1FAA8}', 'the giant rock', '#c8c8c8', '\u{1F4A8}'], campfire: ['\u{1FAB5}', 'the campfire', '#ffa04a', '\u{1F525}'], sewing: ['\u{1F9F5}', 'the sewing box', '#ff8ad0', '\u{1F457}'],
+});
+
+/* Spike's story: he comes to find YOU (shared/spikeVisits.js), so his adventures start wherever you are and end there. */
+Adventures.register({
+  id: 'spike_gems', giver: 'spike', chapter: 1, icon: '\u{1F48E}', title: 'The Gem Snack Hunt',
+  ask: 'Hi! I\u2019m Spike! I\u2019m so hungry. Dragons eat gems! Can you help me find some?',
+  steps: [
+    { do: 'meet', who: 'apple_bloom', say: 'Apple Bloom knows where the gems are! Let\u2019s ask her.', hi: 'Gems? Ah know a spot! Come on, y\u2019all!' },
+    { do: 'go', to: 'meadows', say: 'Gems like to hide in the meadows. Let\u2019s go!' },
+    { do: 'find', look: 'crystal', count: [4, 5], say: 'Shiny gems! Walk into them to pick them up!', got: ['A red gem!', 'A blue gem!', 'A green gem!', 'A purple one! My favourite!', 'Sparkly!'] },
+    { do: 'shoo', foe: 'bat', count: [2, 3], by: 'apple_bloom', say: 'Bats! They want Spike\u2019s gems! Shoo, bats, shoo!' },
+    { do: 'choose', q: 'Spike has lots of gems now. What should he do?', options: [
+      { label: '\u{1F60B} Eat one!', by: 'spike', say: 'Crunch crunch! Yum! Tastes like sparkles!' },
+      { label: '\u{1F381} Share one', by: 'spike', say: 'Sharing is the best! Here, this one is for you!', gift: ['crystal_apple', 1] }] },
+    { do: 'home', say: 'My tummy is happy. Thank you!' },
+  ],
+  thanks: 'You are the best gem finder ever! Come find me again! I mean, I\u2019ll find you!',
+  reward: { coins: 40, items: [['sugar_cookie', 2]], friendship: 10 },
+});
+
+Adventures.register({
+  id: 'spike_letter', giver: 'spike', chapter: 2, icon: '\u2709\uFE0F', title: 'The Windy Letter',
+  ask: 'Oh no! I was writing a letter to Princess Celestia and the wind blew it away! Help me find the pages?',
+  steps: [
+    { do: 'find', look: 'letter', count: [3, 3], say: 'The pages flew everywhere! Find all three!', got: ['Page one!', 'Page two!', 'Page three! All done!'] },
+    { do: 'meet', who: 'celestia', say: 'Now we give it to Princess Celestia. Follow me!', hi: 'A letter for me? How lovely, Spike!' },
+    { do: 'choose', q: 'How should Spike sign the letter?', options: [
+      { label: '\u2764\uFE0F With a heart', by: 'celestia', say: 'A heart! That is the nicest way to sign a letter.' },
+      { label: '\u{1F525} With a puff of fire', by: 'spike', say: 'Fwoosh! A little green flame. It smells like toast!' }] },
+    { do: 'home', say: 'Letter delivered! Let\u2019s go back.' },
+  ],
+  thanks: 'Princess Celestia loved it! I could never have done it without you.',
+  reward: { coins: 50, items: [['cupcake', 2]], friendship: 10 },
+});
+
+Adventures.register({
+  id: 'spike_cake', giver: 'spike', chapter: 3, icon: '\u{1F382}', title: 'A Surprise Cake',
+  ask: 'Shh! It is a secret! I want to make a surprise cake for my friends. Will you help me bake it?',
+  steps: [
+    { do: 'meet', who: 'granny_smith', say: 'Granny Smith is the best baker. She will help us!', hi: 'A surprise cake? Well, ain\u2019t that sweet. Count me in, sugarcube.' },
+    { do: 'go', to: 'orchard', say: 'A cake needs berries and apples. To the orchard!' },
+    { do: 'find', look: 'berry', count: [3, 4], say: 'Pick the berries! The round, juicy ones!', got: ['A berry!', 'Another berry!', 'So juicy!', 'That\u2019s plenty!'] },
+    { do: 'find', look: 'apple', count: [2, 3], say: 'Now some apples! Nice and red!', got: ['An apple!', 'Another apple!', 'Crunchy!'] },
+    { do: 'use', look: 'table', by: 'granny_smith', say: 'A table! Time to mix and bake!', act: 'Mix, mix, stir... and Spike bakes it with a tiny puff of dragon fire!' },
+    { do: 'choose', q: 'What goes on top of the cake?', options: [
+      { label: '\u{1F353} Berries', by: 'spike', say: 'Berries on top! It looks so yummy!' },
+      { label: '\u{1F48E} Gems', by: 'spike', say: 'Gems! Wait... ponies don\u2019t eat gems. Sprinkles instead!' }] },
+    { do: 'home', say: 'Let\u2019s go and surprise everyone!' },
+  ],
+  thanks: 'SURPRISE! Everyone loved the cake. You are a super baker, friend!',
+  reward: { coins: 60, items: [['cake_slice', 2]], friendship: 12 },
 });

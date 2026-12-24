@@ -113,7 +113,7 @@ class AdventureSystem {
   _pickToday(tick) {
     const day = DayCycle.dayAt(tick);
     if (this.today && this.today.day === day) return;
-    const all = Adventures.givers().filter(g => this.s.npcs.npcs['n_' + g]), fresh = all.filter(g => Adventures.next(g, this.done)), pool = fresh.length ? fresh : all;
+    const all = Adventures.givers().filter(g => this.s.npcs.npcs['n_' + g] && g !== 'spike'), fresh = all.filter(g => Adventures.next(g, this.done)), pool = fresh.length ? fresh : all;
     this.today = { day, giver: pool.length ? pool[(day * 7919) % pool.length] : '' };
     this._changed();
   }
@@ -469,7 +469,7 @@ class AdventureSystem {
   _changed() { this.rev++; }
   /** The adventure as the clients draw it (the card, the things lying about, the arrow), or null when none runs. */
   stateFor() {
-    const c = this.cur, base = { done: this.done, today: this.today ? this.today.giver : '' };
+    const c = this.cur, base = { done: this.done, today: this.today ? this.today.giver : '', spike: !!(this.s._spikeHere && this.s._spikeHere()) };   // (spike: he is out visiting, spikeVisits.js)
     if (!c) return Object.assign(base, { on: false });
     const step = c.def.steps[c.i] || null;
     return Object.assign(base, {

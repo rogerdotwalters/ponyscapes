@@ -8,7 +8,8 @@ const J = src => JSON.parse(run(`JSON.stringify(${src})`));
 run(`globalThis.S = new GameServer(4242); globalThis.A = S.addPlayer();`);
 
 test('every villager names a pony, and every pony resolves to a variety, a look and a kind the pony sprite can draw', () => {
-  const o = J(`Npcs.all().map(d => { const v = PonyVariants.findIndex(x => x.id === d.pony), look = PonyVillagers.look(d.pony), kind = PonyVillagers.kind(d.pony);
+  const o = J(`Npcs.all().filter(d => !d.dragon).map(d => {                    // (Spike is a dragon, drawn by dragonSprite.js)
+    const v = PonyVariants.findIndex(x => x.id === d.pony), look = PonyVillagers.look(d.pony), kind = PonyVillagers.kind(d.pony);
     return { id: d.id, pony: d.pony, variant: v, look: !!look, lookVariant: look && look[4], kind, drawn: !!(AnimalDefs[kind] && AnimalDefs[kind].pony), desc: look && PonyLook.describe(look).name }; })`);
   assert(o.length >= 14, 'all the villagers are there: ' + o.length);
   for (const x of o) {

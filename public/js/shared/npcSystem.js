@@ -116,6 +116,8 @@ class NpcSystem {
     for (const id in this.npcs) {
       const n = this.npcs[id];
       if (n.adv) continue;                                                       // on an adventure: adventureSystem.js moves them (and times their words)
+      if (n.away) continue;                                                      // (Spike, when he is not visiting: spikeVisits.js)
+      if (n.def.dragon && n.walk) { if (n.sayT > 0 && (n.sayT -= TICK_DT) <= 0) { n.say = ''; n.sayT = 0; } this._follow(n); continue; }   // (Spike walking up to you, or off: always seen)
       if (n.sayT > 0 && (n.sayT -= TICK_DT) <= 0) { n.say = ''; n.sayT = 0; }
       const want = this._want(n, hour), awake = this._humansNear(n, humans);
       if (!n.walk && n.at !== want) {                                              // time to go somewhere else
@@ -183,13 +185,13 @@ class NpcSystem {
   }
 
   /** The villagers anyone could see right now (not those indoors at home). */
-  visible() { const out = {}; for (const id in this.npcs) if (!this.npcs[id].inside) out[id] = this.npcs[id]; return out; }
+  visible() { const out = {}; for (const id in this.npcs) if (!this.npcs[id].inside && !this.npcs[id].away) out[id] = this.npcs[id]; return out; }
 
   /** Everything the clients need to draw them (there are only a few): each says which grid it is on (a keeper is in their shop's room). */
   states() {
     const out = {};
     for (const id in this.npcs) {
-      const n = this.npcs[id]; if (n.inside) continue;
+      const n = this.npcs[id]; if (n.inside || n.away) continue;
       out[id] = { id, type: n.type, name: n.name, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : n.state === 'wander' ? 'walk' : 'idle', look: n.look, gear: n.gear, say: n.say, grid: n.grid || undefined };
     }
     return out;
