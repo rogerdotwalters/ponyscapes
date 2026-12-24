@@ -154,7 +154,7 @@ class ClientGame {
     if (!s) { this.events.emit('notice', { to: this.myId, text: 'Nothing in your hand to drop' }); return; }
     this.dropItem(this.hand, all ? s.count : 1);
   }
-  dropItem(slot, count, pack = false, chest = false) { this.net.sendCommand({ type: 'drop', slot, count, pack: !!pack, chest: !!chest }); }
+  dropItem(slot, count, pack = false, chest = false, at = null) { this.net.sendCommand(Object.assign({ type: 'drop', slot, count, pack: !!pack, chest: !!chest }, at && Number.isFinite(at.x) && Number.isFinite(at.y) ? { x: at.x, y: at.y } : {})); }   // (at: a spot in the world it was dragged to)
   destroyItem(slot, count, pack = false, chest = false) { this.net.sendCommand({ type: 'destroy', slot, count, pack: !!pack, chest: !!chest }); }
   /** Move a stack between your bag and your pony's pack: { pack: bool, i } each end (to.i -1: wherever it fits). */
   chestStoreAll() { this.net.sendCommand({ type: 'chestStoreAll' }); }

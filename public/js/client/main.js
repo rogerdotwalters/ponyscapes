@@ -100,6 +100,7 @@ function launch(choice, query) {
     let tapToMove = null;
     const renderer = RenderBackend.create(backend, { canvas: $('game'), game, effects, getTapMarker: now => tapToMove.currentMarker(now) });
     tapToMove = new TapActions({ bus, game, camera: renderer.camera, input });
+    game.worldAt = (x, y) => renderer.camera.screenToWorld(x, y);                        // (a thing dragged out of the Bag onto the ground: inventoryUI.js)
     game.ponyAt = (x, y) => { const hit = tapToMove._pick(x, y); return hit && hit.type === 'animal' && AnimalDefs[hit.animal.type] && AnimalDefs[hit.animal.type].pony ? hit.animal : null; };     // (food dragged onto a pony: dragItem.js)
     input.setCamera(renderer.camera);
     renderer.rebuildBuilt(); renderer.resize();

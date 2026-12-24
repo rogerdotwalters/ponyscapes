@@ -39,6 +39,10 @@ class InventoryUI {
     }
     body.addEventListener('pointerdown', e => {
       const b = e.target.closest('button[data-bag],#invMainPony');
+      const pouch = e.target.closest('button[data-pouch]');
+      const opener = e.target.closest('button[data-open]');
+      if (opener) { e.preventDefault(); game.events.emit(opener.dataset.open); return; }
+      if (pouch) { e.preventDefault(); this.pouch = this.pouch === pouch.dataset.pouch ? 'all' : pouch.dataset.pouch; this.refresh(); return; }
       if (!b) { if (e.target.closest('#invPutAway')) { e.preventDefault(); game.chestStoreAll(); } else if (e.target.closest('#invDropCoins')) { e.preventDefault(); game.events.emit('openCoins'); } else if (e.target.closest('#invPonyCoins')) { e.preventDefault(); game.events.emit('openPonyCoins'); } return; }
       e.preventDefault();
       if (b.id === 'invMainPony') game.makeMainPony(); else this._onBagSlot(Number(b.dataset.bag));
@@ -166,7 +170,10 @@ class InventoryUI {
       icon: slot ? slot.id : '', count: slot ? slot.count : 0, canDrag: !!slot, longPress: 280,
       onTap: () => this._onSlotPressed(sec, i),
       onStart: () => { this.picked = here; this.destroyArmed = false; this.refresh(); this.panel.classList.add('dragging'); },
-      onMove: (x, y) => { clear(); const over = this._targetAt(x, y) || this._barTarget(x, y); if (over) over.classList.add('dropover'); },
+      onMove: (x, y) => {
+        clear(); const over = this._targetAt(x, y) || this._barTarget(x, y); if (over) over.classList.add('dropover');
+        if (!over && this.isOpen && !this.panel.contains(document.elementFromPoint(x, y)) && DragItem.overWorld(x, y)) { this.closedByDrag = true; this.close(); }   // dragged out of the bag: it shuts, so there is room to reach a pony
+      },
       onCancel: () => { clear(); this.panel.classList.remove('dragging'); this.picked = null; this.refresh(); },
       onDrop: (x, y) => {
         clear(); this.panel.classList.remove('dragging');
@@ -174,10 +181,11 @@ class InventoryUI {
         if (target && target.dataset.bag !== undefined) this._onBagSlot(Number(target.dataset.bag));
         else if (target) { const ts = target.dataset.sec; if (ts !== sec || Number(target.dataset.i) !== i) { this.picked = here; this._onSlotPressed(ts, Number(target.dataset.i)); return; } }
         else if (bar >= 0 && s) this.game.barPut(bar, s.id);                                              // onto the item bar: it stays there (the stack stays in the Bag)
-        else if (s && DragItem.overWorld(x, y)) {                                                         // out into the world: onto a pony, food feeds it
+        else if (s && DragItem.overWorld(x, y)) {                                                         // out into the world: onto a pony to give it, anywhere else to put one down there
           const pony = this.game.ponyAt && this.game.ponyAt(x, y);
           if (pony && sec === 'me') this.game.feedPonyFrom(pony.id, i);
           else if (pony) this.game.events.emit('notice', { to: this.game.myId, text: 'Move it into your own bag first' });
+          else { const w = this.game.worldAt ? this.game.worldAt(x, y) : null; this.game.dropItem(i, 1, sec === 'pack', sec === 'chest', w); }
         }
         this.picked = null; this.refresh();
       }
@@ -188,6 +196,17 @@ class InventoryUI {
   _targetAt(x, y) {
     const el = document.elementFromPoint(x, y), t = el && el.closest('.slot[data-sec],button.invbag[data-bag]');
     return t && this.body.contains(t) ? t : null;
+  }
+
+  /** The pouches at the top of the Bag: tap one and only its things show (tap again for everything). Coins and pony coins have bags of their own (the buttons below). */
+  static get POUCHES() {
+    const TOYS = new Set(['balloon', 'bow', 'ribbon_blue', 'wrapped_gift', 'party_card', 'rainbow']);
+    const apple = id => ItemDB.isApple(id), def = id => ItemDefs[id] || {};
+    return [
+      { id: 'apples', icon: '\u{1F34E}', name: 'Apples', has: id => apple(id) },
+      { id: 'food', icon: '\u{1F955}', name: 'Food', has: id => !apple(id) && !!def(id).food },
+      { id: 'toys', icon: '\u{1F381}', name: 'Toys', has: id => TOYS.has(id) || /^ribbon_|^bow_|^dress_/.test(id) }
+    ];
   }
 
   /** Riding another pony of yours (or getting off): the Make main pony button comes and goes. */
@@ -201,7 +220,9 @@ class InventoryUI {
     if (shape === this.shape) return;
     this.shape = shape;
     const bagName = bag && ItemDefs[bag] ? ItemDefs[bag].name : 'No bag';
-    const html = [`<div class="invpurse"><img alt="" src="${ItemIcons.url('gold_coin')}"><b>Coins</b><span id="invCoins">0</span><button id="invDropCoins" tabindex="-1" title="Open your coin bag: drag coins out onto the world to drop them">Coin bag</button><button id="invPonyCoins" tabindex="-1" title="Open your pony coin bag: the collector coins from the ponies you have caught">Pony coins</button></div>`,
+    const pouches = InventoryUI.POUCHES.map(q => `<button class="invpouch" data-pouch="${q.id}" tabindex="-1" title="${q.name}"><span>${q.icon}</span>${q.name}</button>`).join('')
+      + `<button class="invpouch" data-open="openCoins" tabindex="-1" title="Your coin bag"><span><img alt="" src="${ItemIcons.url('gold_coin')}"></span>Coins</button><button class="invpouch" data-open="openPonyCoins" tabindex="-1" title="Your pony coin bag"><span>\u{2B50}</span>Pony coins</button>`;   // (the two coin bags open their own sacks)
+    const html = [`<div class="invpouches">${pouches}</div><div class="invpurse"><img alt="" src="${ItemIcons.url('gold_coin')}"><b>Coins</b><span id="invCoins">0</span></div>`,
       '<div class="invgrid" data-sec="all">'];
     if (chest) html.push(`<div class="invsec chestsec"><span>\u{1F4E6} ${chest.name}</span><button id="invPutAway" tabindex="-1" title="Put everything from your bag and pockets into the chest (not your tools, clothes or what you hold)">\u{1F4E5} Put all away</button><small>never full \u00B7 tidies itself</small></div>`, '<!--chest-->');   // (the chest first: no scrolling past your bag to reach it)
     html.push(`<div class="invsec"><span>${bagName}</span><small>${belt} pockets + ${inv.size - belt} bag slots</small></div>`, '<!--me-->');
@@ -248,6 +269,10 @@ class InventoryUI {
     });
     this.slotEls.pack.forEach((el, i) => { SlotView.fill(el, this.game.pack.inventory.getSlot(i)); el.classList.toggle('picked', !!P && P.sec === 'pack' && P.i === i); });
     this.slotEls.chest.forEach((el, i) => { SlotView.fill(el, this.game.chest.inventory.getSlot(i)); el.classList.toggle('picked', !!P && P.sec === 'chest' && P.i === i); });
+    const q = InventoryUI.POUCHES.find(x => x.id === this.pouch), sources = { me: this.game.inventory, pack: this.game.pack && this.game.pack.inventory, chest: this.game.chest && this.game.chest.inventory };
+    for (const sec of ['me', 'pack', 'chest']) this.slotEls[sec].forEach((el, i) => { const it = q && sources[sec] && sources[sec].getSlot(i); el.classList.toggle('pouchOut', !!q && !(it && q.has(it.id))); });   // a pouch: only its things show
+    for (const b of this.body.querySelectorAll('button[data-pouch]')) b.classList.toggle('on', b.dataset.pouch === this.pouch);
+    this.body.classList.toggle('inPouch', !!q);
     const s = this._picked(), ponyBag = s && P.sec === 'me' && Bags.isPonyBag(s.id);
     for (const b of this.body.querySelectorAll('.invbag')) b.classList.toggle('target', !!ponyBag && !b.classList.contains('filled'));
     this._syncScrollHandle();

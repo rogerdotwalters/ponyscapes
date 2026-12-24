@@ -40,4 +40,14 @@ const coin = JSON.parse(run(`(() => {
 })()`));
 ok(coin.after === coin.before - 100 && coin.still, 'a gold coin can be taken out of 2000 copper: its worth (100) comes out of all the money, and there is still a gold coin: ' + JSON.stringify(coin));
 ok(coin.poor === 50, 'with less than a gold coin\'s worth, no gold coin comes out');
+const drop = JSON.parse(run(`(() => {
+  const P = S.players[A], seen = []; const was = S._dropOnGround; S._dropOnGround = (item, n, x, y) => seen.push({ item, n, d: Math.hypot(x - P.x, y - P.y), near: Math.hypot(x - (P.x + 1), y - P.y) });
+  INV.slots[7] = { id: 'apple', count: 3 };
+  S._handleDrop(A, INV, { slot: 7, count: 1, x: P.x + 1, y: P.y });
+  S._handleDrop(A, INV, { slot: 7, count: 1, x: P.x + 40, y: P.y });
+  S._dropOnGround = was;
+  return JSON.stringify({ seen, left: INV.slots[7] && INV.slots[7].count });
+})()`));
+ok(drop.seen[0] && drop.seen[0].near < 0.01 && drop.seen[0].n === 1, 'an apple dragged out of the Bag onto the ground lands where it was let go: ' + JSON.stringify(drop.seen[0]));
+ok(drop.seen[1] && Math.abs(drop.seen[1].d - 3) < 0.01 && drop.left === 1, 'one dragged far away lands at arm\'s length (3 tiles), one at a time');
 console.log(fails ? `${fails} FAIL` : 'all ok'); process.exitCode = fails ? 1 : 0;

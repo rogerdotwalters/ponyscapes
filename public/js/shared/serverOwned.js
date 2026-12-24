@@ -117,7 +117,12 @@ Object.assign(GameServer.prototype, {
   _handleDrop(id, inventory, cmd) {
     const p = this.players[id], taken = this._takeFromSlot(inventory, cmd.slot, cmd.count);
     if (!taken) return;
-    this._dropOnGround(taken.item, taken.count, p.x + Math.cos(p.facing) * 0.55, p.y + Math.sin(p.facing) * 0.55, gridOf(p));
+    let x = p.x + Math.cos(p.facing) * 0.55, y = p.y + Math.sin(p.facing) * 0.55;
+    if (Number.isFinite(cmd.x) && Number.isFinite(cmd.y)) {                               // dragged out of the Bag onto a spot: there, if it is close (else as far as you can reach that way)
+      const dx = cmd.x - p.x, dy = cmd.y - p.y, d = Math.hypot(dx, dy), k = d > 3 ? 3 / d : 1;
+      x = p.x + dx * k; y = p.y + dy * k;
+    }
+    this._dropOnGround(taken.item, taken.count, x, y, gridOf(p));
     this.inventoryRev[id]++;
     this.pendingEvents.push({ type: 'dropped', to: id, item: taken.item, count: taken.count, x: p.x, y: p.y });
   },
