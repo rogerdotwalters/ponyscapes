@@ -2139,3 +2139,33 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
   #townBody .tplantile img{width:40px;height:40px}
   #townBody .tkb{min-height:40px;font-size:13px}
 }
+
+/* Town window for little players: picture tabs, To do cards, a Job button per pony (townUI.js) */
+#townPanel .ttabs button{display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.1;padding:4px 2px;min-height:48px}
+#townPanel .ttabs .tti{font-size:20px;line-height:1}
+#townBody .tktitle{display:flex;align-items:center;gap:6px;font:900 16px var(--kid-font);margin:10px 0 6px}
+#townBody .tktitle .tpi{font-size:20px}
+#townBody .tktips{display:flex;flex-direction:column;gap:6px}
+#townBody .tktip{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border-radius:14px;border:3px solid rgba(255,179,71,.55);background:rgba(255,179,71,.14);color:#fff3d6;font:800 15px var(--kid-font);text-align:left;width:100%}
+#townBody .tktip .tpi{font-size:24px}
+#townBody .tktip span:nth-child(2){flex:1}
+#townBody .tkgo{opacity:.7;font-size:13px}
+#townBody .tkwide{width:100%;flex:none}
+#townBody .tprowb{width:100%;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left;border-radius:10px}
+#townBody .tprowb:active{background:rgba(255,255,255,.08)}
+#townBody .tkjob{width:100%;margin-top:6px;justify-content:flex-start;padding:0 12px}
+#townBody .tkjob .tkgo{margin-left:auto}
+#townBody .tkjob.on{border-color:#ffb347}
+#townBody .tpony:not(.open) .tmark:nth-of-type(n+3){display:none}
+#townBody .tstock .twalk,#townBody .tcard .twalk{opacity:.8}
+@media (max-height:520px){#townPanel .ttabs button{min-height:40px}#townPanel .ttabs .tti{font-size:16px}#townBody .tktip{min-height:40px;font-size:13px}}
+
+#townBody .thome{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#townBody .thome>span:first-child{flex:1}
+#townBody .tkhome{flex:0 0 auto;min-height:40px;padding:0 12px;font-size:13px}
+
+#townBody .tktown{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;color:#fff3d6;font:900 16px var(--kid-font);text-align:left;cursor:pointer}
+#townBody .tktown>b{flex:1}
+#townBody .tkts{display:flex;gap:10px;font-size:14px;font-weight:800}
+@media (max-height:520px){#townBody .tktown{min-height:42px;font-size:14px}#townBody .tkts{gap:6px;font-size:12px}}
+#townBody .tkpile{margin:4px 0;padding:6px 8px;border-radius:12px;background:rgba(0,0,0,.18)}
