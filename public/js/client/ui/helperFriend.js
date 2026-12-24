@@ -245,7 +245,7 @@ const HelperFriend = (() => {
       }
       if (trip && trip.back && now - trip.back > 600) api._carry(ctx, fx0 + 26, fy0 + 6, trip, now);                     // (beside her, so the idea card never hides it)
       if (trip && now - (trip.back || trip.go) < 3200) api._bubble(ctx, fx0 + (trip.back ? 96 : 70), fy0 - 4, trip.back ? trip.found : trip.going);
-      if (!away) api._drawFairy(ctx, fx0, fy0, now, P, happy, typeof PixelUp !== 'undefined' ? 3 * PixelUp.PONY_PX : 2 * P, true, api._pal(api._colorOf(L.appearance)));
+      if (!away) api._drawFairy(ctx, fx0, fy0, now, P, happy, 3 * 1.25 * 52 / 64, true, api._pal(api._colorOf(L.appearance)));
       // every other player has their own Puff too (in multiplayer each device thinks up its own ideas, so theirs is drawn without the arrow)
       const others = game.otherPlayers ? game.otherPlayers() : [], seen = {};
       for (const o of others) {
@@ -254,7 +254,7 @@ const HelperFriend = (() => {
         if (Math.hypot(ox - f.x, oy - f.y) > 600) { f.x = ox; f.y = oy; }                  // (they jumped far: she pops along)
         f.x += (ox - f.x) * k; f.y += (oy - f.y) * k;
         const ph = o.id.length * 977 + (o.id.charCodeAt(o.id.length - 1) || 0) * 131;     // (each Puff bobs and flaps a little out of step)
-        api._drawFairy(ctx, f.x + Math.sin((now + ph) / 700) * 6, f.y + Math.sin((now + ph) / 260) * 3, now + ph, P, false, typeof PixelUp !== 'undefined' ? 3 * PixelUp.PONY_PX : 2 * P, true, api._pal(api._colorOf(o.look)));
+        api._drawFairy(ctx, f.x + Math.sin((now + ph) / 700) * 6, f.y + Math.sin((now + ph) / 260) * 3, now + ph, P, false, 3 * 1.25 * 52 / 64, true, api._pal(api._colorOf(o.look)));
       }
       for (const id in friends) if (!seen[id]) delete friends[id];
     },
@@ -283,12 +283,10 @@ const HelperFriend = (() => {
       const paint = (rows, dy = 0, dx = 0) => rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) { const col = pal[row[c]]; if (col) { ctx.fillStyle = col; ctx.fillRect(ox + (c + dx) * q, oy + (r + dy) * q, q, q); } } });
       if (glow) { ctx.globalAlpha = 0.22; ctx.fillStyle = '#ffd6f0'; ctx.beginPath(); ctx.arc(ox + 8 * q, oy + 8 * q, 10 * q, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
       const flap = Math.sin(now / (happy ? 55 : 110)) > 0, blink = !happy && (now % 3600) < 140;
-      if (typeof PixelUp !== 'undefined') {                                                   // at the ponies' pixel size (pixelUpscale.js): her whole picture, three times finer
-        const key = 'puff.' + (flap ? 1 : 0) + (happy ? 'h' : blink ? 'b' : 'e');
-        const layers = [{ rows: flap ? DRAGON.wingUp : DRAGON.wingDown, dx: 0 }, { rows: DRAGON.body, dx: 3 }, { rows: happy ? DRAGON.happyEyes : DRAGON.eyes, dx: 3, dy: 4 }].concat(blink ? [{ rows: DRAGON.blink, dx: 3, dy: 4 }] : []);
-        const c = PixelUp.sprite(key, () => PixelUp.art(key, layers, 19, 15), pal, pal.__key || (pal.__key = 'p' + Math.random().toString(36).slice(2)), false), s = q / PixelUp.N;
+      if (typeof DragonArt !== 'undefined') {                                                 // painted as the ponies are, at their pixel size (dragonArt.js)
+        const art = DragonArt.puff({ flap, face: happy ? 'happy' : blink ? 'blink' : 'open' }, { scales: pal.P, tummy: pal.B, wings: pal.W }), s = q / 3;
         const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(c, ox - 3 * q - s, oy - s, c.width * s, c.height * s); ctx.imageSmoothingEnabled = was;
+        ctx.drawImage(art.canvas, Math.round(ox + 8 * q - art.cx * s), Math.round(oy + 8 * q - art.cy * s), art.canvas.width * s, art.canvas.height * s); ctx.imageSmoothingEnabled = was;
       } else {
         paint(flap ? DRAGON.wingUp : DRAGON.wingDown, 0, -3);                                         // (the wings stick out past her back)
         paint(DRAGON.body);

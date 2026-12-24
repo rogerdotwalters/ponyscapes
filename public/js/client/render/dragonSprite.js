@@ -27,17 +27,16 @@ const DragonSprite = (() => {
   const STEP = { 16: '..oooPPo..oPPo..', 17: '....ooo....ooo..' };   // the other foot forward
   return {
     /** Spike standing (or walking) with his feet at (x, y) in world pixels. `q`: one of his pixels. */
-    draw(ctx, x, y, now, { walk = false, left = false, q = 3 * (typeof PixelUp !== 'undefined' ? PixelUp.PONY_PX : 1) } = {}) {
+    draw(ctx, x, y, now, { walk = false, left = false, q = 3 * (typeof DragonArt !== 'undefined' ? 1.25 * 52 / 64 : 1) } = {}) {
       const W = 16, H = 18, step = walk && Math.floor(now / 160) % 2 === 1, bob = walk ? (step ? q : 0) : (Math.sin(now / 600) > 0.6 ? q : 0) * 0;
       const blink = !walk && now % 4200 < 150;
       const ox = Math.round(x - W * q / 2), oy = Math.round(y - H * q - bob);
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(x, y - 1, 7 * q, 2.2 * q, 0, 0, Math.PI * 2); ctx.fill();
       const state = step ? 'step' : blink ? 'blink' : 'stand';
-      if (typeof PixelUp !== 'undefined') {                                                   // at the ponies' pixel size (pixelUpscale.js)
-        const rows = BODY.map((row, r) => (state === 'step' && STEP[r]) || (state === 'blink' && BLINK[r]) || row);
-        const c = PixelUp.sprite('spike.' + state, () => PixelUp.art('spike.' + state, [{ rows }], W, H), PAL, 'spike', left), s = q / PixelUp.N;
+      if (typeof DragonArt !== 'undefined') {                                                 // painted as the ponies are, at their pixel size (dragonArt.js)
+        const art = DragonArt.spike(state), cv = left ? DragonArt.flip(art.canvas) : art.canvas, s = q / 3;
         const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(c, ox - s, oy - s, c.width * s, c.height * s); ctx.imageSmoothingEnabled = was;
+        ctx.drawImage(cv, Math.round(x - cv.width * s / 2), Math.round(y - art.ground * s - bob), cv.width * s, cv.height * s); ctx.imageSmoothingEnabled = was;
         return;
       }
       for (let r = 0; r < H; r++) {
