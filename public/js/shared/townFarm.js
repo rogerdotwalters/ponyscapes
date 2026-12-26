@@ -10,7 +10,12 @@
  *    At harvest a Farmer always keeps a seed back while the Granary has fewer than FARM.keep of that crop's seeds (workSystem.js).
  *  - WINTER: nothing grows outside, so Farmers do other work (whatever a Helper would do), unless the town has a GREENHOUSE: the fields
  *    within FARM.glassReach tiles of one grow any crop in any season (farming.js), and the Farmers tend those. */
-const FARM = Object.freeze({ planHour: 6, perPony: 3, bakery: 2, flax: 4, dish: 2, rotation: 0.4, seedCopper: 10, reserve: 50, keep: 4, glassReach: 5 });
+const FARM = Object.freeze({ planHour: 6, perPony: 3, bakery: 2, flax: 4, dish: 2, rotation: 0.4, seedCopper: 10, reserve: 50, keep: 4, glassReach: 5,
+  fieldsBase: 2, fieldsPer: 2, fieldsMax: 8, fieldNear: 7, fieldFar: 18, gift: 9 });
+/*  - FIELDS OF ITS OWN: a town with a Farmer (or Helper) lays out fields when it has too few (FARM.fieldsBase + FARM.fieldsPer for each Farmer,
+ *    up to FARM.fieldsMax), on open grass or dirt FARM.fieldNear..FARM.fieldFar tiles from the town's middle, in pairs side by side. So Farmers
+ *    always have somewhere to work, even in a new game.
+ *  - A SEED GIFT: a town too poor to buy the plan's seeds gets up to FARM.gift of each from the market once a season, so its fields never stand empty. */
 
 const TownFarm = {
   /** The Greenhouses on a map: [{ x, y }] (their middles). */
@@ -114,7 +119,35 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       t.treasury -= got * price; spent += got * price; bought += got;
     }
     if (spent) { const row = this._ledgerToday(t); row.seeds = (row.seeds || 0) + spent; this.stockRev++; this._townsChanged(); }
+    const season = Seasons.at(this.tick), sk = season.year + ':' + season.index;
+    if (t.seedGift !== sk) {                                                                    // too poor to buy: a gift of seeds from the market, once a season
+      let gave = 0;
+      for (const [c, n] of Object.entries(need)) { const seed = 'seed_' + c, lack = Math.min(FARM.gift, n) - granary.count(seed); if (lack > 0) { const put = granary.put(seed, lack); gave += typeof put === 'number' ? lack - put : lack; } }
+      if (gave) { t.seedGift = sk; bought += gave; this.stockRev++; this._townsChanged(); }
+    }
     return bought;
+  },
+
+  /** Lay out new fields for a town that has Farmers and too few fields (see FIELDS OF ITS OWN above). Returns how many were made. */
+  _farmLayout(t) {
+    const farmers = this._needsResidents(t).filter(a => a.work && (a.work.job === 'farm' || a.work.job === 'helper')).length;
+    if (!farmers) return 0;
+    const want = Math.min(FARM.fieldsMax, FARM.fieldsBase + FARM.fieldsPer * farmers), have = this._farmFields(t).length;
+    if (have >= want) return 0;
+    const farm = this._farm(), ok = (x, y) => !farm[Farming.key(x, y)] && Farming.tillable(this.map, x * 2, y * 2) && !(this.map.projects && Object.values(this.map.projects).some(p => Projects.tiles(p).some(([px, py]) => px === x && py === y)));
+    const cx = Math.floor(t.x), cy = Math.floor(t.y);
+    let made = 0;
+    for (let r = FARM.fieldNear; r <= FARM.fieldFar && have + made < want; r++) {
+      for (let dx = -r; dx <= r && have + made < want; dx++) for (const dy of [-r, r]) {
+        for (const [x, y] of [[cx + dx, cy + dy], [cy + dy - cy + cx, cy + dx]]) {                     // (round the ring: its top and bottom rows, then its sides)
+          if (have + made >= want || !ok(x, y) || !ok(x + 1, y)) continue;
+          farm[Farming.key(x, y)] = Farming.newField(); made++;
+          if (have + made < want) { farm[Farming.key(x + 1, y)] = Farming.newField(); made++; }
+        }
+      }
+    }
+    if (made) { this._farmChanged(); this._townsChanged(); }
+    return made;
   },
 
   /** Once a second: each town plans its fields once a day (from FARM.planHour) and buys its seeds. */
@@ -124,6 +157,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     if (hour < FARM.planHour) return;
     for (const t of Object.values(this._ensureTowns())) {
       if (t.farmPlan && t.farmPlan.day === date.day) continue;
+      this._farmLayout(t);
       if (!this._farmFields(t).length) { if (t.farmPlan) t.farmPlan.day = date.day; continue; }
       this._farmPlan(t); this._farmSeeds(t);
     }

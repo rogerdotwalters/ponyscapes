@@ -16,8 +16,7 @@
  * Accessibility > Spoken Content > Voices (download an Enhanced or Premium voice such as Ava or Serena); on Windows, Edge's Natural voices. */
 const ReadAloud = (() => {
   const KEY = 'ponyscapes.readAloud', SPEED_KEY = 'ponyscapes.readAloudSlow';
-  const HINTY = /\b(full|need|needs|cannot|can't|can not|try|first|find|put|take|drag|tap|go to|walk|bring|no room|too|not enough)\b/i;   // (a notice that tells you what to do)
-  const VOICE = true;                                                                   // (false: only hints are said)
+  const VOICE = false;                                                                  // (false: only hints are said: the game's hints and Puff's, nothing else)
   const ok = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
   let voice = null, last = '', lastAt = 0, queue = 0;
   const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -93,7 +92,7 @@ const ReadAloud = (() => {
     attach(game) {
       const near = e => !Number.isFinite(e.x) || !game.local || Math.hypot(e.x - game.local.x, e.y - game.local.y) < 14;
       const dull = /A new pony came to|moved into a free bed|camps; build|treasury|wage|profession|Lv ?\d|XP\b|\bstall\b/i;   // (town bookkeeping far away: shown, not read out)
-      game.events.on('notice', e => { if (e && e.to === game.myId && e.text && near(e) && !dull.test(e.text)) { if (HINTY.test(e.text)) api.hint(e.text); else api.say(e.text); } });   // (a notice that tells you what to do is a hint: always said)
+      game.events.on('notice', e => { if (e && e.to === game.myId && e.text && near(e) && !dull.test(e.text)) { api.say(e.text); } });   // (with VOICE off, notices are shown, not read)
       game.events.on('ponySay', e => {                                                  // your own pony talking to you
         const a = e && game.latestAnimals && game.latestAnimals()[e.id];
         if (a && a.owner === game.myId && e.text && !(game.adventure && game.adventure.on)) api.say(e.text);     // (not during a quest: the quest's own words come first)

@@ -86,15 +86,17 @@ test('missing seeds are bought with the treasury, keeping a reserve for wages', 
     S._farmPlan(MB); const nobody = S._farmSeeds(MB);
     S._ponyJob(A, { animal: PB.id, job: 'farm' });
     const plan = S._farmPlan(MB), bought = S._farmSeeds(MB), got = seeds(), spent = 1000 - MB.treasury, row = S._ledgerToday(MB).seeds;
-    noSeeds(); MB.treasury = FARM.reserve + 15; const poor = S._farmSeeds(MB);
+    noSeeds(); MB.treasury = FARM.reserve + 15; const sd = Seasons.at(S.tick); MB.seedGift = sd.year + ':' + sd.index; const poor = S._farmSeeds(MB);
+    noSeeds(); MB.seedGift = ''; const gift = S._farmSeeds(MB), giftAgain = (noSeeds(), S._farmSeeds(MB));
     S._ponyJob(A, { animal: PB.id, job: '' });
-    return { nobody, plan, bought, got, spent, row, poor, left: MB.treasury };
+    return { nobody, plan, bought, got, spent, row, poor, left: MB.treasury, gift, giftAgain };
   })()`);
   assert.strictEqual(out.nobody, 0, 'no Farmer, no seeds bought');
   assert.strictEqual(out.bought, 27, '9 plots in each of 3 fields');
   for (const c of Object.values(out.plan)) assert(out.got['seed_' + c] > 0, 'seeds for ' + c);
   assert(out.spent > 0 && out.spent === out.row, 'paid and in the ledger: ' + out.spent + ' / ' + out.row);
   assert(out.poor <= 1 && out.left >= 50, 'the reserve is kept: bought ' + out.poor + ', left ' + out.left);
+  assert(out.gift > 0 && out.giftAgain <= 1, 'a poor town gets seeds once a season: ' + out.gift + ' / ' + out.giftAgain);
 });
 
 test('a town Farmer plants the plan, and keeps seed back at harvest', () => {
@@ -160,6 +162,21 @@ test('the plan is planned once a day from the morning, and is saved', () => {
 });
 
 run(require('fs').readFileSync(require('path').join(__dirname, '../public/js/client/ui/townUI.js'), 'utf8') + '\n;globalThis.TownUI = TownUI; 0');
+test('a town with a Farmer and no fields lays out fields of its own', () => {
+  const out = run(`(() => {
+    const keep = S.map.farm; S.map.farm = {};
+    const none = S._farmLayout(MB);
+    S._ponyJob(A, { animal: PA.id, job: 'farm' });
+    const made = S._farmLayout(MB), again = S._farmLayout(MB), fields = S._farmFields(MB);
+    const ok = fields.every(f => { const d = Math.hypot(f.tx + 0.5 - MB.x, f.ty + 0.5 - MB.y); return d >= FARM.fieldNear - 1 && d <= FARM.fieldFar + 2; });
+    S._ponyJob(A, { animal: PA.id, job: '' }); S.map.farm = keep;
+    return { none, made, again, n: fields.length, ok, want: FARM.fieldsBase + FARM.fieldsPer };
+  })()`);
+  assert.strictEqual(out.none, 0, 'no Farmer, no fields');
+  assert.strictEqual(out.made, out.want, JSON.stringify(out));
+  assert(out.again === 0 && out.ok, JSON.stringify(out));
+});
+
 test('the Town window shows the fields plan and the seed bill', () => {
   const out = run(`(() => {
     const ui = Object.create(TownUI.prototype);
