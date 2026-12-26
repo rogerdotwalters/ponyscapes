@@ -130,7 +130,7 @@ const HelperFriend = (() => {
     wingDown: ['', '', '', '', 'oooooo..', 'DDDDDDoo', 'oWwDWwDo', '.oWwDwDo', '..oWoWDo', '...o.oo.'],
     wingUp: ['o.......', 'Do......', 'DDo.....', 'DWDoo...', 'DWwDWoo.', 'DWwDwWDo', 'oWwDwWDo', '.oWoWWDo', '..o.oWDo', '.....oo.']
   });
-  let game = null, st = load(), cur = null, nextAt = 0, celebrateUntil = 0, card = null, fairy = null, friends = {}, lastIdea = '', remindAt = 0, fx = null, trip = null;
+  let game = null, shownFor = null, shownUntil = 0, st = load(), cur = null, nextAt = 0, celebrateUntil = 0, card = null, fairy = null, friends = {}, lastIdea = '', remindAt = 0, fx = null, trip = null;
   const api = {
     IDEAS,
     get on() { try { return localStorage.getItem(ON_KEY) !== '0'; } catch (e) { return true; } },
@@ -157,7 +157,7 @@ const HelperFriend = (() => {
     /** "Not now": the card goes away and Puff waits a minute and a half before her next idea. */
     hush() { cur = null; celebrateUntil = 0; nextAt = performance.now() + 90000; if (typeof ReadAloud !== 'undefined' && ReadAloud.stop) ReadAloud.stop(); api._card(); if (card) card.hidden = true; },
     /** Is a quest (an adventure) on for us? Then Puff is quiet: no idea, no card, no arrow, nothing said, until it is over. */
-    quiet() { const a = game && game.adventure; return !!(a && a.on); },
+    quiet() { return Quiet.quest(game); },                                                // (any quest: quiet.js)
     /** A new idea: the next one not yet done (the first time round), else any but the last; skip: the child asked for another. */
     pick(skip) {
       if (!game || !api.on || api.quiet()) return;
@@ -191,15 +191,16 @@ const HelperFriend = (() => {
       }
       if (cur && celebrateUntil < t) { let can = true; try { can = cur.can(game); } catch (e) { can = false; } if (!can && !cur.target(game)) { cur = null; nextAt = t + 3000; } }
       if (!cur && t >= nextAt && celebrateUntil < t) api.pick();
-      if (cur && t > remindAt) { remindAt = t + 75000; ReadAloud.say(cur.say, { hint: true }); }
-      const busy = [...document.querySelectorAll('[id$="Panel"]:not([hidden]), #lobby:not([hidden])')].some(el => el.offsetParent !== null && el.getBoundingClientRect().width > 40);   // (a window is open: Twinkle waits)
-      card.hidden = busy || (!cur && celebrateUntil < t);
+      if (cur && t > remindAt) { remindAt = t + 75000; shownUntil = t + 8000; ReadAloud.say(cur.say, { hint: true }); }   // (her card peeks out again with each reminder)
+      const busy = Quiet.window();                                                          // (a window is open: Puff waits)
+      if (cur && cur !== shownFor) { shownFor = cur; shownUntil = t + 12000; }              // an idea shows for a few seconds, then her card tucks away (the arrow still points)
+      card.hidden = busy || (!cur && celebrateUntil < t) || (cur && celebrateUntil < t && t > shownUntil);
     },
     _target() { if (!cur || !game || !cur.target) return null; try { const p = cur.target(game); return p && Number.isFinite(p.x) ? p : null; } catch (e) { return null; } },
     _yay() {
       const t = performance.now(), L = game.local;
       st.stars++; st.count[cur.id] = (st.count[cur.id] || 0) + 1; if (!st.done.includes(cur.id)) st.done.push(cur.id); save(st);
-      celebrateUntil = t + 3500; nextAt = t + 7000;
+      celebrateUntil = t + 3500; nextAt = t + 45000;                                       // (a good long rest before the next idea)
       if (fx) { fx._burst(L.x, L.y, 26, ['#ffe066', '#ffffff', '#ff9ad5', '#9ad8ff'], 30); fx._floatAt(L.x, L.y - 0.4, '\u2B50 Yay!', 'count', 'You did it!'); }
       ReadAloud.say(['Hooray! You did it!', 'Yay! Well done!', 'You are amazing!', 'Great job!'][st.stars % 4], { now: true, hint: true });
       if (typeof Stickers !== 'undefined') Stickers.award('idea_' + cur.id);

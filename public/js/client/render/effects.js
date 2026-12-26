@@ -132,7 +132,7 @@ class Effects {
     game.events.on('gave', e => { this._burst(e.x, e.y, 14, HEART_COLORS, 24); this._float(e, 'Thank you!'); });                                     // the building's name as you step in
     game.events.on('built', e => this._onBuilt(e));
     game.events.on('demolished', e => this._onBuilt(e, true));
-    game.events.on('notice', e => this._float(e, e.text));
+    game.events.on('notice', e => { if (typeof Quiet === 'undefined' || Quiet.notice(game, e)) this._float(e, e.text); });   // (far-off bookkeeping, and other news during a quest, stay quiet: quiet.js)
     game.events.on('ability', e => this._onAbility(e));
     game.events.on('deposit', e => { this._burst(e.x, e.y, 10, DUST_COLORS, 16); this._float(e, 'Delivered ' + Object.entries(e.moved).map(([item, n]) => `${n} ${ItemDefs[item] ? ItemDefs[item].name : item}`).join(', ') + (e.full ? ' (now full)' : '')); });
     game.events.on('upgraded', e => { this._burst(e.tx + 0.5, e.ty + 0.5, 22, GOLD_COLORS, 30); if (e.by === this.game.myId) this._float({ to: e.by }, `${e.name} is now level ${e.level}!`, 'levelup'); });

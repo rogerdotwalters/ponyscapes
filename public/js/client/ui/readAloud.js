@@ -92,10 +92,10 @@ const ReadAloud = (() => {
     attach(game) {
       const near = e => !Number.isFinite(e.x) || !game.local || Math.hypot(e.x - game.local.x, e.y - game.local.y) < 14;
       const dull = /A new pony came to|moved into a free bed|camps; build|treasury|wage|profession|Lv ?\d|XP\b|\bstall\b/i;   // (town bookkeeping far away: shown, not read out)
-      game.events.on('notice', e => { if (e && e.to === game.myId && e.text && near(e) && !dull.test(e.text)) { api.say(e.text); } });   // (with VOICE off, notices are shown, not read)
+      game.events.on('notice', e => { if (e && e.to === game.myId && e.text && near(e) && !dull.test(e.text) && (typeof Quiet === 'undefined' || Quiet.notice(game, e))) { api.say(e.text); } });   // (with VOICE off, notices are shown, not read)
       game.events.on('ponySay', e => {                                                  // your own pony talking to you
         const a = e && game.latestAnimals && game.latestAnimals()[e.id];
-        if (a && a.owner === game.myId && e.text && !(game.adventure && game.adventure.on)) api.say(e.text);     // (not during a quest: the quest's own words come first)
+        if (a && a.owner === game.myId && e.text && !Quiet.quest(game)) api.say(e.text);     // (not during a quest: the quest's own words come first)
       });
       let asked = null;                                                                 // the villager you just spoke to: their answer is read out
       const talk = game.talkTo && game.talkTo.bind(game);

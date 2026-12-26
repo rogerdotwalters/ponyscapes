@@ -393,7 +393,7 @@ const CareGamesUI = (() => {
     /** The button: one of your ponies right beside you (and nothing else open). */
     tick() {
       if (!game || !btn || !game.local || !game.latestAnimals) return;
-      const L = game.local; let best = null, bd = 2.6;
+      const L = game.local; let best = null, bd = near ? 4.5 : 2.6;                       // (once shown it stays until you walk well away: no flicker as your pony trots about)
       for (const a of Object.values(game.latestAnimals())) {
         if (!a || a.owner !== game.myId || a.away || !AnimalDefs[a.type] || !AnimalDefs[a.type].pony) continue;
         const d = Math.hypot(a.x - L.x, a.y - L.y); if (d < bd) { bd = d; best = a; }
@@ -401,7 +401,12 @@ const CareGamesUI = (() => {
       const busy = api.isOpen || (api.panels && api.panels.anyOpen()) || [...document.querySelectorAll('[id$="Panel"]:not([hidden]), #lobby:not([hidden])')].some(el => el.offsetParent !== null && el.getBoundingClientRect().width > 40);
       if (best && (!near || near.id !== best.id)) { const c = document.createElement('canvas'); c.width = 46; c.height = 40; try { renderAnimalPortrait(c, best.type, best.look); } catch (e) { /* (no picture) */ } const art = btn.querySelector('.cbArt'); art.innerHTML = ''; art.appendChild(c); }
       near = best;
-      btn.hidden = !best || busy;
+      if (!best) { if (!api.goneAt) api.goneAt = now(); } else api.goneAt = 0;
+      if (!best && near && now() - api.goneAt < 2500) best = near;                         // (a moment's grace before it hides)
+      const moved = !api.lastPos || Math.hypot(L.x - api.lastPos.x, L.y - api.lastPos.y) > 0.05; api.lastPos = { x: L.x, y: L.y };
+      if (moved) api.stillAt = now();
+      const settled = now() - (api.stillAt || 0) > 1200;                                   // (it pops up only once you stop beside your pony, not as you walk past)
+      btn.hidden = !best || busy || (typeof Quiet !== 'undefined' && Quiet.quest(game)) || (btn.hidden && !settled);
       if (!btn.hidden) {                                                                   // (with the touch stick down there, sit just above the item bar instead)
         const joy = document.getElementById('joyZone'), bar = document.getElementById('toolbar'), touch = joy && joy.offsetWidth && !document.getElementById('touchUI').hidden;
         const r = touch && bar && bar.getBoundingClientRect();
