@@ -76,7 +76,8 @@
     "test:blueprints": "node tools/test-blueprints.js",
     "test:events": "node tools/test-events.js",
     "test:foals": "node tools/test-foals.js",
-    "test:roadroute": "node tools/test-roadroute.js"
+    "test:roadroute": "node tools/test-roadroute.js",
+    "test:chatter": "node tools/test-chatter.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

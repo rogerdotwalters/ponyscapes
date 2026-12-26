@@ -5,6 +5,9 @@
  *   - now and then on its own, when a player is near: what it is doing (its job), how it feels (hungry), the time of day, a bat raid
  *   - and two ponies standing together sometimes chat: a short conversation (2 or 3 lines, in turn) about whatever fits: who they are to each
  *     other, the job the other one does, the weather, the season, the hour, the town's news (a wedding, a birthday, a raid, dear food) (_chatPick)
+ *   - WHERE IT IS decides what fits (_chatPlace): indoors a pony talks about the room, the furniture beside it and the weather through the
+ *     window (never the stars or a nice day); outside, rain, snow and storms have their own lines, no stars at night behind clouds, and
+ *     the sunset, the seasons and small talk are for fair weather.
  * A line goes out as a 'ponySay' event { id, text }; the client shows it above that pony for a few seconds (renderer.js _drawBubble). */
 const CHATTER = {
   every: 1,                     // seconds between looks round
@@ -80,10 +83,14 @@ Object.assign(GameServer.prototype, {
     else if (rel === 'best') add(PonyTalk.best, 2.5);
     else if (rel === 'friend') add(PonyTalk.friends, 2);
     else if (a.town && b.town && bond < 1) add(PonyTalk.meet, 3);
-    const hour = DayCycle.hourAt(this.tick), w = this.weather || {}, S = Seasons.at(this.tick);
-    if (hour >= 6 && hour < 9) add(PonyTalk.morning, 1.5); else if (hour >= 18 && hour < 21) add(PonyTalk.evening, 1.5); else if (hour >= 21 || hour < 6) add(PonyTalk.night, 1.5);
-    if (w.target && w.target.snow > 0.2) add(PonyTalk.snow, 2); else if (w.target && w.target.rain > 0.2) add(PonyTalk.rain, 2);
-    add(PonyTalk[S.season.id], 1);
+    const hour = DayCycle.hourAt(this.tick), S = Seasons.at(this.tick), P = this._chatPlace(a), wet = P.rain || P.snow, open = !P.inside && !wet;   // (open: outside in fair weather)
+    const lateNight = hour >= 21 || hour < 6;
+    if (hour >= 6 && hour < 9) add(PonyTalk.morning, 1.5);
+    else if (hour >= 18 && hour < 21 && open) add(PonyTalk.evening, 1.5);                       // (a sunset only where it can be seen)
+    else if (lateNight) add(P.inside ? PonyTalk.insideNight : wet ? PonyTalk.nightDark : PonyTalk.night, 1.5);
+    if (P.inside) { add(P.snow ? PonyTalk.insideSnow : P.rain ? PonyTalk.insideRain : PonyTalk.inside, 2); }
+    else if (P.snow) add(PonyTalk.snow, 2); else if (P.rain) add(PonyTalk.rain, 2);
+    if (open) add(PonyTalk[S.season.id], 1);
     if ((a.belly !== undefined && a.belly < 35) || (a.hunger !== undefined && a.hunger < 30)) add(PonyTalk.hungry, 2.5);
     const job = b.work && (this._jobNow ? this._jobNow(b.work) : b.work.job);
     if (job && PonyTalk.job[job]) add(PonyTalk.job[job], 2);
@@ -105,7 +112,7 @@ Object.assign(GameServer.prototype, {
       if (info && info.market && info.market.factor >= 1.5) add(PonyTalk.dear, 2);
       if (this.raids && Object.values(this.raids.live || {}).some(r => r && r.town === t.id)) add(PonyTalk.raid, 3);
     }
-    add(PonyChatter.chats, 0.6);
+    if (open) add(PonyChatter.chats, 0.6);                                                       // (small talk about nice days and races: outdoors, fair weather)
     const recent = new Set(this.chatRecent || []), fresh = out.filter(c => !recent.has(c.l[0])), pool = fresh.length ? fresh : out;
     let r = this._chatRand() * pool.reduce((n, c) => n + c.w, 0), pick = pool[pool.length - 1];
     for (const c of pool) { r -= c.w; if (r <= 0) { pick = c; break; } }
@@ -119,8 +126,30 @@ Object.assign(GameServer.prototype, {
     if (a.fighting) return 'raid';
     if (a.hunger !== undefined && a.hunger < 30) return 'hungry';
     if (a.work) { const j = (this._jobNow ? this._jobNow(a.work) : a.work.job); if (PonyChatter[j] && this._chatRand() < 0.7) return j; }
-    if (night) return 'night';
-    if (hour >= 6 && hour < 9 && this._chatRand() < 0.5) return 'morning';
+    const P = this._chatPlace(a), wet = P.rain || P.snow;
+    if (P.inside) {                                                                          // indoors: the room, the things in it, the weather through the window
+      const near = P.near && PonyChatter.near && PonyChatter.near[P.near];
+      if (near && this._chatRand() < 0.55) return near[Math.floor(this._chatRand() * near.length)];
+      return P.storm ? 'insideStorm' : P.snow ? 'insideSnow' : P.rain ? 'insideRain' : night ? 'insideNight' : 'inside';
+    }
+    if (P.storm) return 'storm';
+    if (night) return wet ? 'nightDark' : 'night';                                           // (no stars behind the clouds)
+    if (hour >= 6 && hour < 9 && this._chatRand() < 0.5) return wet ? 'morningWet' : 'morning';
+    if (wet) return P.snow ? 'snow' : 'rain';                                                // (never "Nice day" in the rain)
     return 'idle';
+  },
+  /** Where a pony is, for what it says: { inside, rain, snow, storm, near } (near: the id of a piece of furniture beside it, indoors). */
+  _chatPlace(a) {
+    const g = typeof Grids !== 'undefined' && gridOf(a) ? Grids.parse(gridOf(a)) : null, w = (this.weather && this.weather.target) || {};
+    const out = { inside: !!(a.inside || (g && g.kind !== 'roundup')), rain: (w.rain || 0) > 0.2, snow: (w.snow || 0) > 0.2, storm: (w.lightning || 0) > 0, near: '' };
+    if (out.inside && gridOf(a) && this.grids) {
+      const map = this.grids.of(a), L = map && map.plan && map.plan.layout;
+      let best = 1.6;
+      if (L && L.furniture) for (const f of L.furniture) {
+        const dx = Math.max(f.x - a.x, 0, a.x - (f.x + (f.w || 1))), dy = Math.max(f.y - a.y, 0, a.y - (f.y + (f.h || 1))), d = Math.hypot(dx, dy);
+        if (d < best && PonyChatter.near && PonyChatter.near[f.id]) { best = d; out.near = f.id; }
+      }
+    }
+    return out;
   }
 });
