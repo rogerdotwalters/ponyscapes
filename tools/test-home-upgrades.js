@@ -248,4 +248,26 @@ test('at a home party, guests wander into the Sunroom and the Playroom, do somet
   assert.strictEqual(out.still, out.guests, 'all still at the party');
 });
 
+test('a dye paints the furniture in your own home: one dye used, drawn in its colour, saved; not in other buildings', () => {
+  const out = J(`(() => {
+    goIn(); const map = S.mapOf(P), bed = map.plan.layout.furniture.find(f => f.id === 'bed');
+    P.x = bed.x + 0.5; P.y = bed.y + bed.h + 0.3; INV.add('dye_pink', 2); P.held = 'dye_pink';
+    const act = Interactions.find(map, {}, P, P.held);
+    S.pendingEvents = []; S._paint(A, P, act);
+    const color = (S.map.homePaint || {})[gridOf(P)], left = INV.count('dye_pink');
+    S._paint(A, P, act); const same = INV.count('dye_pink');
+    const saved = S.interiors.exportState(), S2 = new GameServer(780); S2.interiors.restore(JSON.parse(JSON.stringify(saved)));
+    const restored = S2.interiors.paint && S2.interiors.paint.homekey;
+    P.held = ''; goOut();
+    const shop = BuildingSites.list.find(b => b.def.id === 'general_store'), smap = S.grids.get(Grids.room(shop.index)), f = smap.plan.layout.furniture[0];
+    const shopAct = Interactions.find(smap, {}, { x: f.x + 0.5, y: f.y + f.h + 0.3, grid: Grids.room(shop.index) }, 'dye_pink');
+    return { kind: act && act.kind, label: act && act.label, color, left, same, restored, shopKind: shopAct && shopAct.kind };
+  })()`);
+  assert.strictEqual(out.kind, 'paint', JSON.stringify(out)); assert(/bed pink/.test(out.label), out.label);
+  assert.deepStrictEqual(out.color, { [Object.keys(out.color)[0]]: '#ec6fa8' }); assert.strictEqual(out.left, 1, 'one dye used');
+  assert.strictEqual(out.same, 1, 'the same colour again uses nothing');
+  assert(out.restored && Object.values(out.restored)[0] === 'dye_pink', 'saved with the world');
+  assert.notStrictEqual(out.shopKind, 'paint', 'not in a shop');
+});
+
 console.log(passed + ' passed');

@@ -59,6 +59,7 @@ class InteriorSystem {
     const site = this.homeOf(key), n = this.homes[key];
     if (site >= 0) delete this.owners[site];
     if (this.modules && this.modules[key]) { delete this.modules[key]; this.server._homeModsDirty = true; }   // (its upgrades go with it)
+    if (this.paint && this.paint[key]) { delete this.paint[key]; this.server._homeModsDirty = true; }       // (and its paint)
     if (this.daily) delete this.daily[key];
     if (n === undefined) return;
     delete this.homes[key];
@@ -168,7 +169,7 @@ class InteriorSystem {
   }
 
   /** For the world save: whose home is which room. */
-  exportState() { const chests = {}; for (const [k, inv] of Object.entries(this.chests)) if (inv.used) chests[k] = inv.toJSON(); return { barns: this.server._barnExport ? this.server._barnExport() : undefined, stand: this.server._standExport ? this.server._standExport() : undefined, modules: this.modules && Object.keys(this.modules).length ? JSON.parse(JSON.stringify(this.modules)) : undefined, daily: this.daily && Object.keys(this.daily).length ? JSON.parse(JSON.stringify(this.daily)) : undefined, homes: Object.assign({}, this.homes), nextHome: this.nextHome, chests, owners: JSON.parse(JSON.stringify(this.owners)), stableAcl: Object.assign({}, this.stableAcl), restored: BuildingVersions.wire(), care: JSON.parse(JSON.stringify(this.server.care || {})), stallNames: JSON.parse(JSON.stringify(this.server.stallNames || {})) }; }
+  exportState() { const chests = {}; for (const [k, inv] of Object.entries(this.chests)) if (inv.used) chests[k] = inv.toJSON(); return { barns: this.server._barnExport ? this.server._barnExport() : undefined, stand: this.server._standExport ? this.server._standExport() : undefined, paint: this.paint ? JSON.parse(JSON.stringify(this.paint)) : undefined, modules: this.modules && Object.keys(this.modules).length ? JSON.parse(JSON.stringify(this.modules)) : undefined, daily: this.daily && Object.keys(this.daily).length ? JSON.parse(JSON.stringify(this.daily)) : undefined, homes: Object.assign({}, this.homes), nextHome: this.nextHome, chests, owners: JSON.parse(JSON.stringify(this.owners)), stableAcl: Object.assign({}, this.stableAcl), restored: BuildingVersions.wire(), care: JSON.parse(JSON.stringify(this.server.care || {})), stallNames: JSON.parse(JSON.stringify(this.server.stallNames || {})) }; }
   restore(state) {
     if (!state || typeof state !== 'object') return;
     BuildingVersions.apply(state.restored); this.versionsRev++; this._syncSettings();
@@ -185,6 +186,7 @@ class InteriorSystem {
     for (const [site, o] of Object.entries(state.owners || {})) if (sites.has(Number(site)) && o && typeof o.key === 'string' && /^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(o.key) && this.homes[o.key] !== undefined) this.owners[site] = { key: o.key, name: String(o.name || '').slice(0, 24), seen: Number.isFinite(o.seen) ? o.seen : 0 };
     for (const [k, v] of Object.entries(state.stableAcl || {})) if (/^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(k) && (v === 'none' || v === 'full')) (this.stableAcl = this.stableAcl || {})[k] = v;
     if (typeof HomeModules !== 'undefined') for (const [k, v] of Object.entries(state.modules || {})) { const ok = /^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(k) && HomeModules.clean(v); if (ok) { (this.modules = this.modules || {})[k] = ok; this.server._homeModsDirty = true; } }   // (home upgrades { id: level }, expansions and add-ons: homeModules.js; an old save's [ids] are level 1)
+    for (const [k, v] of Object.entries(state.paint || {})) if (/^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(k) && v && typeof v === 'object') { const d = {}; for (const [spot, dye] of Object.entries(v)) if (/^\d{1,3},\d{1,3}$/.test(spot) && ItemDefs[dye] && ItemDefs[dye].dye) d[spot] = dye; if (Object.keys(d).length) { (this.paint = this.paint || {})[k] = d; this.server._homeModsDirty = true; } }   // (painted furniture: homeCrafts.js)
     for (const [k, v] of Object.entries(state.daily || {})) if (/^(seat:)?[A-Za-z0-9_-]{1,64}$/.test(k) && v && typeof v === 'object') { const d = {}; for (const w of ['sunroom', 'garden', 'mailbox']) if (Number.isInteger(v[w])) d[w] = v[w]; (this.daily = this.daily || {})[k] = d; }   // (what was picked today)
     if (this.server._barnRestore) this.server._barnRestore(state.barns);
     if (this.server._standRestore) this.server._standRestore(state.stand);       // (the farm stand's shelf and till: farmStand.js)         // (the barn's bin and breeding: animalBarns.js)

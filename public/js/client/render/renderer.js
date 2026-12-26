@@ -525,7 +525,8 @@ class Renderer {
     else if (prop.t === 'portal') PropSprites.drawPortal(g, item.gx, item.gy, now);
     else if (prop.t === 'furniture' && prop.id === 'torn_rug' && HomeModules.has(((this.game.worldMap || this.game.map).homeMods || {})[this.game.grid], 'cozy_rug')) { /* the Cozy Rug replaces the old torn rug (homeModules.js) */ }
     else if (prop.t === 'furniture') {
-      const def = FurnitureDefs.get(prop.id);
+      const def = FurnitureDefs.get(prop.id), painted = ((this.game.worldMap || this.game.map).homePaint || {})[this.game.grid];
+      prop.paint = painted ? painted[Math.round(prop.x - prop.w / 2) + ',' + Math.round(prop.y - prop.h / 2)] : undefined;   // (painted with a dye: homeCrafts.js)
       if (def && def.store) {                                                               // a bin: how full it is, and a label with its count
         const key = HomeCrafts.storeKey(this.game.grid, { x: Math.round(prop.x - prop.w / 2), y: Math.round(prop.y - prop.h / 2) }), n = HomeCrafts.storeCount(this.game.worldMap, key), cap = def.store.capacity || 500;
         prop.fill = n / cap;

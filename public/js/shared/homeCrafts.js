@@ -99,6 +99,19 @@ function findHomeCraft(map, p, heldItemId) {
 }
 Interactions.extra.push(findHomeCraft);
 
+/* ---- PAINTING with a dye: hold a dye at home beside a bed, a chair, a rug... and press the interact key: it takes the dye's colour (one dye
+ * is used). Paint is kept per home (interiors.paint: { owner key: { 'x,y': dye id } }, saved) and drawn as a tint over the piece's pixel art
+ * (map.homePaint: { room grid: { 'x,y': colour } }, pixelDecor.js). A white dye... paints white; holding the same colour again does nothing. */
+const PAINT_SKIP = new Set(['trapdoor', 'rubble', 'stall_gate']);
+function findPaint(map, p, heldItemId) {
+  const d = heldItemId && ItemDefs[heldItemId];
+  if (!d || !d.dye || !map || map.kind !== 'room' || !map.plan || !map.plan.site || !map.plan.site.def.home) return null;
+  const [hit] = HomeCrafts.near(map, p, def => !PAINT_SKIP.has(def.id));
+  if (!hit) return null;
+  return { kind: 'paint', label: `\u{1F3A8} Paint the ${hit.def.name.toLowerCase()} ${d.name.replace(/ Dye$/, '').toLowerCase()}`, dist: Math.max(0, hit.dist - 0.5), fx: hit.f.x, fy: hit.f.y };   // (a little ahead of the bed's Sleep and the chest: you hold the dye to paint)
+}
+InteractionHandlers.paint = (server, id, p, action) => server._paint(id, p, action);
+
 /** The chest or wardrobe within reach of p, nearest first (or null). */
 function findStorageFurniture(map, p) {
   const [hit] = HomeCrafts.near(map, p, def => (def.container && !def.desk) || def.wardrobe);      // (the stable desk has its own menu: ponyCare.js)
@@ -110,6 +123,7 @@ function findStorageFurniture(map, p) {
   return def.container ? { kind: 'chest', label: `Open the ${def.name.toLowerCase()}`, dist, fx: f.x, fy: f.y } : { kind: 'wardrobe', label: `Open the ${def.name.toLowerCase()}`, dist, fx: f.x, fy: f.y };
 }
 Interactions.extra.unshift(findStorageFurniture);                                                     // (ahead of the bed's button: the nearer of the two wins)
+Interactions.extra.unshift(findPaint);                                                                // (holding a dye: painting comes first)
 InteractionHandlers.wardrobe = (server, id, p, action) => { if (server._roomPiece(p, action, d => d.wardrobe)) server.pendingEvents.push({ type: 'openWardrobe', to: id }); };
 InteractionHandlers.chest = (server, id, p, action) => {
   const hit = server._roomPiece(p, action, d => d.container); if (!hit) return;
@@ -124,6 +138,20 @@ InteractionHandlers.press = (server, id, p, action) => server._press(id, p, acti
 InteractionHandlers.room_store = (server, id, p, action) => server._useRoomStore(id, p, action);
 
 Object.assign(GameServer.prototype, {
+  /** Paint a piece of furniture in your own home with the dye you hold (see PAINTING above). */
+  _paint(id, p, action) {
+    const map = this.mapOf(p), inv = this.inventories[id], held = p.held, dye = held && ItemDefs[held] && ItemDefs[held].dye ? held : null;
+    if (!dye || !inv || !inv.has(dye, 1)) { this._notice(id, 'Hold a dye to paint'); return; }
+    const hit = this._roomPiece(p, action, def => !PAINT_SKIP.has(def.id)); if (!hit) return;
+    const site = map.plan.site, key = this._homeKey(id), S = this.interiors;
+    if (!site.def.home || S.homeOf(key) !== site.index || gridOf(p) !== Grids.room(site.index, S.homes[key])) { this._notice(id, 'You can paint the things in your own home'); return; }
+    const all = S.paint || (S.paint = {}), mine = all[key] || (all[key] = {}), spot = hit.f.x + ',' + hit.f.y;
+    if (mine[spot] === dye) { this._notice(id, `It is ${ItemDefs[dye].name.replace(/ Dye$/, '').toLowerCase()} already!`); return; }
+    inv.remove(dye, 1); this.inventoryRev[id]++;
+    mine[spot] = dye; this._homeModsDirty = true; this._homeModsSync();
+    this.pendingEvents.push({ type: 'painted', to: id, color: ItemDefs[dye].color, x: hit.f.x + hit.f.w / 2, y: hit.f.y + hit.f.h / 2, grid: gridOf(p) });
+    this._notice(id, `\u{1F3A8} The ${hit.def.name.toLowerCase()} is ${ItemDefs[dye].name.replace(/ Dye$/, '').toLowerCase()} now!`);
+  },
   /** The furniture piece an action points at, in the player's room (or null). */
   _roomPiece(p, action, test) {
     const map = this.mapOf(p); if (!map || map.kind !== 'room') return null;

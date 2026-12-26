@@ -285,14 +285,18 @@ Object.assign(GameServer.prototype, {
   },
   /** What the clients see of every home (map.homeMods: its room, its expansions and 'out:<site>' for what stands outside), when it changed. */
   _homeModsSync() {
-    const all = (this.interiors && this.interiors.modules) || {}, out = {};
+    const all = (this.interiors && this.interiors.modules) || {}, out = {}, paintAll = (this.interiors && this.interiors.paint) || {}, paint = {};
     for (const [site, o] of Object.entries(this.interiors ? this.interiors.owners : {})) {
+      const pn = this.interiors.homes[o.key], pk = paintAll[o.key];                              // (what is painted in each home: homeCrafts.js PAINTING)
+      if (pk && pn !== undefined && Object.keys(pk).length) { const room = Grids.room(Number(site), pn), c = {}; for (const [spot, dye] of Object.entries(pk)) if (ItemDefs[dye]) c[spot] = ItemDefs[dye].color; paint[room] = c; }
       const mods = HomeModules.clean(all[o.key]), n = this.interiors.homes[o.key];
       if (!mods || n === undefined) continue;
       const room = Grids.room(Number(site), n);
       out[room] = mods;
       if (HOME_MODULES.some(M => M.kind === 'outside' && mods[M.id])) out['out:' + site] = mods;
     }
+    const pj = JSON.stringify(paint);
+    if (pj !== this._homePaintJson) { this._homePaintJson = pj; this.map.homePaint = Object.keys(paint).length ? paint : null; this.stockRev++; }
     const json = JSON.stringify(out);
     if (json !== this._homeModsJson) {
       this._homeModsJson = json; this.map.homeMods = Object.keys(out).length ? out : null; HomeModules.live = this.map.homeMods; this.stockRev++;

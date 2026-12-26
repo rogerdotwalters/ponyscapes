@@ -190,12 +190,13 @@ const Stockpiles = {
     map.townInfo = data.townInfo || map.townInfo || null;
     map.homeParties = data.homeParties || null;
     map.homeMods = data.homeMods || null;
+    map.homePaint = data.homePaint || null;                                       // painted furniture in the homes: { room grid: { 'x,y': colour } } (homeCrafts.js)
     map.farmStand = data.farmStand || null;                                       // the Farm Stand (farmStand.js)
     map.barns = data.barns || null;                                               // the Barn, the Pasture and the Critter House (animalBarns.js)
     if (typeof HomeModules !== 'undefined') HomeModules.live = map.homeMods;      // (for the doors, the garden and the mailbox: homeModules.js)                                         // upgrades built in the homes (homeModules.js)                                   // parties thrown at home (homeParty.js)
     map.craftXp = Object.assign({}, data.craftXp || {});                         // building levels (craftLevels.js)
   },
-  exportState: map => ({ piles: JSON.parse(JSON.stringify(map.stockpiles)), levels: Object.assign({}, map.buildingLevels), rooms: Object.assign({}, map.roomStores || {}), projects: JSON.parse(JSON.stringify(map.projects || {})), towns: JSON.parse(JSON.stringify(map.towns || {})), townInfo: map.townInfo || null, homeParties: map.homeParties || null, homeMods: map.homeMods || null, barns: map.barns || null, farmStand: map.farmStand || null, craftXp: Object.assign({}, map.craftXp || {}) })
+  exportState: map => ({ piles: JSON.parse(JSON.stringify(map.stockpiles)), levels: Object.assign({}, map.buildingLevels), rooms: Object.assign({}, map.roomStores || {}), projects: JSON.parse(JSON.stringify(map.projects || {})), towns: JSON.parse(JSON.stringify(map.towns || {})), townInfo: map.townInfo || null, homeParties: map.homeParties || null, homeMods: map.homeMods || null, homePaint: map.homePaint || null, barns: map.barns || null, farmStand: map.farmStand || null, craftXp: Object.assign({}, map.craftXp || {}) })
 };
 
 const Buildings = {

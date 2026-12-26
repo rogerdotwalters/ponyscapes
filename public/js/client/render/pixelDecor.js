@@ -703,9 +703,29 @@ const PixelDecor = (() => {
     const w = Math.round(b.x1 - b.x0), h = Math.round(b.y1 - b.y0), art = furnitureArt(def, w, h, rot, f && f.fill !== undefined ? Math.round(f.fill * 8) : undefined);
     const ox = isoX(b.x0, b.y0), oy = isoY(b.x0, b.y0), smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(art.canvas, ox + art.minX * ART, oy + art.minY * ART, art.canvas.width * ART, art.canvas.height * ART);
+    ctx.drawImage(f && f.paint ? painted(art.canvas, f.paint) : art.canvas, ox + art.minX * ART, oy + art.minY * ART, art.canvas.width * ART, art.canvas.height * ART);
     ctx.imageSmoothingEnabled = smooth;
     return true;
+  }
+  /** A piece of furniture painted with a dye: its pixel art in the dye's colour, keeping every shade (the 'color' blend keeps how light each
+   *  pixel is), and its dark outline. Made once per art and colour. */
+  const PAINTED = new WeakMap();
+  function painted(src, color) {
+    let byColor = PAINTED.get(src); if (!byColor) PAINTED.set(src, byColor = new Map());
+    let c = byColor.get(color);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+      const g = c.getContext('2d');
+      g.drawImage(src, 0, 0);
+      g.globalCompositeOperation = 'color'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.35; g.fillRect(0, 0, c.width, c.height);   // (a little more of the dye, so pale pieces show it)
+      g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0);      // (only where the piece is)
+      const d = g.getImageData(0, 0, c.width, c.height), s = src.getContext('2d').getImageData(0, 0, c.width, c.height);
+      for (let i = 0; i < d.data.length; i += 4) if (s.data[i + 3] && s.data[i] + s.data[i + 1] + s.data[i + 2] < 90) { d.data[i] = s.data[i]; d.data[i + 1] = s.data[i + 1]; d.data[i + 2] = s.data[i + 2]; }   // (outlines stay dark)
+      g.putImageData(d, 0, 0);
+      byColor.set(color, c);
+    }
+    return c;
   }
 
   /* ------------------------------------------------ room walls ------------------------------------------------ */
