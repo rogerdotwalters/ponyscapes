@@ -186,6 +186,7 @@ const Grids = {
     if (!def) return null;
     if (def.instance === 'player') { const layout = Interiors.get(def.home && typeof HomeWings !== 'undefined' ? HomeWings.layoutFor(def.interior, HomeModules.of(id)) : def.interior) || Interiors.get(def.interior);   // (a home with rooms built on: content/homeWings.js)
       return layout && g.n !== undefined ? new RoomPlan(site, layout, '') : null; }   // a player building's rooms are numbered by owner
+    if (site.id === 'castle' && typeof CastleRoomPlan !== 'undefined') { const key = Grids.roomKeys(site)[g.n === undefined ? 0 : g.n]; return key && CastleWork.layoutOf(site, key) ? new CastleRoomPlan(site, key) : null; }   // (fixed up room by room: castleWork.js)
     if (g.n === undefined) { const layout = Interiors.get(def.interior); return layout ? new RoomPlan(site, layout, Grids.roomKeys(site)[0] || '') : null; }   // a shared building's first room
     const key = Grids.roomKeys(site)[g.n], layout = key && Interiors.get(def.rooms[key]);                       // ... and its other rooms: room:<site>:<k>, k = the room's place in the building's `rooms`
     return layout ? new RoomPlan(site, layout, key) : null;

@@ -78,7 +78,8 @@
     "test:foals": "node tools/test-foals.js",
     "test:roadroute": "node tools/test-roadroute.js",
     "test:chatter": "node tools/test-chatter.js",
-    "test:townplan": "node tools/test-townplan.js"
+    "test:townplan": "node tools/test-townplan.js",
+    "test:castlework": "node tools/test-castlework.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

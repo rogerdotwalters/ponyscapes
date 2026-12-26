@@ -237,11 +237,11 @@ class QuestSystem {
       const p = S.players[id], inventory = S.inventories[id];
       if (!p || !inventory) continue;
       if (r.coins) inventory.add('gold_coin', r.coins);
-      for (const [item, count] of r.items || []) { const left = inventory.add(item, count); if (left > 0) S._stowOverflow(id, [{ id: item, count: left }]); }      // (no room: the main pony's pack, else the ground)
+      for (const [item, count] of [...(r.items || []), ['pony_crystal', 1]]) { const left = inventory.add(item, count); if (left > 0) S._stowOverflow(id, [{ id: item, count: left }]); }      // (no room: the main pony's pack, else the ground; every quest gives a Pony Crystal for the castle: castleWork.js)
       S.inventoryRev[id]++;
       if (r.friendship && giver) S.friendship.reward(id, giver, r.friendship);
       if (r.xp && r.xp[1] > 0 && SkillDefs[r.xp[0]]) S.progress.award(id, r.xp[0], r.xp[1]);
-      S.pendingEvents.push({ type: 'questDone', to: id, quest: q.id, title: q.title, coins: r.coins || 0, items: r.items || [] });
+      S.pendingEvents.push({ type: 'questDone', to: id, quest: q.id, title: q.title, coins: r.coins || 0, items: [...(r.items || []), ['pony_crystal', 1]] });
       S._notice(id, `Quest complete: ${q.title}` + (r.coins ? ` (+${r.coins} coins)` : ''));
     }
     if (giver) S.npcs.speak(giver, QuestLog.line(q.done || 'Well done!', 'friend'));

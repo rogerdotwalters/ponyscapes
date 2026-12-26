@@ -27,6 +27,15 @@
     g.fill(poly([[3, 19], [15, 10], [21, 12.5], [9, 22]]), T('#a8743e'));
     g.line(5, 15, 14, 8, w.d); g.line(9, 16, 16, 11, w.d); g.px(13, 9, '#5a3a20'); g.px(12, 16, '#4a2e18');
   });
+  I('pony_crystal', g => {                                                                              // a pink faceted crystal with a heart of light (quests give them: castleWork.js)
+    const pink = T('#f59ad8'), deep = T('#c04f9e'), pale = T('#ffd6f1');
+    g.fill(poly([[12, 2], [20, 8], [17, 21], [12, 23], [7, 21], [4, 8]]), pink);
+    g.fill(poly([[12, 2], [20, 8], [12, 10]]), pale); g.fill(poly([[12, 2], [4, 8], [12, 10]]), T('#fbb6e4'));
+    g.fill(poly([[4, 8], [12, 10], [7, 21]]), deep); g.fill(poly([[12, 10], [12, 23], [7, 21]]), T('#dc6cb8'));
+    g.line(12, 10, 12, 22, deep.d); g.line(4, 8, 20, 8, deep.d);
+    for (const [x, y] of [[14, 13], [16, 13], [13, 14], [14, 14], [15, 14], [16, 14], [17, 14], [14, 15], [15, 15], [16, 15], [15, 16]]) g.px(x, y, '#fff4fb');   // (the heart)
+    g.px(9, 5, '#ffffff'); g.px(10, 4, '#ffffff');
+  });
   I('stone', g => {
     g.fill(or(ell(12, 15, 9, 6), ell(9, 11, 5, 4), ell(15, 11, 4, 3)), STONE);
     g.line(10, 13, 13, 16, STONE.d); g.line(13, 16, 16, 15, STONE.d); g.px(8, 10, '#d8d4cc');

@@ -5,6 +5,7 @@ Materials.registerAll([
   { id: 'log', name: 'Log', maxStack: 20, resource: 'wood' },
   { id: 'plank', name: 'Plank', maxStack: 40, resource: 'wood' },
   { id: 'stone', name: 'Stone', maxStack: 20, resource: 'stone' },
+  { id: 'pony_crystal', name: 'Pony Crystal', maxStack: 99, rarity: 'epic', color: '#f59ad8' },                              // quests give them; each one mends a room of the castle (castleWork.js)
   { id: 'hide', name: 'Hide', maxStack: 20 },
   { id: 'wool', name: 'Wool', maxStack: 20 },
   { id: 'bone', name: 'Bone', maxStack: 20 },                                                                                                   // dogs love them (hunted animals drop them)

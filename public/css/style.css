@@ -2260,3 +2260,16 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 #townPlanPanel .tpHint.warn{color:#c0392b}
 #townPlanPanel .tpTabs label{font-weight:700;font-size:15px}
 #townPlanPanel .tpTabs select{color:#3a2a20;margin-left:6px;padding:6px 10px;border-radius:12px;border:2px solid #e9b8cf;background:#fff;font:700 15px Nunito,sans-serif}
+
+/* The castle, fixed room by room (castleUI.js) */
+#castleBar{position:fixed;left:50%;bottom:132px;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column-reverse;align-items:center;gap:6px;pointer-events:none}
+#castleBar[hidden],#castleBar [hidden],#castlePluses[hidden]{display:none}
+#castleBar .cbCount{background:rgba(255,250,240,.92);border:3px solid #fff;border-radius:16px;padding:3px 12px;font-weight:800;color:#6b4a24;box-shadow:0 3px 8px rgba(40,30,50,.25)}
+#castleBar .cbFix{pointer-events:auto;font:inherit;font-weight:800;font-size:20px;color:#fff;padding:8px 20px;border-radius:26px;border:4px solid #fff;background:linear-gradient(#ffb8e6,#e86fc4);box-shadow:0 5px 0 #b04e94,0 8px 18px rgba(40,30,50,.3);cursor:pointer}
+#castleBar .cbFix small{font-size:14px;opacity:.9}
+#castleBar .cbFix.cbNone{filter:saturate(.45)}
+#castleBar .cbHint{background:#fff6fb;border:3px solid #f3b6dc;border-radius:14px;padding:6px 12px;color:#7a3a66;font-weight:700;max-width:320px;text-align:center}
+#castlePluses{position:fixed;left:0;top:0;width:0;height:0;z-index:2}
+.castlePlus{position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#bff3b0,#57b84a);color:#fff;font:900 24px/1 system-ui,sans-serif;text-shadow:0 2px 0 #2f7a26;box-shadow:0 4px 0 #2f7a26,0 6px 12px rgba(0,0,0,.3);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;animation:castlePlusBob 1.6s ease-in-out infinite}
+.castlePlus small{position:absolute;bottom:-14px;white-space:nowrap;font-size:11px;background:#fff;color:#6b4a24;border-radius:8px;padding:0 4px;text-shadow:none;line-height:14px}
+@keyframes castlePlusBob{50%{margin-top:-5px}}

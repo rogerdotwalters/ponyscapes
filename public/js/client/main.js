@@ -170,7 +170,8 @@ function launch(choice, query) {
     if (typeof Stickers !== 'undefined') Stickers.attach(game);
     if (typeof ClosetUI !== 'undefined') ClosetUI.attach(game);                                  // the wardrobe at home (closetUI.js)                                  // the sticker book (stickers.js)
     if (typeof CareGamesUI !== 'undefined') CareGamesUI.attach(game);                            // pony care games: bath, brush, snack, bows (careGamesUI.js)
-    if (typeof TownPlanUI !== 'undefined') TownPlanUI.attach(game);                              // the Town Plan window: drag buildings about (townPlanUI.js)
+    if (typeof TownPlanUI !== 'undefined') TownPlanUI.attach(game);
+    if (typeof CastleUI !== 'undefined') CastleUI.attach(game, renderer.camera);                 // the castle, fixed room by room with Pony Crystals (castleUI.js)                              // the Town Plan window: drag buildings about (townPlanUI.js)
     const dialogueUI = new DialogueUI({ panel: $('dialoguePanel'), title: $('dialogueTitle'), body: $('dialogueBody'), closeButton: $('dialogueClose'), game, requestOpen: () => panels.open('dialogue') });
     bus.on('talkTo', npc => { dialogueUI.talk(npc); worldSfx.talk(npc); });
     const challengeUI = new ChallengeUI({ game, panels });                                     // the daily spelling and counting puzzles

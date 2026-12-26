@@ -55,6 +55,7 @@ class ClientGame {
     this.myId = welcome.id;
     if (welcome.admin) GameSettings.applyWire(welcome.admin, true);     // the host's speed, clock and trees: before the land is built, so it matches the server's
     if (welcome.versions) BuildingVersions.apply(welcome.versions);
+    if (welcome.castle) { CastleWork.apply(welcome.castle); this._castleSeen = JSON.stringify(welcome.castle); }
     if (welcome.siteMoves) { BuildingSites.applyMoves(welcome.siteMoves); this._siteMovesSeen = JSON.stringify(welcome.siteMoves); }           // (village buildings a grown town moved: before the ground is made)        // which buildings are restored: before any room is built (we may join standing inside one)
     this.worldMap = new World(welcome.mapSeed);              // same seed as the server -> identical terrain, never sent
     this.grids = new GridSet(welcome.mapSeed, this.worldMap);
@@ -190,6 +191,8 @@ class ClientGame {
   /** Buy at the shop counter. `pay`: the coins you put on the counter, a count of each kind (coins.js); the shop gives change. */
   /** One job on one plot of a field (the garden window): op = till | dig | water | plant | cover | clear | harvest. The server checks it all (farming.js). */
   fieldOp(op, tx, ty, i, item) { this.net.sendCommand({ type: 'field', op, tx, ty, i, item }); }
+  castleRestore() { this.net.sendCommand({ type: 'castleRestore' }); }          // a Pony Crystal mends the castle room you are in (castleWork.js)
+  castleBuild(i) { this.net.sendCommand({ type: 'castleBuild', i }); }
   townPlanMove(key, tx, ty, plan, town) { this.net.sendCommand({ type: 'planMove', key, tx, ty, plan: !!plan, town }); }   // the Town Plan window (townPlan.js)
   fieldAt(tx, ty) { return Farming.fieldAt(this.map, tx, ty); }
   /** The Apple button: give one apple (of this kind) to your pony (appleSystem.js). */
@@ -581,6 +584,11 @@ class ClientGame {
     for (const id in snapshot.animals || {}) this.beingTypes[id] = snapshot.animals[id].type;          // remember what each animal is, so the Journal can list your friends when they are far away
     if (snapshot.rings) this._applyRings(snapshot.rings);
     if (snapshot.versions) { BuildingVersions.apply(snapshot.versions); this.events.emit('versionsChanged', snapshot.versions); }
+    if (snapshot.castle && JSON.stringify(snapshot.castle) !== this._castleSeen) {          // a castle room was mended or furnished (castleWork.js): its rooms are made again
+      this._castleSeen = JSON.stringify(snapshot.castle); CastleWork.apply(snapshot.castle);
+      for (const gid of this.grids.ids()) { const site = Grids.siteOf(gid), w = this.grids.worlds.get(gid); if (site && site.id === 'castle' && w) { w.regenerate(0, 0, Interiors.MAX, Interiors.MAX); if (typeof TerrainRenderer !== 'undefined' && TerrainRenderer.reset) TerrainRenderer.reset(w); } }
+      this.events.emit('castleChanged');
+    }
     if (snapshot.siteMoves && JSON.stringify(snapshot.siteMoves) !== this._siteMovesSeen) {   // (compared with what WE last saw: in a solo game the server already moved the shared sites)
       this._siteMovesSeen = JSON.stringify(snapshot.siteMoves); BuildingSites.applyMoves(snapshot.siteMoves);               // a village building moved (townPlan.js): make the ground round the village again
       Village.reset(); const A = Village.area; this.worldMap.regenerate(A.x0 - 24, A.y0 - 24, A.x1 + 24, A.y1 + 24);

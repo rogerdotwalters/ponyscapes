@@ -291,10 +291,11 @@ class AdventureSystem {
     for (const id of near) {
       const inv = S.inventories[id]; if (!inv) continue;
       if (coins) inv.add('gold_coin', coins);
+      if (!again) { const left = inv.add('pony_crystal', 1); if (left > 0) S._stowOverflow(id, [{ id: 'pony_crystal', count: left }]); }   // (every new chapter: a Pony Crystal for the castle, castleWork.js)
       if (!again) for (const [item, n] of r.items || []) { if (!ItemDefs[item]) continue; const left = inv.add(item, n); if (left > 0) S._stowOverflow(id, [{ id: item, count: left }]); }
       S.inventoryRev[id]++;
       for (const pid of c.party) { const n = S.npcs.npcs[pid]; if (n && r.friendship) S.friendship.reward(id, n, pid === c.lead ? r.friendship : Math.ceil(r.friendship / 2)); }
-      S.pendingEvents.push({ type: 'advDone', to: id, id: a.id, title: a.title, icon: a.icon, coins, items: again ? [] : (r.items || []), x: lead ? lead.x : 0, y: lead ? lead.y : 0 });
+      S.pendingEvents.push({ type: 'advDone', to: id, id: a.id, title: a.title, icon: a.icon, coins, items: again ? [] : [...(r.items || []), ['pony_crystal', 1]], x: lead ? lead.x : 0, y: lead ? lead.y : 0 });
       S._notice(id, a.help ? `${a.icon} You did it: ${a.title}!` : `${a.icon} Chapter ${a.chapter} done: ${a.title}!`);
       if (!a.help && !again && !Adventures.next(a.giver, this.done)) { S.pendingEvents.push({ type: 'advStory', to: id, giver: a.giver, title: Adventures.storyTitle(a.giver) }); S._notice(id, `\u{1F4D6} You finished ${lead ? lead.name : 'their'}\u2019s story: ${Adventures.storyTitle(a.giver)}!`); }
     }

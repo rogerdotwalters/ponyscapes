@@ -11,8 +11,9 @@ class CastleSlimes {
     if (!g || g.kind !== 'room' || this.populated.has(grid)) return;
     const site = BuildingSites.list[g.site];
     if (!site || site.id !== 'castle' || site.def.id !== 'castle_ruins') return;                   // (only while it is a ruin)
-    this.populated.add(grid);
     const s = this.server, world = s.grids.get(grid), plan = world.plan, L = plan.layout, key = plan.key || 'gatehall';
+    if (typeof CastleWork !== 'undefined' && CastleWork.restored(key)) return;                     // (a room mended with a Pony Crystal: castleWork.js)
+    this.populated.add(grid);
     if (!plan.isFloor) return;
     const near = [[L.exit[0] + 0.5, L.exit[1] - 0.5], ...(L.links || []).map(l => [l.x + 0.5, l.y + 0.5])];             // (nobody is ambushed on arrival)
     const tiles = [];
@@ -26,6 +27,13 @@ class CastleSlimes {
       const id = s.animals.spawn('slime', x + 0.5, y + 0.5, 0, { level, grid }), a = s.animals.animals[id];
       a.home = { x: x + 0.5, y: y + 0.5 };
     }
+  }
+
+  /** One room was mended (castleWork.js): its slimes are gone for good. */
+  clearRoom(grid) {
+    const s = this.server;
+    for (const [id, a] of Object.entries(s.animals.animals)) if (a.type === 'slime' && gridOf(a) === grid) delete s.animals.animals[id];
+    this.populated.add(grid);
   }
 
   /** Forget a castle's slimes (it was restored, or has fallen to ruin again): the ones alive are gone and its rooms will fill again if they need to. */
