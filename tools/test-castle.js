@@ -83,7 +83,7 @@ test('the Smithy: a shop on the village edge where Hilda works, selling seven sw
   assert.strictEqual(run(`ItemDefs.broadsword.tool.kind`), 'sword');
 });
 
-test('buying a sword at the Smithy takes the coins; the Smithy does not buy things (only the General Store does)', () => {
+test('buying a sword at the Smithy takes the coins; the Smithy buys things too (every shop has a Sell tab), but never your tools', () => {
   world();
   const r = run(`(() => {
     const site = BuildingSites.list.find(b => b.id === 'blacksmith'), grid = Grids.room(site.index), w = S.grids.get(grid), f = w.plan.layout.furniture.find(g => g.id === 'counter');
@@ -91,10 +91,10 @@ test('buying a sword at the Smithy takes the coins; the Smithy does not buy thin
     const inv = S.inventories[A]; for (const sl of inv.toJSON()) if (sl) inv.remove(sl.id, sl.count); inv.add('gold_coin', 100);
     const before = inv.purse; S._buy(A, 'iron_sword', Coins.empty().map((n, i) => (i === 4 ? 1 : 0)));
     const bought = inv.count('iron_sword'), paid = before - inv.purse;
-    inv.add('rope', 2); S._sell(A, 'rope', 2);
-    return { bought, paid, rope: inv.count('rope') };
+    inv.add('rope', 2); S._sell(A, 'rope', 2); S._sell(A, 'iron_sword', 1);
+    return { bought, paid, rope: inv.count('rope'), sword: inv.count('iron_sword') };
   })()`);
-  assert.strictEqual(r.bought, 1); assert.strictEqual(r.paid, 4000, 'a titanium coin put down, change given back'); assert.strictEqual(r.rope, 2, 'the Smithy does not buy rope');
+  assert.strictEqual(r.bought, 1); assert.strictEqual(r.paid, 4000, 'a titanium coin put down, change given back'); assert.strictEqual(r.rope, 0, 'the Smithy buys rope'); assert.strictEqual(r.sword, 1, 'a tool is never sold');
 });
 
 console.log(`${passed} passed`);

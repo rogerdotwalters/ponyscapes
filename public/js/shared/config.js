@@ -8,6 +8,8 @@ const CONFIG = {
   /** Can players sell things for coins (the General Store's Sell tab, selling ponies to the vendor)? Off: coins come from adventures, quests and
    *  the daily challenges (spelling and counting) instead. */
   playerSelling: false,
+  /** Do shops buy things from your bag (every shop's Sell tab: tap a picture to sell it)? Tools, lassos and bags are never offered there. */
+  shopSelling: true,
   /** The zoned world (js/data/zones/, layers/zoneLayer.js), in tiles: how far a zone's edge wobbles, how thick its cliff wall is, how wide a gateway is (each side of the middle), how much a child overlaps its parent (1 = just touching), and how wide the open sea round the map is (past it, an invisible barrier), and the side of the square cells a zone is cut into for wild ponies' limits. */
   world: { zoneWarp: 8, wallWidth: 3, gateHalfWidth: 3, zoneOverlap: 0.88, seaWidth: 14, ponyCell: 40 },
   sim: {

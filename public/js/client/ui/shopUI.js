@@ -23,6 +23,12 @@ class ShopUI {
       const chip = e.target.closest('[data-take]'); if (chip && this.paying && !this.paying.sent) this.coinBag.unoffer(Number(chip.dataset.take));
     });
     game.events.on('shop', e => { this.items = e.items || []; this.locked = e.locked || {}; this.site = e.site; this.name = e.name || 'Shop'; requestOpen(); });
+    game.events.on('sold', e => {                                                              // the coins it earned pop up, as coin pictures
+      if (e.to !== undefined && e.to !== game.myId) return;
+      const pop = document.createElement('div'); pop.className = 'sellPop';
+      pop.innerHTML = `<img alt="" src="${ItemIcons.url(e.item)}"> \u27A1\uFE0F ${ShopUI.askChips(e.copper)}`;
+      document.body.appendChild(pop); setTimeout(() => pop.remove(), 1400);
+    });
     game.events.on('bought', () => { if (this.paying) { this.cart.clear(); this._stopPaying(); this.refresh(); } });
     for (const ev of ['inventoryChanged', 'packChanged', 'gearChanged']) game.events.on(ev, () => this.isOpen && !this.paying && this.refresh());
   }
@@ -127,8 +133,8 @@ class ShopUI {
         `<div class="gempty">Find the same coins in your coin bag and drag each one onto its picture.</div><div class="payBtns"><button class="tbig alt" data-cancel>Cancel</button></div></div>`;
       this._drawPay(); return;
     }
-    if (this.tab === 'sell' && !(site && site.def.buys && CONFIG.playerSelling)) this.tab = 'buy';
-    const tabs = !(site && site.def.buys && CONFIG.playerSelling) ? '' : `<div class="shopTabs"><button data-tab="buy" class="${this.tab === 'buy' ? 'on' : ''}">\u{1F6CD}\uFE0F Buy</button><button data-tab="sell" class="${this.tab === 'sell' ? 'on' : ''}">\u{1F4B0} Sell</button></div>`;
+    if (this.tab === 'sell' && !Shops.buysAt(site)) this.tab = 'buy';
+    const tabs = !Shops.buysAt(site) ? '' : `<div class="shopTabs"><button data-tab="buy" class="${this.tab === 'buy' ? 'on' : ''}">\u{1F6CD}\uFE0F Buy</button><button data-tab="sell" class="${this.tab === 'sell' ? 'on' : ''}">\u{1F4B0} Sell</button></div>`;
     if (this.tab === 'sell') { this._drawSell(site, purse, tabs); return; }
     const rows = this._shelf().map(id => {
       const def = ItemDefs[id], price = Shops.price(id), copper = Shops.coinPrice(price), others = price.filter(([item]) => !Coins.isCoin(item)), inCart = this.cart.get(id) || 0;
@@ -151,15 +157,20 @@ class ShopUI {
       `<div class="cartBtns"><button class="shopbuy" data-checkout${ok ? '' : ' disabled'}>\u2705 Buy it!</button><button class="shopbuy alt" data-clear>\u{1F5D1}\uFE0F</button></div>${ok ? '' : '<small class="cartWarn">\u{1FA99} Not enough coins</small>'}</div>`;
   }
 
-  /** The Sell tab: everything in your bag the shop will buy (all but coins), with what one is worth and buttons to sell one or the whole stack. */
+  /** The Sell tab, made for a small child: a big picture of each thing in the bag the shop buys, how many you have on it, and the coins it
+   *  earns as coin pictures under it. Tap a picture: one is sold (it pops). A small "all" button sells the whole pile. Tools, lassos and
+   *  bags are never here (Shops.sellable). */
   _drawSell(site, purse, tabs) {
     const have = {};
-    for (const s of this.game.inventory.slots) if (s && Shops.sellPrice(s.id)) have[s.id] = (have[s.id] || 0) + s.count;
-    const rows = Object.entries(have).sort((a, b) => ItemDefs[a[0]].name.localeCompare(ItemDefs[b[0]].name)).map(([id, n]) => {
-      const each = Shops.sellPrice(id);
-      return `<div class="recipe"><div class="out"><img alt="" src="${ItemIcons.url(id)}"><span class="qty">${n}</span></div><div class="info"><div class="name">${ItemDefs[id].name}</div><div class="needs">${ShopUI.askChips(each)} each</div></div>` +
-        `<button class="shopbuy" data-sell="${id}" data-count="1">\u{1F4B0} 1</button>${n > 1 ? `<button class="shopbuy" data-sell="${id}" data-count="all">All ${n}</button>` : ''}</div>`;
+    for (const s of this.game.inventory.slots) if (s && Shops.sellable(s.id)) have[s.id] = (have[s.id] || 0) + s.count;
+    const lv = typeof LEVELS !== 'undefined' ? 1 + LEVELS.sell * (Shops.level(site, this.game.worldMap) - 1) : 1;
+    const tiles = Object.entries(have).sort((a, b) => ItemDefs[a[0]].name.localeCompare(ItemDefs[b[0]].name)).map(([id, n]) => {
+      const each = Math.round(Shops.sellPrice(id) * lv);
+      return `<div class="sellTile"><button class="sellPic" data-sell="${id}" data-count="1" title="Sell one ${ItemDefs[id].name}"><img alt="" src="${ItemIcons.url(id)}"><span class="sellN">${n}</span></button>` +
+        `<div class="sellGet">${ShopUI.askChips(each)}</div>${n > 1 ? `<button class="sellAll" data-sell="${id}" data-count="all" title="Sell all ${n}">all ${n}</button>` : ''}</div>`;
     });
-    this.body.innerHTML = `<div class="shophead">\u{1F3EA} ${ShopUI.shortName(this.name || (site ? site.def.name : 'Shop'))} <span class="shopPurse">${purse}</span></div>` + tabs + (rows.join('') || '<div class="gnone">Your bag has nothing to sell.</div>');
+    if (!this._sellHint) { this._sellHint = true; if (typeof ReadAloud !== 'undefined') ReadAloud.hint('Tap a picture to sell it for coins!'); }
+    this.body.innerHTML = `<div class="shophead">\u{1F3EA} ${ShopUI.shortName(this.name || (site ? site.def.name : 'Shop'))} <span class="shopPurse">${purse}</span></div>` + tabs +
+      (tiles.length ? `<div class="sellHelp">\u{1F446} Tap a picture to sell it</div><div class="sellGrid">${tiles.join('')}</div>` : '<div class="gnone">\u{1F392} Nothing to sell. Bring flowers, fruit and treasures!</div>');
   }
 }

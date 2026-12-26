@@ -10,6 +10,10 @@ const Shops = {
     const list = site && site.def && Array.isArray(site.def.shop) ? site.def.shop.slice() : [], lv = Shops.level(site, map);
     if (site && site.def && site.def.more) for (const [need, more] of Object.entries(site.def.more)) if (lv >= +need && Array.isArray(more)) for (const id of more) if (!list.includes(id)) list.push(id);   // (a better shop sells more: craftLevels.js)
     return list.filter(id => ItemDefs[id] && Array.isArray(ItemDefs[id].price) && ItemDefs[id].price.length); },
+  /** Does this shop buy from you (the Sell tab)? Every shop does when CONFIG.shopSelling is on; else only one marked `buys`, with playerSelling. */
+  buysAt(site) { return !!(site && site.def) && (CONFIG.shopSelling || (CONFIG.playerSelling && !!site.def.buys)); },
+  /** Can this item be sold at a shop? Not coins, not your tools, lassos or bags (a young player would sell their lasso by accident). */
+  sellable(id) { return !!ItemDefs[id] && !Coins.isCoin(id) && !Shops.oneOnly(id) && Shops.sellPrice(id) > 0; },
   /** A ONE-OF item: a tool, a lasso, a bag (anything that stacks to 1). You own at most one of each kind (a Silk Lasso and a Gold Lasso, yes;
    *  two Silk Lassos, no), so a shop does not offer one you have, and a cart holds one. */
   oneOnly(id) { const d = ItemDefs[id]; return !!d && !!(d.tool || d.lasso || d.bag || d.maxStack === 1); },
@@ -110,9 +114,9 @@ Object.assign(GameServer.prototype, {
   /** Sell `count` of an item from the bag at a shop counter (the General Store buys EVERYTHING but coins). The coins go straight into the purse. */
   _sell(id, itemId, count) {
     const p = this.players[id], inventory = this.inventories[id], near = p && Shops.counterNear(this.mapOf(p), p);
-    if (!CONFIG.playerSelling) return;                                                     // (selling is switched off: config.js)
     if (!near) { this._notice(id, 'Walk up to the shop counter to sell'); return; }
-    if (!near.site.def.buys) { this._notice(id, 'This shop does not buy things: the General Store does'); return; }
+    if (!Shops.buysAt(near.site)) return;                                                  // (selling is switched off: config.js)
+    if (!Shops.sellable(itemId)) { this._notice(id, 'The shop does not buy that'); return; }
     const each = Math.round(Shops.sellPrice(itemId) * (1 + (typeof LEVELS !== 'undefined' ? LEVELS.sell * (Shops.level(near.site, this.map) - 1) : 0)));   // (a better General Store pays more)
     if (!each) { this._notice(id, 'The shop does not buy that'); return; }
     const n = Math.min(inventory.count(itemId), Math.max(1, Math.floor(+count) || 1));
