@@ -189,6 +189,7 @@ class ClientGame {
   /** Buy at the shop counter. `pay`: the coins you put on the counter, a count of each kind (coins.js); the shop gives change. */
   /** One job on one plot of a field (the garden window): op = till | dig | water | plant | cover | clear | harvest. The server checks it all (farming.js). */
   fieldOp(op, tx, ty, i, item) { this.net.sendCommand({ type: 'field', op, tx, ty, i, item }); }
+  townPlanMove(key, tx, ty, plan, town) { this.net.sendCommand({ type: 'planMove', key, tx, ty, plan: !!plan, town }); }   // the Town Plan window (townPlan.js)
   fieldAt(tx, ty) { return Farming.fieldAt(this.map, tx, ty); }
   /** The Apple button: give one apple (of this kind) to your pony (appleSystem.js). */
   useApple(item) { this.net.sendCommand({ type: 'apple', item }); }

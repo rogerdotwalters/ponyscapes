@@ -361,7 +361,8 @@ class GameServer {
       case 'dropCoins': this._dropCoins(id, cmd.item, cmd.count, cmd.x, cmd.y); break;                                              // coins out of the purse onto the ground (serverOwned.js)
       case 'posterCoin': this._posterCoin(id, cmd.item); break;                                            // press a pony coin from the bag onto the Coin Poster (ponyPoster.js)
       case 'coinChange': this._coinChange(id, cmd.mode, cmd.item); break;                                      // break a coin into smaller ones / merge them all up (the coin bag)
-      case 'field': this._fieldOp(id, cmd); break;                                                          // one job on one plot of a field, from the garden window (farming.js)
+      case 'field': this._fieldOp(id, cmd); break;
+      case 'planMove': this._planMove(id, cmd); break;                                                       // the Town Plan window moved a building (townPlan.js)                                                          // one job on one plot of a field, from the garden window (farming.js)
       case 'moveSlot': this._handleMoveSlot(id, inventory, cmd); break;
       case 'equip': this._handleEquip(id, inventory, cmd.from); break;
       case 'chestStoreAll': this._chestStoreAll(id, inventory); break;                                      // put everything away in the open chest (homeCrafts.js)

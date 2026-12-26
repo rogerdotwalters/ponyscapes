@@ -14,7 +14,7 @@ const Quiet = {
   /** Is a window open (any panel, the lobby, a dialogue)? */
   window() {
     return [...document.querySelectorAll('[id$="Panel"]:not([hidden]), #lobby:not([hidden]), #dialogue:not([hidden]), #chWin:not([hidden])')]
-      .some(el => el.offsetParent !== null && el.getBoundingClientRect().width > 40);
+      .some(el => el.getClientRects().length && el.getBoundingClientRect().width > 40 && getComputedStyle(el).display !== 'none');   // (offsetParent is null for fixed windows: measure instead)
   },
   /** Town bookkeeping that happens far away: not worth a pop-up. */
   dull: /A new pony came to|moved into a free bed|camps; build|treasury|wage|profession|Lv ?\d|XP\b|\bstall\b/i,

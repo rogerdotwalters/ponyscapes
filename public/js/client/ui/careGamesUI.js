@@ -398,7 +398,7 @@ const CareGamesUI = (() => {
         if (!a || a.owner !== game.myId || a.away || !AnimalDefs[a.type] || !AnimalDefs[a.type].pony) continue;
         const d = Math.hypot(a.x - L.x, a.y - L.y); if (d < bd) { bd = d; best = a; }
       }
-      const busy = api.isOpen || (api.panels && api.panels.anyOpen()) || [...document.querySelectorAll('[id$="Panel"]:not([hidden]), #lobby:not([hidden])')].some(el => el.offsetParent !== null && el.getBoundingClientRect().width > 40);
+      const busy = api.isOpen || (api.panels && api.panels.anyOpen()) || (typeof Quiet !== 'undefined' ? Quiet.window() : false);
       if (best && (!near || near.id !== best.id)) { const c = document.createElement('canvas'); c.width = 46; c.height = 40; try { renderAnimalPortrait(c, best.type, best.look); } catch (e) { /* (no picture) */ } const art = btn.querySelector('.cbArt'); art.innerHTML = ''; art.appendChild(c); }
       near = best;
       if (!best) { if (!api.goneAt) api.goneAt = now(); } else api.goneAt = 0;
