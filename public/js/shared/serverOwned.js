@@ -221,6 +221,8 @@ Object.assign(GameServer.prototype, {
   /** A lasso that is a crafting ingredient may be the one in the slot: it is taken into the pack for the craft, and the new one goes in its place. */
   _craftWithLasso(id, inventory, cmd) {
     const p = this.players[id], recipe = RecipeDefs[cmd.recipe], slotted = p.gear.lasso;
+    const dup = recipe && typeof Shops !== 'undefined' && (recipe.outputs || []).map(o => o.item || o[0]).find(it => Shops.oneOnly(it) && Shops.owns(it, inventory, p.gear));
+    if (dup) { this._notice(id, `You have a ${ItemDefs[dup].name} already!`); return; }          // (one of each kind of tool: shopSystem.js Shops.oneOnly)
     const uses = recipe && slotted && recipe.ingredients.some(i => i.item === slotted) && !inventory.has(slotted, 1) && inventory.canAdd(slotted, 1);
     if (uses) { inventory.add(slotted, 1); p.gear.lasso = ''; }
     const before = this.inventoryRev[id];

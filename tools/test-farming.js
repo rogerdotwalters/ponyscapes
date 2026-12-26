@@ -80,8 +80,26 @@ test('the shop cart: several things are bought with one payment', () => {
     return { ok: !!site, stock: Shops.stock(site).includes('hand_trowel'), cart: Shops.cleanCart([['hoe', 2], ['hoe', 1], ['nonsense', 5], ['hand_trowel', 1]], site), total: Shops.cartCoinPrice(Shops.cleanCart([['hoe', 2], ['hand_trowel', 1]], site)) };
   })()`);
   assert(r.ok && r.stock, 'the general store sells the trowel');
-  assert.strictEqual(JSON.stringify(r.cart), JSON.stringify([['hoe', 3], ['hand_trowel', 1]]), 'repeats merge, junk is dropped');
-  assert.strictEqual(r.total, run("Shops.coinPrice(Shops.price('hoe')) * 2 + Shops.coinPrice(Shops.price('hand_trowel'))"));
+  assert.strictEqual(JSON.stringify(r.cart), JSON.stringify([['hoe', 1], ['hand_trowel', 1]]), 'repeats merge, junk is dropped, a tool is one of a kind');
+  assert.strictEqual(r.total, run("Shops.coinPrice(Shops.price('hoe')) + Shops.coinPrice(Shops.price('hand_trowel'))"));
+});
+
+test('shops sell seeds only in season, and a tool you own leaves the shelf', () => {
+  const r = run(`(() => {
+    const site = BuildingSites.list.find(b => Array.isArray(b.def.shop) && b.def.shop.some(i => ItemDefs[i] && ItemDefs[i].seed));
+    const seasonsSeen = {}; const all = Shops.stock(site).filter(i => ItemDefs[i].seed);
+    for (let k = 0; k < 4; k++) { GameSettings.setClock(0, k * Seasons.at(0).length * 24 + 9); const t = 0, idx = Seasons.at(t).index;
+      seasonsSeen[idx] = Shops.forSale(site, null, { tick: t }).filter(i => ItemDefs[i].seed).every(i => Farming.inSeason(ItemDefs[i].seed, idx)); }
+    const inv = new Inventory(); const before = Shops.forSale(site, null, { inv }).includes('hoe'); inv.add('hoe', 1);
+    const after = Shops.forSale(site, null, { inv }).includes('hoe'), trowel = Shops.forSale(site, null, { inv }).includes('hand_trowel');
+    const cart = Shops.cleanCart([['hoe', 1], ['hand_trowel', 2]], site, null, { inv });
+    return { seeds: all.length, seasonsSeen, before, after, trowel, cart, silk: Shops.oneOnly('lasso_silk'), apple: Shops.oneOnly('apple') };
+  })()`);
+  assert(r.seeds > 1, 'the shop has seeds');
+  assert(Object.values(r.seasonsSeen).length >= 2 && Object.values(r.seasonsSeen).every(Boolean), JSON.stringify(r.seasonsSeen));
+  assert(r.before && !r.after && r.trowel, 'the hoe goes once you have one; other tools stay');
+  assert.strictEqual(JSON.stringify(r.cart), JSON.stringify([['hand_trowel', 1]]));
+  assert(r.silk && !r.apple);
 });
 
 console.log(`${passed} passed`);

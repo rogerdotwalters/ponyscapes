@@ -10,6 +10,15 @@ const Shops = {
     const list = site && site.def && Array.isArray(site.def.shop) ? site.def.shop.slice() : [], lv = Shops.level(site, map);
     if (site && site.def && site.def.more) for (const [need, more] of Object.entries(site.def.more)) if (lv >= +need && Array.isArray(more)) for (const id of more) if (!list.includes(id)) list.push(id);   // (a better shop sells more: craftLevels.js)
     return list.filter(id => ItemDefs[id] && Array.isArray(ItemDefs[id].price) && ItemDefs[id].price.length); },
+  /** A ONE-OF item: a tool, a lasso, a bag (anything that stacks to 1). You own at most one of each kind (a Silk Lasso and a Gold Lasso, yes;
+   *  two Silk Lassos, no), so a shop does not offer one you have, and a cart holds one. */
+  oneOnly(id) { const d = ItemDefs[id]; return !!d && !!(d.tool || d.lasso || d.bag || d.maxStack === 1); },
+  /** Do you have it already: in the bag, or worn/held (gear)? */
+  owns(id, inv, gear) { return !!(inv && inv.count(id) > 0) || !!(gear && Object.values(gear).some(v => v === id || (Array.isArray(v) && v.includes(id)))); },
+  /** Seeds sell only in their season (crops.js `seasons`); anything else always. No tick: no check. */
+  inSeason(id, tick) { const d = ItemDefs[id]; return !d || !d.seed || !Number.isFinite(tick) || typeof Farming === 'undefined' || Farming.inSeason(d.seed, Seasons.at(tick).index); },
+  /** What a shop offers YOU now: its stock, less seeds out of season and one-of items you own. `who`: { tick, inv, gear }. */
+  forSale(site, map, who = {}) { return Shops.stock(site, map).filter(id => Shops.inSeason(id, who.tick) && !(Shops.oneOnly(id) && Shops.owns(id, who.inv, who.gear))); },
   /** A village shop's level (1 for the wagon, the stand, or without the world map). */
   level: (site, map) => typeof Levels !== 'undefined' && map ? Levels.hall(map, Levels.shopKey(site)) : 1,
   /** What a shop locks away until it grows: { level: [item ids] }. */
@@ -29,12 +38,12 @@ const Shops = {
   /** In copper, rounded UP to whole coins (gold, 100 copper): a young player only ever sees and pays whole coins. */
   coinPrice: price => { const c = price.reduce((sum, [item, n]) => sum + (Coins.isCoin(item) ? n * Coins.value(item) : 0), 0), u = Coins.value('gold_coin'); return c > 0 ? Math.ceil(c / u) * u : 0; },
   /** A cart from the client, cleaned: [[item id, count]...] of things this shop sells (whole counts of 1 to 99, at most 24 kinds, repeats merged). */
-  cleanCart(lines, site, map) {
-    const stock = Shops.stock(site, map), merged = new Map();
+  cleanCart(lines, site, map, who) {
+    const stock = who ? Shops.forSale(site, map, who) : Shops.stock(site, map), merged = new Map();
     for (const l of Array.isArray(lines) ? lines.slice(0, 48) : []) {
       const item = Array.isArray(l) ? l[0] : null, n = Math.floor(+(Array.isArray(l) ? l[1] : 0));
       if (typeof item !== 'string' || !stock.includes(item) || !(n >= 1)) continue;
-      merged.set(item, Math.min(99, (merged.get(item) || 0) + Math.min(99, n)));
+      merged.set(item, Math.min(Shops.oneOnly(item) ? 1 : 99, (merged.get(item) || 0) + Math.min(99, n)));
     }
     return [...merged].slice(0, 24);
   },
@@ -93,7 +102,7 @@ function findShopInteraction(map, p) {
 Interactions.extra.push(findShopInteraction);
 InteractionHandlers.shop = (server, id, p, action) => {
   const site = typeof action.site === 'string' ? (Shops.counterNear(server.mapOf(p), p) || {}).site : BuildingSites.list[action.site];
-  server.pendingEvents.push({ type: 'shop', to: id, site: action.site, name: Shops.title(site, server.map), items: Shops.stock(site, server.map), locked: Shops.locked(site, server.map) });
+  server.pendingEvents.push({ type: 'shop', to: id, site: action.site, name: Shops.title(site, server.map), items: Shops.forSale(site, server.map, { tick: server.tick, inv: server.inventories[id], gear: p.gear }), locked: Shops.locked(site, server.map) });
 };
 
 /** Server side: buying and selling. Added to GameServer. */
@@ -124,8 +133,8 @@ Object.assign(GameServer.prototype, {
     if (typeof lines === 'string') lines = [[lines, 1]];
     const p = this.players[id], inventory = this.inventories[id], near = p && Shops.counterNear(this.mapOf(p), p);
     if (!near) { this._notice(id, 'Walk up to the shop counter to buy'); return; }
-    const cart = Shops.cleanCart(lines, near.site, this.map);
-    if (!cart.length) return;
+    const cart = Shops.cleanCart(lines, near.site, this.map, { tick: this.tick, inv: inventory, gear: p.gear });
+    if (!cart.length) { if (Array.isArray(lines) && lines.some(l => Array.isArray(l) && Shops.oneOnly(l[0]) && Shops.owns(l[0], inventory, p.gear))) this._notice(id, 'You have one of those already!'); return; }
     const pony = this._packPonyOf(id), pack = pony ? pony.pack : null, coinPrice = Shops.cartCoinPrice(cart), others = Shops.cartOthers(cart);
     const have = item => inventory.count(item) + (pack ? pack.count(item) : 0);
     const short = others.find(([item, n]) => have(item) < n);

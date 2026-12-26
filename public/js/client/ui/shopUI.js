@@ -49,13 +49,15 @@ class ShopUI {
     for (let t = Coins.N - 1; t >= 0; t--) if (need[t]) out.push(`<span class="coinChip kid${met ? ' met' : ''}" title="${need[t]} ${Coins.TIERS[t].name} coin${need[t] === 1 ? '' : 's'}"><img alt="${Coins.TIERS[t].name}" src="${ItemIcons.url(Coins.TIERS[t].id)}"><b style="color:${need[t] <= 10 ? Numbers.color(need[t]) : '#b8860b'}">x${need[t]}</b></span>`);
     return `<span class="coinChips">${out.join('')}</span>`;
   }
+  /** What is on the shelf for you right now: a tool you have (or just bought) is gone, seeds only in season (Shops.forSale). */
+  _shelf() { const g = this.game, who = { tick: g.clockTick, inv: g.inventory, gear: g.gear }; return this.items.filter(id => Shops.inSeason(id, who.tick) && !(Shops.oneOnly(id) && Shops.owns(id, who.inv, who.gear))); }
   _cartAdd(id, by) {
-    const n = Math.max(0, Math.min(99, (this.cart.get(id) || 0) + by));
+    const n = Math.max(0, Math.min(Shops.oneOnly(id) ? 1 : 99, (this.cart.get(id) || 0) + by));
     if (n) this.cart.set(id, n); else this.cart.delete(id);
     this.refresh();
   }
   /** The cart as [[item, count]...], without anything the counter no longer sells. */
-  _lines() { return [...this.cart].filter(([id]) => this.items.includes(id)); }
+  _lines() { const shelf = this._shelf(); return [...this.cart].filter(([id]) => shelf.includes(id)); }
   /** What the cart costs: { copper, others: [[item, n]...] } (the same sums the server makes). */
   _total(lines = this._lines()) { return { copper: Shops.cartCoinPrice(lines), others: Shops.cartOthers(lines) }; }
   _canPay(lines = this._lines()) {
@@ -128,7 +130,7 @@ class ShopUI {
     if (this.tab === 'sell' && !(site && site.def.buys && CONFIG.playerSelling)) this.tab = 'buy';
     const tabs = !(site && site.def.buys && CONFIG.playerSelling) ? '' : `<div class="shopTabs"><button data-tab="buy" class="${this.tab === 'buy' ? 'on' : ''}">\u{1F6CD}\uFE0F Buy</button><button data-tab="sell" class="${this.tab === 'sell' ? 'on' : ''}">\u{1F4B0} Sell</button></div>`;
     if (this.tab === 'sell') { this._drawSell(site, purse, tabs); return; }
-    const rows = this.items.map(id => {
+    const rows = this._shelf().map(id => {
       const def = ItemDefs[id], price = Shops.price(id), copper = Shops.coinPrice(price), others = price.filter(([item]) => !Coins.isCoin(item)), inCart = this.cart.get(id) || 0;
       const cost = (copper ? ShopUI.askChips(copper) : '') + others.map(([item, n]) => `<span class="need${this._have(item) < n ? ' missing' : ''}">x${n}<img alt="" src="${ItemIcons.url(item)}"></span>`).join(' ');
       return `<div class="recipe"><div class="out"><img alt="" src="${ItemIcons.url(id)}">${inCart ? `<span class="qty">${inCart}</span>` : ''}</div><div class="info"><div class="name">${NameArt.word(def.name)}</div><small class="gwho">${ShopUI.what(id, g.gear)}</small><div class="needs">${cost}</div></div><button class="shopbuy" data-add="${id}" title="Add to the cart">\u2795</button></div>`;
