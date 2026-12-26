@@ -9,7 +9,7 @@
  *   │  panels (bag, crafting...) open over the middle, under the top row, over the thumb controls (they are modal)  │
  *   └ left thumb: stick       health | hunger | thirst / TOOL BAR (bottom centre) / emote       right thumb: [Let go Ride Rot Board] / [Apple Leash Power] / [Bag Tool] ┘
  */
-const SYSTEM_BUTTONS = [{ id: 'btnDaily', w: 76 }, { id: 'btnFs', w: 36 }, { id: 'btnDbg', w: 40 }];             // (the Menu and the two coin bags are small buttons on the tool bar; the mini map is the Map button)
+const SYSTEM_BUTTONS = [{ id: 'btnFs', w: 36 }, { id: 'btnDbg', w: 40 }];             // (the Menu and the two coin bags are small buttons on the tool bar; the mini map is the Map button)
 const MIN_TOUCH_SLOT = 34, MAX_SLOT = 46, MIN_PANEL_SLOT = 30, BIG_TOOL_SCALE = 1.5;
 
 const INV_ACTIONS_H = 22 + 36;                      // what you picked, and the Wear / To pony / Drop / Destroy row

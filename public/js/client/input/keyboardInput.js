@@ -61,6 +61,7 @@ class KeyboardInput {
   _onKeyDown(e) {
     if (Controls.capturing) return;                               // the Controls window is listening for a key to bind
     if (KeyboardInput.typing(e.target)) { this.down.clear(); return; }      // typing a name (a stable, a pony, a search...): letters are letters, not hotkeys
+    if (e.code !== 'Escape' && document.querySelector('#chWin:not([hidden])')) { this.down.clear(); return; }   // the puzzles window covers the game: no walking off or using tools behind it
     if (PREVENT_DEFAULT_KEYS.has(e.code)) e.preventDefault();
     if (!e.repeat) this._emitOneShotEvents(e.code, e.shiftKey);
     this.down.add(e.code);

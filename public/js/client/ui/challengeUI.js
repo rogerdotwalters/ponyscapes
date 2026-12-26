@@ -1,5 +1,5 @@
 'use strict';
-/* CLIENT - the daily challenges window (data/challenges.js, shared/challengeSystem.js), made for a 4 year old: the 🌟 ABC button at the top opens
+/* CLIENT - the daily challenges window (data/challenges.js, shared/challengeSystem.js), made for a 4 year old: the Menu's Puzzles (🌟) opens
  * today's puzzles as big picture cards. Each puzzle:
  *   spell  a big picture, a box for each letter (the letter shown faintly inside, to match), and letter tiles: tap them in order. A right letter
  *          jumps into its box in its alphabet colour and is said out loud; a wrong one wiggles.
@@ -17,16 +17,23 @@ class ChallengeUI {
     this.btn = document.getElementById('btnDaily');
     if (this.btn) this.btn.addEventListener('click', e => { e.stopPropagation(); this.toggle(); });
     el.addEventListener('pointerdown', e => e.stopPropagation());
-    el.addEventListener('click', e => this._click(e));
-    game.events.on('challengesChanged', () => { this._badge(); if (this.open) this.render(); });
-    game.events.on('chResult', e => { if (e.to === game.myId) this._result(e); });
+    const safe = (fn, what) => (...args) => { try { fn.apply(this, args); } catch (err) { console.error('Puzzles: ' + what, err); this._recover(); } };   // (a bad puzzle never takes the game down)
+    el.addEventListener('click', safe(this._click, 'tap'));
+    game.events.on('challengesChanged', safe(() => { this._badge(); if (this.open) this.render(); }, 'update'));
+    game.events.on('chResult', safe(e => { if (e.to === game.myId) this._result(e); }, 'result'));
     window.addEventListener('keydown', e => { if (this.open && e.key === 'Escape') this.close(); });
   }
 
   get data() { return this.game.challenges; }
   toggle() { if (this.open) this.close(); else this.show(); }
-  show() { if (typeof enterFullscreen === 'function' && matchMedia('(pointer:coarse)').matches) enterFullscreen(); this.open = true; this.cur = -1; this.isBonus = false; this.el.hidden = false; this.render(); this.say('Pick a puzzle!'); }
+  show() { try { this._show(); } catch (err) { console.error('Puzzles: open', err); this._recover(); } }
+  _show() { if (typeof enterFullscreen === 'function' && matchMedia('(pointer:coarse)').matches) enterFullscreen(); this.open = true; this.cur = -1; this.isBonus = false; this.el.hidden = false; this.render(); this.say('Pick a puzzle!'); }
   close() { this.open = false; this.el.hidden = true; }
+  /** After an error: back to the list of puzzles, or closed if even that cannot be drawn. */
+  _recover() {
+    this.cur = -1; this.isBonus = false; this.spelled = ''; this.tapped = new Set();
+    try { if (this.open) this.render(); } catch (e) { this.close(); }
+  }
 
   say(text) {
     if (typeof speechSynthesis === 'undefined' || !text) return;

@@ -9,6 +9,7 @@ const MENU_SECTIONS = [
   { id: 'town',      label: 'Town',     icon: '\u{1F3D8}\uFE0F' },                       // the Town window: ponies' jobs and homes, towns, building projects, storage (townUI.js)
   { id: 'stickers',  label: 'Stickers', icon: '\u{1F4D2}' },                            // the sticker book: animals met, colours caught, things done (stickers.js)
   { id: 'journal',   label: 'Quests',   icon: '\u{1F4DC}' },
+  { id: 'puzzles',   label: 'Puzzles',  icon: '\u{1F31F}' },                            // the daily spelling and counting puzzles (challengeUI.js): only from here, not a button on the screen
   { id: 'map',       label: 'Map',      icon: '\u{1F5FA}\uFE0F' },
   { id: 'options',   label: 'Settings', icon: '\u2699\uFE0F' }
 ];

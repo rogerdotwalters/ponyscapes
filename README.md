@@ -159,7 +159,7 @@ the window shows the story's name, a star for each part you have done, and what 
 * **The card** at the top of the screen: the adventure's name and part, a dot for each step, one short line with a picture saying what to do now,
   stars or pictures for the things found, the answer buttons when it is your choice, and a small ✖ to stop (tap twice).
 
-**Daily challenges** (the pink 🌟 ABC button at the top; `data/challenges.js`, `shared/challengeSystem.js`, `client/ui/challengeUI.js`): four
+**Daily challenges** (Menu → 🌟 Puzzles only, no button on the screen; `data/challenges.js`, `shared/challengeSystem.js`, `client/ui/challengeUI.js`): four
 little puzzles each game day, made for a 4 year old and read out loud: **spell** a word from its picture (letter tiles into boxes, the letters shown
 faintly to match), **count** the pictures (tap each to number it), **add** pictures plus pictures, **what comes next** (1 2 3 ?), and **letter match** (a big A: tap its little a). Each right
 answer pays 5 coins and all five pay 10 more; a wrong answer just wiggles. Once a puzzle is solved its **🌟 bonus round** opens: the same kind

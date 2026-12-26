@@ -186,6 +186,7 @@ function launch(choice, query) {
     /** The Menu: every section opens from here (and closes the menu). */
     function openSection(section) {
       if (section === 'journal') { panels.open('journal'); return; }
+      if (section === 'puzzles') { panels.closeAll(); challengeUI.show(); return; }
       if (section === 'stickers') { panels.closeAll(); Stickers.open(); return; }
       if (section === 'skills') { gearUI.setView('skills'); panels.open('gear'); return; }
       if (section === 'treasure') { panels.closeAll(); journalUI.openTab('map'); return; }
