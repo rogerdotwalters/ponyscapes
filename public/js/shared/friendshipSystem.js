@@ -28,7 +28,8 @@ class FriendshipSystem {
     if (typeof Stable !== 'undefined' && Stable.locked(being)) { S._notice(pid, `${Stable.nameOf(being)} is busy breeding`); return null; }
     const name = being.name || being.def.name, person = being.kind === 'person', cool = C.cooldowns[act === 'feed' ? 'feed' : act];
     let points, spend = false, line = '';
-    if (act === 'talk') { line = being.lineFor(pid, p.name || 'friend'); S.npcs.speak(being, line); points = C.gains.talk; }
+    if (act === 'talk' && !person) { points = C.gains.talk; if (S._ponySay && typeof PonyChatter !== 'undefined' && PonyChatter.wildHi) S._ponySay(being, 'wildHi', true); }   // (saying hi to a wild pony: ponyFriends below)
+    else if (act === 'talk') { line = being.lineFor(pid, p.name || 'friend'); S.npcs.speak(being, line); points = C.gains.talk; }
     else if (act === 'pet') points = C.gains.pet;
     else if (act === 'groom') points = C.gains.groom;
     else if (act === 'care') points = C.gains.care;                    // a pony care game finished (careGames.js)                  // a brush (serverOwned.js)
@@ -51,7 +52,8 @@ class FriendshipSystem {
     if (S._keeperGain && person && (act === 'gift' || result.ups > 0)) S._keeperGain(being, act, itemId, result.ups);   // (a shop's keeper: its building levels up, craftLevels.js)
     if (S._proGain && act === 'feed' && being.owner === pid && being.work && points > 0) S._proGain(being, LEVELS.snack);   // (a snack while it works)
     if (result.ups > 0) S._notice(pid, `${name} is now ${info.name} friends with you!`);
-    else if (result.capped && points > 0 && !wasCapped) S._notice(pid, `You cannot grow closer to ${name} until your ${SkillDefs[being.skill].name} improves`);
+    else if (result.capped && points > 0 && !wasCapped && !(being.def && being.def.pony && !being.owner)) S._notice(pid, `You cannot grow closer to ${name} until your ${SkillDefs[being.skill].name} improves`);
+    if (S._wildBefriended && points > 0) S._wildBefriended(pid, being);                       // (a wild pony with full hearts comes with you)
     return { points, ups: result.ups, capped: result.capped };
   }
 

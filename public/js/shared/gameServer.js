@@ -70,6 +70,7 @@ class GameServer {
       talk: (srv, id, p, act) => srv.friendship.act(id, srv.npcs.npcs[act.npc.id], 'talk'),
       gift: (srv, id, p, act) => srv.friendship.act(id, srv.npcs.npcs[act.npc.id], 'gift', p.held),
       pet:  (srv, id, p, act) => srv.friendship.act(id, srv.animals.animals[act.animal.id], 'pet'),
+      hi:   (srv, id, p, act) => srv.friendship.act(id, srv.animals.animals[act.animal.id], 'talk'),     // say hi to a wild pony
       treat: (srv, id, p, act) => srv._treat(id, p, act)
     });
     this.trade = new TradeSystem({ players: this.players, inventories: this.inventories, rng: this.rng,
@@ -861,6 +862,18 @@ class GameServer {
     const result = this.animals.feed(animal.id, id, Buildings.appleDiscountAt(this.mapOf(animal), animal.x, animal.y));
     this.progress.award(id, 'horsemanship', 12);
     this.pendingEvents.push({ type: 'fed', to: id, x: animal.x, y: animal.y, have: result.have, need: result.need, id: animal.id });
+  }
+
+  /** BEFRIENDING A WILD PONY: wild ponies do not run from you (behaviors/timid.js). Pet one, say hi, give it a snack or a gift: each fills its
+   *  hearts (friendshipSystem.js). Once its first three hearts are full it comes with you, as yours, just like a pony gentled on the lasso. */
+  _wildBefriended(pid, a) {
+    const def = a && AnimalDefs[a.type];
+    if (!def || !def.pony || a.owner || a.captor || a.town || a.stall || !a.bond) return false;
+    const b = a.bond(pid);
+    if (!(b.level >= 2 || b.into >= Friendship.levelCost(b.level))) return false;
+    a.captor = pid; this.animals._settle(a);                                                              // (-> _settled: yours, it follows you)
+    this._notice(pid, `\u{1F496} ${Stable.nameOf(a)} loves you and wants to come with you!`);
+    return true;
   }
 
   /** The taming bar filled up: the pony is yours. */

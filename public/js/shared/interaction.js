@@ -95,6 +95,7 @@ const Interactions = {
         const mineToRide = false;
         if (opinion === 'liked' || opinion === 'loved') primary.push({ kind: 'treat', label: `Give ${ItemDefs[heldItemId].name}`, dist: mineToRide ? d + 0.3 : d - 0.3, animal: a });
         else primary.push({ kind: 'pet', label: `Pet ${def.name}`, dist: d + 0.6, animal: a });
+        if (def.pony && !a.owner) primary.push({ kind: 'hi', label: '\u{1F44B} Say hi', dist: d + 0.4, animal: a });   // (wild ponies make friends: gameServer.js _wildBefriended)
       }
       mark(before);
     }

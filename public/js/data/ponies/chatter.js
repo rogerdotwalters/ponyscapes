@@ -13,6 +13,7 @@ const PonyChatter = Object.freeze({
   arrive:   ['Hello! I heard this was a lovely place.', 'Is there room for one more?', 'What a happy town!', 'I came a long way to live here!'],
   town:     ['A new home!', 'I like it here.', 'Time to settle in!'],
   settled:  ['Okay... I trust you now.', 'Friends?', 'I\'ll come with you!'],
+  wildHi:   ['Oh! Hello there!', 'Hi! Who are you?', 'You seem nice.', 'Hee hee, hello!', '*curious sniff*', 'Do you live near here?', 'I like your mane!'],
   job:      ['On it!', 'Leave it to me!', 'Time to get to work!'],
   wood:     ['Timber!', 'Chop, chop!', 'This one\'s a big one.'],
   balloons: ['One more balloon for the party!', 'Pop! ...oops. Again!', 'Pink, blue, yellow... all of them!', 'You can never have too many balloons.'],

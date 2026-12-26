@@ -156,4 +156,24 @@ test('pony chatter: a pony says something when told to follow and when fed, and 
   assert(out.said >= 1, 'it spoke'); assert(out.fed > out.said, 'fed line'); assert(out.chat >= 1, 'ponies chat on their own');
 });
 
+test('a wild pony does not run from you; pets, hellos and snacks fill its hearts, and with three full hearts it comes with you', () => {
+  const out = JSON.parse(run(`(() => {
+    const id = S.animals.spawn('pony_earth', P.x + 3, P.y, 7, { level: 1 }), w = S.animals.animals[id];
+    for (let i = 0; i < 40; i++) S.step();
+    const stayed = Math.hypot(w.x - P.x, w.y - P.y) < 5, state = w.state;
+    const near = () => { w.x = P.x + 1; w.y = P.y; };
+    near(); const acts = Interactions.list(S.map, {}, P, '', S.animals.animals, A).filter(x => x.animal && x.animal.id === id).map(x => x.kind);
+    InteractionHandlers.hi(S, A, P, { animal: w }); InteractionHandlers.pet(S, A, P, { animal: w });
+    const hearts = w.hearts(A), mine1 = w.owner === A;
+    INV.add('apple', 5); P.held = 'apple';
+    for (let k = 0; k < 6 && w.owner !== A; k++) { near(); S.tick += 200; InteractionHandlers.treat(S, A, P, { animal: w }); }
+    P.held = '';
+    return JSON.stringify({ stayed, state, acts, hearts, mine1, owner: w.owner === A, follow: !!w.follow });
+  })()`));
+  assert(out.stayed, 'it did not bolt: ' + out.state);
+  assert(out.acts.includes('hi') && out.acts.includes('pet'), out.acts.join());
+  assert(out.hearts > 0 && !out.mine1, JSON.stringify(out));
+  assert(out.owner && out.follow, 'it came with you: ' + JSON.stringify(out));
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
