@@ -1,8 +1,8 @@
 'use strict';
 /* CLIENT - the garden window. Tap a tilled tile with a hoe, trowel, shovel, watering can or seeds in hand and a window shows its nine plots (farming.js), with your
  * SEED PACKS in a scrolling list on the side and a TOOL DRAWER under the bed.
- *   - DRAG a tool out of the drawer onto a plot: the hoe loosens packed soil, the hand trowel (or shovel) digs a hole, the watering can waters. There is no
- *     "selected tool": a tool does its job where you drop it. Your bare hand is implied: TAP a plot to cover a seed, clear a withered crop or pick what is ripe.
+ *   - TAP a plot and it does its next job with the tools you own (nothing to pick): loosen (hoe), dig (trowel or shovel), plant (your first in-season seed),
+ *     cover, water (watering can), pick, clear. Seeds can still be dragged from a pouch into a hole.
  *   - tap a seed pack to open its POUCH (seedPouchUI.js, like the coin bag) beside the window; several can be open at once. Drag a seed out of a pouch onto
  *     a dug, empty hole to plant it: the pouch's count follows what your bag really holds.
  *   - whenever something stops a job (no tool, wrong season, soil packed, too far away) the line under the bed says so, in red.
@@ -80,6 +80,7 @@ class GardenUI {
   }
   _inSeason(item) { const def = ItemDefs[item]; return !!def && Farming.inSeason(def.seed, Seasons.at(this.game.clockTick).index); }
   _renderTools() {
+    this.toolBar.hidden = true; return;                                                        // (no tool drawer: a tap uses the tools you own)
     const inv = this.game.inventory;
     this.toolBar.innerHTML = GARDEN_TOOLS.map(t => {
       const have = Farming.hasTool(inv, t.kind);
@@ -91,7 +92,7 @@ class GardenUI {
   _say(text, warn = false) {
     if (text && typeof ReadAloud !== 'undefined') ReadAloud.hint(text);
     this.hintEl.classList.toggle('warn', !!warn); this.warnUntil = warn ? performance.now() + 3500 : 0;
-    this.hintEl.textContent = text || 'Drag a tool from the drawer onto a plot. Tap a plot to pick, cover or clear. Open a seed pack and drag its seeds into the holes you dig.';
+    this.hintEl.textContent = text || 'Tap a plot to work it: dig, plant, cover, water and pick.';
   }
 
   /* ---- the tool drawer: drag a tool onto a plot ---- */
@@ -171,20 +172,22 @@ class GardenUI {
     if (tool === 'hoe') return plot.u ? { op: 'till' } : { why: plot.c ? 'Something is growing there' : 'The soil is loose already' };
     if (tool === 'shovel' || tool === 'hand_trowel') return plot.c ? { why: 'Something is planted there' } : plot.h ? { why: 'There is a hole there already: drag a seed into it' } : plot.u ? { why: 'The soil is packed hard: drag the hoe onto it first' } : { op: 'dig' };
     if (tool === 'watering_can') return plot.w === today ? { why: 'Already watered today' } : { op: 'water' };
+    const inv = this.game.inventory, owns = kind => Farming.hasTool(inv, kind);              // TAP A PLOT: it does the next job, with whatever tools you own (no tool to pick)
     if (Farming.ripe(plot)) return { op: 'harvest' };
     if (plot.c && plot.dead) return { op: 'clear' };
     if (plot.c && !plot.v) return { op: 'cover' };
-    if (plot.c) return { why: 'It is still growing: water it each day with the watering can' };
-    if (plot.h) return { why: 'Drag a seed from a pouch into the hole' };
-    return { why: plot.u ? 'Packed hard: drag the hoe onto it to loosen it' : 'Drag the hand trowel onto it to dig a hole' };
+    if (plot.c) return plot.w === today ? { why: 'Watered today. It grows a little every day.' } : owns('water') ? { op: 'water' } : { why: 'It needs water: get a watering can at the store' };
+    if (plot.h) { const seed = this._packs().map(x => x.item).find(id => this._inSeason(id)); return seed ? { op: 'plant', item: seed } : { why: this._packs().length ? 'None of your seeds grow this season' : 'You need seeds: the store sells them' }; }
+    if (plot.u) return owns('hoe') ? { op: 'till' } : { why: 'The soil is hard: you need a hoe' };
+    return Farming.canDig(inv) ? { op: 'dig' } : { why: 'You need a trowel or a shovel to dig' };
   }
   /** A line about a plot, for the hint under the bed while the pointer is over it. */
   _describe(plot) {
     const state = Farming.stateOf(plot), crop = plot.c && Crops.get(plot.c), name = crop ? crop.name : '', today = Seasons.at(this.game.clockTick).day, wet = plot.w === today ? ' Watered today.' : '';
     switch (state) {
-      case 'packed': return 'Packed soil: loosen it: drag the hoe onto it.';
-      case 'loose': return 'Loose soil: dig a hole: drag the trowel onto it.' + wet;
-      case 'hole': return 'A hole, ready for a seed: drag one in from a pouch.' + wet;
+      case 'packed': return 'Packed soil: tap to loosen it.';
+      case 'loose': return 'Loose soil: tap to dig a hole.' + wet;
+      case 'hole': return 'A hole: tap to plant a seed.' + wet;
       case 'seed': return `${name} seed in the hole: tap it to cover it with soil.` + wet;
       case 'growing': return `${name}: day ${plot.d} of ${Farming.growDays(plot.c)}. It grows a day for each day it is watered.` + wet;
       case 'ripe': return `${name} is ripe: tap it to pick it.`;
@@ -198,8 +201,8 @@ class GardenUI {
     if (!act.op) { this._say(act.why, true); this.shake[i] = performance.now(); return; }
     const t = tool && GARDEN_TOOLS.find(x => x.id === tool);
     if (t && !Farming.hasTool(this.game.inventory, t.kind)) { this._say(`You need a ${t.name.toLowerCase()}.`, true); return; }
-    this.game.fieldOp(act.op, this.tile.tx, this.tile.ty, i); this._burst(i, act.op);
-    this._say(act.op === 'dig' ? 'Now drag a seed from a pouch into the hole.' : act.op === 'cover' ? 'Water it so it can grow: drag the watering can onto it.' : act.op === 'harvest' ? 'A fine harvest!' : '');
+    this.game.fieldOp(act.op, this.tile.tx, this.tile.ty, i, act.item); this._burst(i, act.op);
+    this._say(act.op === 'dig' ? 'Tap again to plant a seed.' : act.op === 'plant' ? 'Tap again to cover it with soil.' : act.op === 'cover' ? 'Tap again to water it.' : act.op === 'harvest' ? 'A fine harvest!' : '');
   }
   /** A burst of art-pixel specks: earth for digging and covering, drops for water, gold for a harvest. */
   _burst(i, op) {

@@ -2243,3 +2243,4 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 .sellPop{position:fixed;left:50%;top:38%;z-index:60;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:20px;background:rgba(255,248,225,.95);border:3px solid #ffd36e;font:900 24px var(--kid-font,Fredoka,sans-serif);pointer-events:none;animation:sellPop 1.4s ease-out forwards}
 .sellPop>img{width:48px;height:48px;image-rendering:pixelated}
 @keyframes sellPop{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-90%) scale(1)}}
+#gardenDrawer[hidden]{display:none}
