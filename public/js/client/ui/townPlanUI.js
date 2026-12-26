@@ -27,6 +27,7 @@ const TownPlanUI = (() => {
       addEventListener('keydown', e => { if (e.key === 'Escape' && api.isOpen) { e.stopPropagation(); api.close(); } }, true);
       addEventListener('resize', () => { if (api.isOpen) api._fit(); });
       for (const ev of ['builtChanged', 'floorsChanged', 'stockpilesChanged']) g.events.on(ev, () => { api._dirty = true; });
+      g.events.on('sitesMoved', () => { api._dirty = true; });
       g.events.on('planMoved', e => { if (e && e.to === g.myId) { pending = null; say(e.laid ? `\u2728 Moved! The ponies laid ${e.laid} new path tiles.` : '\u2728 Moved!'); } });
       g.events.on('notice', e => { if (api.isOpen && pending && e && e.to === g.myId && e.text) { pending = null; say(e.text, true); } });
     },
@@ -82,7 +83,7 @@ const TownPlanUI = (() => {
       e.preventDefault(); const t = api._tileAt(e);
       const p = api._pieces().filter(q => t.x >= q.tx && t.x < q.tx + q.w && t.y >= q.ty && t.y < q.ty + q.h).sort((a, b) => a.fixed - b.fixed)[0];
       if (!p) return;
-      if (p.fixed) { say(`\u{1F512} ${p.name} stays where it is.`, true); return; }
+      if (p.fixed) { say(`\u{1F512} ${p.lock || p.name + ' stays where it is'}.`, true); return; }
       canvas.setPointerCapture(e.pointerId);
       drag = { piece: p, ox: t.x - p.tx, oy: t.y - p.ty, tx: p.tx, ty: p.ty, start: performance.now(), sx: e.clientX, sy: e.clientY, live: false, ok: null };
       say(`Drag the ${p.name.toLowerCase()} to a new place.`);
@@ -127,6 +128,7 @@ const TownPlanUI = (() => {
       for (const q of api._pieces()) {
         if (drag && drag.live && q.key === drag.piece.key && q.plan === drag.piece.plan) { box(q, q.tx, q.ty, 'rgba(255,255,255,.25)', 'rgba(255,255,255,.6)', true); continue; }
         if (q.fixed) { const b = box(q, q.tx, q.ty, '#d8cbb4', '#6b5a44'); if (b.W > 18) label(q, b, '\u{1F512}'); continue; }
+        if (q.site !== undefined) { const b = box(q, q.tx, q.ty, '#f3dcae', '#6b4a24'); if (b.W > 18) label(q, b, '\u{1F3E0}'); continue; }   // (a village building a grown town can move)
         const b = box(q, q.tx, q.ty, q.plan ? 'rgba(255,255,255,.55)' : api._color(q), '#2a1c14', q.plan);
         const pic = api._pic(q.type), s = Math.min(b.W, b.H) * 0.8;
         if (pic && pic.complete && pic.naturalWidth && s >= 10) { c.globalAlpha = q.plan ? 0.6 : 1; c.drawImage(pic, b.X + (b.W - s) / 2, b.Y + (b.H - s) / 2, s, s); c.globalAlpha = 1; }

@@ -46,6 +46,11 @@ class World {
     }
     return chunk;
   }
+  /** Forget the generated chunks over a tile box: they are made again, as they are now, when next asked for (the village's buildings moved). */
+  regenerate(x0, y0, x1, y1) {
+    for (let cy = y0 >> CHUNK_SHIFT; cy <= y1 >> CHUNK_SHIFT; cy++) for (let cx = x0 >> CHUNK_SHIFT; cx <= x1 >> CHUNK_SHIFT; cx++) this.chunks.delete(chunkKey(cx, cy));
+    this.lastChunk = null;
+  }
   /** Build one chunk (an instance grid overrides this). */
   generate(cx, cy) { return generateChunk(this, cx, cy); }
   peekChunkOfTile(tx, ty) { return this.chunks.get(chunkKey(tx >> CHUNK_SHIFT, ty >> CHUNK_SHIFT)) || null; }

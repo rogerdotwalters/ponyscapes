@@ -53,4 +53,32 @@ test('a stockpile moves with what it holds; a blueprint moves; nothing goes on w
   assert(!out.outside && !out.onSite && !out.fixedMoves, JSON.stringify(out));
 });
 
+test('the village\'s own buildings: locked until the town is a Town, then they move (the ground is made again, and it is saved)', () => {
+  const out = JSON.parse(run(`(() => {
+    S._townTick(); const info = S.map.townInfo.meadows, site = BuildingSites.list.find(s => s.id === 'vacant_home'), key = 'site' + site.index;
+    info.residents = 2;
+    const before = TownPlan.pieces(S.map, T).find(q => q.key === key), castle = TownPlan.pieces(S.map, T).find(q => q.type === 'castle');
+    info.residents = 25;
+    const after = TownPlan.pieces(S.map, T).find(q => q.key === key), castleAfter = TownPlan.pieces(S.map, T).find(q => q.type === 'castle');
+    let to = null;
+    for (let r = 6; r < T.r - 5 && !to; r++) for (let a = 0; a < 32 && !to; a++) {
+      const tx = Math.floor(T.x + Math.cos(a / 32 * 6.283) * r), ty = Math.floor(T.y + Math.sin(a / 32 * 6.283) * r);
+      if (Math.hypot(tx - site.x0, ty - site.y0) > 8 && TownPlan.canMove(S.map, T, after, tx, ty).ok) to = [tx, ty];
+    }
+    const old = [site.x0, site.y0], moved = S._planMove(A, { key, tx: to[0], ty: to[1], town: 'meadows' });
+    const res = { lockedBefore: before.fixed, lock: before.lock, openAfter: !after.fixed, castleStays: castle.fixed && castleAfter.fixed, moved, to,
+      now: [site.x0, site.y0], objNew: S.map.objAt(site.x0 + 1, site.y0 + 1) === OBJ.HOUSE, objOld: S.map.objAt(old[0] + 1, old[1] + 1) === OBJ.HOUSE && !BuildingSites.at(old[0] + 1, old[1] + 1) };
+    const saved = JSON.parse(JSON.stringify(S.interiors.exportState()));
+    BuildingSites.applyMoves({}); res.backHome = site.x0 === old[0] && site.y0 === old[1];
+    S.interiors.restore(saved); res.restored = site.x0 === to[0] && site.y0 === to[1];
+    BuildingSites.applyMoves({}); S._sitesMoved();
+    return JSON.stringify(res);
+  })()`));
+  assert(out.lockedBefore && /Town/.test(out.lock), JSON.stringify(out));
+  assert(out.openAfter && out.castleStays, JSON.stringify(out));
+  assert(out.moved && out.now[0] === out.to[0] && out.now[1] === out.to[1], JSON.stringify(out));
+  assert(out.objNew && !out.objOld, 'the ground was made again: ' + JSON.stringify(out));
+  assert(out.backHome && out.restored, 'saved and restored: ' + JSON.stringify(out));
+});
+
 console.log(`\n${passed} passed`);

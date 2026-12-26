@@ -7,6 +7,16 @@
  *   TownPlan.canMove(map, town, piece, tx, ty)   { ok, reason }: is there room for it there (its own old spot and the town's paths do not count)
  *   GameServer._planMove(id, { key, tx, ty, plan })   moves it, with everything that belongs to it, and lays the paths again. */
 const TownPlan = {
+  /** The village's own buildings can move once the town is a Town (TownTiers: 20 ponies); the castle and your home never do. */
+  SITE_TIER: 3,
+  STAY: ['castle', 'player_home'],
+  /** Has this town grown enough to move the village's buildings? */
+  sitesOpen(map, town) { const info = map.townInfo && map.townInfo[town.id]; return !!info && Towns.tierOf(info.residents | 0) >= TownPlan.SITE_TIER; },
+  /** What the plan says about a village building that cannot move yet (or ever). */
+  siteLock(map, town, site) {
+    if (TownPlan.STAY.includes(site.id)) return `${site.def.name || 'That building'} always stays where it is`;
+    return TownPlan.sitesOpen(map, town) ? '' : `When ${town.name} is a Town (${TownTiers[TownPlan.SITE_TIER].residents} ponies live there) you can move the village's buildings too`;
+  },
   /** Every movable thing in a town, and (fixed: true) the village's own buildings, for drawing. */
   pieces(map, town) {
     const out = [], inTown = (tx, ty, w, h) => Math.hypot(tx + w / 2 - town.x, ty + h / 2 - town.y) <= town.r;
@@ -25,14 +35,15 @@ const TownPlan = {
     }
     if (typeof BuildingSites !== 'undefined') for (const s of BuildingSites.list) {
       const w = s.x1 - s.x0 + 1, h = s.y1 - s.y0 + 1;
-      if (inTown(s.x0, s.y0, w, h)) out.push({ key: 'site' + s.index, type: s.id, tx: s.x0, ty: s.y0, w, h, name: (s.def && s.def.name) || 'Building', plan: false, fixed: true });
+      if (inTown(s.x0, s.y0, w, h)) { const lock = TownPlan.siteLock(map, town, s); out.push({ key: 'site' + s.index, site: s.index, type: s.id, tx: s.x0, ty: s.y0, w, h, name: (s.def && s.def.name) || 'Building', plan: false, fixed: !!lock, lock }); }
     }
     return out;
   },
   /** Can this piece stand with its top-left corner on (tx, ty)? Its own tiles and town paths count as free (the paths are laid again afterwards). */
   canMove(map, town, piece, tx, ty) {
     const no = reason => ({ ok: false, reason });
-    if (!piece || piece.fixed) return no('That building stays where it is');
+    if (!piece || piece.fixed) return no((piece && piece.lock) || 'That building stays where it is');
+    const self = piece.site !== undefined ? BuildingSites.list[piece.site] : null;
     if (!Number.isInteger(tx) || !Number.isInteger(ty)) return no('Nowhere');
     if (Math.hypot(tx + piece.w / 2 - town.x, ty + piece.h / 2 - town.y) > town.r) return no('That is outside the town');
     const own = new Set();
@@ -43,7 +54,8 @@ const TownPlan = {
       const k = tileKey(x, y);
       if (isWaterTile(map.tile(x, y))) return no('There is water there');
       if (map.objAt(x, y) !== OBJ.NONE || map.propAt(x, y) || (typeof Groves !== 'undefined' && Groves.at(map, x, y))) return no('A tree or rock is in the way');
-      if (typeof BuildingSites !== 'undefined' && BuildingSites.at(x, y)) return no('A building is in the way');
+      { const s = typeof BuildingSites !== 'undefined' && BuildingSites.at(x, y); if (s && s !== self) return no('A building is in the way'); }
+      if (self && typeof Village !== 'undefined' && [Village.home, Village.paddock].some(r => x >= r.x0 - 1 && x <= r.x1 + 1 && y >= r.y0 - 1 && y <= r.y1 + 1)) return no('That is your home\'s yard');
       if (!own.has(k)) {
         if (map.built[k] && Object.keys(map.built[k]).length) return no('Something is built there');
         if (planned.has(k)) return no('Another building is planned there');
@@ -51,6 +63,11 @@ const TownPlan = {
         const f = map.farm; if (f && (f['f' + x + ',' + y] || f['g' + x + ',' + y] || f['h' + x + ',' + y])) return no('A field is there');
       }
       if (map.floors[k] !== PATHS.type && typeof Roads !== 'undefined' && Roads.at(map, x, y)) return no('Buildings cannot go on a road');
+    }
+    if (self) {                                                                           // a village building's door must open onto open ground
+      const east = self.facing === 'e', base = BuildingDefs.get(self.id), fx = east ? tx + piece.w : tx + clamp(base.door, 0, piece.w - 1), fy = east ? ty + clamp(base.door, 0, piece.h - 1) : ty + piece.h;
+      const fs = BuildingSites.at(fx, fy);
+      if (isWaterTile(map.tile(fx, fy)) || (fs && fs !== self) || (map.built[tileKey(fx, fy)] && Object.keys(map.built[tileKey(fx, fy)]).length)) return no('Its door would be blocked');
     }
     return { ok: true };
   }
@@ -71,7 +88,12 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     const can = TownPlan.canMove(map, town, piece, tx, ty);
     if (!can.ok) { this._notice(id, can.reason); return false; }
     const nk = tileKey(tx, ty), ok = String(piece.key);
-    if (piece.plan) {                                                                   // a blueprint: just its place
+    if (piece.site !== undefined) {                                                     // one of the village's own buildings (a grown town): it stands somewhere new
+      BuildingSites.move(piece.site, tx, ty); this._sitesMoved();
+      const site = BuildingSites.list[piece.site], out = BuildingSites.doorFront(site);
+      const inside = q => !gridOf(q) && q.x >= site.x0 && q.x < site.x1 + 1 && q.y >= site.y0 && q.y < site.y1 + 1;
+      for (const q of [...Object.values(this.players), ...Object.values(this.animals.animals), ...Object.values(this.npcs.npcs)]) if (q && inside(q)) { q.x = out.x; q.y = out.y; }   // (anyone standing where it lands steps out of its door)
+    } else if (piece.plan) {                                                                   // a blueprint: just its place
       const proj = map.projects[ok]; delete map.projects[ok];
       proj.tx = tx; proj.ty = ty; map.projects[nk] = proj;
     } else {
@@ -87,6 +109,13 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     this.builtRev = (this.builtRev || 0) + 1; this.floorsRev = (this.floorsRev || 0) + 1; this.stockRev = (this.stockRev || 0) + 1;
     this.pendingEvents.push({ type: 'planMoved', to: id, key: String(nk), x: tx + piece.w / 2, y: ty + piece.h / 2, laid });
     return true;
+  },
+  /** The village's buildings stand somewhere new: the village's paths to their doors are worked out again, the ground round the village is made
+   *  again, and everyone is told (with the restored buildings: interiorSystem.js versionsRev). */
+  _sitesMoved() {
+    Village.reset(); const A = Village.area; this.map.regenerate(A.x0 - 24, A.y0 - 24, A.x1 + 24, A.y1 + 24);
+    for (const s of BuildingSites.list) this.map.pinRect(s.x0 - 2, s.y0 - 2, s.x1 + 3, s.y1 + 3);
+    this.interiors.versionsRev++;
   },
   /** Pull up every town path of a town and lay them again for the buildings as they stand now. Returns the tiles laid. */
   _planRepave(town) {

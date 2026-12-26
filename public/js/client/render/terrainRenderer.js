@@ -505,5 +505,7 @@ const TerrainRenderer = (() => {
     ctx.moveTo(cx + 3 * DETAIL - drift, cy + 4 * DETAIL); ctx.lineTo(cx + 12 * DETAIL - drift, cy + 4 * DETAIL); ctx.stroke();
   }
 
-  return { draw, setDate, setScale, load, warmJobs, cellSets, lookOf, stats: map => { let px = 0; const st = blocksOf(map); for (const p of st.values()) px += p.canvas.width * p.canvas.height; return { blocks: st.size, megabytes: Math.round(px * 4 / 1e6), bakeMs: bakeLog.slice() }; } };
+  /** Throw away every baked block of a map (its ground changed: the village's buildings moved). */
+  function reset(map) { const st = blockStore.get(map); if (st) { for (const p of st.values()) if (p.canvas && spare.length < 6) spare.push(p.canvas); st.clear(); } depthOf.delete(map); }
+  return { reset, draw, setDate, setScale, load, warmJobs, cellSets, lookOf, stats: map => { let px = 0; const st = blocksOf(map); for (const p of st.values()) px += p.canvas.width * p.canvas.height; return { blocks: st.size, megabytes: Math.round(px * 4 / 1e6), bakeMs: bakeLog.slice() }; } };
 })();

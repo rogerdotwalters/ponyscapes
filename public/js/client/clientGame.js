@@ -54,7 +54,8 @@ class ClientGame {
   onWelcome(welcome) {
     this.myId = welcome.id;
     if (welcome.admin) GameSettings.applyWire(welcome.admin, true);     // the host's speed, clock and trees: before the land is built, so it matches the server's
-    if (welcome.versions) BuildingVersions.apply(welcome.versions);        // which buildings are restored: before any room is built (we may join standing inside one)
+    if (welcome.versions) BuildingVersions.apply(welcome.versions);
+    if (welcome.siteMoves) { BuildingSites.applyMoves(welcome.siteMoves); this._siteMovesSeen = JSON.stringify(welcome.siteMoves); }           // (village buildings a grown town moved: before the ground is made)        // which buildings are restored: before any room is built (we may join standing inside one)
     this.worldMap = new World(welcome.mapSeed);              // same seed as the server -> identical terrain, never sent
     this.grids = new GridSet(welcome.mapSeed, this.worldMap);
     this.grid = gridOf(welcome.player); this.map = this.grids.get(this.grid);     // (we may join standing inside a room)
@@ -579,7 +580,13 @@ class ClientGame {
     if (snapshot.friends) { this.friends = snapshot.friends; this.events.emit('friendsChanged', this.friends); }
     for (const id in snapshot.animals || {}) this.beingTypes[id] = snapshot.animals[id].type;          // remember what each animal is, so the Journal can list your friends when they are far away
     if (snapshot.rings) this._applyRings(snapshot.rings);
-    if (snapshot.versions) { BuildingVersions.apply(snapshot.versions); this.events.emit('versionsChanged', snapshot.versions); }   // a building was restored (the server walked anyone inside out)
+    if (snapshot.versions) { BuildingVersions.apply(snapshot.versions); this.events.emit('versionsChanged', snapshot.versions); }
+    if (snapshot.siteMoves && JSON.stringify(snapshot.siteMoves) !== this._siteMovesSeen) {   // (compared with what WE last saw: in a solo game the server already moved the shared sites)
+      this._siteMovesSeen = JSON.stringify(snapshot.siteMoves); BuildingSites.applyMoves(snapshot.siteMoves);               // a village building moved (townPlan.js): make the ground round the village again
+      Village.reset(); const A = Village.area; this.worldMap.regenerate(A.x0 - 24, A.y0 - 24, A.x1 + 24, A.y1 + 24);
+      if (typeof TerrainRenderer !== 'undefined' && TerrainRenderer.reset) TerrainRenderer.reset(this.worldMap);
+      this.events.emit('sitesMoved'); this.events.emit('builtChanged');
+    }   // a building was restored (the server walked anyone inside out)
     if (snapshot.settings) { this.settings = snapshot.settings; this.events.emit('settingsChanged', this.settings); }
     if (snapshot.admin) { GameSettings.applyWire(snapshot.admin, false); this.events.emit('adminChanged'); }
     if (snapshot.weather) { this.weather = snapshot.weather; this.events.emit('weatherChanged', this.weather); }
