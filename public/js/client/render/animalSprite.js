@@ -62,7 +62,7 @@ class AnimalSprite {
     else if (!drawn && PixelPony.covers(animal.type)) this._drawPixelPony(animal, st, dir, sx, sy, speed, now, seed);
     else if (!drawn && PixelCreatures.has((def.sprite && def.sprite.kind) || 'sheep')) {                // the retro pixel-art creatures (pixelCreatures.js)
       const spec = this._spec(def, animal.morph);
-      PixelCreatures.draw(ctx, spec, sx, sy, st.flip, { moving: speed > 0.2, phase: st.phase, now, seed: (seed % 7) * 0.13, hunting: animal.state === 'chase',
+      PixelCreatures.draw(ctx, spec, sx, sy, st.flip, { moving: speed > 0.2, phase: st.phase, now, seed: (seed % 7) * 0.13, st, hunting: animal.state === 'chase',
         extra: spec.kind === 'deer' && seed % 2 === 0 ? 'stag' : animal.shorn ? 'shorn' : '' });
     }
     else if (!drawn) { ctx.save(); ctx.translate(sx, sy); this._drawFacing(dir, animal, st, speed, now, seed); ctx.restore(); }

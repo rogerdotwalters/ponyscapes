@@ -109,7 +109,7 @@ const PixelCreatures = (() => {
   function frameOf(kind, anim, variant = anim.variant) {
     const two = Math.PI * 2, phase = ((anim.phase % two) + two) % two, moving = anim.moving;
     const i = moving ? Math.floor(phase / (Math.PI / 2)) % 4 : Math.floor((anim.now / 450 + anim.seed * 3) % 4);
-    const F = { i, moving, swing: moving ? SWING[i] : 0, bob: moving ? BOB[i] : (i === 2 ? -1 : 0), hunting: !!anim.hunting, t: 0, v: variant || '', extra: anim.extra || '' };
+    const F = { i, moving, swing: moving ? SWING[i] : 0, bob: moving ? BOB[i] : (i === 2 ? -1 : 0), hunting: !!anim.hunting, t: 0, v: variant || '', extra: anim.extra || '', now: anim.now, seed: anim.seed || 0, st: anim.st || null };
     if (kind.tick) F.t = Math.floor(anim.now / (typeof kind.tick === 'function' ? kind.tick(F) : kind.tick)) % (kind.ticks || 4);
     return F;
   }
@@ -492,23 +492,32 @@ const PixelCreatures = (() => {
     },
   });
 
-  /* ---- BUTTERFLY: a slim dark body, feelers, and two pairs of bright wings that beat open and shut as it flutters ---- */
+  /* ---- BUTTERFLY, seen from above: a slim dark body with feelers between two pairs of big bright wings, spotted and edged in dark.
+   *  In the air the wings beat fast (they fold up to a sliver and open again) and it bobs up and down unevenly as it flits; when it stops it
+   *  glides down to land, and there its wings open and close slowly. ---- */
+  const bflyLift = F => {                                                                              // how high it flies: art pixels above the ground
+    const s = F.seed * 40, n = F.now / 1000;
+    const want = F.moving ? 11 + 3.2 * Math.sin(n * 2.3 + s) + 1.6 * Math.sin(n * 5.1 + s * 1.7) + 0.8 * Math.sin(n * 11 + s) : 0;
+    const st = F.st; if (!st) return want;
+    const dt = Math.min(0.1, Math.max(0, (F.now - (st.bflyT || F.now)) / 1000)); st.bflyT = F.now;
+    st.bflyLift = st.bflyLift === undefined ? want : st.bflyLift + (want - st.bflyLift) * Math.min(1, dt * (F.moving ? 6 : 2.2));   // (lifts off quickly, glides down to land)
+    return Math.max(0, st.bflyLift);
+  };
   PixelCreatures.register({
-    id: 'butterfly', W: 22, H: 20, ground: 18, anchor: 11, shadow: [3, 1.2], tick: 90, ticks: 4,
-    flying: F => 9 + [0, 1, 2, 1][F.t],
+    id: 'butterfly', W: 22, H: 20, ground: 18, anchor: 11, shadow: [3, 1.2], tick: F => F.moving ? 55 : 520, ticks: 4,
+    flying: bflyLift,
     palette: s => { const c = s.color || '#f29a2e'; return { wing: tones(c), edge: '#2a1c14', spot: '#fff8e8', body: '#2a2220', outline: '#2a1c14' }; },
     paint(P, C, F) {
-      const tip = [1, 4, 8, 4][F.t], low = [16, 15, 13, 15][F.t];                                          // how far the wings are raised this frame
-      const far = tones(shade(C.wing.b, 0.72));
-      P.poly([[10, 10], [6, tip + 1], [12, tip + 2], [13, 10]], far.b);                                    // the far forewing, in shade
-      P.poly([[11, 10], [4, tip], [10, tip - 0.5], [14, 10]], C.wing.b);                                   // the near forewing
-      P.line(4, tip, 10, tip - 0.5, C.edge); P.px(7, tip + 2, C.spot); P.px(9, tip + 3, C.spot);
-      P.poly([[10, 11], [6, low], [11, low - 1], [12, 11]], C.wing.d);                                     // the hind wing
-      P.rect(8, 10, 7, 2, C.body); P.px(15, 10, C.body);                                                   // the body and head
-      P.line(15, 10, 18, 6, C.body); P.px(18, 5, C.body); P.line(15, 10, 19, 8, C.body); P.px(19, 7, C.body);   // the feelers
+      const open = F.moving ? [1, 0.6, 0.18, 0.6][F.t] : [1, 0.85, 0.65, 0.85][F.t];                     // how far the wings are spread this frame (1 wide open)
+      const cx = 11, half = (pts, c) => { P.poly(pts.map(([x, y]) => [cx + x * open, y]), c); P.poly(pts.map(([x, y]) => [cx - x * open, y]), c); };
+      half([[0.5, 9], [9, 3], [10.5, 5], [9.5, 9.5], [1, 11]], C.wing.b);                                // the forewings
+      half([[0.5, 11], [7.5, 11], [8, 15], [5, 17], [1, 14]], C.wing.d);                                 // the hind wings
+      half([[9, 3], [10.5, 5], [9.5, 9.5], [8.6, 8.8], [9.4, 5]], C.edge);                               // dark wing tips
+      if (open > 0.5) for (const [x, y] of [[9.4, 5], [9, 7.2], [5, 7], [5.5, 14.5]]) { P.px(Math.round(cx + x * open), y, C.spot); P.px(Math.round(cx - x * open) - 1, y, C.spot); }   // white spots
+      P.rect(cx - 0.5, 7, 1.4, 9, C.body);                                                               // the body
+      P.line(cx, 7, cx - 2, 4, C.body); P.line(cx + 1, 7, cx + 3, 4, C.body);                            // the feelers
     },
   });
-
   /* ---- LIZARD: low on splayed legs, a long tail tapering behind, a wedge of a head, a speckled back; the legs scurry in pairs.
    *  Its `variant`s: gecko (big eyes, dotted), chameleon (a curled tail and a crest), newt (smooth, a spotted belly), axolotl (frilly gills, a smile)
    *  and gator (a long snout and a ridged back; drawn bigger with the sprite's scale) ---- */

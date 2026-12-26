@@ -140,7 +140,11 @@ class AnimalSystem {
       const moving = Math.hypot(a.vx, a.vy) > 0.25 * def.wanderSpeed;
       a.stuckT = moving ? 0 : a.stuckT + dt;
       if (a.stuckT > 0.8 && d > 3 && !a.nav && a._leader !== false && this.crowd.requestPath(a, a.tx, a.ty)) { a.stuckT = 0; a.timer = Math.max(a.timer, 4); }   // a long walk blocked: one of the few that asks for a path
-      if (d < 0.2 || a.timer <= 0 || a.stuckT > 0.8) { a.state = 'idle'; a.timer = 2 + this.rng() * 4; a.stuckT = 0; a.nav = null; }
+      if (d < 0.2 || a.timer <= 0 || a.stuckT > 0.8) { a.state = 'idle'; a.timer = def.flutter ? 1.5 + this.rng() * 3.5 : 2 + this.rng() * 4; a.stuckT = 0; a.nav = null; }
+      else if (def.flutter) {                                                          // a butterfly flits: its heading swings to and fro, never a ruler-straight line
+        const w = Math.sin(this.getTick() * 0.21 + a.id.length * 1.7 + a.x) * 0.9 + Math.sin(this.getTick() * 0.53 + a.y) * 0.35, c = Math.cos(w), sn = Math.sin(w);
+        this._steerAlong(a, dx * c - dy * sn, dx * sn + dy * c, def.wanderSpeed * (0.8 + 0.4 * Math.abs(Math.sin(this.getTick() * 0.37 + a.x))));
+      }
       else this._steerAlong(a, dx, dy, def.wanderSpeed);
     }
   }
