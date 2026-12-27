@@ -112,7 +112,8 @@ class WaypointOverlay {
       else this._arrow(ctx, ex, ey, Math.atan2(ty - py, tx - px), wp);
       labels.push({ wp, x: ex, y: ey, inside, dist, arrived });
     }
-    for (const l of labels) this._label(ctx, l);
+    const slim = this.h <= 520 && document.body.classList.contains('adv');                         // (a phone on an adventure: the card at the top already says it, so its label goes)
+    for (const l of labels) if (!(slim && l.wp.id === 'adv')) this._label(ctx, l);
   }
 
   /** The nearest point on a path to (x, y): { i: the segment, x, y, d }. */
