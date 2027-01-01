@@ -5,11 +5,7 @@ const LightSources = {
   /** [{ x, y, radius }] in tiles. `players` is any { x, y, held } list; `animals` (optional, any { x, y, type, look } map) adds ponies with
    *  a Night Light, which only glow while `dark`. */
   collect(map, players, animals = null, dark = false) {
-    const L = CONFIG.sim.light, out = [];
-    for (const key of Object.keys(map.built)) {
-      if (map.built[key].c === 'campfire') out.push({ x: keyTileX(key) + 0.5, y: keyTileY(key) + 0.5, radius: L.campfireRadius, kind: 'campfire' });
-      else if (map.built[key].c === 'tent') out.push({ x: keyTileX(key) + 0.5, y: keyTileY(key) + 0.5, radius: 3, kind: 'tent' });        // (a lamp glowing in the tent's door)
-    }
+    const L = CONFIG.sim.light, out = LightSources.fires(map).map(f => Object.assign({}, f));
     if (!map.grid && typeof HomeModules !== 'undefined' && HomeModules.live) for (const [k, mods] of Object.entries(HomeModules.live)) {   // porch lanterns outside the homes (homeModules.js)
       if (!k.startsWith('out:') || !HomeModules.has(mods, 'lanterns')) continue;
       for (const l of HomeModules.outside(BuildingSites.list[+k.slice(4)]).lanterns || []) out.push({ x: l.x, y: l.y, radius: 3, kind: 'lantern' });
@@ -24,6 +20,18 @@ const LightSources = {
       if (light) out.push({ x: a.x, y: a.y, radius: light.radius, kind: 'pony', look: a.look });
     }
     return out;
+  },
+  /** The campfires and tents built on this map: a walk over every built tile, so kept until something is built or taken down (map.builtRev: buildSystem.js). */
+  fires(map) {
+    const c = map._fires;
+    if (c && c.built === map.built && c.rev === (map.builtRev || 0) && c.radius === CONFIG.sim.light.campfireRadius) return c.list;
+    const list = [], R = CONFIG.sim.light.campfireRadius;
+    for (const key of Object.keys(map.built)) {
+      if (map.built[key].c === 'campfire') list.push({ x: keyTileX(key) + 0.5, y: keyTileY(key) + 0.5, radius: R, kind: 'campfire' });
+      else if (map.built[key].c === 'tent') list.push({ x: keyTileX(key) + 0.5, y: keyTileY(key) + 0.5, radius: 3, kind: 'tent' });        // (a lamp glowing in the tent's door)
+    }
+    map._fires = { built: map.built, rev: map.builtRev || 0, radius: R, list };
+    return list;
   },
   /** Inside a light's reach? `slack` < 1 means "well inside", not just at the faint edge. */
   isLit(sources, x, y, slack = 0.9) { return sources.some(s => Math.hypot(s.x - x, s.y - y) <= s.radius * slack); },

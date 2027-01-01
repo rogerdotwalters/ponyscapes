@@ -91,6 +91,7 @@ class ZoneLayer {
     const cx = tx >> 4, cy = ty >> 4, key = (cx + 32768) * 65536 + (cy + 32768);
     let c = this.chunks.get(key);
     if (c) return c;
+    if (this.sparse) return this._one(tx, ty);                              // (a far look that reads one tile in many chunks: classify just that tile, cache nothing)
     if (this.chunks.size > 12000) this.chunks.clear();                    // (room for the whole world: the far map looks at all of it)
     c = { kind: new Uint8Array(256), zone: new Uint8Array(256), depth: new Uint8Array(256), gate: new Int8Array(256), wall: new Uint8Array(256) };
     for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 16; lx++) {
@@ -100,6 +101,16 @@ class ZoneLayer {
     this.chunks.set(key, c);
     return c;
   }
+  /** A chunk-shaped scratch holding only the one tile asked for (read at once by the caller, then overwritten). */
+  _one(tx, ty) {
+    const c = this._scratch || (this._scratch = { kind: new Uint8Array(256), zone: new Uint8Array(256), depth: new Uint8Array(256), gate: new Int8Array(256), wall: new Uint8Array(256) });
+    if (c.tx === tx && c.ty === ty) return c;                              // (the same tile again: kindAt then wallDistance)
+    const r = this._classify(tx, ty), i = ((ty & 15) << 4) | (tx & 15);
+    c.tx = tx; c.ty = ty; c.kind[i] = r.kind; c.zone[i] = r.zone; c.depth[i] = Math.round(Math.min(1, r.depth) * 255); c.gate[i] = r.gate; c.wall[i] = r.wall === undefined ? 255 : Math.round(Math.min(63, r.wall) * 4);
+    return c;
+  }
+  /** Run fn with sparse lookups: tiles in chunks not yet cached are classified alone (the far map samples every 4th or 20th tile: a whole 16 x 16 chunk for each is waste). */
+  sparsely(fn) { const was = this.sparse; this.sparse = true; try { return fn(); } finally { this.sparse = was; } }
   kindAt(tx, ty) { return this._chunk(tx, ty).kind[((ty & 15) << 4) | (tx & 15)]; }
   /** { index, depth } : the zone this spot is in (the nearest one, over water or wall) and how far out from its middle (0..1). */
   at(x, y) {

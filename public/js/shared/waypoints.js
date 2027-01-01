@@ -59,6 +59,15 @@ const Waypoints = {
     return null;
   },
 
+  /** Every stable and barn built on the map, as [{ x, y }]: a walk over every built tile, so kept until something is built or taken down (map.builtRev: buildSystem.js). */
+  stablesOf(map) {
+    const built = map.built || {}, c = map._stables;
+    if (c && c.built === built && c.rev === (map.builtRev || 0)) return c.list;
+    const list = [];
+    for (const key in built) { const tile = built[key]; if (tile && (tile.c === 'stable' || tile.c === 'barn')) list.push({ x: keyTileX(key) + 0.5, y: keyTileY(key) + 0.5 }); }
+    map._stables = { built, rev: map.builtRev || 0, list };
+    return list;
+  },
   /** Every waypoint there is right now (all three groups; the caller filters by what is switched on). */
   collect(game) {
     const out = [], C = Waypoints.COLORS, me = game.local;
@@ -80,11 +89,7 @@ const Waypoints = {
     }
     for (const t of Object.values(game.worldMap.townInfo || {})) if (t.wagon) out.push({ id: 'wagon:' + t.id, group: 'towns', x: t.wagon.x, y: t.wagon.y, near: 3, label: 'Merchant', sub: 'in ' + t.name + ' until ' + t.wagon.until + ':00', color: '#e2a93b', glyph: '\u{1F3AA}', icon: '\u{1F3AA}' });   // (merchantSystem.js)
     for (const m of game.treasureMaps || []) out.push({ id: 'x:' + m.key, group: 'treasure', x: m.tx + 0.5, y: m.ty + 0.5, label: m.kind === 'dungeon' ? 'Cave' : 'Treasure', sub: '', color: C.treasure, glyph: m.kind === 'dungeon' ? '\u25D3' : '\u2716', icon: m.kind === 'dungeon' ? '\u{1F573}\uFE0F' : '\u274C' });
-    const stables = [];
-    for (const key in game.worldMap.built || {}) {
-      const tile = game.worldMap.built[key];
-      if (tile && (tile.c === 'stable' || tile.c === 'barn')) { const x = keyTileX(key) + 0.5, y = keyTileY(key) + 0.5; stables.push({ x, y, d: Math.hypot(x - me.x, y - me.y) }); }
-    }
+    const stables = Waypoints.stablesOf(game.worldMap).map(s => ({ x: s.x, y: s.y, d: Math.hypot(s.x - me.x, s.y - me.y) }));
     stables.sort((a, b) => a.d - b.d);
     for (const s of stables.slice(0, 2)) out.push({ id: `s:${s.x},${s.y}`, group: 'stables', x: s.x, y: s.y, label: 'Stable', sub: '', color: C.stables, glyph: '\u25A0', icon: '\u{1F434}' });
     const T = Waypoints.TOWN, towns = game.worldMap.towns || {};

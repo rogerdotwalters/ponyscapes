@@ -292,7 +292,8 @@ function launch(choice, query) {
     };
 
     /* loop: it starts once the loading screen has everything the first moments need (Loader.initial); the rest loads while you play */
-    let worldMs = 0;
+    let worldMs = 0, interactAt = -1e9, interactHint = null;
+    const touchUI = $('touchUI');
     const loop = new GameLoop({
       tickMs: TICK_MS,
       onTick: () => game.predict(input.sample(game.nextSeq(), game.local, TICK_DT)),
@@ -330,7 +331,7 @@ function launch(choice, query) {
         if (lassoShown !== false) { lassoShown = false; $('btnLasso').style.display = 'none'; }                                    // (the lasso is a tool slot now: the tool button throws it)
         const stall = game.stallHint(), stallKey = stall ? stall.name : '';                                                  // the stall button: wears the name of the stall beside you
         if (stallKey !== stallShown) { stallShown = stallKey; $('btnStall').style.display = stall ? '' : 'none'; $('btnStall').textContent = stallKey; }
-        const interactHint = game.interactHint($('touchUI').hidden ? [] : ['stall']);
+        if (now - interactAt >= 100) { interactAt = now; interactHint = game.interactHint(touchUI.hidden ? [] : ['stall']); }   // (what is in reach: a walk over everything near, so 10 times a second, not every frame)
         if (interactHint !== interactShown) { interactShown = interactHint; $('btnBoard').style.display = interactHint ? '' : 'none'; $('btnBoard').textContent = shortVerb(interactHint || ''); $('btnBoard').title = interactHint || ''; }
       }
     });
