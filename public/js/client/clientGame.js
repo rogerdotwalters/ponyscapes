@@ -2,6 +2,7 @@
 /* CLIENT game state: prediction, reconciliation, interpolation, inventory mirror, building cursor, event relay.
  * It never draws and never touches the DOM. */
 const CLIENT_STREAM_RADIUS = 2, CLIENT_KEEP_RADIUS = 4, CHUNKS_PER_FRAME = 2;     // chunks around the player (CLIENT_KEEP_RADIUS: never dropped)
+const STREAM_MS = 2, FRAME_WORK_MS = 3.5;                  // a frame makes new chunks for at most 2 ms, and chunks plus ground painting take about 3.5 ms in all
 const EXTRAPOLATE_TICKS = 3, EXTRAPOLATE_MAX_STEP = 4;   // a late snapshot: keep moving things along their last movement for at most 3 ticks (0.1 s), never across a jump bigger than 4 tiles
 // Land you have seen stays built until the cap is passed (then the least recently seen goes): ~12 KB a chunk, so about 15 MB, or 6 on a small phone.
 const CLIENT_MAX_CHUNKS = (typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory <= 4) ? 500 : 1200;
@@ -84,10 +85,24 @@ class ClientGame {
 
   nextSeq() { return ++this.seq; }
 
-  /** Load chunks ahead of the player (a couple per frame, so nothing hitches) and forget the ones left far behind. */
-  streamWorld() {
-    this.map.ensureAround(this.local.x, this.local.y, CLIENT_STREAM_RADIUS, CHUNKS_PER_FRAME);
-    if (++this.streamFrames % 120 === 0) this.map.trim([this.local], CLIENT_KEEP_RADIUS, CLIENT_MAX_CHUNKS);
+  /** Load chunks round the player and over the screen (`view`: the camera's world-pixel bounds) and forget the ones left far behind. The chunk
+   *  you stand in and its neighbours are made at once (your own movement collides with them); the rest are a QUEUE worked through for at most
+   *  STREAM_MS a frame, the ones on screen first, nearest the spot you are heading for first. Nothing else on the client makes a chunk while
+   *  drawing (the ground, grass and props wait for theirs), so outrunning the queue only leaves plain ground at the screen's edge for a moment. */
+  streamWorld(view) {
+    const m = this.map, L = this.local, P = this.prevLocal || L, t0 = performance.now();
+    m.ensureAround(L.x, L.y, 1);
+    if (!view || typeof TILE_HALF_W === 'undefined') m.ensureAround(L.x, L.y, CLIENT_STREAM_RADIUS, CHUNKS_PER_FRAME);
+    else {
+      const k = Math.min(1, 16 / (Math.hypot(L.x - P.x, L.y - P.y) * 15 || 1)), ax = L.x + (L.x - P.x) * 15 * k, ay = L.y + (L.y - P.y) * 15 * k;   // half a second ahead (at most a chunk)
+      const list = [], ccx = Math.floor(L.x) >> CHUNK_SHIFT, ccy = Math.floor(L.y) >> CHUNK_SHIFT, R = CLIENT_STREAM_RADIUS, S = CHUNK_SIZE, near = (cx, cy) => Math.hypot(cx * S + S / 2 - ax, cy * S + S / 2 - ay);
+      const G = TerrainRenderer.REACH;                                                 // (a ground block on screen looks this far past it: terrainRenderer.js)
+      m.eachChunkOnScreen(view.minX - G * TILE_HALF_W, view.maxX + G * TILE_HALF_W, view.minY - G * TILE_HALF_H, view.maxY + G * TILE_HALF_H, TILE_HALF_W, TILE_HALF_H, (cx, cy) => { list.push([cx, cy, near(cx, cy)]); });   // the chunks the screen shows or needs
+      for (let cy = ccy - R; cy <= ccy + R; cy++) for (let cx = ccx - R; cx <= ccx + R; cx++) list.push([cx, cy, 1e4 + near(cx, cy)]);   // then the ring round you (off screen)
+      m.ensureList(list, STREAM_MS);
+    }
+    this.streamMs = performance.now() - t0;                                           // (the ground's painting gets what is left of the frame's budget: renderer.js)
+    if (++this.streamFrames % 120 === 0) m.trim([L], CLIENT_KEEP_RADIUS, CLIENT_MAX_CHUNKS);
   }
   get riding() { return !!(this.local && (this.local.boat || this.local.mount)); }      // in a boat or on a pony: no tools, no building
 

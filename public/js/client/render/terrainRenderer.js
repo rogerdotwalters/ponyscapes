@@ -61,12 +61,16 @@ const TerrainRenderer = (() => {
   /* ---- the ground in BLOCKS: the overworld's still ground (grass, dirt, sand, clay, stone) is painted once into screen-aligned blocks (canvases)
    * and drawn as a few pictures instead of four cells per tile, every frame. Blocks load around what the camera sees (and a margin), one or two
    * a frame, nearest first, and the least recently seen are forgotten. Water, the biomes' animated details, tilled soil, ring barriers and
-   * built floors stay live on top. A tile whose block is not baked yet is drawn the old way, so nothing ever waits for one. */
+   * built floors stay live on top. Baking is a QUEUE worked through for a few milliseconds a frame, a tile at a time (a block half painted is
+   * finished next frame), and only over land whose chunks are loaded (clientGame.js streams them): a block not baked yet shows as plain
+   * ground of its colour for a moment, so nothing ever waits for one. */
   const BLOCK_TILES = 6;                                                             // a block's size, in tile widths
   const BW = BLOCK_TILES * TILE_HALF_W, BH = BLOCK_TILES * TILE_HALF_H;              // a block: a screen-aligned rectangle of the ground, in world pixels
   const MARGIN = 2 * TILE_HALF_W;                                                    // blocks are loaded this far (world pixels) beyond the screen's edges
   const PAD = 1;                                                                     // each block is painted (and drawn) 1 pixel bigger all round: no seams
-  const BAKE_MS = 4;                                                                 // a frame bakes one block, and another only while it has used less than this
+  let bakeMs = 3;                                                                   // a frame bakes for this long at most (setBudget: what the chunk streaming left of the frame's budget)
+  const BORDER = 14;                                                                 // a block looks this many half tiles past its edges (blends, the sea's depth), so their chunks must be loaded
+  const REACH = BLOCK_TILES + BORDER + 2;                                            // and a block on screen reaches this many half tiles past it: the land the streaming loads (clientGame.js)
   const spare = [];                                                                  // canvases of forgotten blocks, reused (making a canvas is slow)
   const blockStore = new WeakMap();                                                 // map -> Map(key -> { canvas, x0, y0, season, scale })
   // Ground you have passed stays painted until the blocks use more than this (a small phone gets less): walking back finds it ready, nothing is re-baked.
@@ -74,6 +78,8 @@ const TerrainRenderer = (() => {
   let bakeScale = 1, keepBlocks = 0;
   /** The renderer passes the camera's scale: blocks are baked at it (to 1.5x at most, to keep their memory small). */
   function setScale(s) { bakeScale = clamp(Math.round(s * 2) / 2, 1, 1.5); }
+  /** How many milliseconds this frame's baking may take (at least a little, so the ground always gets on). */
+  function setBudget(ms) { bakeMs = Math.max(1, Math.min(4, ms)); }
   const blockKey = (bx, by) => (bx + 32768) * 65536 + (by + 32768);
   const blocksOf = map => { let m = blockStore.get(map); if (!m) { m = new Map(); blockStore.set(map, m); } return m; };
   /** The blocks that meet a world-pixel rectangle: [[bx, by], ...]. */
@@ -286,40 +292,73 @@ const TerrainRenderer = (() => {
       if (k % 2) ctx.fillRect(x, y - u, u, u);                                       // (a blade sticking up)
     }
   }
-  /** Paint one block: every tile whose ground reaches into it, in the same order as the live drawing (its tiles' chunks are made if needed). */
-  const bakeLog = [];                                                               // how long the last bakes took (ms): TerrainRenderer.stats()
-  function bake(map, bx, by) {
-    const t0 = performance.now();
-    const s = bakeScale, store = blocksOf(map), key = blockKey(bx, by), old = store.get(key);
-    const x0 = bx * BW - PAD, y0 = by * BH - PAD, W = Math.ceil((BW + 2 * PAD) * s), H = Math.ceil((BH + 2 * PAD) * s);
-    const canvas = old ? old.canvas : spare.pop() || document.createElement('canvas'), ctx = canvas.getContext('2d');
-    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; } else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); }
-    ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s); ctx.imageSmoothingEnabled = false;
-    const ex = TILE_HALF_W + 4, ey = TILE_HALF_H + 4, l = x0 - ex, r = x0 + BW + 2 * PAD + ex, t = y0 - ey, b = y0 + BH + 2 * PAD + ey;
+  /** A block's BAKE JOB: its canvas and the tiles whose ground reaches into it. Stepped a tile at a time (step()): all their still ground, then the
+   *  borders over all of it, then the soft light and shade; only then is the block put in the store (so a half-painted one is never drawn). */
+  const bakeLog = [];                                                               // how long the last bakes took (ms, all their steps together): TerrainRenderer.stats()
+  const jobs = new Map();                                                           // blockKey -> job, a few half-done ones (the oldest is dropped: it scrolled away)
+  function tilesOf(bx, by) {                                                        // the tile box a block's ground comes from
+    const x0 = bx * BW - PAD, y0 = by * BH - PAD, ex = TILE_HALF_W + 4, ey = TILE_HALF_H + 4, l = x0 - ex, r = x0 + BW + 2 * PAD + ex, t = y0 - ey, b = y0 + BH + 2 * PAD + ey;
     const tile = (x, y) => [(x / TILE_HALF_W + y / TILE_HALF_H) / 2, (y / TILE_HALF_H - x / TILE_HALF_W) / 2];
-    const cs = [tile(l, t), tile(r, t), tile(l, b), tile(r, b)], tx0 = Math.floor(Math.min(...cs.map(c => c[0]))), tx1 = Math.ceil(Math.max(...cs.map(c => c[0])));
-    const ty0 = Math.floor(Math.min(...cs.map(c => c[1]))), ty1 = Math.ceil(Math.max(...cs.map(c => c[1])));
-    const inBlock = [];
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      const cx = (tx - ty) * TILE_HALF_W, cy = (tx + ty + 1) * TILE_HALF_H;
-      if (cx < l || cx > r || cy < t || cy > b) continue;
-      const type = map.tile(tx, ty); if (STILL(type)) { stillGround(ctx, map, type, tx, ty); inBlock.push(tx, ty, type); }
-    }
-    for (let i = 0; i < inBlock.length; i += 3) blend(ctx, map, inBlock[i], inBlock[i + 1], lookOf(map, inBlock[i], inBlock[i + 1], inBlock[i + 2]));   // then the borders, over all of it
-    patches(ctx, map, x0, y0, BW + 2 * PAD, BH + 2 * PAD);                          // and the soft light and shade over everything
-    store.delete(key); store.set(key, { canvas, x0, y0, season, scale: s });
-    bakeLog.push(performance.now() - t0); if (bakeLog.length > 200) bakeLog.shift();
+    const cs = [tile(l, t), tile(r, t), tile(l, b), tile(r, b)];
+    return { x0, y0, l, r, t, b, tx0: Math.floor(Math.min(...cs.map(c => c[0]))), tx1: Math.ceil(Math.max(...cs.map(c => c[0]))), ty0: Math.floor(Math.min(...cs.map(c => c[1]))), ty1: Math.ceil(Math.max(...cs.map(c => c[1]))) };
   }
+  /** Is all the land a block needs loaded? (else baking it would make chunks, which only the streaming queue does) */
+  function readyFor(map, bx, by) { const x0 = bx * BW, y0 = by * BH; return map.loadedOnScreen(x0 - (BORDER + 1) * TILE_HALF_W, x0 + BW + (BORDER + 1) * TILE_HALF_W, y0 - (BORDER + 1) * TILE_HALF_H, y0 + BH + (BORDER + 1) * TILE_HALF_H, TILE_HALF_W, TILE_HALF_H); }
+  function startJob(map, bx, by) {
+    const s = bakeScale, k = tilesOf(bx, by), W = Math.ceil((BW + 2 * PAD) * s), H = Math.ceil((BH + 2 * PAD) * s);
+    const canvas = spare.pop() || document.createElement('canvas'), ctx = canvas.getContext('2d');
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; } else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); }
+    ctx.setTransform(s, 0, 0, s, -k.x0 * s, -k.y0 * s); ctx.imageSmoothingEnabled = false;
+    const inBlock = [];
+    for (let ty = k.ty0; ty <= k.ty1; ty++) for (let tx = k.tx0; tx <= k.tx1; tx++) {
+      const cx = (tx - ty) * TILE_HALF_W, cy = (tx + ty + 1) * TILE_HALF_H;
+      if (cx < k.l || cx > k.r || cy < k.t || cy > k.b) continue;
+      const type = map.tile(tx, ty); if (STILL(type)) inBlock.push(tx, ty, type);
+    }
+    return { map, key: blockKey(bx, by), canvas, ctx, x0: k.x0, y0: k.y0, season, scale: s, inBlock, i: 0, phase: inBlock.length ? 0 : 2, ms: 0 };
+  }
+  /** Paint one more piece of a job (one tile's ground, one tile's borders, or the light and shade). Returns true once the block is done. */
+  function step(job) {
+    const { map, ctx, inBlock } = job;
+    if (job.phase === 0) { stillGround(ctx, map, inBlock[job.i + 2], inBlock[job.i], inBlock[job.i + 1]); if ((job.i += 3) >= inBlock.length) { job.phase = 1; job.i = 0; } return false; }
+    if (job.phase === 1) { blend(ctx, map, inBlock[job.i], inBlock[job.i + 1], lookOf(map, inBlock[job.i], inBlock[job.i + 1], inBlock[job.i + 2])); if ((job.i += 3) >= inBlock.length) job.phase = 2; return false; }
+    patches(ctx, map, job.x0, job.y0, BW + 2 * PAD, BH + 2 * PAD);                  // the soft light and shade over everything
+    const store = blocksOf(map), old = store.get(job.key);
+    if (old && spare.length < 6) spare.push(old.canvas);
+    store.delete(job.key); store.set(job.key, { canvas: job.canvas, x0: job.x0, y0: job.y0, season: job.season, scale: job.scale });
+    return true;
+  }
+  /** Paint one block now, whole (the loading screen). */
+  function bake(map, bx, by) { const t0 = performance.now(), job = startJob(map, bx, by); while (!step(job)); logBake(performance.now() - t0); }
+  let baked = 0;
+  const logBake = ms => { baked++; bakeLog.push(ms); if (bakeLog.length > 200) bakeLog.shift(); };
   const fresh = p => p && p.season === season && p.scale === bakeScale;
-  /** Bake what is missing (or out of date) around a world-pixel rectangle (plus MARGIN), nearest its middle first: at most `budget`, and after
-   *  the first only while less than `ms` has gone by. Forgets the least recently used blocks beyond what is needed. Returns how many are left. */
+  /** Bake what is missing (or out of date) around a world-pixel rectangle (plus MARGIN), nearest its middle first: at most `budget` blocks, and
+   *  only while less than `ms` has gone by (then the block being painted is kept, half done, for the next call). With a time limit, a block whose
+   *  land is not all loaded waits (it is never generated here); without one (the loading screen) everything is made and baked whole. Forgets the
+   *  least recently used blocks beyond what is needed. Returns how many are left. */
   function load(map, bounds, budget, ms = Infinity) {
     if (map.kind !== 'world') return 0;
     const want = blocksIn(grow(bounds, MARGIN)), store = blocksOf(map), mx = (bounds.minX + bounds.maxX) / 2, my = (bounds.minY + bounds.maxY) / 2, todo = [];
     for (const [bx, by] of want) if (!fresh(store.get(blockKey(bx, by)))) todo.push([Math.hypot((bx + 0.5) * BW - mx, (by + 0.5) * BH - my), bx, by]);
     todo.sort((u, v) => u[0] - v[0]);
-    const t0 = performance.now(); let done = 0;
-    while (done < todo.length && done < budget && (done === 0 || performance.now() - t0 < ms)) { bake(map, todo[done][1], todo[done][2]); done++; }
+    const t0 = performance.now(), timed = ms !== Infinity; let done = 0;
+    for (let n = 0; n < todo.length && done < budget && performance.now() - t0 < ms; n++) {
+      const [, bx, by] = todo[n], key = blockKey(bx, by);
+      let job = jobs.get(key);
+      if (job && (job.map !== map || job.scale !== bakeScale || job.season !== season)) { jobs.delete(key); if (spare.length < 6) spare.push(job.canvas); job = null; }
+      if (!job) {
+        if (timed && !readyFor(map, bx, by)) continue;                              // (its land is still in the streaming queue)
+        if (!timed) { bake(map, bx, by); done++; continue; }
+        job = startJob(map, bx, by);
+        if (jobs.size >= 3) { const [k0, j0] = jobs.entries().next().value; jobs.delete(k0); if (spare.length < 6) spare.push(j0.canvas); }   // (the oldest half-done one scrolled away)
+      } else if (timed && !readyFor(map, bx, by)) continue;                         // (its land was forgotten meanwhile: wait for it again)
+      jobs.delete(key); jobs.set(key, job);
+      const s0 = performance.now(); let fin = false;
+      while (!(fin = step(job)) && performance.now() - t0 < ms);
+      job.ms += performance.now() - s0;
+      if (fin) { jobs.delete(key); logBake(job.ms); done++; }
+    }
     const blockBytes = (BW + 2 * PAD) * (BH + 2 * PAD) * bakeScale * bakeScale * 4;
     keepBlocks = Math.max(Math.ceil(want.length * 2), Math.floor(BLOCK_BYTES / blockBytes));
     if (store.size > keepBlocks) for (const [k, p] of store) { store.delete(k); if (spare.length < 6) spare.push(p.canvas); if (store.size <= keepBlocks) break; }
@@ -343,17 +382,43 @@ const TerrainRenderer = (() => {
     return sets.map(({ kind, pal, season, wet }) => () => { for (let v = 0; v < 6; v++) PixelTerrain.cell(kind, pal, v, season, wet); });   // one small job per ground
   }
 
+  /** The colour of a block's plain stand-in until it is baked: the average colour of the ground at its middle (made without its chunk). */
+  const flatCache = new Map(), cellColour = new Map(); let flats = 0, last = null;             // (flats: how many stood in for blocks last frame: stats())
+  function flatOf(map, bx, by) {
+    const key = blockKey(bx, by) + '|' + season; let c = flatCache.get(key);
+    if (c) return c;
+    const px = (bx + 0.5) * BW, py = (by + 0.5) * BH, tx = Math.floor((px / TILE_HALF_W + py / TILE_HALF_H) / 2), ty = Math.floor((py / TILE_HALF_H - px / TILE_HALF_W) / 2);
+    const T = map.terrain, type = map.peekTile(tx, ty) >= 0 ? map.peekTile(tx, ty) : T.tile(tx, ty);
+    const b = type === TILE.GRASS || type === TILE.DIRT ? (map.peekTile(tx, ty) >= 0 ? map.biome(tx, ty) : T.biomeAt(tx, ty, type)) : '', p = GROUND[b];
+    const l = type === TILE.GRASS ? (p ? look('grass', p[0], false, b) : look('grass', GRASS, true)) : type === TILE.DIRT ? (p ? look('dirt', p[1], false, b) : look('dirt', DIRT, false)) : lookOf(map, tx, ty, type);
+    c = l ? averageOf(l) : GRASS[0];
+    if (flatCache.size > 4000) flatCache.clear();
+    flatCache.set(key, c); return c;
+  }
+  function averageOf(l) {                                                                  // a look's cell, averaged (once per look and season)
+    const key = l.id + '|' + (l.seasonal ? season : ''); let c = cellColour.get(key);
+    if (c) return c;
+    const cell = PixelTerrain.cell(l.kind, l.pal, 0, l.seasonal ? season : ''), g = document.createElement('canvas').getContext('2d');
+    g.canvas.width = cell.width; g.canvas.height = cell.height; g.drawImage(cell, 0, 0);
+    const d = g.getImageData(0, 0, cell.width, cell.height).data; let r = 0, gg = 0, bb = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { r += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; }
+    c = n ? `rgb(${Math.round(r / n)},${Math.round(gg / n)},${Math.round(bb / n)})` : l.pal[0];
+    cellColour.set(key, c); return c;
+  }
+
   function draw(g, map, bounds, range, now, onBlock) {      // onBlock(entry, key, w, h): a backend that draws baked blocks itself (Pixi); else they are drawn here
     const anyFloors = Object.keys(map.floors).length > 0, ctx = g.ctx, farm = map.farm && Object.keys(map.farm).length ? map.farm : null;
     const t = now / 1000, { minX, maxX, minY, maxY } = bounds, rings = map.layers && map.layers.rings;
     const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-    const blocked = map.kind === 'world', store = blocked ? blocksOf(map) : null, drawn = new Set();
+    const blocked = map.kind === 'world', store = blocked ? blocksOf(map) : null, drawn = new Set(); flats = 0;
     surfSpent = 0;                                                                                // (a fresh budget for making waves this frame)
     if (blocked) {
-      load(map, bounds, 3, BAKE_MS);
+      const t0 = performance.now(), mx = (minX + maxX) / 2, my = (minY + maxY) / 2, vx = last ? mx - last.x : 0, vy = last ? my - last.y : 0; last = { x: mx, y: my };
+      const left = load(map, bounds, Infinity, bakeMs), k = Math.min(1, (maxX - minX) / 2 / (Math.hypot(vx, vy) * 30 || 1e9));   // the screen first; then, with time to spare,
+      if (left === 0 && (vx || vy) && k > 0.05) load(map, { minX: minX + vx * 30 * k, maxX: maxX + vx * 30 * k, minY: minY + vy * 30 * k, maxY: maxY + vy * 30 * k }, Infinity, bakeMs - (performance.now() - t0));   // where it will be in half a second (at most half a screen on)
       for (const [bx, by] of blocksIn(bounds)) {
         const key = blockKey(bx, by), p = store.get(key);
-        if (!p) continue;                                                                     // (its tiles are drawn one by one below until it is baked)
+        if (!p) { ctx.fillStyle = flatOf(map, bx, by); ctx.fillRect(bx * BW - PAD, by * BH - PAD, BW + 2 * PAD, BH + 2 * PAD); flats++; continue; }   // (not baked yet: plain ground of its colour)
         if (onBlock) onBlock(p, key, BW + 2 * PAD, BH + 2 * PAD); else ctx.drawImage(p.canvas, p.x0, p.y0, BW + 2 * PAD, BH + 2 * PAD);
         store.delete(key); store.set(key, p); drawn.add(key);                                  // (recently used)
       }
@@ -361,16 +426,19 @@ const TerrainRenderer = (() => {
     for (let ty = range.ty0; ty <= range.ty1; ty++) for (let tx = range.tx0; tx <= range.tx1; tx++) {
       const cx = (tx - ty) * TILE_HALF_W, cy = (tx + ty + 1) * TILE_HALF_H;
       if (cx < minX - TILE_HALF_W || cx > maxX + TILE_HALF_W || cy < minY - TILE_HALF_H || cy > maxY + TILE_HALF_H) continue;
-      const type = map.tile(tx, ty), noise = hash2(tx, ty), variant = (noise * 3) | 0, baked = blocked && inDrawn(drawn, cx, cy, bounds);
+      if (blocked && !map.loadedAround(tx, ty)) continue;                                  // (its land is not made yet: the plain ground shows)
+      const type = map.tile(tx, ty), noise = hash2(tx, ty), variant = (noise * 3) | 0, baked = !blocked || inDrawn(drawn, cx, cy, bounds), live = !blocked;   // (the overworld's ground is only ever baked; rooms and caves paint theirs)
       if (type === TILE.WATER || type === TILE.SHALLOW) {                                  // water: baked with its shore; only the ripples move
         const here = lookOf(map, tx, ty, type);
-        if (!baked) { stillGround(ctx, map, type, tx, ty); blend(ctx, map, tx, ty, here); }
-        ripples(ctx, type === TILE.SHALLOW, tx, ty, cx, cy, t, map.kind === 'dungeon');
-        if (map.kind !== 'dungeon') surf(ctx, map, tx, ty, cx, cy, here, t);                                          // waves washing up the shore
+        if (live) { stillGround(ctx, map, type, tx, ty); blend(ctx, map, tx, ty, here); }
+        if (baked) {                                                                       // (no waves on plain ground)
+          ripples(ctx, type === TILE.SHALLOW, tx, ty, cx, cy, t, map.kind === 'dungeon');
+          if (map.kind !== 'dungeon') surf(ctx, map, tx, ty, cx, cy, here, t);                                        // waves washing up the shore
+        }
       }
       else if (type >= INTERIOR_TILE_BASE) { diamondPath(ctx, cx, cy); InteriorSprites.tile(ctx, type, cx, cy, tx, ty); }   // a room's floor (or the dark outside it)
       else {
-        if (!baked) { stillGround(ctx, map, type, tx, ty); blend(ctx, map, tx, ty, lookOf(map, tx, ty, type)); }
+        if (live) { stillGround(ctx, map, type, tx, ty); blend(ctx, map, tx, ty, lookOf(map, tx, ty, type)); }
         if (farm && (type === TILE.GRASS || type === TILE.DIRT) && farm['f' + tx + ',' + ty]) {
           const p = GROUND[map.biome(tx, ty)];                                                  // tilled soil: live (it darkens when watered)
           cells(ctx, type === TILE.GRASS ? 'grass' : 'dirt', p ? p[type === TILE.GRASS ? 0 : 1] : (type === TILE.GRASS ? GRASS : DIRT), tx, ty, farm, type === TILE.GRASS && !p);
@@ -506,6 +574,6 @@ const TerrainRenderer = (() => {
   }
 
   /** Throw away every baked block of a map (its ground changed: the village's buildings moved). */
-  function reset(map) { const st = blockStore.get(map); if (st) { for (const p of st.values()) if (p.canvas && spare.length < 6) spare.push(p.canvas); st.clear(); } depthOf.delete(map); }
-  return { reset, draw, setDate, setScale, load, warmJobs, cellSets, lookOf, stats: map => { let px = 0; const st = blocksOf(map); for (const p of st.values()) px += p.canvas.width * p.canvas.height; return { blocks: st.size, megabytes: Math.round(px * 4 / 1e6), bakeMs: bakeLog.slice() }; } };
+  function reset(map) { const st = blockStore.get(map); if (st) { for (const p of st.values()) if (p.canvas && spare.length < 6) spare.push(p.canvas); st.clear(); } for (const [k, j] of jobs) if (j.map === map) jobs.delete(k); depthOf.delete(map); }
+  return { REACH, reset, draw, setDate, setScale, setBudget, load, warmJobs, cellSets, lookOf, stats: map => { let px = 0; const st = blocksOf(map); for (const p of st.values()) px += p.canvas.width * p.canvas.height; return { blocks: st.size, megabytes: Math.round(px * 4 / 1e6), bakeMs: bakeLog.slice(), baked, flats, jobs: jobs.size }; } };
 })();

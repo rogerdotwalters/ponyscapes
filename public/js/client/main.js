@@ -303,7 +303,7 @@ function launch(choice, query) {
         tapToMove.tick();
         footsteps.update(); worldSfx.update(frameMs / 1000); music.update(game, effects.weather.cur);
         game.advanceRemoteClock(frameMs);
-        game.streamWorld();
+        game.streamWorld(renderer.camera.bounds());
         worldMs += frameMs;
         if (!mapUI.isOpen || worldMs >= 100) { renderer.render(game.getRenderState(alpha), worldMs, now); waypointOverlay.draw(now); worldMs = 0; }   // (behind the open Map the world is drawn 10 times a second: the frame is the map's)
         blueprintUI.draw(); padHints.update(frameMs);

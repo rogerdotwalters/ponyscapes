@@ -763,9 +763,13 @@ class GameServer {
 
   _streamWorld() {
     const humans = this._humans();
+    const last = this._streamAt || (this._streamAt = new Map());
     for (const p of humans) {                                                          // the chunk you stand in and its neighbours at once (walls, water); the
-      const map = this.mapOf(p);                                                      // rest of the ring a couple of chunks a tick, nearest first, so
-      map.ensureAround(p.x, p.y, 1); map.ensureAround(p.x, p.y, SERVER_STREAM_RADIUS, SERVER_CHUNKS_PER_TICK);   // crossing a chunk edge never stalls a tick
+      const map = this.mapOf(p), was = last.get(p.id) || p;                           // rest of the ring a couple of chunks a tick, nearest first, so
+      map.ensureAround(p.x, p.y, 1); const made = map.ensureAround(p.x, p.y, SERVER_STREAM_RADIUS, SERVER_CHUNKS_PER_TICK);   // crossing a chunk edge never stalls a tick
+      const dx = p.x - was.x, dy = p.y - was.y, k = Math.min(30, 24 / (Math.hypot(dx, dy) || 1e9));   // and whatever budget is left goes a second ahead
+      if (made < SERVER_CHUNKS_PER_TICK && (dx || dy) && k > 1) map.ensureAround(p.x + dx * k, p.y + dy * k, 1, SERVER_CHUNKS_PER_TICK - made);   // of where you are going (at most 1.5 chunks), so a fast ride never waits on the 3 x 3
+      last.set(p.id, { x: p.x, y: p.y });
     }
     if (this.tick % 150 !== 0) return;
     const everyone = Object.values(this.players);
