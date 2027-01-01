@@ -15,6 +15,10 @@
  * camera.scale and offset by the same rounded translation as Camera.applyTransform, and all textures are nearest-neighbour. */
 class PixiRenderer extends Renderer {
   static _colours = new Map();
+  /** Props whose copies look alike wherever they stand (little rocks, flax, a burrow): their picture is not painted again for each copy's fraction of a
+   *  device pixel (a building's is, so its tile slices meet without seams), so every copy of a variant shares one. */
+  static SHARED = new Set(['stone', 'clay', 'flax', 'critter_home']);
+  static SPRITES = new Set(['tree', 'bush', 'hedge']);                               // props put down as sprites of saved pictures (see _sink); saplings too
 
   /** Note when anything is painted on a 2D context: { dirty }. The painting methods are wrapped on the instance (a cheap flag, no Proxy). */
   static _watch(ctx) {
@@ -38,6 +42,7 @@ class PixiRenderer extends Renderer {
     this.frameNo = 0; this._ready = false; this.recorder = new CanvasRecorder.Recorder(); this.broken = new Set();
     this.blockSink = (entry, key, w, h) => this._block(entry, key, w, h);
     this.grassSink = (art, x, y, w, h) => this._grass(art, x, y, w, h);
+    this.propSink = (key, c, x, y, w, h, lasting) => this._sink(key, c, x, y, w, h, lasting);
     this.app = new PIXI.Application();
     this.worldA = new PIXI.Container(); this.terrain = new PIXI.Container(); this.worldA.addChild(this.terrain);        // under the ground layer
     this.worldB = new PIXI.Container(); this.grass = new PIXI.Container(); this.marker = new PIXI.Container(); this.items = new PIXI.Container();
@@ -161,15 +166,17 @@ class PixiRenderer extends Renderer {
       if (!still) { ax = Math.round(ax * s) / s; ay = Math.round(ay * s) / s; }       // (something that moves is anchored on a whole device pixel: then what it draws in whole pixels (shadows, tags) is the same picture however far it has walked)
       rec.begin(ax, ay, !still);
       this.ctx = this.g.ctx = rec;                                                    // (the item's own drawing code now records)
+      if (item.kind === 'sapling' || (item.kind === 'prop' && PixiRenderer.SPRITES.has(item.prop.t))) { rec.sink = this.propSink; this._sinkAt = [ax, ay, Math.floor(ax * s), Math.floor(ay * s)]; }
       try { this._drawItem(item, now); }
       catch (e) { if (!this.broken.has(item.kind)) { this.broken.add(item.kind); console.error('pixi: drawing a "' + item.kind + '" failed:', e); } }
-      finally { this.ctx = this.g.ctx = real; }
+      finally { this.ctx = this.g.ctx = real; rec.sink = null; }
       const last = rec.end(), snap = still ? Math.floor : Math.round, bx = snap(ax * s), by = snap(ay * s);
+      const phased = still && !(item.kind === 'prop' && PixiRenderer.SHARED.has(item.prop.t));   // (see SHARED)
       for (const part of last.parts) {                                                // (a figure splits the item: what was drawn before it, the figure, what follows)
-        if (part.rec) this._placeStamp(part.rec, ax, ay, bx, by, pool, still, item, hole, ox, oy);
+        if (part.rec) this._placeStamp(part.rec, ax, ay, bx, by, pool, phased, item, hole, ox, oy);
         else this._placeFigure(part.figure, ax, ay, bx, by);
       }
-      this._placeStamp(last, ax, ay, bx, by, pool, still, item, hole, ox, oy);
+      this._placeStamp(last, ax, ay, bx, by, pool, phased, item, hole, ox, oy);
     }
     this._useLayer(this.overlayCanvas, this.overlayCtx);                              // what follows (names, night, particles) goes on top
     this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -232,9 +239,10 @@ class PixiRenderer extends Renderer {
   /** '#rrggbb' -> number (particle colours repeat: parsed once). */
   static colour(css) { let n = PixiRenderer._colours.get(css); if (n === undefined) { n = css[0] === '#' ? parseInt(css.slice(1), 16) : 0xffffff; PixiRenderer._colours.set(css, n); } return n; }
 
-  /** One recording as a sprite (anchor (ax, ay) is on device pixel (bx, by)); a building in front of the player gets the see-through filter. */
-  _placeStamp(r, ax, ay, bx, by, pool, still, item, hole, ox, oy) {
-    const s = this.camera.scale, e = this.stamps.stamp(r, ax, ay, pool, still);
+  /** One recording as a sprite (anchor (ax, ay) is on device pixel (bx, by)); a building in front of the player gets the see-through filter.
+   *  phased: painted at the anchor's own fraction of a device pixel (one picture per place: see StampCache.stamp), else one shared by every copy. */
+  _placeStamp(r, ax, ay, bx, by, pool, phased, item, hole, ox, oy) {
+    const s = this.camera.scale, e = this.stamps.stamp(r, ax, ay, pool, phased);
     if (!e) return;
     const px = bx + e.ix, py = by + e.iy, sprite = this.itemPool.place(e.tex, px / s, py / s, e.w / s, e.h / s);
     if (hole && this._hidesPlayer(item, hole)) {                                                          // cut it away round you
@@ -257,6 +265,20 @@ class PixiRenderer extends Renderer {
     if (item.kind !== 'structure' || item.o === OBJ.DOOR) return;
     const { tx, ty } = item;                                                         // (a Pixi shape, not paint on the ground canvas: that would send the whole screen-sized canvas to the GPU again every frame)
     this.voids.poly([isoX(tx, ty), isoY(tx, ty), isoX(tx + 1, ty), isoY(tx + 1, ty), isoX(tx + 1, ty + 1), isoY(tx + 1, ty + 1), isoX(tx, ty + 1), isoY(tx, ty + 1)]).fill(0x000000);
+  }
+
+  /** A saved picture a prop puts down (PixelProps put / shadow), in world pixels (x, y, w, h) through the recorder's current move-and-resize, as a sprite
+   *  placed at once among the items: the drawing code does not record it, so a tree is found, not hashed and stamped. `lasting`: from a bounded set
+   *  (a tree's trunk or crown, a bush), kept on the lasting pages like a grass clump; else (a shadow baked at this zoom) on the pages that are renewed.
+   *  False (then it is drawn into the recording) under a turn, a mirror or anything else a sprite would not show. */
+  _sink(key, c, x, y, w, h, lasting) {
+    const rec = this.recorder, U = rec.U, a = rec.attrs;
+    if (U[1] !== 0 || U[2] !== 0 || U[0] <= 0 || U[3] <= 0 || rec.clipped || a.globalAlpha !== 1 || a.globalCompositeOperation !== 'source-over' || a.filter !== 'none' || a.shadowBlur !== 0) return false;
+    const tex = (lasting ? this.atlas : this._figAtlas()).texture(key, () => c);
+    if (!tex) return false;
+    const s = this.camera.scale, [ax, ay, bx, by] = this._sinkAt, X = U[0] * x + U[4], Y = U[3] * y + U[5], px = bx + Math.round((X - ax) * s), py = by + Math.round((Y - ay) * s);
+    this.itemPool.place(tex, px / s, py / s, Math.round(U[0] * w * s) / s, Math.round(U[3] * h * s) / s);
+    return true;
   }
 
   /** A pony or character in marker colours (see paletteFilter.js), as one sprite with the palette swap on it. */
