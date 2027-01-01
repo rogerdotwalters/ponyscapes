@@ -2283,3 +2283,20 @@ body.ponytheme #advDone .dOk{background:var(--pony-a);border-color:var(--pony-b)
 .castlePlus{position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#bff3b0,#57b84a);color:#fff;font:900 24px/1 system-ui,sans-serif;text-shadow:0 2px 0 #2f7a26;box-shadow:0 4px 0 #2f7a26,0 6px 12px rgba(0,0,0,.3);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;animation:castlePlusBob 1.6s ease-in-out infinite}
 .castlePlus small{position:absolute;bottom:-14px;white-space:nowrap;font-size:11px;background:#fff;color:#6b4a24;border-radius:8px;padding:0 4px;text-shadow:none;line-height:14px}
 @keyframes castlePlusBob{50%{margin-top:-5px}}
+
+/* the bin beside the Bag (inventoryUI.js): drag a stack onto it, then Yes / Keep */
+#invTrash{position:fixed;z-index:7;width:86px;padding:8px 6px;border-radius:18px;background:rgba(255,250,240,.94);border:3px dashed #c9a27a;color:#6a4a2a;
+  font:700 12px/1.15 var(--kid-font);text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:auto;transition:transform .15s,background .15s,border-color .15s}
+#invTrash[hidden]{display:none}
+#invTrash .tCan{font-size:34px;line-height:1.1}
+#invTrash.over{transform:scale(1.15);background:#ffe1dc;border-color:#e0685a;border-style:solid}
+#invTrash.over .tCan{animation:advPop .35s}
+body.itemDragging #invTrash:not(.over){border-color:#e0a05a}
+#invTrash.asking{width:170px;border-style:solid;border-color:#e0685a}
+#invTrash.asking .tLabel{display:none}
+#invTrash .tAsk img{width:32px;height:32px;image-rendering:pixelated}
+#invTrash .tQ{font-size:14px;margin:2px 0 6px}
+#invTrash .tBtns{display:flex;gap:6px}
+#invTrash .tBtns button{flex:1;min-height:38px;border-radius:12px;border:2px solid #d9a066;background:#fff;color:#4a3420;font:800 14px var(--kid-font);cursor:pointer}
+#invTrash .tBtns .tYes{background:#e0685a;border-color:#b84a3e;color:#fff}
+@media (max-height:520px){#invTrash{width:76px;padding:6px 4px}#invTrash .tCan{font-size:28px}#invTrash.asking{width:136px}#invTrash .tQ{font-size:13px}#invTrash .tBtns{gap:4px}#invTrash .tBtns button{font-size:13px;min-height:36px;padding:0 2px}}

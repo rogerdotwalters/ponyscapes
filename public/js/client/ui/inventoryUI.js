@@ -51,7 +51,64 @@ class InventoryUI {
     game.pickedBagItem = () => { const s = this.isOpen && this.picked && this.picked.sec === 'me' ? this._picked() : null; return s ? s.id : null; };   // (a stack picked here, then a tap on the item bar: it goes there)
     game.events.on('bagPickUsed', () => { this.picked = null; this.destroyArmed = false; this.refresh(); });
     this._initScrollHandle();
+    this._initTrash();
     this.refresh();
+  }
+
+  /** The bin beside the Bag (outside the window): drag a stack onto it and it asks "Throw away?" with Yes / Keep, right there. The stack is
+   *  only destroyed if the same thing is still in that slot when Yes is pressed. */
+  _initTrash() {
+    const t = this.trash = document.createElement('div');
+    t.id = 'invTrash'; t.hidden = true;
+    t.innerHTML = '<div class="tCan">\u{1F5D1}\uFE0F</div><div class="tLabel">Drag here to throw away</div>'
+      + '<div class="tAsk" hidden><img alt=""><div class="tQ"></div><div class="tBtns"><button class="tYes">\u{1F5D1}\uFE0F Yes</button><button class="tNo">Keep</button></div></div>';
+    document.body.appendChild(t);
+    this.trashAsk = null;
+    t.addEventListener('pointerdown', e => {
+      const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
+      if (b.classList.contains('tYes')) this._trashGo(); else this._trashAsk(null);
+    });
+    const sync = () => this._syncTrash();
+    new MutationObserver(sync).observe(this.panel, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+    window.addEventListener('resize', sync);
+  }
+  /** Shown while the Bag is open, while a stack from it is being dragged, or while it is asking. Placed beside the window where there is room. */
+  _syncTrash() {
+    const t = this.trash; if (!t) return;
+    const show = this.isOpen || !!this.bagDrag || !!this.trashAsk;
+    t.hidden = !show; if (!show) return;
+    if (!this.isOpen) return;                                                            // (the Bag shut mid-drag: the bin stays where it was)
+    const r = this.panel.getBoundingClientRect(), W = t.offsetWidth || 86, H = t.offsetHeight || 96, gap = 10, vw = innerWidth, vh = innerHeight;
+    let x, y = Math.max(8, Math.min(vh - H - 8, r.top + r.height / 2 - H / 2));
+    if (vw - r.right >= W + gap + 4) x = r.right + gap;
+    else if (r.left >= W + gap + 4) x = r.left - gap - W;
+    else if (Math.max(vw - r.right, r.left) >= 60) x = vw - r.right >= r.left ? vw - W - 4 : 4;              // (a little room: hug the screen edge, over the window's rim if need be)
+    else { x = Math.max(8, r.right - W - 8); y = Math.min(vh - H - 8, r.bottom + gap); if (y + H > vh - 4) y = Math.max(8, r.top - H - gap); }   // (no room at the sides: below or above it)
+    t.style.left = Math.round(x) + 'px'; t.style.top = Math.round(y) + 'px';
+  }
+  /** Is a screen point on (or very near) the bin? */
+  _overTrash(x, y, near = 0) {
+    const t = this.trash; if (!t || t.hidden) return false;
+    const r = t.getBoundingClientRect();
+    return x >= r.left - near && x <= r.right + near && y >= r.top - near && y <= r.bottom + near;
+  }
+  /** Ask about throwing this stack away (or stop asking: null). */
+  _trashAsk(what) {
+    this.trashAsk = what; const t = this.trash, ask = t.querySelector('.tAsk');
+    ask.hidden = !what; t.classList.toggle('asking', !!what);
+    if (what) {
+      const def = ItemDefs[what.id], name = def ? def.name : what.id;
+      ask.querySelector('img').src = ItemIcons.url(what.id);
+      ask.querySelector('.tQ').textContent = `Throw away ${name}${what.count > 1 ? ' \u00D7' + what.count : ''}?`;
+    }
+    this._syncTrash();
+  }
+  _trashGo() {
+    const w = this.trashAsk; this._trashAsk(null); if (!w) return;
+    const s = this._slot(w.here);
+    if (!s || s.id !== w.id) { this.game.events.emit('notice', { to: this.game.myId, text: 'That moved, so nothing was thrown away' }); return; }
+    this.game.destroyItem(w.here.i, s.count, w.here.sec === 'pack', w.here.sec === 'chest');
+    if (typeof Sfx !== 'undefined' && Sfx.bag) Sfx.bag(false);
   }
 
   /** A scroll handle drawn by the game: phones (Android Chrome especially) fade or hide the native scrollbar and ignore its styling, so this stays
@@ -87,7 +144,7 @@ class InventoryUI {
   get isOpen() { return !this.panel.hidden; }
   toggle() { this.isOpen ? this.close() : this.open(); }
   open() { const was = this.isOpen; this.panel.hidden = false; this.refresh(); this._syncScrollHandle(); if (!was) Sfx.bag(true); }                       // (the bag rustles open and shut; panels.closeAll() also calls close() on a closed bag: silent)
-  close() { const was = this.isOpen; this.panel.hidden = true; this.picked = null; this.refresh(); if (was) Sfx.bag(false); }
+  close() { const was = this.isOpen; this.panel.hidden = true; this.picked = null; if (this.trashAsk && !this.bagDrag) this._trashAsk(null); this.refresh(); if (was) Sfx.bag(false); }
 
   _inv(sec) { return sec === 'chest' ? (this.game.chest ? this.game.chest.inventory : null) : sec === 'pack' ? (this.game.pack ? this.game.pack.inventory : null) : this.game.inventory; }
   _slot(ref) { const inv = ref && this._inv(ref.sec); return inv ? inv.getSlot(ref.i) : null; }
@@ -169,15 +226,18 @@ class InventoryUI {
     DragItem.begin(e, {
       icon: slot ? slot.id : '', count: slot ? slot.count : 0, canDrag: !!slot, longPress: 280,
       onTap: () => this._onSlotPressed(sec, i),
-      onStart: () => { this.picked = here; this.destroyArmed = false; this.refresh(); this.panel.classList.add('dragging'); },
+      onStart: () => { this.picked = here; this.destroyArmed = false; this.bagDrag = here; this._trashAsk(null); this.refresh(); this.panel.classList.add('dragging'); },
       onMove: (x, y) => {
         clear(); const over = this._targetAt(x, y) || this._barTarget(x, y); if (over) over.classList.add('dropover');
-        if (!over && this.isOpen && !this.panel.contains(document.elementFromPoint(x, y)) && DragItem.overWorld(x, y)) { this.closedByDrag = true; this.close(); }   // dragged out of the bag: it shuts, so there is room to reach a pony
+        const bin = this._overTrash(x, y, 6); this.trash.classList.toggle('over', bin);
+        if (!over && !this._overTrash(x, y, 90) && this.isOpen && !this.panel.contains(document.elementFromPoint(x, y)) && DragItem.overWorld(x, y)) { this.closedByDrag = true; this.close(); }   // dragged out of the bag: it shuts, so there is room to reach a pony
       },
-      onCancel: () => { clear(); this.panel.classList.remove('dragging'); this.picked = null; this.refresh(); },
+      onCancel: () => { clear(); this.bagDrag = null; this.trash.classList.remove('over'); this.panel.classList.remove('dragging'); this.picked = null; this.refresh(); this._syncTrash(); },
       onDrop: (x, y) => {
-        clear(); this.panel.classList.remove('dragging');
+        clear(); this.panel.classList.remove('dragging'); this.bagDrag = null; this.trash.classList.remove('over');
         const target = this._targetAt(x, y), bar = DragItem.barAt(x, y), s = this._slot(here);
+        if (s && this._overTrash(x, y, 6)) { this.picked = null; this.refresh(); this._trashAsk({ here, id: s.id, count: s.count }); return; }   // onto the bin: it asks first
+        this._syncTrash();
         if (target && target.dataset.bag !== undefined) this._onBagSlot(Number(target.dataset.bag));
         else if (target) { const ts = target.dataset.sec; if (ts !== sec || Number(target.dataset.i) !== i) { this.picked = here; this._onSlotPressed(ts, Number(target.dataset.i)); return; } }
         else if (bar >= 0 && s) this.game.barPut(bar, s.id);                                              // onto the item bar: it stays there (the stack stays in the Bag)
