@@ -128,6 +128,7 @@ const builtAt = (map, tx, ty, slot) => { const t = map.built[tileKey(tx, ty)]; r
 /** Sets (type) or clears (null) the piece in a slot and refreshes the derived collision boxes. */
 function setBuiltSide(map, tx, ty, slot, type) {
   const key = tileKey(tx, ty);
+  map.builtRev = (map.builtRev || 0) + 1;                                                          // (anything that scans map.built can keep its answer until this moves: lightSources.js, waypoints.js)
   const tile = map.built[key] || (map.built[key] = {});
   if (type) tile[slot] = type; else delete tile[slot];
   const slots = Object.keys(tile);

@@ -237,12 +237,16 @@ class MapUI {
   advanceFar(ms = 4) {
     const J = this.farJob; if (!J) return;
     const T = this.game.worldMap.terrain, rings = this.game.worldMap.layers.rings, n = J.nx, S = J.step, t0 = performance.now();
-    while (J.j < J.ny) {
-      const y = J.y0 + J.j * S, row = J.j * n;
-      for (let i = 0; i < n; i++) { const x = J.x0 + i * S; J.zone[row + i] = rings.at(x, y).index; J.base[row + i] = MapUI_rgba(this._color(T, x, y)); }
-      J.j++;
-      if (J.j < J.ny && performance.now() - t0 >= ms) return;
-    }
+    const more = rings.sparsely(() => {                                                              // (one tile in every few: the zones classify just that tile, not its whole chunk)
+      while (J.j < J.ny) {
+        const y = J.y0 + J.j * S, row = J.j * n;
+        for (let i = 0; i < n; i++) { const x = J.x0 + i * S; J.zone[row + i] = rings.at(x, y).index; J.base[row + i] = MapUI_rgba(this._color(T, x, y)); }
+        J.j++;
+        if (J.j < J.ny && performance.now() - t0 >= ms) return true;
+      }
+      return false;
+    });
+    if (more) return;
     const layer = { canvas: J.canvas, ctx: J.ctx, base: J.base, zone: J.zone, nx: J.nx, ny: J.ny, x0: J.x0, y0: J.y0, step: S, locks: null };
     this._farTint(layer, this.game.worldMap.layers.rings.unlockedList().join());
     this.farLayer = layer; this.farJob = S > FAR_MAP_STEP ? this._farStart(FAR_MAP_STEP) : null;   // (a coarse one done: now the sharp one)

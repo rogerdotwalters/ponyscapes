@@ -89,12 +89,12 @@ class SeasonUI {
     this.holidays = typeof Holidays !== 'undefined' ? Holidays.season(info.index, info.length) : {};       // the town events of this season (townEvents.js)
     if (text === this.shown) return;
     this.shown = text;
-    const q = sel => this.root.querySelector(sel);
-    this.root.style.setProperty('--season', s.color);
-    q('.sbIcon').textContent = s.icon; q('.sbName').textContent = s.name;
-    const sky = weather && Weather.TYPES[weather.t], sbw = q('.sbWeather'); sbw.textContent = sky ? sky.icon : ''; sbw.parentNode.title = sky ? sky.name : '';      // today's weather
-    q('.sbDate').textContent = SeasonUI.dayName(info.dayInSeason, info.day % 7) + (typeof Life !== 'undefined' && Life.restDay(info.day) ? ' · Rest day' : '');
-    this.root.title = `${s.name}, day ${info.dayInSeason} of ${info.length}, year ${info.year}`;
+    const els = this.els || (this.els = {}), q = sel => els[sel] || (els[sel] = this.root.querySelector(sel)), put = (el, k, v) => { if (el[k] !== v) el[k] = v; };   // (writes only what changed: this runs again each time the pets list comes in)
+    if (this.root.style.getPropertyValue('--season') !== s.color) this.root.style.setProperty('--season', s.color);
+    put(q('.sbIcon'), 'textContent', s.icon); put(q('.sbName'), 'textContent', s.name);
+    const sky = weather && Weather.TYPES[weather.t], sbw = q('.sbWeather'); put(sbw, 'textContent', sky ? sky.icon : ''); put(sbw.parentNode, 'title', sky ? sky.name : '');      // today's weather
+    put(q('.sbDate'), 'textContent', SeasonUI.dayName(info.dayInSeason, info.day % 7) + (typeof Life !== 'undefined' && Life.restDay(info.day) ? ' · Rest day' : ''));
+    put(this.root, 'title', `${s.name}, day ${info.dayInSeason} of ${info.length}, year ${info.year}`);
     this._calendar(info);
     if (this.season && this.season !== s.id) {                                       // a new season: say so for a moment
       const news = q('.sbNews'); news.hidden = false; news.textContent = `${s.icon} ${s.name} has begun!`;
@@ -122,10 +122,12 @@ class SeasonUI {
     }
     this.cells.forEach((c, i) => {
       const day = i - offset + 1, b = this.bdays[day], m = (this.miles || {})[day], h = (this.holidays || {})[day];
-      c.className = (day < 1 || day > info.length ? 'blank' : day < info.dayInSeason ? 'past' : day === info.dayInSeason ? 'today' : '') + (b && day >= 1 ? ' bday' : '') + (m && !b && day >= 1 ? (m.some(q => q.k === 'wedding' || q.k === 'married') ? ' mile wed' : ' mile') : '') + (h && !b && !m ? ' ev' : '');
-      if (h && !b && !m) c.dataset.ico = h[0].icon; else delete c.dataset.ico;
-      if (day >= 1 && day <= info.length) c.dataset.day = day; else delete c.dataset.day;
-      c.title = [...(h || []).map(e => e.icon + ' ' + e.name), b ? '\u{1F382} ' + b.map(p => SeasonUI.petName(p)).join(', ') : '', ...(m || []).map(SeasonUI.mileText)].filter(Boolean).join('\n');
+      const cls = (day < 1 || day > info.length ? 'blank' : day < info.dayInSeason ? 'past' : day === info.dayInSeason ? 'today' : '') + (b && day >= 1 ? ' bday' : '') + (m && !b && day >= 1 ? (m.some(q => q.k === 'wedding' || q.k === 'married') ? ' mile wed' : ' mile') : '') + (h && !b && !m ? ' ev' : '');
+      if (c.className !== cls) c.className = cls;                                                  // (only what changed is written: no restyle when nothing did)
+      const ico = h && !b && !m ? h[0].icon : undefined; if (c.dataset.ico !== ico) { if (ico === undefined) delete c.dataset.ico; else c.dataset.ico = ico; }
+      const dd = day >= 1 && day <= info.length ? String(day) : undefined; if (c.dataset.day !== dd) { if (dd === undefined) delete c.dataset.day; else c.dataset.day = dd; }
+      const title = [...(h || []).map(e => e.icon + ' ' + e.name), b ? '\u{1F382} ' + b.map(p => SeasonUI.petName(p)).join(', ') : '', ...(m || []).map(SeasonUI.mileText)].filter(Boolean).join('\n');
+      if (c.title !== title) c.title = title;
     });
   }
   static petName(p) { return p.look ? PonyLook.describe(p.look).name : (AnimalDefs[p.type] || { name: 'Pony' }).name; }

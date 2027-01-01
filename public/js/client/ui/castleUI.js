@@ -4,7 +4,7 @@
  *   fixed           a "+" floats over every piece of furniture the room still lacks; tap one to build it again (a plank or two).
  * A little badge shows how many of the castle's rooms are done. */
 const CastleUI = (() => {
-  let game = null, camera = null, bar = null, layer = null, plusKey = '', raf = 0;
+  let game = null, camera = null, bar = null, layer = null, plusKey = '', raf = 0, quietAt = -1e9;
   const pluses = new Map();
 
   /** The castle room we stand in: its key, or ''. */
@@ -62,13 +62,15 @@ const CastleUI = (() => {
   function place() {
     raf = requestAnimationFrame(place);
     if (!pluses.size || !camera) return;
+    const now = performance.now();
+    if (!(now - quietAt < 250)) { quietAt = now; const hidden = !!(typeof Quiet !== 'undefined' && Quiet.window()); if (layer.hidden !== hidden) layer.hidden = hidden; }   // (is a window open? a DOM measure, so a few times a second, not every frame)
+    if (layer.hidden) return;
     const canvas = document.getElementById('game'), r = canvas ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
-    const hidden = typeof Quiet !== 'undefined' && Quiet.window();
-    layer.hidden = !!hidden;
     for (const { b, s } of pluses.values()) {
       const wx = s.x + s.w / 2, wy = s.y + s.h / 2;
       const x = r.left + (isoX(wx, wy) - camera.x + camera.w / 2) * camera.zoom, y = r.top + (isoY(wx, wy) - 10 - camera.y + camera.h / 2) * camera.zoom;
-      b.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+      const t = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+      if (b._t !== t) { b._t = t; b.style.transform = t; }                               // (standing still: nothing written)
     }
   }
 
