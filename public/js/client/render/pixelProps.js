@@ -68,13 +68,64 @@ const PixelProps = (() => {
   const LEAFY_CROWN = [[32, 30, 22, 17], [17, 40, 12, 10], [47, 40, 12, 10], [32, 16, 15, 11], [23, 48, 10, 6], [41, 48, 10, 6]];
   const APPLES = { leafy: [[17, 36], [44, 39], [26, 26], [37, 18], [50, 30], [30, 41], [20, 24]], pine: [[20, 66], [42, 68], [27, 50], [37, 44], [31, 60], [33, 32]] };
 
+  /* ---- SHAPES ONCE, COLOURS BY RECOLOURING. A tree, bush, hedge or mushroom is painted once per SHAPE in marker colours (SlotArt.marker: slots 0-5
+   *      the leaves, 6-9 the bark, 10-13 the fruit or berries: rim, body, shadow, shine) and saved as pixels. Each look (a season's or biome's tint, a
+   *      species' wash, an apple or berry colour) is then that saved shape with its markers swapped for real colours: one pass over its pixels,
+   *      never the painter again. Fixed colours (the outlines, twigs, stems) are painted as they are. ---- */
+  const MK = Array.from({ length: 14 }, (_, i) => SlotArt.marker(i)), LEAVES = MK.slice(0, 6), WOOD = MK.slice(6, 10), PIPS = { rim: MK[10], body: MK[11], dark: MK[12], lite: MK[13] };
+  const shapes = new LruCache(400), counts = { shapes: 0, recolours: 0 };           // (counts: how often a painter ran / a look was made by recolouring)
+  const pixelsOf = c => new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer);
+  /** The saved shape for a key: { w, h, layers: {name: pixels} }; paint() returns {name: canvas} the first time. */
+  function shape(key, paint) {
+    let s = shapes.get(key);
+    if (!s) { const cs = paint(), layers = {}; let w = 0, h = 0; for (const n in cs) { layers[n] = pixelsOf(cs[n]); w = cs[n].width; h = cs[n].height; } s = { w, h, layers }; shapes.set(key, s); counts.shapes++; }
+    return s;
+  }
+  /** slot -> pixel: the leaves' palette (6), the bark (4, or none) and the pips' colours ({ rim, body, dark, lite }, or none). */
+  function lutOf(pal, bark, pips) {
+    const t = new Uint32Array(256).fill(0xFF000000), abgr = SlotArt.abgr;
+    pal.forEach((c, i) => { t[i] = abgr(c); }); if (bark) bark.forEach((c, i) => { t[6 + i] = abgr(c); });
+    if (pips) { t[10] = abgr(pips.rim); t[11] = abgr(pips.body); t[12] = abgr(pips.dark); t[13] = abgr(pips.lite); }
+    return t;
+  }
+  /** A saved layer in the colours of `t`, as a new canvas. */
+  function recolour(s, name, t) {
+    const px = s.layers[name], out = new Uint32Array(px.length);
+    for (let i = 0; i < px.length; i++) { const p = px[i]; out[i] = (p >>> 24) === 255 && ((p >>> 8) & 0xFFFF) === 0xFEFE ? t[p & 255] : p; }   // (SlotArt.isMarker, inlined)
+    counts.recolours++;
+    return SlotArt.canvasOf(s.w, s.h, out);
+  }
+  /** The two canvases of a look, with the key the Pixi backend packs each under (see put). */
+  function look(s, t, key, extra) {
+    const art = Object.assign({ trunk: recolour(s, 'trunk', t), crown: recolour(s, 'crown', t), w: s.w, h: s.h }, extra);
+    return keyed(art, key);
+  }
+  function keyed(art, key) { if (art && art.trunk && !art.trunk.atlasKey) { art.trunk.atlasKey = 'prop|' + key + '|t'; art.crown.atlasKey = 'prop|' + key + '|c'; } return art; }
+  const pipsOf = (c, rim, dark, lite) => c ? { rim: shade(c, rim), body: solid(c), dark: shade(c, dark), lite: light(c, lite) } : null;
+  /** A colour as the canvas reads it ('#c33' or a colour name too: SlotArt.abgr only reads '#rrggbb' and 'rgb()'), worked out once. */
+  const solids = new Map(); let probe = null;
+  function solid(c) {
+    if (/^#[0-9a-f]{6}$/i.test(c)) return c;
+    let v = solids.get(c);
+    if (v === undefined) { probe = probe || canvas(1, 1).getContext('2d'); probe.fillStyle = '#000000'; probe.fillStyle = c; v = probe.fillStyle; solids.set(c, v); }
+    return v;
+  }
+
   /** The trunk and crown canvases for one look. */
   /** fruit: the colour of the apples among its leaves, or null. */
   function treeArt(variant, tint, fruit, wash, scale) {
     const pine = variant % 2 === 1, m = (0.95 + (variant % 5) * 0.05) * (scale || 1), key = `${pine ? 'p' : 'l'}|${m}|${tint || ''}|${fruit || ''}|${wash || ''}`;
-    if (cache.has(key)) return cache.get(key);
-    const cw = Math.ceil(W * m), ch = Math.ceil(H * m), bark = BARK.map(c => tint && tint.includes('235,246,255') ? mix(c, '#dfe8ef', 0.35) : c);   // (snowy bark is a little frosted)
+    if (cache.has(key)) return keyed(cache.get(key), key);
+    const bark = BARK.map(c => tint && tint.includes('235,246,255') ? mix(c, '#dfe8ef', 0.35) : c);                  // (snowy bark is a little frosted)
     const pal = (pine ? NEEDLE : LEAF).map(c => tinted(tinted(c, wash), tint));                 // (the species' own wash first, then the season's / biome's)
+    const s = shape(`t|${pine ? 'p' : 'l'}|${m}|${fruit ? 1 : 0}`, () => paintTree(pine, m, !!fruit));
+    const art = look(s, lutOf(pal, bark, pipsOf(fruit, 0.5, 0.8, 0.45)), key, { m });
+    cache.set(key, art);
+    return art;
+  }
+  /** Paints a tree's shape in marker colours: { trunk, crown } canvases. */
+  function paintTree(pine, m, fruit) {
+    const cw = Math.ceil(W * m), ch = Math.ceil(H * m), bark = WOOD, pal = LEAVES;
     const T = canvas(cw, ch), tc = T.getContext('2d'), Cn = canvas(cw, ch), cc = Cn.getContext('2d');
     if (pine) {
       trunk(tc, m, AX, 64, GROUND, 6, bark);
@@ -103,23 +154,48 @@ const PixelProps = (() => {
     }
     if (fruit) for (const [ax, ay] of APPLES[pine ? 'pine' : 'leafy']) {           // apples among the leaves
       const x = Math.round(ax * m), y = Math.round(ay * m), s = Math.max(3, Math.round(3 * m));
-      cc.fillStyle = shade(fruit, 0.5); cc.fillRect(x - 1, y - 1, s + 2, s + 2);                 // a dark rim, so even a green apple shows among the leaves
-      cc.fillStyle = fruit; cc.fillRect(x, y, s, s); cc.fillStyle = shade(fruit, 0.8); cc.fillRect(x + 1, y + s - 1, s - 1, 1); cc.fillStyle = light(fruit, 0.45); cc.fillRect(x, y, 1, 1); cc.fillStyle = '#3b6b2a'; cc.fillRect(x + (s >> 1), y - 1, 1, 1);
+      cc.fillStyle = PIPS.rim; cc.fillRect(x - 1, y - 1, s + 2, s + 2);                          // a dark rim, so even a green apple shows among the leaves
+      cc.fillStyle = PIPS.body; cc.fillRect(x, y, s, s); cc.fillStyle = PIPS.dark; cc.fillRect(x + 1, y + s - 1, s - 1, 1); cc.fillStyle = PIPS.lite; cc.fillRect(x, y, 1, 1); cc.fillStyle = '#3b6b2a'; cc.fillRect(x + (s >> 1), y - 1, 1, 1);
     }
     outline(tc, '#1e140c', cw, ch); outline(cc, '#14261a', cw, ch);
-    const art = { trunk: T, crown: Cn, m, w: cw, h: ch };
-    cache.set(key, art);
-    return art;
+    return { trunk: T, crown: Cn };
   }
 
   /** A standing tree at (sx, sy); the crown sways by shakeX (when chopped). fruit: an apple tree's forage state (apples while ripe). */
   function drawTree(ctx, sx, sy, variant, shakeX, fruit, biome, tint, wash, scale) {
     const art = treeArt(variant, tint, fruit && fruit.ripe ? (ItemDefs[fruit.drop] && ItemDefs[fruit.drop].color) || '#d9382b' : null, wash, scale), u = PX, left = sx - AX * art.m * u, top = sy - GROUND * art.m * u;
-    ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(sx + 5, sy + 3, 26 * art.m, 11 * art.m, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(art.trunk, left, top, art.w * u, art.h * u);
-    ctx.drawImage(art.crown, left + Math.round(shakeX / u) * u, top, art.w * u, art.h * u);
-    ctx.restore();
+    shadow(ctx, sx + 5, sy + 3, 26 * art.m, 11 * art.m, 'rgba(0,0,0,.26)');
+    put(ctx, art.trunk, left, top, art.w * u, art.h * u);
+    put(ctx, art.crown, left + Math.round(shakeX / u) * u, top, art.w * u, art.h * u);
+  }
+  /** Puts a saved picture on screen with hard edges. On the Pixi backend (ctx.sink: pixiRenderer) it is a sprite of that picture, packed into a texture
+   *  page once by its atlasKey: every tree of a look shares it, and a crown that shakes is the same sprite moved, not a new picture. */
+  function put(ctx, c, x, y, w, h) {
+    if (ctx.sink && c.atlasKey) { const t = trimmed(c), kx = w / c.width, ky = h / c.height; if (!t.c || ctx.sink(c.atlasKey, t.c, x + t.x * kx, y + t.y * ky, t.c.width * kx, t.c.height * ky, true)) return; }
+    const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(c, x, y, w, h); ctx.imageSmoothingEnabled = smooth;
+  }
+  /** The part of a picture that is not empty, as its own canvas ({ c, x, y }; c null if it is all empty), worked out once: a sprite of a trunk is then
+   *  the trunk, not the whole tree's box of empty pixels for the GPU to go over. */
+  function trimmed(c) {
+    if (c.trim) return c.trim;
+    const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return (c.trim = { c: null, x: 0, y: 0 });
+    if (x0 === 0 && y0 === 0 && x1 === W - 1 && y1 === H - 1) return (c.trim = { c, x: 0, y: 0 });
+    const t = canvas(x1 - x0 + 1, y1 - y0 + 1); t.getContext('2d').drawImage(c, -x0, -y0);
+    return (c.trim = { c: t, x: x0, y: y0 });
+  }
+  /** A soft ground shadow: an ellipse, or on the Pixi backend a sprite of it painted once per size on screen (to a quarter pixel), as crisp as the ellipse. */
+  const shadows = new LruCache(300);
+  function shadow(ctx, x, y, rx, ry, color) {
+    if (ctx.sink) {
+      const s = SpriteCache.scale * (ctx.U ? ctx.U[0] : 1), qx = Math.round(rx * s * 4) / 4, qy = Math.round(ry * s * 4) / 4, key = 'shadow|' + qx + '|' + qy + '|' + color;   // (ctx.U: the recorder's move-and-resize, a growing sapling's)
+      let c = shadows.get(key);
+      if (!c) { c = canvas(Math.ceil(qx * 2) + 2, Math.ceil(qy * 2) + 2); const g = c.getContext('2d'); g.fillStyle = color; g.beginPath(); g.ellipse(c.width / 2, c.height / 2, qx, qy, 0, 0, Math.PI * 2); g.fill(); shadows.set(key, c); }
+      if (ctx.sink(key, c, x - c.width / 2 / s, y - c.height / 2 / s, c.width / s, c.height / s, false)) return;
+    }
+    ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
   }
 
   /** A planted sapling (groves.js) at (sx, sy), `frac` 0..1 grown: a sprout first, then a small tree of its kind that fills out as it grows. */
@@ -153,7 +229,7 @@ const PixelProps = (() => {
 
   /** A stump: a cut face with growth rings over a ring of roots. */
   function stumpArt() {
-    if (cache.has('stump')) return cache.get('stump');
+    if (cache.has('stump')) { const c = cache.get('stump'); c.atlasKey = 'prop|stump'; return c; }
     const c = canvas(22, 16), g = c.getContext('2d'), px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
     for (let y = 4; y <= 13; y++) for (let x = 3; x <= 18; x++) {                 // the bark round the side, flaring at the roots
       const flare = y > 10 ? (y - 10) : 0; if (x < 3 + (y > 10 ? -flare : 1) || x > 18 + (y > 10 ? flare - 1 : -1)) continue;
@@ -165,12 +241,12 @@ const PixelProps = (() => {
     }
     px(10, 4, '#8c6844'); px(11, 4, '#8c6844');
     outline(g, '#1e140c', 22, 16);
-    cache.set('stump', c); return c;
+    c.atlasKey = 'prop|stump'; cache.set('stump', c); return c;
   }
   function drawStump(ctx, sx, sy) {
     const c = stumpArt(), u = PX * 1.15;
-    ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(sx + 2, sy + 1, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, sx - 11 * u, sy - 14 * u, 22 * u, 16 * u); ctx.restore();
+    shadow(ctx, sx + 2, sy + 1, 13, 5, 'rgba(0,0,0,.24)');
+    put(ctx, c, sx - 11 * u, sy - 14 * u, 22 * u, 16 * u);
   }
 
   /* ---- berry bushes: a low mound of dithered leaves over a few dark stems, berries as outlined pixel blobs. The foliage is its own canvas, so it alone sways. ---- */
@@ -180,37 +256,45 @@ const PixelProps = (() => {
   const BERRY_SPOTS = [[11, 22], [18, 14], [27, 11], [34, 21], [22, 22], [30, 17], [14, 17], [24, 27], [8, 26], [36, 26]];
   function bushArt(variant, tint, berry, ripe, cut) {
     const v = variant % 3, key = `b|${v}|${tint || ''}|${cut ? 'cut' : ripe ? berry : 'dry'}`;
-    if (cache.has(key)) return cache.get(key);
+    if (cache.has(key)) return keyed(cache.get(key), key);
     const pal = (ripe || cut ? LEAF : DRY).map(c => ripe || cut ? tinted(c, tint) : c);
-    const T = canvas(BW, BH), tc = T.getContext('2d'), C = canvas(BW, BH), cc = C.getContext('2d');
+    const s = shape(`b|${v}|${cut ? 'cut' : ripe ? 'ripe' : 'dry'}`, () => paintBush(v, ripe && !cut, cut));       // (a dry bush is the ripe one's leaves without berries, in olive)
+    const art = look(s, lutOf(pal, null, ripe && !cut ? pipsOf(berry, 0.45, 0.78, 0.55) : null), key);
+    cache.set(key, art);
+    return art;
+  }
+  function paintBush(v, ripe, cut) {
+    const pal = LEAVES, T = canvas(BW, BH), tc = T.getContext('2d'), C = canvas(BW, BH), cc = C.getContext('2d');
     const stem = v === 1 ? [[17, 31, 19, 26], [26, 31, 25, 25], [22, 31, 22, 27]] : [[18, 31, 18, 26], [23, 31, 24, 26], [28, 31, 29, 27]];
     for (const [x0, y0, x1, y1] of stem) for (let s = 0; s <= 6; s++) { tc.fillStyle = s % 3 === 2 ? BARK[1] : BARK[0]; tc.fillRect(Math.round(x0 + (x1 - x0) * s / 6), Math.round(y0 + (y1 - y0) * s / 6), 1, 1); }   // twigs under the foliage
     litBlob(cc, cut ? [[22, 27, 11, 4], [22, 25, 8, 3]] : BUSH_SHAPES[v], 1, pal, cut ? { noise: 0.25 } : { noise: 0.6, clumps: 0.05 });          // (a bush the hedge cutter cut down: a low, flat-topped stub)
     if (ripe) BERRY_SPOTS.forEach(([bx, by], i) => {
       if ((i + v) % 4 === 3) return;                                                               // a little variation between bushes
-      cc.fillStyle = shade(berry, 0.45); cc.fillRect(bx - 1, by - 1, 4, 4);                         // a dark rim, so every colour shows among the leaves
-      cc.fillStyle = berry; cc.fillRect(bx, by, 2, 2); cc.fillStyle = shade(berry, 0.78); cc.fillRect(bx + 1, by + 1, 1, 1); cc.fillStyle = light(berry, 0.55); cc.fillRect(bx, by, 1, 1);
+      cc.fillStyle = PIPS.rim; cc.fillRect(bx - 1, by - 1, 4, 4);                                  // a dark rim, so every colour shows among the leaves
+      cc.fillStyle = PIPS.body; cc.fillRect(bx, by, 2, 2); cc.fillStyle = PIPS.dark; cc.fillRect(bx + 1, by + 1, 1, 1); cc.fillStyle = PIPS.lite; cc.fillRect(bx, by, 1, 1);
     });
     outline(tc, '#1e140c', BW, BH); outline(cc, '#14261a', BW, BH);
-    const art = { trunk: T, crown: C, w: BW, h: BH };
-    cache.set(key, art);
-    return art;
+    return { trunk: T, crown: C };
   }
   /** A berry bush at (sx, sy); the foliage sways by shakeX (wind, picking, brushing past). */
   function drawBush(ctx, sx, sy, variant, ripe, berry, shakeX, tint, cut) {
     const art = bushArt(variant, tint, berry, ripe, cut), u = PX, left = sx - BAX * u, top = sy - BGROUND * u;
-    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(sx + 3, sy + 2, 19, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(art.trunk, left, top, art.w * u, art.h * u);
-    ctx.drawImage(art.crown, left + Math.round(shakeX / u) * u, top, art.w * u, art.h * u);
-    ctx.restore();
+    shadow(ctx, sx + 3, sy + 2, 19, 7, 'rgba(0,0,0,.25)');
+    put(ctx, art.trunk, left, top, art.w * u, art.h * u);
+    put(ctx, art.crown, left + Math.round(shakeX / u) * u, top, art.w * u, art.h * u);
   }
 
   /* ---- mushrooms: a little cluster of caps on short stems, in the item's colour (flora: the Mushroom Kingdom). Picked, only the stems are left. ---- */
   function mushroomArt(variant, color, ripe) {
     const key = `m|${variant % 4}|${color}|${ripe ? 1 : 0}`;
-    if (cache.has(key)) return cache.get(key);
-    const W = 30, H = 22, c = canvas(W, H), g = c.getContext('2d'), v = variant % 4;
+    if (cache.has(key)) { const c = cache.get(key); c.atlasKey = 'prop|' + key; return c; }
+    const s = shape(`m|${variant % 4}|${ripe ? 1 : 0}`, () => ({ crown: paintMushroom(variant % 4, ripe) }));     // (caps: slot 0 the colour, 1 its light, 2 its shade, 3 the spots)
+    const c = recolour(s, 'crown', lutOf([solid(color), light(color, 0.35), shade(color, 0.7), light(color, 0.7)]));
+    c.atlasKey = 'prop|' + key; cache.set(key, c);
+    return c;
+  }
+  function paintMushroom(v, ripe) {
+    const W = 30, H = 22, c = canvas(W, H), g = c.getContext('2d'), color = LEAVES[0], lit = LEAVES[1], dim = LEAVES[2], spot = LEAVES[3];
     const caps = [[[9, 15, 5], [20, 13, 6], [15, 18, 3]], [[12, 14, 6], [22, 17, 4]], [[7, 17, 4], [15, 12, 6], [23, 16, 4]], [[16, 13, 7], [8, 18, 3], [24, 19, 3]]][v];
     for (const [x, y, r] of caps) {
       g.fillStyle = '#e9e0c6'; g.fillRect(x - 1, y, 2, 20 - y);                                                      // the stem
@@ -218,26 +302,31 @@ const PixelProps = (() => {
       if (!ripe) continue;
       for (let yy = -r; yy <= 1; yy++) for (let xx = -r; xx <= r; xx++) {                                              // the cap: a dome, lit on the left
         if (xx * xx / (r * r) + yy * yy / ((r * 0.7) * (r * 0.7)) > 1) continue;
-        g.fillStyle = xx + yy < -r * 0.7 ? light(color, 0.35) : xx > r * 0.4 ? shade(color, 0.7) : color; g.fillRect(x + xx, y + yy - 1, 1, 1);
-        if ((xx * 7 + yy * 3 + v) % 5 === 0 && yy < 0) { g.fillStyle = light(color, 0.7); g.fillRect(x + xx, y + yy - 1, 1, 1); }     // spots
+        g.fillStyle = xx + yy < -r * 0.7 ? lit : xx > r * 0.4 ? dim : color; g.fillRect(x + xx, y + yy - 1, 1, 1);
+        if ((xx * 7 + yy * 3 + v) % 5 === 0 && yy < 0) { g.fillStyle = spot; g.fillRect(x + xx, y + yy - 1, 1, 1); }     // spots
       }
     }
     outline(g, '#1e140c', W, H);
-    cache.set(key, c);
     return c;
   }
   function drawMushroom(ctx, sx, sy, variant, color, ripe, shakeX) {
     const c = mushroomArt(variant, color, ripe), u = PX * 1.7;                                                   // (a little larger than a pixel of the trees: they are small things)
-    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(sx + 1, sy + 1, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, sx - 15 * u + Math.round((shakeX || 0) / u) * u, sy - 20 * u, c.width * u, c.height * u); ctx.restore();
+    shadow(ctx, sx + 1, sy + 1, 17, 6, 'rgba(0,0,0,.22)');
+    put(ctx, c, sx - 15 * u + Math.round((shakeX || 0) / u) * u, sy - 20 * u, c.width * u, c.height * u);
   }
 
   /* ---- hedges: a berry bush cut down and planted, TRIMMED: a neat block, a round ball or tiers, in the same dithered leaves (no berries). ---- */
   const HW = 48, HH = 50, HGROUND = 45, HAX = 24;
   function hedgeArt(variant, style, tint) {
     const key = `h|${style}|${variant % 4}|${tint || ''}`;
-    if (cache.has(key)) return cache.get(key);
-    const pal = LEAF.map(c => tinted(c, tint)), T = canvas(HW, HH), tc = T.getContext('2d'), C = canvas(HW, HH), cc = C.getContext('2d');
+    if (cache.has(key)) return keyed(cache.get(key), key);
+    const s = shape(`h|${style}|${variant % 4}`, () => paintHedge(variant, style));
+    const art = look(s, lutOf(LEAF.map(c => tinted(c, tint))), key);
+    cache.set(key, art);
+    return art;
+  }
+  function paintHedge(variant, style) {
+    const pal = LEAVES, T = canvas(HW, HH), tc = T.getContext('2d'), C = canvas(HW, HH), cc = C.getContext('2d');
     const stub = (x0, y0, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x < x0 + 3; x++) { tc.fillStyle = x === x0 ? BARK[3] : x === x0 + 2 ? BARK[0] : BARK[1]; tc.fillRect(x, y, 1, 1); } };
     if (style === 0) {                                                                              // a neat block: top and two faces, clipped square
       const top = 14, hgt = 18, hw = 17, hh = 8.5, cy = top + hh, put = (x, y, i) => { const j = Math.max(0, Math.min(pal.length - 1, i)); cc.fillStyle = pal[j]; cc.fillRect(x, y, 1, 1); };
@@ -259,21 +348,17 @@ const PixelProps = (() => {
       litBlob(cc, [[HAX, 34, 16, 8], [HAX, 25, 12, 7], [HAX, 17, 8, 6], [HAX, 11, 4, 4]], 1, pal, { noise: 0.3, clumps: 0.02 });
     }
     outline(tc, '#1e140c', HW, HH); outline(cc, '#14261a', HW, HH);
-    const art = { trunk: T, crown: C, w: HW, h: HH };
-    cache.set(key, art);
-    return art;
+    return { trunk: T, crown: C };
   }
   /** A trimmed hedge at (sx, sy); style 0 block, 1 ball, 2 tiers. It barely sways (it is clipped and dense). */
   function drawHedge(ctx, sx, sy, variant, style, shakeX, tint) {
     const art = hedgeArt(variant, style, tint), u = PX, left = sx - HAX * u, top = sy - HGROUND * u;
-    ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(sx + 3, sy + 2, style === 0 ? 24 : 19, style === 0 ? 10 : 7.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(art.trunk, left, top, art.w * u, art.h * u);
-    ctx.drawImage(art.crown, left + Math.round(shakeX / u) * u, top, art.w * u, art.h * u);
-    ctx.restore();
+    shadow(ctx, sx + 3, sy + 2, style === 0 ? 24 : 19, style === 0 ? 10 : 7.5, 'rgba(0,0,0,.26)');
+    put(ctx, art.trunk, left, top, art.w * u, art.h * u);
+    put(ctx, art.crown, left + Math.round(shakeX / u) * u, top, art.w * u, art.h * u);
   }
 
-  return { drawTree, drawMushroom, drawBush, drawHedge, drawSapling, drawFalling, drawStump, tinted, treeArt, stumpArt };
+  return { drawTree, drawMushroom, drawBush, drawHedge, drawSapling, drawFalling, drawStump, tinted, treeArt, stumpArt, bushArt, hedgeArt, mushroomArt, counts };
 })();
 
 /* ---- LOGS: a cut log lying on the ground (and the log's icon) ---- */
