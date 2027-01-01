@@ -419,6 +419,10 @@ class Renderer {
     if (n.say) this._drawBubble(g, sx, top - 44, n.say);
   }
 
+  /** A world coordinate moved onto the nearest screen pixel (the camera's translation is whole pixels too). Animals and villagers stand on one: on the Pixi
+   *  backend, which anchors each at its nearest pixel, what they draw is then the same picture wherever they walk, and is found again instead of painted anew. */
+  _onPixel(v) { const s = this.camera.scale; return Math.round(v * s) / s; }
+
   _drawItem(item, now) {
     if (item.kind === 'trail') return RainbowTrail.drawPiece(this.ctx, item, now);
     if (item.kind === 'grass') { const sm = this.ctx.imageSmoothingEnabled; this.ctx.imageSmoothingEnabled = false; item.draw(); this.ctx.imageSmoothingEnabled = sm; return; }
@@ -437,7 +441,7 @@ class Renderer {
     if (item.kind === 'rackGlass') return typeof BarnArt !== 'undefined' && BarnArt.rackGlass(this.ctx, item.x0, item.y0, item.col, item.shelf, item.h);
     if (item.kind === 'project') return StructureSprites.drawProject(g, item.p, item.gx, item.gy);
     if (item.kind === 'animal') {
-      const a = item.animal, sx = isoX(a.x, a.y), sy = isoY(a.x, a.y);
+      const a = item.animal, sx = this._onPixel(isoX(a.x, a.y)), sy = this._onPixel(isoY(a.x, a.y));
       const me = this.game.local, lvs = me.lv ? me.lv.s : {}, def = AnimalDefs[a.type];
       const close = Math.hypot(a.x - me.x, a.y - me.y), friend = this.game.friendOf(item.id);
       const view = { friend, invite: !friend && close < 2.8 && canBefriendAnimal(a.type) && !a.captor && a.state !== 'flee', near: close < 9, wantNear: close < (def.boss ? 16 : 9), holding: this.game.heldItemId(), ref: def.pony || def.tameable ? (lvs.horsemanship || 1) : (lvs.hunting || 1) };   // level colours compare with the skill you would use on it
@@ -460,7 +464,7 @@ class Renderer {
       return;
     }
     if (item.kind === 'npc') {                                                           // a villager: drawn with the same sprite as a player
-      const n = item.npc, sx = isoX(n.x, n.y), sy = isoY(n.x, n.y), def = Npcs.get(n.type), friend = this.game.friendOf(item.id), close = Math.hypot(n.x - this.game.local.x, n.y - this.game.local.y);
+      const n = item.npc, sx = this._onPixel(isoX(n.x, n.y)), sy = this._onPixel(isoY(n.x, n.y)), def = Npcs.get(n.type), friend = this.game.friendOf(item.id), close = Math.hypot(n.x - this.game.local.x, n.y - this.game.local.y);
       if (n.type === 'roundup_rival') RoundupSprites.ring(this.ctx, sx, sy, 14, 6, 1);
       if (def && def.pony) return this._drawPonyVillager(item, n, def, sx, sy, friend, close, now);                  // a pony villager (everyone in the village): drawn as the pony they are
       if (n.type === 'roundup_rival') return this._drawPonyVillager(item, n, RIVAL_PONY, sx, sy, friend, close, now);  // the Round-Up's rival rancher is a pony too

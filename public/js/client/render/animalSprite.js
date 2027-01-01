@@ -98,7 +98,7 @@ class AnimalSprite {
     if (look.glow || def.mystical) {                                                              // (only a glowing or magical pony needs the shifted origin)
       ctx.save(); ctx.translate(sx, sy);
       if (look.glow) this._glow(look.aura, now);                                                // (in the colour of its mane)
-      if (def.mystical) this.g.ellipse(0, -22, 30, 24, this._rgba(look.aura, 0.10 + 0.04 * Math.sin(now / 500)));
+      if (def.mystical) this.g.ellipse(0, -22, 30, 24, this._rgba(look.aura, 0.10 + 0.04 * Math.round(Math.sin(now / 500) * 8) / 8));   // (the breathing in 17 steps: the Pixi backend then finds each step's picture again)
       ctx.restore();
     }
     if (look.trail) {                                                           // it lays a rainbow behind it (rainbowTrail.js): from the tail, which is at the back of its side view
@@ -276,7 +276,7 @@ class AnimalSprite {
 
   /** A soft coloured glow all round the pony. */
   _glow(color, now) {
-    const ctx = this.g.ctx, pulse = 0.5 + 0.5 * Math.sin(now / 650);
+    const ctx = this.g.ctx, pulse = 0.5 + 0.5 * Math.round(Math.sin(now / 650) * 16) / 16;   // (in 33 steps, too small to see: the Pixi backend then finds each step's picture again instead of painting a new one every frame)
     const grad = ctx.createRadialGradient(4, -22, 4, 4, -22, 40); grad.addColorStop(0, this._rgba(color, 0.30 + 0.12 * pulse)); grad.addColorStop(1, this._rgba(color, 0));
     ctx.fillStyle = grad; ctx.beginPath(); ctx.ellipse(4, -22, 40, 32, 0, 0, Math.PI * 2); ctx.fill();
   }
