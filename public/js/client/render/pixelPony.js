@@ -16,8 +16,10 @@ const PixelPony = (() => {
   /* Building a picture (painting it pixel by pixel, a few ms) is capped per frame, so a crowd of ponies met for the first time (every one has its own
    * genes, so each is painted live) spreads that work over several frames instead of dropping one: beginFrame() resets the clock, setBudget(ms) sets the cap
    * (Infinity: build everything at once, for tools that draw a still frame). Only a game frame that called beginFrame() is capped: previews and tools that draw
-   * ponies on their own build at once. A pony whose next picture is not built yet keeps its last one. */
+   * ponies on their own build at once. A pony whose next picture is not built yet keeps its last one. The cap holds until endFrame() (it used to lapse
+   * 100 ms into a frame, so on a slow device the frame a crowd appeared in still built every pony at once). */
   let budgetMs = 3, spent = 0, frameAt = -1e9;
+  const capped = () => spent > budgetMs && performance.now() - frameAt < 3000;
   const lastShown = new LruCache(600);                                                              // look + view -> the picture last drawn: { key, canvas }
   const HOOF = { b: '#4a4148', l: '#7a6e74', d: '#2e282d' };
 
@@ -749,7 +751,7 @@ const PixelPony = (() => {
     const key = 'mlp|' + o.key, seen = lookKey(look) + '|mlp', s = MLP_S, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
     let canvas = cache.get(key), drawKey = key;
     if (!canvas) {
-      if (spent > budgetMs && performance.now() - frameAt < 100) {
+      if (capped()) {
         const last = lastShown.get(seen);
         if (!last) return { top, h };
         canvas = last.canvas; drawKey = last.key;
@@ -791,7 +793,7 @@ const PixelPony = (() => {
     let canvas = cache.get(key), drawKey = key;
     const w = W * PX, h = H * PX, top = sy - (TOP + GROUND + 1) * PX, seen = lookKey(look) + '|' + view;
     if (!canvas) {
-      if (spent > budgetMs && performance.now() - frameAt < 100) {                                                                      // out of building time this frame: show the pony's last picture (or wait a frame) instead of hitching
+      if (capped()) {                                                                      // out of building time this frame: show the pony's last picture (or wait a frame) instead of hitching
         const last = lastShown.get(seen);
         if (!last) return { top: top + TOP * PX, h: (GROUND + 1) * PX };
         canvas = last.canvas; drawKey = last.key;
@@ -839,5 +841,5 @@ const PixelPony = (() => {
 
   /** Whether a kind of animal is drawn as a pixel pony. */
   const covers = type => !!(AnimalDefs[type] && AnimalDefs[type].pony && !PIXEL_PONIES_OFF[type]);
-  return { draw, drawPlayer, marks: MARKS, covers, W, H, PX, pack, beginFrame() { spent = 0; frameAt = performance.now(); }, setBudget(ms) { budgetMs = ms; } };
+  return { draw, drawPlayer, marks: MARKS, covers, W, H, PX, pack, beginFrame() { spent = 0; frameAt = performance.now(); }, endFrame() { frameAt = -1e9; }, setBudget(ms) { budgetMs = ms; } };
 })();
