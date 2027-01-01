@@ -4,7 +4,7 @@
  * Animals only think while a player is within ANIMAL_ACTIVE_RADIUS, so a big world costs nothing.
  * GRIDS: every animal lives on one grid (a.grid: '' the overworld, or an instance such as a cave). It only sees, chases and is reached by players
  * on the same grid, and moves through that grid's World (deps.mapOf). */
-const ANIMAL_ACCEL = 14, ANIMAL_TURN_RATE = 8, HURT_SPEED_FACTOR = 0.75, ANIMAL_ACTIVE_SQ = ANIMAL_ACTIVE_RADIUS * ANIMAL_ACTIVE_RADIUS, ANIMAL_FAR_SQ = 28 * 28, ANIMAL_FAR_EVERY = 3;
+const ANIMAL_ACCEL = 14, ANIMAL_TURN_RATE = 8, HURT_SPEED_FACTOR = 0.75, ANIMAL_ACTIVE_SQ = ANIMAL_ACTIVE_RADIUS * ANIMAL_ACTIVE_RADIUS, ANIMAL_FAR_SQ = 28 * 28, ANIMAL_FAR_EVERY = 3, ANIMAL_FAR_RESEND = 16;   // (a frozen far animal's snapshot state is made again every 16 ticks)
 /** SENSES: how far an animal notices a player. Everyone always moves at full speed (there is no sneaking), so it is the ANIMAL and the PLAYER
  *  that decide it: an animal's own senses (its kind's `detect`: standing still or moving) grow with its level, and a player's Dexterity and
  *  Animal Friendship let them get closer before it notices. All of it is tuned on the Admin page (GameSettings). */
@@ -602,15 +602,19 @@ class AnimalSystem {
     });
   }
 
-  /** Snapshot part: animals within sync range of any human on their grid (each player is later sent only their own grid's). */
-  states(humans) {
-    const out = {}, R2 = ANIMAL_SYNC_RADIUS * ANIMAL_SYNC_RADIUS, n = humans.length;
+  /** Snapshot part: animals within sync range of any human on their grid (each player is later sent only their own grid's).
+   *  `reuse` (the snapshot, not a test or a welcome): a frozen animal far from everyone (ANIMAL_ACTIVE_RADIUS) keeps the state object it was last
+   *  sent for up to ANIMAL_FAR_RESEND ticks, so it is neither built nor copied again (the same object tells copyForLocal it has not changed). */
+  states(humans, reuse) {
+    const out = {}, R2 = ANIMAL_SYNC_RADIUS * ANIMAL_SYNC_RADIUS, n = humans.length, memo = reuse ? this._farSent || new Map() : null, next = reuse ? new Map() : null, tick = reuse ? this.getTick() : 0;
     for (const id in this.animals) {
       const a = this.animals[id];
       if (a.inside) continue;                                                            // asleep in its home (townSystem.js): not seen
-      let seen = false;                                                                  // (squared distances, no closure: this runs for every animal in the world every snapshot)
-      for (let i = 0; i < n && !seen; i++) { const h = humans[i], dx = h.x - a.x, dy = h.y - a.y; seen = dx * dx + dy * dy < R2 && sameGrid(h, a); }
-      if (seen) {
+      let near = Infinity;                                                               // (squared distance to the nearest human on its grid, no closure: this runs for every animal in the world every snapshot)
+      for (let i = 0; i < n; i++) { const h = humans[i], dx = h.x - a.x, dy = h.y - a.y, d2 = dx * dx + dy * dy; if (d2 < near && sameGrid(h, a)) near = d2; }
+      if (near < R2) {
+        const far = reuse && near >= ANIMAL_ACTIVE_SQ && !a.rider && !a.game;             // (frozen: nobody near enough for it to think)
+        if (far) { const m = memo.get(id); if (m && m.a === a && tick - m.at < ANIMAL_FAR_RESEND) { out[id] = m.s; next.set(id, m); continue; } }
         out[id] = { id, type: a.type, level: a.level, x: a.x, y: a.y, vx: a.vx, vy: a.vy, facing: a.facing, hp: a.hp, state: a.state, look: a.look, morph: a.morph, owner: a.owner, captor: a.captor, leashed: a.leashed, rider: a.rider };
         if (a.grid) out[id].grid = a.grid;
         if (a.jumpLift) out[id].lift = Math.round(a.jumpLift * 100) / 100;                     // the Slime King mid-leap: how high (0..1; drawn like a flying pony's lift)
@@ -632,8 +636,10 @@ class AnimalSystem {
         if (a.rs && a.rs.ct) { out[id].rs.c = Math.round(a.rs.ct.bar * 100) / 100; out[id].rs.cb = a.rs.ct.by; }   // a minigame sheep: where it stands in the round (roundupSystem.js)
         if (a.shornUntil) out[id].shorn = true;                                                // shorn: drawn without its wool until it grows back                                                       // someone's main pony (it follows them)
         if (a.want !== undefined) { out[id].want = a.want; out[id].wantN = a.wantN || ''; }     // what it asks for (a bubble over its head: wantSystem.js)
+        if (far) next.set(id, { a, s: out[id], at: tick });
       }
     }
+    if (reuse) this._farSent = next;                                                     // (only the far ones: one that came near is built afresh, and again when it goes far)
     return out;
   }
 }

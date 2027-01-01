@@ -11,10 +11,26 @@ const Quiet = {
     const log = game.questLog;
     return !!(log && log.active && Object.keys(log.active).length);
   },
-  /** Is a window open (any panel, the lobby, a dialogue)? */
+  /** Is a window open (any panel, the lobby, a dialogue)? Called a few times a second, so the list of windows is found once (and again only when a
+   *  new one is added to the page), and one shut by its inline style is passed over without a measure (a measure makes the browser lay out the page). */
   window() {
-    return [...document.querySelectorAll('[id$="Panel"]:not([hidden]), #lobby:not([hidden]), #dialogue:not([hidden]), #chWin:not([hidden])')]
-      .some(el => el.getClientRects().length && el.getBoundingClientRect().width > 40 && getComputedStyle(el).display !== 'none');   // (offsetParent is null for fixed windows: measure instead)
+    const list = Quiet._windows();
+    for (const el of list) {
+      if (el.hidden || el.style.display === 'none') continue;
+      if (el.getClientRects().length && el.getBoundingClientRect().width > 40 && getComputedStyle(el).display !== 'none') return true;   // (offsetParent is null for fixed windows: measure instead)
+    }
+    return false;
+  },
+  _windows() {
+    if (Quiet._list && !Quiet._stale) return Quiet._list;
+    const sel = '[id$="Panel"], #lobby, #dialogue, #chWin';
+    if (!Quiet._watch && typeof MutationObserver !== 'undefined') {                      // (a window made later, or given its id later: look again)
+      const hit = n => n.nodeType === 1 && (n.matches(sel) || (n.firstElementChild && n.querySelector(sel)));
+      Quiet._watch = new MutationObserver(recs => { if (Quiet._stale) return; for (const r of recs) if (r.type === 'attributes' ? hit(r.target) : [...r.addedNodes].some(hit)) { Quiet._stale = true; return; } });
+      Quiet._watch.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] });
+    }
+    Quiet._stale = !Quiet._watch;                                                       // (no observer: look every time)
+    return (Quiet._list = [...document.querySelectorAll(sel)]);
   },
   /** Town bookkeeping that happens far away: not worth a pop-up. */
   dull: /A new pony came to|moved into a free bed|camps; build|treasury|wage|profession|Lv ?\d|XP\b|\bstall\b/i,

@@ -11,6 +11,7 @@ class MiniMap {
     this.canvas = canvas; this.game = game; this.mapUI = mapUI; this.since = 1e9; this.prefs = prefs || (mapUI && mapUI.prefs);
     canvas.addEventListener('pointerdown', e => { e.preventDefault(); bus.emit('toggleMap'); });
     canvas.title = 'Tap for the big map';
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { this.boxW = canvas.getBoundingClientRect().width; }).observe(canvas);   // (its size, measured when it changes: not every draw, right after the frame's DOM writes)
   }
 
   tick(frameMs) {
@@ -40,7 +41,7 @@ class MiniMap {
     const g = this.game, canvas = this.canvas;
     if (!g.local || !g.worldMap || !g.worldMap.terrain || canvas.hidden) return;
     const inCave = !!(g.grid && g.map && (g.map.kind === 'dungeon' || g.map.kind === 'cave'));
-    const box = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2), size = Math.round(box.width * dpr);
+    const boxW = this.boxW !== undefined ? this.boxW : canvas.getBoundingClientRect().width, dpr = Math.min(window.devicePixelRatio || 1, 2), size = Math.round(boxW * dpr);
     if (size < 16) return;
     if (canvas.width !== size || canvas.height !== size) { canvas.width = canvas.height = size; }
     const ctx = canvas.getContext('2d'), mid = size / 2;

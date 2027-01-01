@@ -27,6 +27,7 @@ const SnapshotBuilder = {
     const reuse = memo.json || (memo.json = {}), copy = {};
     for (const k in rest) {                                                                // (the Pony Book lists are big and often unchanged: parse them again only when they differ)
       const v = rest[k];
+      if (k === 'animals' && v) { copy[k] = SnapshotBuilder._copyAnimals(v, memo); continue; }
       if (k !== 'pets' && k !== 'varieties' && k !== 'book') { copy[k] = v === undefined ? v : SnapshotBuilder.jsonCopy(v); continue; }
       const json = JSON.stringify(v), hit = reuse[k];
       copy[k] = hit && hit.json === json ? hit.value : (reuse[k] = { json, value: JSON.parse(json) }).value;
@@ -35,6 +36,17 @@ const SnapshotBuilder = {
     copy.treesSame = trees === memo.trees; copy.forageSame = forage === memo.forage;
     memo.trees = trees; memo.forage = forage;
     return copy;
+  },
+
+  /** The animals of a local snapshot: a state object the server sent last time too (a far, frozen animal: AnimalSystem.states) keeps last time's copy. */
+  _copyAnimals(animals, memo) {
+    const last = memo.animals || new Map(), next = new Map(), out = {};
+    for (const id in animals) {
+      const s = animals[id], hit = last.get(id), c = hit && hit.s === s ? hit.c : SnapshotBuilder.jsonCopy(s);
+      out[id] = c; next.set(id, { s, c });
+    }
+    memo.animals = next;
+    return out;
   },
 
   /** The same as JSON.parse(JSON.stringify(v)) (undefined and functions dropped, NaN / Infinity to null, -0 to 0) at about twice the speed: no text in between. */
