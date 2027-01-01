@@ -53,7 +53,34 @@ class World {
   }
   /** Build one chunk (an instance grid overrides this). */
   generate(cx, cy) { return generateChunk(this, cx, cy); }
-  peekChunkOfTile(tx, ty) { return this.chunks.get(chunkKey(tx >> CHUNK_SHIFT, ty >> CHUNK_SHIFT)) || null; }
+  peekChunkOfTile(tx, ty) {
+    const cx = tx >> CHUNK_SHIFT, cy = ty >> CHUNK_SHIFT, last = this.lastChunk;
+    if (last && last.cx === cx && last.cy === cy) return last;
+    return this.chunks.get(chunkKey(cx, cy)) || null;
+  }
+  /** A tile's type if its chunk is loaded, else -1 (never generates). */
+  peekTile(tx, ty) { const chunk = this.peekChunkOfTile(tx, ty); return chunk ? chunk.tiles[((ty & CHUNK_MASK) << CHUNK_SHIFT) | (tx & CHUNK_MASK)] : -1; }
+  /** Are a tile's chunk and, if it lies on its chunk's edge, the chunks round it loaded? (so looking at its neighbours generates nothing) */
+  loadedAround(tx, ty) {
+    if (!this.peekChunkOfTile(tx, ty)) return false;
+    const lx = tx & CHUNK_MASK, ly = ty & CHUNK_MASK;
+    if (lx > 0 && lx < CHUNK_MASK && ly > 0 && ly < CHUNK_MASK) return true;
+    return !!(this.peekChunkOfTile(tx - 1, ty - 1) && this.peekChunkOfTile(tx + 1, ty - 1) && this.peekChunkOfTile(tx - 1, ty + 1) && this.peekChunkOfTile(tx + 1, ty + 1));
+  }
+  /** The chunks whose diamond, as the isometric view draws it, meets a rectangle of the view (world pixels; hw, hh: half a tile's width and
+   *  height there): fn(cx, cy) for each, until it returns false. Returns false if it was stopped. */
+  eachChunkOnScreen(minX, maxX, minY, maxY, hw, hh, fn) {
+    const S = CHUNK_SIZE, tx = (x, y) => (x / hw + y / hh) / 2, ty = (x, y) => (y / hh - x / hw) / 2;
+    const cx0 = Math.floor(tx(minX, minY)) >> CHUNK_SHIFT, cx1 = Math.floor(tx(maxX, maxY)) >> CHUNK_SHIFT, cy0 = Math.floor(ty(maxX, minY)) >> CHUNK_SHIFT, cy1 = Math.floor(ty(minX, maxY)) >> CHUNK_SHIFT;
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const x0 = cx * S, y0 = cy * S;
+      if ((x0 + S - y0) * hw < minX || (x0 - y0 - S) * hw > maxX || (x0 + y0 + 2 * S) * hh < minY || (x0 + y0) * hh > maxY) continue;
+      if (fn(cx, cy) === false) return false;
+    }
+    return true;
+  }
+  /** Is every chunk met by that rectangle loaded? */
+  loadedOnScreen(minX, maxX, minY, maxY, hw, hh) { return this.eachChunkOnScreen(minX, maxX, minY, maxY, hw, hh, (cx, cy) => this.chunks.has(chunkKey(cx, cy))); }
   chunkOfTile(tx, ty) {
     const cx = tx >> CHUNK_SHIFT, cy = ty >> CHUNK_SHIFT, last = this.lastChunk;
     if (last && last.cx === cx && last.cy === cy) return last;       // consecutive lookups are almost always in the same chunk
@@ -73,6 +100,18 @@ class World {
         this.chunk(cx, cy).seen = stamp; made++;
       }
     return made;
+  }
+
+  /** The QUEUE: generate the missing chunks of a list [[cx, cy, priority], ...] (lower priority first), until `ms` milliseconds have gone by
+   *  (a chunk is never started after that: the rest wait for the next call). Loaded ones are marked seen. Returns how many are still missing. */
+  ensureList(list, ms) {
+    const stamp = this.stamp, todo = [];
+    for (const c of list) { const have = this.chunks.get(chunkKey(c[0], c[1])); if (have) have.seen = stamp; else todo.push(c); }
+    if (!todo.length) return 0;
+    todo.sort((a, b) => a[2] - b[2]);
+    const t0 = performance.now(); let made = 0;
+    while (made < todo.length && performance.now() - t0 < ms) { this.chunk(todo[made][0], todo[made][1]).seen = stamp; made++; }
+    return todo.length - made;
   }
 
   /** Never drop the chunks that cover tiles x0..x1, y0..y1 (once they are loaded). */

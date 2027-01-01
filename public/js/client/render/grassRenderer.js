@@ -61,6 +61,7 @@ const GrassRenderer = (() => {
     for (let ty = range.ty0; ty <= range.ty1; ty++) for (let tx = range.tx0; tx <= range.tx1; tx++) {
       const cx = (tx - ty) * TILE_HALF_W, cy = (tx + ty + 1) * TILE_HALF_H;
       if (cx < minX - TILE_HALF_W || cx > maxX + TILE_HALF_W || cy < minY || cy > maxY + 40) continue;
+      if (!map.loadedAround(tx, ty)) continue;                                          // (its land is not made yet: it grows when it is)
       const level = Grass.levelAt(map, tx, ty, tick);
       if (!level) continue;
       if (floors[tileKey(tx, ty)] || map.built[tileKey(tx, ty)] || farm['g' + tx + ',' + ty] || farm['h' + tx + ',' + ty] || farm['f' + tx + ',' + ty]) continue;   // (paved, built on, tilled or planted)

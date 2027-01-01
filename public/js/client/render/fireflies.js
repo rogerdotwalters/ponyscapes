@@ -27,7 +27,7 @@ class Fireflies {
     for (let cy = Math.floor(tiles.ty0 / C); cy <= Math.floor(tiles.ty1 / C) && drawn < cap; cy++) for (let cx = Math.floor(tiles.tx0 / C); cx <= Math.floor(tiles.tx1 / C) && drawn < cap; cx++) {
       const rng = mulberry32((cx * 73856093) ^ (cy * 19349663) ^ 0x51f1);
       if (rng() > 0.4) continue;                                                   // most cells have none
-      const hx = (cx + rng()) * C, hy = (cy + rng()) * C, tile = map.tile(Math.floor(hx), Math.floor(hy));
+      const hx = (cx + rng()) * C, hy = (cy + rng()) * C, tile = map.peekTile(Math.floor(hx), Math.floor(hy));   // (land not loaded yet has none)
       if (tile !== TILE.GRASS) continue;
       const flies = 2 + Math.floor(rng() * 3);
       for (let i = 0; i < flies; i++) {

@@ -1,6 +1,7 @@
 'use strict';
 /* CLIENT - orchestrates a frame. Reads state, never mutates it. */
 const WALL_CHUNKS = 4;
+const NO_ITEMS = Object.freeze([]);                        // the props of a chunk that is not loaded yet
 
 const FLY_HEIGHT = 46;                                    // pixels a flying pegasus and its rider are drawn above the ground at full height
 const RIVAL_PONY = Object.freeze({ pony: 'v_rival', role: 'Rancher' });   // how the Round-Up's rival is drawn (data/ponies/villagers.js): not a villager, so not in Npcs
@@ -110,7 +111,7 @@ class Renderer {
     const date = Seasons.at(this.game.clockTick);                                   // the season colours the grass and the trees; watered soil stays dark today
     TerrainRenderer.setDate(date.season.id, date.day); PropSprites.seasonTint = date.season.treeTint;
     if (!this.groundLook || this.groundMap !== this.game.worldMap) { this.groundMap = this.game.worldMap; this.groundLook = (x, y) => TerrainRenderer.lookOf(this.groundMap, x, y); PixelBuildings.useGround(this.groundLook); }   // buildings meet the ground they stand on
-    TerrainRenderer.setScale(this.camera.scale); TerrainRenderer.draw(this.g, this.game.map, bounds, tiles, now, this.blockSink);
+    TerrainRenderer.setScale(this.camera.scale); TerrainRenderer.setBudget(FRAME_WORK_MS - (this.game.streamMs || 0)); TerrainRenderer.draw(this.g, this.game.map, bounds, tiles, now, this.blockSink);
     const movers = [];                                                              // whoever pushes the grass aside (grassRenderer.js)
     for (const group of [state.players, state.animals, state.npcs]) for (const id in (group || {})) { const m = group[id]; if (m && !m.boat && !m.flying) movers.push(m); }
     this.nearGrass = GrassRenderer.draw(this.ctx, this.game.map, bounds, tiles, this.game.clockTick, now, movers, this.grassSink);
@@ -204,7 +205,7 @@ class Renderer {
    *  chunks in view, a chunk's list or the built walls change, not every frame. */
   _staticSorted(tiles) {
     const lists = [], sig = [this.builtVersion, tiles.tx0 >> CHUNK_SHIFT, tiles.tx1 >> CHUNK_SHIFT, tiles.ty0 >> CHUNK_SHIFT, tiles.ty1 >> CHUNK_SHIFT, this.game.map];
-    for (let cy = tiles.ty0 >> CHUNK_SHIFT; cy <= tiles.ty1 >> CHUNK_SHIFT; cy++) for (let cx = tiles.tx0 >> CHUNK_SHIFT; cx <= tiles.tx1 >> CHUNK_SHIFT; cx++) lists.push(this._chunkItems(this.game.map.chunk(cx, cy)));
+    for (let cy = tiles.ty0 >> CHUNK_SHIFT; cy <= tiles.ty1 >> CHUNK_SHIFT; cy++) for (let cx = tiles.tx0 >> CHUNK_SHIFT; cx <= tiles.tx1 >> CHUNK_SHIFT; cx++) { const chunk = this.game.map.chunks.get(chunkKey(cx, cy)); lists.push(chunk ? this._chunkItems(chunk) : NO_ITEMS); }   // (a chunk not made yet has nothing to show: clientGame.js streams it)
     const c = this._staticCache;
     if (c && c.sig.length === sig.length && c.sig.every((v, i) => v === sig[i]) && c.lists.length === lists.length && c.lists.every((l, i) => l === lists[i])) return c.items;
     const items = this.builtItems.slice();

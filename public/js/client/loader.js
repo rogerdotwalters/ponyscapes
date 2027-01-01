@@ -134,7 +134,7 @@ const Loader = (() => {
       const L = game.local, P = game.prevLocal, b = renderer.camera.bounds(), lead = 6 * TILE_HALF_W;
       const [sx, sy] = IsoProjection.worldDeltaToScreen(L.x - P.x, L.y - P.y), n = Math.hypot(sx, sy);
       const ox = n > 1e-6 ? sx / n * lead : 0, oy = n > 1e-6 ? sy / n * lead : 0;                    // the view, slid ahead of you
-      if (n > 1e-6 && deadline.timeRemaining() > 6) TerrainRenderer.load(game.map, { minX: b.minX + ox, maxX: b.maxX + ox, minY: b.minY + oy, maxY: b.maxY + oy }, 1);
+      if (n > 1e-6 && deadline.timeRemaining() > 6) TerrainRenderer.load(game.map, { minX: b.minX + ox, maxX: b.maxX + ox, minY: b.minY + oy, maxY: b.maxY + oy }, 1, deadline.timeRemaining() - 2);   // (in slices, over land already loaded)
       setTimeout(() => idle(ahead), 120);
     };
     idle(run);
