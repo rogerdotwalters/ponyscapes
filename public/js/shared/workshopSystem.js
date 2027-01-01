@@ -56,15 +56,22 @@ const Workshops = {
   /** The workshops in a town: [{ key, type, tx, ty, w, h, doorX, doorY }]. */
   of(map, town) {
     const out = [];
+    for (const s of Workshops.all(map)) if (Math.hypot(s.tx + s.w / 2 - town.x, s.ty + s.h / 2 - town.y) <= town.r) out.push(Object.assign({}, s));
+    return out;
+  },
+  /** Every workshop on the map, kept until something is built or taken down (map.builtRev: buildSystem.js; like Towns.allHomes). */
+  all(map) {
+    const m = map._shops;
+    if (m && m.built === map.built && m.rev === (map.builtRev || 0)) return m.list;
+    const list = [];
     for (const key of Object.keys(map.built)) {
       const c = map.built[key].c, def = c && StructureDefs[c];
       if (!def || !def.workshop) continue;
-      const tx = keyTileX(key), ty = keyTileY(key), [w, h] = def.size;
-      if (Math.hypot(tx + w / 2 - town.x, ty + h / 2 - town.y) > town.r) continue;
-      const d = doorOf(c, tx, ty);
-      out.push({ key: String(key), type: baseType(c), tx, ty, w, h, doorX: d.x, doorY: d.y });
+      const tx = keyTileX(key), ty = keyTileY(key), [w, h] = def.size, d = doorOf(c, tx, ty);
+      list.push({ key: String(key), type: baseType(c), tx, ty, w, h, doorX: d.x, doorY: d.y });
     }
-    return out;
+    map._shops = { built: map.built, rev: map.builtRev || 0, list };
+    return list;
   },
   /** A baked treat (anything a Bakery makes but flour): a town's ponies eat these first at lunch and are happier for it (townOrders.js _townMeals). */
   treat: item => item !== 'flour' && Object.values(WORKSHOPS.bakery.recipes).some(r => r.make[item]),

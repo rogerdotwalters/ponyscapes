@@ -26,14 +26,14 @@ const TownMarket = {
 
 if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** The price factor of a town now (from its Granary and its residents). */
-  _marketFactor(t) {
-    const food = this._needsGranary(t).reduce((n, items) => n + Object.entries(items).filter(([i]) => TownNeeds.edible(i)).reduce((m, [, c]) => m + c, 0), 0);
+  _marketFactor(t, granary = this._needsGranary(t)) {
+    const food = granary.reduce((n, items) => n + Object.entries(items).filter(([i]) => TownNeeds.edible(i)).reduce((m, [, c]) => m + c, 0), 0);
     return TownMarket.factor(food, this._needsResidents(t).length);
   },
   _marketPrice(t, item, factor = this._marketFactor(t)) { return Math.max(1, Math.round(TownMarket.base(item) * factor)); },
   /** What a pony can spend: its pocket, and its savings when its town has a Bank. */
   _marketMoney(a, t) { return this._marketMates(a).reduce((n, x) => n + this._marketOwn(x, t), 0); },
-  _marketOwn(a, t) { return (a.purse || 0) + (typeof TownBank !== 'undefined' && TownBank.bankOf(this.map, t) ? a.savings || 0 : 0); },
+  _marketOwn(a, t) { return (a.purse || 0) + (typeof TownBank !== 'undefined' && TownBank.bankOf(this.map, t, this._bankList()) ? a.savings || 0 : 0); },
   /** Who pays for a pony's food: itself, then its spouse if they share a home (a household's food budget: townFamily.js). */
   _marketMates(a) {
     const sp = a.spouse && this.animals.animals[a.spouse];
@@ -94,8 +94,8 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
 
   /** For the town summary: the price factor and the price of each food in store (cheapest first, a few). */
   _marketSummary(t) {
-    const factor = this._marketFactor(t), seen = new Set();
-    for (const items of this._needsGranary(t)) for (const [i, c] of Object.entries(items)) if (c > 0 && TownNeeds.edible(i)) seen.add(i);
+    const granary = this._needsGranary(t), factor = this._marketFactor(t, granary), seen = new Set();
+    for (const items of granary) for (const [i, c] of Object.entries(items)) if (c > 0 && TownNeeds.edible(i)) seen.add(i);
     const prices = [...seen].map(i => [i, this._marketPrice(t, i, factor)]).sort((p, q) => p[1] - q[1]).slice(0, 6);
     return { factor: Math.round(factor * 100) / 100, prices };
   }

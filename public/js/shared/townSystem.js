@@ -28,15 +28,22 @@ const Towns = {
   /** Every home of a town: [{ key, type, tx, ty, w, h, beds, doorX, doorY }]. */
   homesOf(map, town) {
     const out = [];
+    for (const h of Towns.allHomes(map)) if (Math.hypot(h.tx + h.w / 2 - town.x, h.ty + h.h / 2 - town.y) <= town.r) out.push(Object.assign({}, h));
+    return out;
+  },
+  /** Every home on the map: a walk over every built tile, so kept until something is built or taken down (map.builtRev: buildSystem.js). */
+  allHomes(map) {
+    const c = map._homes;
+    if (c && c.built === map.built && c.rev === (map.builtRev || 0)) return c.list;
+    const list = [];
     for (const key of Object.keys(map.built)) {
       const c = map.built[key].c, def = c && StructureDefs[c];
       if (!def || !def.beds) continue;
-      const tx = keyTileX(key), ty = keyTileY(key), [w, h] = def.size;
-      if (Math.hypot(tx + w / 2 - town.x, ty + h / 2 - town.y) > town.r) continue;
-      const d = doorOf(c, tx, ty);
-      out.push({ key: String(key), type: baseType(c), tx, ty, w, h, beds: def.beds, doorX: d.x, doorY: d.y });
+      const tx = keyTileX(key), ty = keyTileY(key), [w, h] = def.size, d = doorOf(c, tx, ty);
+      list.push({ key: String(key), type: baseType(c), tx, ty, w, h, beds: def.beds, doorX: d.x, doorY: d.y });
     }
-    return out;
+    map._homes = { built: map.built, rev: map.builtRev || 0, list };
+    return list;
   },
   /** A home by its key: { key, type, tx, ty, ..., doorX, doorY } or null. */
   home(map, key) {
@@ -236,12 +243,27 @@ Object.assign(GameServer.prototype, {
   },
   /** Recompute the summary the clients see (and save the change with the stockpiles). */
   _townsChanged() { this.townsDirty = true; this.stockRev++; },
+  /** Only this town changed (a wage, say): its summary is remade next tick, the others keep theirs (townsDirty remakes them all). */
+  _townDirty(id) { (this._townStale || (this._townStale = new Set())).add(id); },
+  /** Every town's pony residents: { townId: [animal] } (only these towns, when `ids` is given). */
+  _townResidents(ids) {
+    const residents = {}, all = this.animals.animals;
+    for (const k in all) { const a = all[k]; if (a.town && a.owner && (!ids || ids.has(a.town.id))) (residents[a.town.id] = residents[a.town.id] || []).push(a); }
+    return residents;
+  },
   _townSummary() {
-    const map = this.map, towns = this._ensureTowns(), out = {};
-    const residents = {};
-    for (const a of Object.values(this.animals.animals)) if (a.town && a.owner) (residents[a.town.id] = residents[a.town.id] || []).push(a);
-    for (const t of Object.values(towns)) {
-      const homes = Towns.homesOf(map, t), list = residents[t.id] || [];
+    const towns = this._ensureTowns(), out = {}, residents = this._townResidents();
+    for (const t of Object.values(towns)) out[t.id] = this._townPart(t, residents[t.id] || []);
+    this._townArrive(out);
+    return out;
+  },
+  /** How often new ponies come to each town (arrivalSystem.js): it needs every town's summary, so it is worked out again whenever one changes. */
+  _townArrive(out) { if (this._arrivalOdds) { const k = this._kingdomHealth(out); for (const t of Object.values(out)) { t.arrive = this._arrivalOdds(t, k); t.kingdom = k; } } },
+  /** One town's summary (without arrive and kingdom): `list` is its residents. */
+  _townPart(t, list) {
+    const map = this.map, out = {};
+    {
+      const homes = Towns.homesOf(map, t), hh = typeof Households !== 'undefined' ? Households.of(this, t) : undefined;
       const inHome = {}; for (const a of list) if (a.town.house) (inHome[a.town.house] = inHome[a.town.house] || []).push(a.id);
       const beds = homes.reduce((n, h) => n + h.beds, 0), bedded = list.filter(a => a.town.house).length;
       const granary = Stockpiles.keysNear(map, t.x, t.y, t.r).filter(k => Stockpiles.resourceAt(map, k) === 'produce');
@@ -260,7 +282,7 @@ Object.assign(GameServer.prototype, {
       const happy = Math.round(Math.max(0, Math.min(100, 40 + cheer + (list.length ? 35 * bedded / list.length : 35) + fed + treat + homeCooked + busy + hunger + unpaid + Math.min(10, homes.length * 2))));
       const tier = Towns.tierOf(list.length), next = TownTiers[tier + 1];
       out[t.id] = { id: t.id, name: t.name, x: t.x, y: t.y, r: t.r, residents: list.length, beds, bedded, food, happy, hungry, belly: fedList.length ? Math.round(fedList.reduce((n, a) => n + a.belly, 0) / fedList.length) : null, tier, tierName: TownTiers[tier].name, next: next ? { name: next.name, residents: next.residents } : null,
-        homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [], family: this._wedFamily ? this._wedFamily(t, h.key) : '', pantry: this._needsPantry ? this._needsPantry(t, h.key) : 0 })) };
+        homes: homes.map(h => ({ key: h.key, type: h.type, tx: h.tx, ty: h.ty, beds: h.beds, who: inHome[h.key] || [], family: this._wedFamily ? this._wedFamily(t, h.key, hh) : '', pantry: this._needsPantry ? this._needsPantry(t, h.key) : 0 })) };
       const P = this.parties && this.parties[t.id];                                              // a birthday party today (partySystem.js): the clients draw its decorations
       if (P) out[t.id].party = { x: P.x, y: P.y, r: P.r, venue: P.venue, grid: P.grid || undefined, w: P.w, h: P.h, host: P.host, balloons: P.balloons || 0, phase: P.phase, deco: P.deco, festival: !!P.festival, wedding: !!P.wedding, cake: P.cake || undefined, who: P.honorees.map(i => this.animals.animals[i]).filter(Boolean).map(a => Stable.nameOf(a)) };
       const E = this.parties && this.parties['ev:' + t.id];                                      // a town event today (townEvents.js)
@@ -281,17 +303,44 @@ Object.assign(GameServer.prototype, {
       const sh = this._shiftSummary && this._shiftSummary(t.id); if (sh) out[t.id].shift = sh;                   // a shapeshifter attack warned of or under way (shapeshifterSystem.js)
       if (t.id === 'apple_kingdom' && this._batSummary) { const bats = this._batSummary(); if (bats) out[t.id].bats = bats; }       // the Fruit Bat Trough and a hungry night (fruitBatSystem.js)
     }
-    if (this._arrivalOdds) { const k = this._kingdomHealth(out); for (const t of Object.values(out)) { t.arrive = this._arrivalOdds(t, k); t.kingdom = k; } }   // how often new ponies come (arrivalSystem.js)
-    return out;
+    return out[t.id];
   },
-  /** Called every tick: the summary is rebuilt when something changed (and every few seconds, for the Granary's food). */
+  /** Called every tick: all of the summary is remade when something changed (townsDirty), one town when only it did (_townDirty),
+   * and every few seconds each town in turn, one a tick (for the Granary's food: remaking all of them at once was a hitch of 10-50 ms). */
   _townTick() {
-    if (this.tick % secondsToTicks(5) === 0) { this.townsDirty = true; this._townCheckHomes(); this._townSleepers(); }
-    if (!this.map.townInfo) this.townsDirty = true;
-    if (!this.townsDirty) return;
-    this.townsDirty = false;
-    const info = this._townSummary(), json = JSON.stringify(info);
-    if (json !== this._townJson) { this._townJson = json; this.map.townInfo = info; this.stockRev++; }
+    const P = secondsToTicks(5), k = this.tick % P;
+    if (k === 0) { this._townCheckHomes(); this._townSleepers(); }
+    const towns = this._ensureTowns(), ids = Object.keys(towns), parts = this._townParts;
+    if (!this.map.townInfo || !parts || ids.length !== Object.keys(parts).length || ids.some(id => !parts[id])) this.townsDirty = true;   // (a town founded or gone: all of them)
+    if (this.townsDirty) {
+      this.townsDirty = false; this._townStale = null;
+      const info = this._townSummary(), p = {}, jsons = {}, old = this._townJsons || {};
+      let changed = !this.map.townInfo || Object.keys(old).length !== Object.keys(info).length;
+      for (const id in info) { const q = p[id] = Object.assign({}, info[id]); delete q.arrive; delete q.kingdom; if ((jsons[id] = JSON.stringify(q)) !== old[id]) changed = true; }
+      this._townParts = p; this._townJsons = jsons;
+      return this._townPublish(info, true, changed);
+    }
+    const todo = this._townStale || new Set(), urgent = todo.size > 0, round = k < ids.length;   // (a town's own change goes out at once; the turn-by-turn refresh when the round ends)
+    if (round) todo.add(ids[k]);
+    if (!todo.size) return;
+    this._townStale = null;
+    const residents = this._townResidents(todo);
+    let changed = false;
+    for (const id of todo) {
+      if (!towns[id]) continue;
+      const q = this._townPart(towns[id], residents[id] || []), json = JSON.stringify(q);
+      parts[id] = q; if (json !== this._townJsons[id]) { this._townJsons[id] = json; changed = true; }
+    }
+    const info = {}; for (const id of ids) info[id] = Object.assign({}, parts[id]);
+    this._townArrive(info);
+    this._townPublish(info, urgent || (round && k === ids.length - 1), changed);
+  },
+  /** The new summary for the server now, and for the clients (stockRev) when it changed and `send`. */
+  _townPublish(info, send, changed = true) {
+    const arrive = JSON.stringify(Object.values(info).map(t => [t.arrive, t.kingdom]));
+    if (arrive !== this._townArriveJson) { this._townArriveJson = arrive; changed = true; }
+    if (changed) { this.map.townInfo = info; this._townWait = true; }
+    if (send && this._townWait) { this._townWait = false; this.stockRev++; }
   },
 
   /** Move one of your ponies into a town (and a home there), or out of it: { animal, town ('' leaves), house ('' = any free bed, '-' = camp) }. */

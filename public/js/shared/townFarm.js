@@ -20,12 +20,15 @@ const FARM = Object.freeze({ planHour: 6, perPony: 3, bakery: 2, flax: 4, dish: 
 const TownFarm = {
   /** The Greenhouses on a map: [{ x, y }] (their middles). */
   greenhouses(map) {
+    const m = map._glass;
+    if (m && m.built === map.built && m.rev === (map.builtRev || 0)) return m.list;            // (kept until something is built or taken down: map.builtRev, buildSystem.js)
     const out = [];
     for (const key of Object.keys(map.built || {})) {
       const c = map.built[key].c, def = c && StructureDefs[c];
       if (!def || !def.greenhouse) continue;
       const [w, h] = def.size || [1, 1]; out.push({ x: keyTileX(key) + w / 2, y: keyTileY(key) + h / 2 });
     }
+    if (map.built) map._glass = { built: map.built, rev: map.builtRev || 0, list: out };
     return out;
   },
   /** Is the field on tile (tx, ty) under glass (near a Greenhouse in `list`)? */
@@ -171,11 +174,11 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** At harvest: does the town need this crop's seed kept back (fewer than FARM.keep in its Granary)? */
   _farmKeepSeed(town, cropId) { const g = town && this._farmGranary(town); return !!g && g.count('seed_' + cropId) < FARM.keep; },
   /** Nothing grows outside now (winter), and the town has no field under glass: its Farmers go and help. */
-  _farmIdle(town) {
+  _farmIdle(town, fields) {
     const date = Seasons.at(this.tick);
     if (Crops.all().some(c => Farming.inSeason(c.id, date.index))) return false;
     const glass = TownFarm.greenhouses(this.map);
-    return !this._farmFields(town).some(f => TownFarm.sheltered(glass, f.tx, f.ty));
+    return !(fields || this._farmFields(town)).some(f => TownFarm.sheltered(glass, f.tx, f.ty));
   },
 
   /** For the Town window: the fields' plan, greenhouses, and whether it is too cold to farm. */
@@ -184,6 +187,6 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     for (const f of fields) if (plan[f.key]) count[plan[f.key]] = (count[plan[f.key]] || 0) + 1;
     const glass = TownFarm.greenhouses(this.map), date = Seasons.at(this.tick);
     return { fields: fields.length, crops: Object.entries(count).sort((p, q) => q[1] - p[1]).map(([c, n]) => [Crops.get(c).name, n]),
-      under: fields.filter(f => TownFarm.sheltered(glass, f.tx, f.ty)).length, idle: this._farmIdle(t), season: date.season.name };
+      under: fields.filter(f => TownFarm.sheltered(glass, f.tx, f.ty)).length, idle: this._farmIdle(t, fields), season: date.season.name };
   }
 });

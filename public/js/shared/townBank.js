@@ -54,7 +54,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     const row = this._ledgerToday(t);
     if (this._treasury(t) >= pay) { t.treasury -= pay; a.purse = (a.purse || 0) + pay; row.wages += pay; a.unpaidDay = undefined; }
     else { row.unpaid += pay; a.unpaidDay = row.day; }
-    this.townsDirty = true;
+    if (this._townDirty) this._townDirty(t.id); else this.townsDirty = true;                // (only this town's summary changes: townSystem.js)
   },
   /** Money into a town's treasury from outside (a shop sale, a deposit). */
   _treasuryIn(t, copper) {

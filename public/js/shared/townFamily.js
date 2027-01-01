@@ -218,8 +218,8 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     return { married, engaged };
   },
   /** The family living in a home, for the Town window: 'Sonnet & Fizz', or ''. */
-  _wedFamily(t, key) {
-    const h = Households.of(this, t).find(q => q.home === key);
+  _wedFamily(t, key, hh = Households.of(this, t)) {                                          // (hh: the town's households, when the caller has them: townSystem.js asks for every home)
+    const h = hh.find(q => q.home === key);
     return h && h.couple ? h.couple.map(x => Stable.nameOf(x)).join(' & ') : '';
   }
 });
