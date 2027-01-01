@@ -1221,7 +1221,7 @@ class GameServer {
   takeSnapshot() {
     const players = {};
     for (const id in this.players) players[id] = clonePlayer(this.players[id]);
-    const snapshot = { tick: this.tick, players, boats: this.boatStates(), trees: collectTreeStates(this.map), forage: collectForageStates(this.map), animals: this.animals.states(this._humans()), npcs: Object.assign(this.npcs.states(), this.roundup.rivalStates()), drops: this.dropStates(), events: this.pendingEvents };
+    const snapshot = { tick: this.tick, players, boats: this.boatStates(), trees: collectTreeStates(this.map), forage: collectForageStates(this.map), animals: this.animals.states(this._humans(), true), npcs: Object.assign(this.npcs.states(), this.roundup.rivalStates()), drops: this.dropStates(), events: this.pendingEvents };
     this.pendingEvents = GridEvents.of(this);
     return snapshot;
   }
