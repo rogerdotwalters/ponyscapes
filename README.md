@@ -14,7 +14,7 @@ npm run dev                                         # the relay Worker + game on
 node tools/test-lassos.js                           # each tools/test-*.js is a stand-alone test; npm run test:<name> runs the ones listed in package.json
 ```
 
-Useful query switches: `?solo=1`, `?kit=0` (start with only an axe), `?debug=1`, `?weather=thunderstorm`, `?hour=22`, `?renderer=pixi`, `?padintro=1` (show the controller guide again).
+Useful query switches: `?solo=1`, `?kit=0` (start with only an axe), `?debug=1`, `?perf=1` (a live frame-time panel: where each frame's milliseconds go; `node tools/diag-frames.js` runs the same breakdown headless over several scenes), `?weather=thunderstorm`, `?hour=22`, `?renderer=pixi`, `?padintro=1` (show the controller guide again).
 
 ## The screen (landscape only)
 
