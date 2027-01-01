@@ -14,14 +14,15 @@ class Fireflies {
     return clamp((dark - 0.55) / 0.3, 0, 1) * clamp(1 - rain * 1.5, 0, 1);
   }
 
-  /** Paint this frame's fireflies. `ctx` is in screen pixels; `camera` is the game's camera (cam.x / y / w / h in world pixels, scale). */
-  draw(ctx, w, h, nowMs, camera) {
+  /** Paint this frame's fireflies. `ctx` is in screen pixels; `camera` is the game's camera (cam.x / y / w / h in world pixels, scale); `gpu` (Pixi
+   *  backend): a WeatherSprites to put them on instead of ctx (weatherFx.js). */
+  draw(ctx, w, h, nowMs, camera, gpu = null) {
     const k = this.strength();
     if (k <= 0.01) return;
     const g = this.game, map = g.map, s = camera.scale, cap = CONFIG.sim.night.fireflies, t = nowMs / 1000;
     const tiles = camera.visibleTiles(), C = FIREFLY_CELL;
     const toScreen = (wx, wy, lift) => [(isoX(wx, wy) - camera.x + camera.w / 2) * s, (isoY(wx, wy) - lift - camera.y + camera.h / 2) * s];
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter';
+    if (!gpu) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; }
     let drawn = 0;
     for (let cy = Math.floor(tiles.ty0 / C); cy <= Math.floor(tiles.ty1 / C) && drawn < cap; cy++) for (let cx = Math.floor(tiles.tx0 / C); cx <= Math.floor(tiles.tx1 / C) && drawn < cap; cx++) {
       const rng = mulberry32((cx * 73856093) ^ (cy * 19349663) ^ 0x51f1);
@@ -37,11 +38,14 @@ class Fireflies {
         if (a < 0.04) continue;
         const [sx, sy] = toScreen(wx, wy, lift + Math.sin(t * 1.3 + ph) * 4);
         if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
-        ctx.fillStyle = `rgba(190,255,90,${(0.16 * a).toFixed(3)})`; ctx.beginPath(); ctx.arc(sx, sy, 7 * s, 0, 6.2832); ctx.fill();
-        ctx.fillStyle = `rgba(255,250,170,${(0.85 * a).toFixed(3)})`; ctx.beginPath(); ctx.arc(sx, sy, 1.7 * s, 0, 6.2832); ctx.fill();
+        if (gpu) { gpu.glow(sx, sy, 7 * s, 0xbeff5a, +(0.16 * a).toFixed(3)); gpu.glow(sx, sy, 1.7 * s, 0xfffaaa, +(0.85 * a).toFixed(3)); }
+        else {
+          ctx.fillStyle = `rgba(190,255,90,${(0.16 * a).toFixed(3)})`; ctx.beginPath(); ctx.arc(sx, sy, 7 * s, 0, 6.2832); ctx.fill();
+          ctx.fillStyle = `rgba(255,250,170,${(0.85 * a).toFixed(3)})`; ctx.beginPath(); ctx.arc(sx, sy, 1.7 * s, 0, 6.2832); ctx.fill();
+        }
         drawn++;
       }
     }
-    ctx.restore();
+    if (!gpu) ctx.restore();
   }
 }

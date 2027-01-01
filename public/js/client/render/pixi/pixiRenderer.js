@@ -198,7 +198,17 @@ class PixiRenderer extends Renderer {
     if (m) this._asSprites(this.markerPool, isoX(m.x, m.y), isoY(m.x, m.y), false, () => super._drawTapMarker(now));
   }
 
-  _drawWeather(frameMs) { if (this._ready) super._drawWeather(frameMs); }
+  /** The sky (weather, fireflies) as sprites on a layer of its own under the particles, as in the canvas path (painted on the overlay canvas, it
+   *  sent that whole screen-sized canvas to the GPU every frame it rained). */
+  _drawWeather(frameMs) {
+    if (!this._ready) return;
+    if (!this.sky) { this.sky = new WeatherSprites(); this.app.stage.addChildAt(this.sky.layer, this.app.stage.getChildIndex(this.worldD)); }
+    const sky = this.sky, w = this.canvas.width, h = this.canvas.height, fx = this.effects.weather;
+    sky.begin();
+    (this.fireflies || (this.fireflies = new Fireflies(this.game))).draw(this.ctx, w, h, performance.now(), this.camera, sky);
+    if (fx) fx.draw(this.ctx, w, h, frameMs / 1000, this.camera.dpr, this.camera, sky);
+    sky.end();
+  }
 
   /** Particles are sprites (a tinted white square each); arrows, lassos and floating text are drawn by the effects code into the recorder. */
   _drawEffects(frameMs) {
@@ -279,7 +289,7 @@ class PixiRenderer extends Renderer {
     for (const p of this.atlas.pages.concat(this.figAtlas ? this.figAtlas.pages : [])) p.dirty = true;
     for (const pool of Object.values(this.stamps.pools)) for (const p of pool.pages) p.dirty = true;
     for (const b of this.blocks.values()) { b.sprite.texture.source.update(); }
-    this.groundSprite.texture.source.update(); this.overlaySprite.texture.source.update();
+    this.groundSprite.texture.source.update(); this.overlaySprite.texture.source.update(); if (this.sky) this.sky.reupload();
     this.groundDirty.dirty = this.overlayDirty.dirty = true;
   }
 
