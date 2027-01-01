@@ -5,9 +5,9 @@ const QuestSprites = {
   /** The mark over a head. kind: '!' | '?'. (x, y) is the point just above the head. */
   marker(ctx, x, y, kind, now) {
     if (typeof ctx.cut === 'function') ctx.cut();                                   // (the Pixi backend: drawn as a picture of its own)
-    const bob = Math.sin(now / 300 + x * 0.03) * 2.2, cy = y - 10 + bob, gold = kind === '!' || kind === '\u2605';
-    ctx.save();
-    ctx.shadowColor = gold ? '#ffd24a' : '#bfe4ff'; ctx.shadowBlur = 8 + 3 * Math.sin(now / 200);
+    const bob = Math.round(Math.sin(now / 300 + x * 0.03) * 4.4) / 2, cy = y - 10 + bob, gold = kind === '!' || kind === '\u2605';   // (the bob in half pixels and the glow in whole ones:
+    ctx.save();                                                                     //  the Pixi backend then finds each step's picture again instead of painting a new one every frame)
+    ctx.shadowColor = gold ? '#ffd24a' : '#bfe4ff'; ctx.shadowBlur = 8 + Math.round(3 * Math.sin(now / 200));
     ctx.beginPath(); ctx.arc(x, cy, 9, 0, Math.PI * 2); ctx.fillStyle = gold ? '#f6c640' : '#cfe7f7'; ctx.fill();
     ctx.shadowBlur = 0; ctx.lineWidth = 1.6; ctx.strokeStyle = gold ? '#8a5a12' : '#52728a'; ctx.stroke();
     ctx.fillStyle = gold ? '#4a2c06' : '#23394a'; ctx.font = 'bold 13px Nunito, "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(kind, x, cy + 0.5);

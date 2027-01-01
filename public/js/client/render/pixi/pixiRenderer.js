@@ -222,7 +222,11 @@ class PixiRenderer extends Renderer {
       sp.visible = true; sp.position.set(p.x, p.y); sp.width = sp.height = p.size; sp.alpha = 1 - p.age / p.life; sp.tint = PixiRenderer.colour(p.color);
     });
     for (let i = fx.particles.length; i < list.length; i++) list[i].visible = false;
-    this._asSprites(this.strokePool, 0, 0, false, () => fx.drawStrokes(this.g, dt));
+    this._asSprites(this.strokePool, 0, 0, false, () => fx.drawStrokes(this.g, dt, false));
+    for (const f of fx.advanceFloaters(dt)) {                                        // each floating text a picture of its own, anchored where it is now: it rises without being
+      const [x, y] = fx.floaterAt(f);                                                // painted again every frame (only as it fades), and one text does not repaint the rest
+      this._asSprites(this.strokePool, x, y, false, () => fx.drawFloater(this.ctx, f));
+    }
   }
 
   /** '#rrggbb' -> number (particle colours repeat: parsed once). */

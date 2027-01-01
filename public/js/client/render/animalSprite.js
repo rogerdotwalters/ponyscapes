@@ -97,7 +97,7 @@ class AnimalSprite {
     const ctx = this.g.ctx, def = AnimalDefs[animal.type], look = this._look(animal.look, animal.mk);
     if (look.glow || def.mystical) {                                                              // (only a glowing or magical pony needs the shifted origin)
       ctx.save(); ctx.translate(sx, sy);
-      if (look.glow) this._glow(look.aura, now);                                                // (in the colour of its mane)
+      if (look.glow) { ctx.save(); this._glow(look.aura, now); ctx.restore(); if (def.mystical && typeof ctx.cut === 'function') ctx.cut(); }   // (in the colour of its mane; the Pixi backend: a picture apart from the aura, which breathes at another pace)
       if (def.mystical) this.g.ellipse(0, -22, 30, 24, this._rgba(look.aura, 0.10 + 0.04 * Math.round(Math.sin(now / 500) * 8) / 8));   // (the breathing in 17 steps: the Pixi backend then finds each step's picture again)
       ctx.restore();
       if (typeof ctx.cut === 'function') ctx.cut();                              // (the Pixi backend: the pulsing glow is a picture of its own)

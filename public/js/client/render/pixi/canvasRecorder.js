@@ -48,7 +48,7 @@ const CanvasRecorder = (() => {
     /** Start a recording for an item standing at world (ax, ay). `moving`: its picture changes all the time (people, animals), so hash it coarsely. */
     begin(ax, ay, moving = false) {
       this.kl = moving ? 4 : 32; this.ka = moving ? 64 : 1024;
-      this.ops = []; this.stack.length = 0; Object.assign(this.attrs, DEFAULTS);
+      this.ops = []; this.stack.length = 0; Object.assign(this.attrs, DEFAULTS); this.clipped = false;
       this.U[0] = 1; this.U[1] = 0; this.U[2] = 0; this.U[3] = 1; this.U[4] = 0; this.U[5] = 0;
       this.ax = ax; this.ay = ay; this.alx = ax; this.aly = ay;                               // the anchor, in current local coordinates
       this.parts = [];                                                                         // pictures drawn by something other than the 2D replay (figure()), with the recordings between them
@@ -68,8 +68,13 @@ const CanvasRecorder = (() => {
       return r;
     }
 
-    /** Can a figure() be drawn here? Only between top-level drawing calls: nothing saved, no transform set. */
-    figureOk() { const U = this.U; return this.stack.length === 0 && U[0] === 1 && U[1] === 0 && U[2] === 0 && U[3] === 1 && U[4] === 0 && U[5] === 0; }
+    /** Can a figure() be drawn here? Between top-level drawing calls (nothing saved, no transform set), or under a plain move-and-enlarge (a foal drawn
+     *  smaller: no turn, no mirror, no clip) with nothing set that a sprite would not show (see-through, a blend mode, a filter, a shadow). */
+    figureOk() {
+      const U = this.U, a = this.attrs;
+      if (this.stack.length === 0 && U[0] === 1 && U[1] === 0 && U[2] === 0 && U[3] === 1 && U[4] === 0 && U[5] === 0) return true;
+      return U[1] === 0 && U[2] === 0 && U[0] > 0 && U[3] > 0 && !this.clipped && a.globalAlpha === 1 && a.globalCompositeOperation === 'source-over' && a.filter === 'none' && a.shadowBlur === 0;
+    }
 
     /** A picture the backend draws itself (a pony or character in marker colours, recoloured by a shader) instead of a drawImage: what has been drawn so
      *  far becomes one recording, the figure the next part, and drawing carries on in a new recording that starts in the same state.
@@ -81,11 +86,23 @@ const CanvasRecorder = (() => {
     cut() { if (this.figureOk()) this._split(null); }
 
     _split(fig) {
-      this.parts.push(fig ? { rec: this._rec({}) } : { rec: this._rec({}) }); if (fig) this.parts.push({ figure: fig });
-      const attrs = Object.assign({}, this.attrs);
-      this.ops = []; this.h1 = 0x811c9dc5 | 0; this.h2 = 0x2545F491 | 0;
+      const U = this.U;
+      if (fig && !(U[0] === 1 && U[3] === 1 && U[4] === 0 && U[5] === 0)) fig = Object.assign({}, fig, { dx: U[0] * fig.dx + U[4], dy: U[3] * fig.dy + U[5], dw: U[0] * fig.dw, dh: U[3] * fig.dh });   // (its rectangle in world pixels)
+      this.parts.push({ rec: this._rec({}) }); if (fig) this.parts.push({ figure: fig });
+      const levels = this.stack.map(l => [l[0], l[1]]).concat([[U.slice(), Object.assign({}, this.attrs)]]);
+      this.ops = []; this.h1 = 0x811c9dc5 | 0; this.h2 = 0x2545F491 | 0; this.stack.length = 0;
       this.minX = this.minY = Infinity; this.maxX = this.maxY = -Infinity; this.pad = 1.5; this.pMinX = this.pMinY = Infinity; this.pMaxX = this.pMaxY = -Infinity;
-      for (const name of ATTR_NAME) if (attrs[name] !== DEFAULTS[name]) this[name] = attrs[name];            // (the new recording starts with the attributes the old one left)
+      this.U = [1, 0, 0, 1, 0, 0]; this.attrs = Object.assign({}, DEFAULTS); this._anchor();
+      levels.forEach(([M, attrs], i) => {                                                          // the new recording starts in the state the old one left: each saved level's
+        for (const name of ATTR_NAME) if (attrs[name] !== this.attrs[name]) this[name] = attrs[name];            // attributes and transform, then a save, up to the current one
+        const P = this.U, det = P[0] * P[3] - P[1] * P[2];
+        if (M.some((v, j) => v !== P[j]) && Math.abs(det) > 1e-12) {                               // (the step from the level below: P^-1 M)
+          const ia = P[3] / det, ib = -P[1] / det, ic = -P[2] / det, id = P[0] / det, ie = (P[2] * P[5] - P[3] * P[4]) / det, iF = (P[1] * P[4] - P[0] * P[5]) / det;
+          this.transform(ia * M[0] + ic * M[1], ib * M[0] + id * M[1], ia * M[2] + ic * M[3], ib * M[2] + id * M[3], ia * M[4] + ic * M[5] + ie, ib * M[4] + id * M[5] + iF);
+          for (let j = 0; j < 6; j++) this.U[j] = M[j]; this._anchor();                           // (exactly, not as rounded by the product)
+        }
+        if (i < levels.length - 1) this.save();
+      });
     }
 
     /* ---- hashing ---- */
@@ -114,11 +131,11 @@ const CanvasRecorder = (() => {
     }
 
     /* ---- state ---- */
-    save() { this.stack.push([this.U.slice(), Object.assign({}, this.attrs)]); this.ops.push(OP.SAVE); this._h(1); }
+    save() { this.stack.push([this.U.slice(), Object.assign({}, this.attrs), this.clipped]); this.ops.push(OP.SAVE); this._h(1); }
     restore() {
       const s = this.stack.pop(); if (!s) return;                                                  // (a restore with nothing saved does nothing, as on a canvas: it is not recorded either)
       this.ops.push(OP.RESTORE); this._h(2);
-      this.U = s[0]; this.attrs = s[1]; this._anchor();
+      this.U = s[0]; this.attrs = s[1]; this.clipped = s[2]; this._anchor();
     }
     translate(x, y) { const U = this.U; U[4] += U[0] * x + U[2] * y; U[5] += U[1] * x + U[3] * y; this._anchor(); this.ops.push(OP.TRANSLATE, x, y); this._h(3); }   // (only the effect on later points is hashed: the item's position is not)
     scale(x, y) { const U = this.U; U[0] *= x; U[1] *= x; U[2] *= y; U[3] *= y; this._anchor(); this.ops.push(OP.SCALE, x, y); this._h(4); this._h(this._qa(x)); this._h(this._qa(y)); }
@@ -146,7 +163,7 @@ const CanvasRecorder = (() => {
     roundRect(x, y, w, h, r) { this.ops.push(OP.ROUNDRECT, x, y, w, h, r); this._h(17); this._hp(x, y); this._h(this._q(w)); this._h(this._q(h)); this._h(this._q(typeof r === 'number' ? r : 0)); this._rectBox(x, y, w, h, true); }
     fill() { this.ops.push(OP.FILL); this._h(18); this._flushPath(1.5); }
     stroke() { this.ops.push(OP.STROKE); this._h(19); this._flushPath(this.attrs.lineWidth * this._scaleOf() * 0.75 + 1.5); }
-    clip() { this.ops.push(OP.CLIP); this._h(20); }
+    clip() { this.ops.push(OP.CLIP); this._h(20); this.clipped = true; }
 
     /* ---- painting ---- */
     fillRect(x, y, w, h) { this.ops.push(OP.FILLRECT, x, y, w, h); this._h(21); this._hp(x, y); this._h(this._q(w)); this._h(this._q(h)); this._rectBox(x, y, w, h, false); }

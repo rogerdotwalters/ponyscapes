@@ -296,8 +296,8 @@ class Effects {
     this.drawStrokes(g, dt);
   }
 
-  /** Arrows, lassos and floating text (everything but the particles). */
-  drawStrokes(g, dt) {
+  /** Arrows, lassos and floating text (everything but the particles). `floaters` false: not the floating text (the Pixi backend draws each on its own: drawFloater). */
+  drawStrokes(g, dt, floaters = true) {
     const ctx = g.ctx;
     if (this.coins && this.coins.length) {                                                            // the Farm Stand's coins (_onStandSale)
       this.coins = this.coins.filter(c => (c.age += dt) < c.life);
@@ -356,17 +356,27 @@ class Effects {
       }
     }
     this.power.draw(ctx, dt);                                                                               // the pony powers (powerFx.js), under the floating text
-    this.floaters = this.floaters.filter(f => (f.age += dt) < (f.style === 'levelup' || f.style === 'count' ? 2.4 : 1.4));
+    if (!floaters) return;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const f of this.floaters) {
-      if (f.style === 'count') { Effects.drawCount(ctx, f); continue; }
-      const life = f.style === 'levelup' ? 2.4 : 1.4;
-      ctx.font = f.style === 'levelup' ? 'bold 20px Nunito, "Trebuchet MS", sans-serif' : f.style === 'xp' ? '600 11px Nunito, "Trebuchet MS", sans-serif' : 'bold 14px Nunito, "Trebuchet MS", sans-serif';
-      ctx.globalAlpha = Math.min(1, (life - f.age) * 2);
-      const y = f.y - f.age * (f.style === 'levelup' ? 18 : 26);
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,18,28,.8)'; ctx.strokeText(f.text, f.x, y);
-      ctx.fillStyle = f.style === 'levelup' ? '#ffd24a' : f.style === 'xp' ? '#bfe3ff' : '#ffe9a8'; ctx.fillText(f.text, f.x, y);
-    }
+    for (const f of this.advanceFloaters(dt)) this.drawFloater(ctx, f);
+    ctx.globalAlpha = 1;
+  }
+
+  /** Age the floating text by dt seconds, drop what has faded: the list left. */
+  advanceFloaters(dt) { return (this.floaters = this.floaters.filter(f => (f.age += dt) < (f.style === 'levelup' || f.style === 'count' ? 2.4 : 1.4))); }
+
+  /** Where a floating text is now: [x, y] (it rises as it ages). */
+  floaterAt(f) { return [f.x, f.y - f.age * (f.style === 'count' ? 16 : f.style === 'levelup' ? 18 : 26)]; }          // (a count: as in drawCount)
+
+  /** One floating text. */
+  drawFloater(ctx, f) {
+    if (f.style === 'count') { Effects.drawCount(ctx, f); return; }
+    const life = f.style === 'levelup' ? 2.4 : 1.4, [x, y] = this.floaterAt(f);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = f.style === 'levelup' ? 'bold 20px Nunito, "Trebuchet MS", sans-serif' : f.style === 'xp' ? '600 11px Nunito, "Trebuchet MS", sans-serif' : 'bold 14px Nunito, "Trebuchet MS", sans-serif';
+    ctx.globalAlpha = Math.min(1, (life - f.age) * 2);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,18,28,.8)'; ctx.strokeText(f.text, x, y);
+    ctx.fillStyle = f.style === 'levelup' ? '#ffd24a' : f.style === 'xp' ? '#bfe3ff' : '#ffe9a8'; ctx.fillText(f.text, x, y);
     ctx.globalAlpha = 1;
   }
 }

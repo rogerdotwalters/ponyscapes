@@ -121,7 +121,7 @@ class Renderer {
     this._drawBatsLit();                             // the fruit bats at night, over the dark (fruitBatSystem.js)
     this._drawWeather(frameMs);                      // clouds, rain, snow and lightning over the night, under the particles
     this._drawEffects(frameMs);                      // particles and floating text sit above the night overlay
-    this._endFrame();
+    this._endFrame(); PixelPony.endFrame();
   }
 
   /** The depth-sorted items, back to front. (PixiRenderer turns each into a sprite instead; it then draws what comes after on its own layer.) */
