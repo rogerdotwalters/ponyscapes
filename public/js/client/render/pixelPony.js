@@ -479,12 +479,48 @@ const PixelPony = (() => {
     up: [[20, 23], [31, 24], [26, 29], [22, 26], [30, 28], [26, 8]],
   };
 
+  /** On the Pixi backend an effect's dot is a sprite of a one-pixel picture (its colour, its opacity in 16 steps) instead of paint in the pony's recording:
+   *  the dots move every frame, and as paint they made the recording a new picture (painted and sent to the GPU) every frame, for every pony. */
+  const fxDots = new Map();
+  function fxDot(color, a) {
+    const q = Math.round(a * 16); if (!q) return null;
+    const key = 'fxdot|' + color + '|' + q; let d = fxDots.get(key);
+    if (!d) { d = { key, make: () => { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.globalAlpha = q / 16; g.fillStyle = color; g.fillRect(0, 0, 1, 1); return c; } }; if (fxDots.size > 4000) fxDots.clear(); fxDots.set(key, d); }
+    return d;
+  }
+  /** The same for a sparkle (drawFx's plus: a white centre, arms in its colour, longer faint ones when big): one picture instead of five or nine dots. */
+  function fxPlus(color, a, big) {
+    a = Math.max(0, Math.min(1, a)); const q = Math.round(a * 16), q2 = Math.round(Math.max(0, Math.min(1, a * 0.6)) * 16); if (!q && !(big && q2)) return null;
+    const key = 'fxplus|' + color + '|' + q + '|' + (big ? q2 : ''); let d = fxDots.get(key);
+    if (!d) {
+      d = { key, make: () => {
+        const r = big ? 2 : 1, n = 2 * r + 1, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
+        const px = (x, y, col, k) => { g.globalAlpha = k / 16; g.fillStyle = col; g.fillRect(r + x, r + y, 1, 1); };
+        if (q) { px(0, 0, '#ffffff', q); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(x, y, color, q); }
+        if (big && q2) for (const [x, y] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) px(x, y, color, q2);
+        return c;
+      } };
+      if (fxDots.size > 4000) fxDots.clear(); fxDots.set(key, d);
+    }
+    return d;
+  }
   /** Live, uncached effects: embers rising off a fiery mane; snowflakes drifting down and a frosty breath. Drawn in art pixels. */
   function drawFx(ctx, look, dir, view, sx, top, now, seed, kind = {}, moving = false) {
     if (typeof ctx.cut === 'function') ctx.cut();
-    const left = dir === 'left', w = W * PX;
-    const dot = (ax, ay, color, a) => { ctx.globalAlpha = Math.max(0, Math.min(1, a)); ctx.fillStyle = color; ctx.fillRect(left ? sx + w / 2 - (Math.round(ax) + 1) * PX : sx - w / 2 + Math.round(ax) * PX, top + Math.round(ay) * PX, PX, PX); };
-    const plus = (ax, ay, color, a, big) => { dot(ax, ay, '#ffffff', a); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(ax + dx, ay + dy, color, a); if (big) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) dot(ax + dx, ay + dy, color, a * 0.6); };
+    const left = dir === 'left', w = W * PX, fig = typeof ctx.figureOk === 'function' && ctx.figureOk();
+    const dot = (ax, ay, color, a) => {
+      a = Math.max(0, Math.min(1, a)); const x = left ? sx + w / 2 - (Math.round(ax) + 1) * PX : sx - w / 2 + Math.round(ax) * PX, y = top + Math.round(ay) * PX;
+      if (fig) { const d = fxDot(color, a); if (d) ctx.figure({ frame: d, lut: null, wash: 0, mirror: false, dx: x, dy: y, dw: PX, dh: PX }); return; }   // (Pixi: a sprite, see fxDot)
+      ctx.globalAlpha = a; ctx.fillStyle = color; ctx.fillRect(x, y, PX, PX);
+    };
+    const plus = (ax, ay, color, a, big) => {
+      if (fig) {                                                                                   // (Pixi: the whole sparkle is one sprite)
+        const d = fxPlus(color, a, big), r = big ? 2 : 1; if (!d) return;
+        const x = left ? sx + w / 2 - (Math.round(ax) + 1 + r) * PX : sx - w / 2 + (Math.round(ax) - r) * PX;
+        ctx.figure({ frame: d, lut: null, wash: 0, mirror: false, dx: x, dy: top + (Math.round(ay) - r) * PX, dw: (2 * r + 1) * PX, dh: (2 * r + 1) * PX }); return;
+      }
+      dot(ax, ay, '#ffffff', a); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(ax + dx, ay + dy, color, a); if (big) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) dot(ax + dx, ay + dy, color, a * 0.6);
+    };
     const acc = look.accessory, side = view === 'right';
     if (kind.mystical) for (let i = 0; i < 4; i++) {                                              // magic: sparkles circling the pony
       const a = now / 900 + i * 1.6, x = CX + Math.cos(a) * (side ? 24 : 16), y = 20 + Math.sin(a * 1.3) * 15;
@@ -696,6 +732,19 @@ const PixelPony = (() => {
   /** The part of a picture's cache key for what the pony wears (anim.dress: { style, color, trim } or nothing). */
   const dressKey = d => (d ? `|d${d.style}.${d.color || ''}.${d.trim || ''}` : '');
   const crownKey = c => (c ? `|c${c.style}.${c.color || ''}.${c.gem || ''}` : '');            // (and its crown: anim.crown = { style, color, gem })
+  /** Puts a finished show-style picture on screen. On the Pixi backend it is a figure (ctx.figure, no palette): the 64 x 64 picture is packed into a
+   *  texture once and drawn scaled as a sprite, instead of being recorded with the rest of the pony and painted again at the camera's scale (and sent to
+   *  the GPU again) every time its frame changes. Anywhere else (the canvas backend, a transform in force: a foal, a portrait) it is drawn with hard edges. */
+  function blit(ctx, key, canvas, mirror, dx, dy, w, h) {
+    if (typeof ctx.figureOk === 'function' && ctx.figureOk()) return ctx.figure({ frame: { key: 'mlpc|' + key, make: () => canvas }, lut: null, wash: 0, mirror, dx, dy, dw: w, dh: h });
+    const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(mirror ? SpriteCache.mirror(key, canvas) : canvas, dx, dy, w, h);   // (facing left: a mirrored copy, made once)
+    ctx.imageSmoothingEnabled = smooth;
+  }
+  /** The cache key of a show-style picture: only what changes it (mlpSpec). Not the flicker frame of an effect (drawn live, over it), not which trot or
+   *  standing frame for poses that look the same (standing frames 1 and 3; every frame in the air): those would paint the same picture again. */
+  const sigs = new WeakMap(), poseSig = F => { let k = sigs.get(F); if (k === undefined) { k = [F.A, F.B, F.bob, F.sway || 0].join(); sigs.set(F, k); } return k; };
+  const mlpKey = (look, fx, wings, horn, flying, wf, view, F, blink) => `${lookKey(look)}|${look.sex}|${look.variantId || ''}|${fx === 'flames' || fx === 'frost' ? fx : ''}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${flying ? 'air' : poseSig(F)}|${blink ? 1 : 0}`;
   function drawMlp(ctx, look, dir, sx, sy, anim, o) {
     const key = 'mlp|' + o.key, seen = lookKey(look) + '|mlp', s = MLP_S, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
     let canvas = cache.get(key), drawKey = key;
@@ -712,9 +761,7 @@ const PixelPony = (() => {
     }
     if (drawKey === key) lastShown.set(seen, { key, canvas });
     if (!anim.lift) SpriteCache.shadow(ctx, sx, sy + 1, o.view === 'right' ? 20 : 12, 6, 0.24);
-    const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(dir === 'left' ? SpriteCache.mirror(drawKey, canvas) : canvas, dx, dy, size, size);
-    ctx.imageSmoothingEnabled = smooth;
+    blit(ctx, drawKey, canvas, dir === 'left', dx, dy, size, size);
     drawFx(ctx, look, dir, o.view, sx, top, anim.now, anim.seed, o.kind, anim.moving);
     return { top, h };
   }
@@ -729,8 +776,8 @@ const PixelPony = (() => {
     const view = dir === 'left' ? 'right' : dir;
     const ff = Math.floor(now / 120) % 4, tw = Math.floor(now / 350) % 8;                           // flame flicker, frost twinkle
     const fxFrame = fx === 'flames' ? ff : fx === 'frost' || fx === 'stars' ? tw : 0;
+    if (MLP_SIDE.on && typeof MlpPony !== 'undefined') return drawMlp(ctx, look, dir, sx, sy, anim, { key: mlpKey(look, fx, wings, horn, flying, wf, view, F, blink) + dressKey(anim.dress), F, blink, wings, horn, kind, view, flying, wf });
     const key = `${lookKey(look)}|${fx}${fxFrame}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${anim.moving ? 't' : 's'}${frame}|${blink ? 1 : 0}`;
-    if (MLP_SIDE.on && typeof MlpPony !== 'undefined') return drawMlp(ctx, look, dir, sx, sy, anim, { key: key + dressKey(anim.dress), F, blink, wings, horn, kind, view, flying, wf });
     if (typeof ctx.figureOk === 'function' && ctx.figureOk()) {                                    // (the Pixi backend: the frame is drawn by a shader, see above)
       const fig = markerFigure(look, view, F, blink, pose, { wings, horn, flying, wf, ff, tw, moving: anim.moving, frame });
       if (fig) {
@@ -772,7 +819,7 @@ const PixelPony = (() => {
     const two = Math.PI * 2, phase = (((anim.phase || 0) % two) + two) % two;
     const frame = anim.moving ? Math.floor(phase / (Math.PI / 2)) % 4 : Math.floor((now / 420 + (anim.seed || 0)) % 4);
     const F = POSES[flying ? 'S0' : (anim.moving ? 'T' : 'S') + frame], blink = !anim.moving && ((now + (anim.seed || 0) * 1311) % 4200) < 150, view = dir === 'left' ? 'right' : dir;
-    const key = `pp|${P.key}${dressKey(anim.dress)}${crownKey(anim.crown)}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${anim.moving ? 't' : 's'}${frame}|${blink ? 1 : 0}`;
+    const key = `pp|${P.key}${dressKey(anim.dress)}${crownKey(anim.crown)}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${flying ? 'air' : poseSig(F)}|${blink ? 1 : 0}`;
     const k = anim.scale || 1, s = MLP_S * k, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
     let canvas = cache.get(key);
     if (!canvas) {
@@ -786,9 +833,7 @@ const PixelPony = (() => {
       cache.set(key, canvas);
     }
     if (!anim.noShadow) SpriteCache.shadow(ctx, sx, sy + 1, (view === 'right' ? 20 : 12) * k, 6 * k, 0.24);
-    const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(dir === 'left' ? SpriteCache.mirror(key, canvas) : canvas, dx, dy, size, size);
-    ctx.imageSmoothingEnabled = smooth;
+    blit(ctx, key, canvas, dir === 'left', dx, dy, size, size);
     return { top, h };
   }
 

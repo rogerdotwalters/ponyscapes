@@ -76,26 +76,34 @@ const MlpPony = (() => {
   /** A lock of hair as a RIBBON: a cubic bezier swept with a width w0 -> w1. Every pixel knows how far along (t) and how far across (u, -1..1) it is, so
    *  the mane's colours run as STRIPES along the lock (`bands`: colour indices from one edge to the other), a shine streak follows its curve, and its
    *  edges darken so two locks side by side read as two. */
+  const rib = { gen: 0, D: new Float64Array(W * H), U: new Float64Array(W * H), T: new Float64Array(W * H), seen: new Int32Array(W * H), list: new Int32Array(W * H) };   // ribbon()'s scratch
   function ribbon(B, p0, p1, p2, p3, w0, w1, manes, bands, p, bulge = 0, full = 0, soft = false) {
     if (B.xf) { [p0, p1, p2, p3] = [p0, p1, p2, p3].map(q => fwd(B, q[0], q[1])); w0 *= B.xf.k; w1 *= B.xf.k; full *= B.xf.k; }
-    const steps = 120, best = new Map();
+    const steps = 120, gen = ++rib.gen, { D, U, T, seen, list } = rib; let count = 0;            // (each pixel's best so far, in typed arrays: no objects made per pixel)
     const at = t => { const u = 1 - t; return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]; };
     for (let s = 0; s <= steps; s++) {
       const t = s / steps, [x, y] = at(t), [xa, ya] = at(Math.max(0, t - 0.01)), [xb, yb] = at(Math.min(1, t + 0.01));
       let nx = -(yb - ya), ny = xb - xa; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
       const r = Math.max(0.5, (full ? (t < 0.35 ? w0 + (full - w0) * Math.sin(t / 0.35 * Math.PI / 2) : t < 0.62 ? full : w1 + (full - w1) * Math.sqrt((1 - t) / 0.38))
         : (w0 + (w1 - w0) * Math.pow(t, 0.8)) * (1 + bulge * Math.sin(Math.PI * Math.min(1, t * 1.15)))) / 2), X = x * S, Y = y * S + OY, R = r * S;
-      for (let dy = -Math.ceil(R) - 1; dy <= Math.ceil(R) + 1; dy++) for (let dx = -Math.ceil(R) - 1; dx <= Math.ceil(R) + 1; dx++) {
-        const px = Math.round(X + dx), py = Math.round(Y + dy), ex = px + 0.5 - X, ey = py + 0.5 - Y, d = Math.hypot(ex, ey);
-        if (d > R + 0.35 || px < 0 || py < 0 || px >= W || py >= H) continue;
-        const k = py * W + px, prev = best.get(k);
-        if (!prev || d / R < prev.d) best.set(k, { d: d / R, u: Math.max(-1, Math.min(1, (ex * nx + ey * ny) / R)), t });
+      const reach = Math.ceil(R) + 1, far = R + 0.35;
+      for (let dy = -reach; dy <= reach; dy++) {
+        const py = Math.round(Y + dy), ey = py + 0.5 - Y;
+        if (py < 0 || py >= H || Math.abs(ey) > far) continue;                                     // (a row off the grid or out of reach)
+        for (let dx = -reach; dx <= reach; dx++) {
+          const px = Math.round(X + dx); if (px < 0 || px >= W) continue;
+          const ex = px + 0.5 - X, d = Math.sqrt(ex * ex + ey * ey);
+          if (d > far) continue;
+          const k = py * W + px, dr = d / R;
+          if (seen[k] !== gen) { seen[k] = gen; list[count++] = k; } else if (!(dr < D[k])) continue;
+          D[k] = dr; U[k] = Math.max(-1, Math.min(1, (ex * nx + ey * ny) / R)); T[k] = t;
+        }
       }
     }
-    for (const [k, v] of best) {
-      const band = bands[Math.min(bands.length - 1, Math.floor((v.u + 1) / 2 * bands.length))], T = manes[band % manes.length];
-      const shine = v.u > -0.55 && v.u < -0.2 && v.t > 0.12 && v.t < 0.8;
-      B.setT(k % W, (k / W) | 0, Math.abs(v.u) > 0.8 ? T.d : shine ? T.l : T.b, p, soft ? T.d : T.o);
+    for (let i = 0; i < count; i++) {
+      const k = list[i], u = U[k], t = T[k], band = bands[Math.min(bands.length - 1, Math.floor((u + 1) / 2 * bands.length))], M = manes[band % manes.length];
+      const shine = u > -0.55 && u < -0.2 && t > 0.12 && t < 0.8;
+      B.setT(k % W, (k / W) | 0, Math.abs(u) > 0.8 ? M.d : shine ? M.l : M.b, p, soft ? M.d : M.o);
     }
   }
   /** The stripe pattern of a mane across one lock: one colour fills it; two make a stripe; three or more a stripe of each. */
@@ -399,13 +407,31 @@ const MlpPony = (() => {
     const out = new Array(W * H).fill(null);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, c = B.col[i]; if (!c) continue;
-      let o = false;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) { o = true; break; } const j = ny * W + nx; if (!B.col[j] || B.part[j] < B.part[i]) { o = true; break; } }
+      const pi = B.part[i], edgeAt = j => !B.col[j] || B.part[j] < pi;                             // (the four neighbours: right, left, below, above)
+      const o = x + 1 >= W || edgeAt(i + 1) || x - 1 < 0 || edgeAt(i - 1) || y + 1 >= H || edgeAt(i + W) || y - 1 < 0 || edgeAt(i - W);
       out[i] = o && B.edge[i] ? B.edge[i] : spec.stripes && (c === coat.b || c === coat.l || c === coat.d || c === far.b || c === far.l || c === far.d) && (Math.floor(x * 0.55 + y * 0.18) % 3 === 0) ? spec.stripes : spec.shifter && (c === coat.b || c === coat.l) && ((x * 7 + y * 3) % 11 === 0 || (x * 3 + y * 5) % 17 === 0) ? coat.d : c;   // (a shapeshifter's coat is mottled)
     }
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
-    for (let i = 0; i < W * H; i++) if (out[i]) { ctx.fillStyle = out[i]; ctx.fillRect(i % W, (i / W) | 0, 1, 1); }
+    const img = ctx.createImageData(W, H), px = new Uint32Array(img.data.buffer);                // (written as pixels and put once: thousands of one-pixel fillRects cost far more)
+    for (let i = 0; i < W * H; i++) if (out[i]) px[i] = rgbaOf(out[i]);
+    ctx.putImageData(img, 0, 0);
     return cv;
+  }
+  /** A colour as the pixel (in the ImageData's byte order) a one-pixel fillRect of it paints: '#rrggbb' worked out here, anything else asked of a canvas. */
+  const rgbaWords = new Map(); let probe = null;
+  const LE = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+  function rgbaOf(c) {
+    let v = rgbaWords.get(c);
+    if (v !== undefined) return v;
+    let r, g, b, a = 255;
+    if (c.length === 7 && c[0] === '#' && /^#[0-9a-f]{6}$/i.test(c)) { const n = parseInt(c.slice(1), 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; }
+    else {
+      probe = probe || document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      probe.clearRect(0, 0, 1, 1); probe.fillStyle = '#000'; probe.fillStyle = c; probe.fillRect(0, 0, 1, 1); [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+    }
+    v = LE ? ((a << 24) | (b << 16) | (g << 8) | r) >>> 0 : ((r << 24) | (g << 16) | (b << 8) | a) >>> 0;
+    if (rgbaWords.size > 4096) rgbaWords.clear();
+    rgbaWords.set(c, v); return v;
   }
   /** 7 x 7 cutie marks with their own colours (a letter per colour; '.' is coat). Marks not listed here use the 5 x 5 ones of pixelPony.js. */
   const MARK7 = {

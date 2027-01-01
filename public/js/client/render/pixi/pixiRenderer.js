@@ -149,6 +149,7 @@ class PixiRenderer extends Renderer {
     }
     const view = cam.bounds();
     this.voids.clear();
+    if (this.figAtlas && this.figAtlas.pages.length > 24) { this.figAtlas.destroy(); this.figAtlas = null; }   // (see _figAtlas)
     for (const item of items) {
       if (item.kind === 'grass') {                                                    // a clump near someone: already a picture
         if (item.art) { const t = this.atlas.texture(item.art.atlasKey, () => item.art); if (t) this.itemPool.place(t, item.x, item.y, item.w, item.h); }
@@ -246,20 +247,24 @@ class PixiRenderer extends Renderer {
 
   /** A pony or character in marker colours (see paletteFilter.js), as one sprite with the palette swap on it. */
   _placeFigure(f, ax, ay, bx, by) {
-    const s = this.camera.scale, tex = this.atlas.texture(f.frame.key, f.frame.make);
+    const s = this.camera.scale, tex = (f.lut ? this.atlas : this._figAtlas()).texture(f.frame.key, f.frame.make);
     if (!tex) return;
     const w = Math.round(f.dw * s), h = Math.round(f.dh * s), px = bx + Math.round((f.dx - ax) * s), py = by + Math.round((f.dy - ay) * s);
     const sprite = this.itemPool.place(tex, px / s, py / s, w / s, h / s);
     if (f.mirror) { sprite.scale.x = -sprite.scale.x; sprite.position.x += w / s; }
-    sprite.filters = [PaletteSwap.filterFor(f.lut.key, f.lut.make, f.wash)];
+    if (f.lut) sprite.filters = [PaletteSwap.filterFor(f.lut.key, f.lut.make, f.wash)];      // (no lut: a picture already in its own colours, the show-style ponies)
   }
+
+  /** The pages of full-colour figures (every frame of every pony met): small pages, as one is sent to the GPU again whole each time a frame is added to
+   *  it; started afresh at a frame's start once they pass 24 pages (24 MB), so they stay bounded. */
+  _figAtlas() { return this.figAtlas || (this.figAtlas = new DynamicAtlas(512)); }
 
   _endFrame() {
     if (!this._ready || this._lost) return;
     for (const b of this.blocks.values()) if (b.seen !== this.frameNo) b.sprite.visible = false;
     if (this.frameNo % 300 === 0) this._forgetBlocks();
     for (const p of [this.grassPool, this.itemPool, this.markerPool, this.namePool, this.strokePool]) p.end();
-    this.atlas.flush(this.app.renderer); this.stamps.flush(this.app.renderer);
+    this.atlas.flush(this.app.renderer); this.stamps.flush(this.app.renderer); if (this.figAtlas) this.figAtlas.flush(this.app.renderer);
     const cam = this.camera, s = cam.scale, ox = Math.round((cam.w / 2 - cam.x) * s), oy = Math.round((cam.h / 2 - cam.y) * s);
     for (const w of [this.worldA, this.worldB, this.worldC, this.worldD]) { w.scale.set(s); w.position.set(ox, oy); }                       // (= Camera.applyTransform)
     this.groundSprite.visible = this.groundDirty.dirty; this.overlaySprite.visible = this.overlayDirty.dirty;
@@ -271,7 +276,7 @@ class PixiRenderer extends Renderer {
 
   /** After a lost WebGL context every texture is gone from the GPU: upload the pictures kept in canvases again. */
   _reupload() {
-    for (const p of this.atlas.pages) p.dirty = true;
+    for (const p of this.atlas.pages.concat(this.figAtlas ? this.figAtlas.pages : [])) p.dirty = true;
     for (const pool of Object.values(this.stamps.pools)) for (const p of pool.pages) p.dirty = true;
     for (const b of this.blocks.values()) { b.sprite.texture.source.update(); }
     this.groundSprite.texture.source.update(); this.overlaySprite.texture.source.update();
