@@ -46,9 +46,9 @@ class GameServer {
     this.trees = new TreeSystem(this.map, this.rng, () => this.tick);
     this.forage = new ForageSystem(this.map, this.rng, () => this.tick);
     this.vitals = new VitalsSystem({ emit: e => this.pendingEvents.push(e), markInventoryChanged: id => { this.inventoryRev[id]++; } });
-    this.lightCache = [];                                  // campfires + held torches, rebuilt every tick
+    this.lightCache = [];                                  // campfires + held torches: gathered when first asked for in a tick (null: not yet this tick)
     this.animals = new AnimalSystem({ map: this.map, mapOf: a => this.mapOf(a), rng: this.rng, getTick: () => this.tick, emit: e => this._emitFrom(this.animals.active, e),
-      damagePlayer: (id, amount) => this._damagePlayer(id, amount), getLights: () => this.lightCache, onKilled: (a, def) => { this.dungeons.onKilled(a, def); this._raidKilled(a); } });
+      damagePlayer: (id, amount) => this._damagePlayer(id, amount), getLights: () => this.lightCache || (this.lightCache = LightSources.collect(this.map, Object.values(this.players), this.animals.animals, LightSources.isDark(this.tick))), onKilled: (a, def) => { this.dungeons.onKilled(a, def); this._raidKilled(a); } });
     this.animals.onRopeSnapped = (ownerId, animal) => { this._notice(ownerId, 'The rope snapped! The pony bolted'); this.pendingEvents.push({ type: 'letGo', to: ownerId, x: animal.x, y: animal.y }); };
     this.animals.onSettled = (ownerId, animal) => this._settled(ownerId, animal);
     this.animals.workThink = (a, def, dt) => this._workThink(a, def, dt);
@@ -738,7 +738,7 @@ class GameServer {
     this._closetSweep();
     if (this._puffFetchTick) this._puffFetchTick();                                  // Puff flies off to find what your pony needs (puffFetch.js)                                                              // clothes that landed in a bag go to the wardrobe at home (closetSystem.js)
     for (const id in this.players) this.vitals.drain(this.players[id], TICK_DT);      // hunger / thirst drain for everyone
-    this.lightCache = LightSources.collect(this.map, Object.values(this.players), this.animals.animals, LightSources.isDark(this.tick));
+    this.lightCache = null;                                                           // (only the night creatures ask for the lights: most ticks none does, and the walk over every building and pony is skipped)
     if (this.tick % 10 === 0) this._updateCompanions();
     this._carryNotices();
     for (const id in this.players) this._tickPlayer(id, this.players[id]);

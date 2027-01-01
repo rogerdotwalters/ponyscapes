@@ -35,7 +35,13 @@ const TownNeeds = {
 };
 
 if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
-  _needsResidents(t) { return Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === t.id && AnimalDefs[a.type] && AnimalDefs[a.type].pony); },
+  _needsResidents(t) { const out = [], all = this.animals.animals; for (const id in all) { const a = all[id]; if (a.owner && a.town && a.town.id === t.id && AnimalDefs[a.type] && AnimalDefs[a.type].pony) out.push(a); } return out; },
+  /** Every town's residents at once: { townId: [pony] } (one walk over the animals instead of one per town). */
+  _needsResidentsByTown() {
+    const out = {}, all = this.animals.animals;
+    for (const id in all) { const a = all[id]; if (a.owner && a.town && AnimalDefs[a.type] && AnimalDefs[a.type].pony) (out[a.town.id] || (out[a.town.id] = [])).push(a); }
+    return out;
+  },
   _needsGranary(t) { return Stockpiles.keysNear(this.map, t.x, t.y, t.r).filter(k => Stockpiles.resourceAt(this.map, k) === 'produce').map(k => this.map.stockpiles[k].items); },
 
   /** Once a second: bellies empty with the game clock; a town sits down to each meal as its block starts; pantries are stocked after work; a starving pony forages. */
@@ -43,10 +49,10 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     if (this.tick % secondsToTicks(1)) return;
     const hours = GameSettings.totalHours(this.tick), last = this._needsHours === undefined ? hours : this._needsHours;
     const dh = Math.max(0, Math.min(24, hours - last)); this._needsHours = hours;     // (a skipped night drains at most a day; the clock turned back drains nothing)
-    const day = Math.floor(hours / 24), hour = hours - day * 24, towns = this._ensureTowns();
+    const day = Math.floor(hours / 24), hour = hours - day * 24, towns = this._ensureTowns(), byTown = this._needsResidentsByTown();
     for (const t of Object.values(towns)) {
-      const list = this._needsResidents(t);
-      if (!list.length) continue;
+      const list = byTown[t.id];
+      if (!list) continue;
       for (const a of list) {
         if (a.belly === undefined) a.belly = NEEDS.start;
         const asleep = !!a.inside || (this._lifeBlock && this._lifeBlock(a) === 'sleep');

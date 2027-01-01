@@ -13,14 +13,16 @@
 const BANK = Object.freeze({ start: 500, wage: 1, levelBonus: 0.5, pocket: 30, interest: 0.01, shopShare: 0.5, depositHour: 20, interestHour: 7, days: 7, maxDeposit: 1e9 });
 
 const TownBank = {
-  /** A town's bank building (the first one inside it), or null. */
-  bankOf(map, t) {
-    for (const k of Object.keys(map.built || {})) {
-      if (baseType(map.built[k].c) !== 'bank') continue;
-      const tx = keyTileX(k), ty = keyTileY(k);
-      if (Math.hypot(tx + 1.5 - t.x, ty + 1.5 - t.y) <= t.r) return { key: k, tx, ty };
-    }
+  /** A town's bank building (the first one inside it), or null. `banks`: TownBank.banks(map), when it was already looked up for several towns. */
+  bankOf(map, t, banks = TownBank.banks(map)) {
+    for (const b of banks) if (Math.hypot(b.tx + 1.5 - t.x, b.ty + 1.5 - t.y) <= t.r) return { key: b.key, tx: b.tx, ty: b.ty };
     return null;
+  },
+  /** Every bank building on the map: [{ key, tx, ty }] (one walk over the buildings, not one per town). */
+  banks(map) {
+    const out = [], built = map.built || {};
+    for (const k in built) if (baseType(built[k].c) === 'bank') out.push({ key: k, tx: keyTileX(k), ty: keyTileY(k) });
+    return out;
   },
   /** A saved ledger: at most BANK.days rows of whole numbers. */
   sanitizeLedger(q) {
@@ -73,15 +75,17 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** Once a second: the evening deposit and the morning interest, in towns with a Bank. */
   _bankTick() {
     if (this.tick % secondsToTicks(1)) return;
-    const S = Seasons.at(this.tick), hour = DayCycle.hourAt(this.tick);
+    const S = Seasons.at(this.tick), hour = DayCycle.hourAt(this.tick), banks = this._bankList();
     for (const t of Object.values(this._ensureTowns())) {
       this._treasury(t);
-      const bank = TownBank.bankOf(this.map, t);
+      const bank = TownBank.bankOf(this.map, t, banks);
       if (!bank) continue;
       if (hour >= BANK.depositHour && t.depositDay !== S.day) { t.depositDay = S.day; this._bankDeposits(t); }
       if (hour >= BANK.interestHour && hour < BANK.depositHour && t.interestDay !== S.day) { t.interestDay = S.day; this._bankInterest(t); }
     }
   },
+  /** The map's banks, looked up at most once a tick (the bank tick and every town's summary ask). */
+  _bankList() { const m = this._banksMemo; return m && m.tick === this.tick && m.built === this.map.built ? m.banks : (this._banksMemo = { tick: this.tick, built: this.map.built, banks: TownBank.banks(this.map) }).banks; },
   _bankResidents(t) { return Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === t.id); },
   /** Evening: every resident banks what it has above its pocket money. */
   _bankDeposits(t) {
@@ -128,7 +132,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _bankSummary(t, list) {
     const row = this._ledgerToday(t), week = (t.ledger || []).slice(-BANK.days);
     const sum = k => week.reduce((n, r) => n + r[k], 0);
-    return { treasury: Math.round(this._treasury(t)), bank: !!TownBank.bankOf(this.map, t), savings: list.reduce((n, a) => n + (a.savings || 0), 0), pockets: list.reduce((n, a) => n + (a.purse || 0), 0),
+    return { treasury: Math.round(this._treasury(t)), bank: !!TownBank.bankOf(this.map, t, this._bankList()), savings: list.reduce((n, a) => n + (a.savings || 0), 0), pockets: list.reduce((n, a) => n + (a.purse || 0), 0),
       today: { wages: row.wages, income: row.income, interest: row.interest, unpaid: row.unpaid, sales: row.sales || 0, free: row.free || 0 }, week: { wages: sum('wages'), income: sum('income'), interest: sum('interest'), unpaid: sum('unpaid'), sales: week.reduce((n, r) => n + (r.sales || 0), 0) },
       ledger: week.map(r => [r.day, r.wages, r.income]) };
   }
