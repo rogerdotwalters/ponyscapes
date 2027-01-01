@@ -89,9 +89,12 @@ const Roads = {
 if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** Once a second: when the buildings have changed, every door of every town without a way to a road gets a path. */
   _pathsTick() {
+    const q = this._pathsQueue;
+    if (q && q.length) { const t = this._ensureTowns()[q.shift()]; if (t) this._pathsLay(t); return; }   // one town a tick: routing every town at once froze the game for a moment
     if (this.tick % secondsToTicks(1) || this._pathsRev === this.builtRev) return;
     this._pathsRev = this.builtRev;
-    for (const t of Object.values(this._ensureTowns())) this._pathsLay(t);
+    this._pathsQueue = Object.keys(this._ensureTowns());
+    this._pathsTick();
   },
   /** Lay the missing paths of a town. Returns how many tiles were paved. */
   _pathsLay(t) {

@@ -604,11 +604,13 @@ class AnimalSystem {
 
   /** Snapshot part: animals within sync range of any human on their grid (each player is later sent only their own grid's). */
   states(humans) {
-    const out = {};
+    const out = {}, R2 = ANIMAL_SYNC_RADIUS * ANIMAL_SYNC_RADIUS, n = humans.length;
     for (const id in this.animals) {
       const a = this.animals[id];
       if (a.inside) continue;                                                            // asleep in its home (townSystem.js): not seen
-      if (humans.some(h => sameGrid(h, a) && Math.hypot(h.x - a.x, h.y - a.y) < ANIMAL_SYNC_RADIUS)) {
+      let seen = false;                                                                  // (squared distances, no closure: this runs for every animal in the world every snapshot)
+      for (let i = 0; i < n && !seen; i++) { const h = humans[i], dx = h.x - a.x, dy = h.y - a.y; seen = dx * dx + dy * dy < R2 && sameGrid(h, a); }
+      if (seen) {
         out[id] = { id, type: a.type, level: a.level, x: a.x, y: a.y, vx: a.vx, vy: a.vy, facing: a.facing, hp: a.hp, state: a.state, look: a.look, morph: a.morph, owner: a.owner, captor: a.captor, leashed: a.leashed, rider: a.rider };
         if (a.grid) out[id].grid = a.grid;
         if (a.jumpLift) out[id].lift = Math.round(a.jumpLift * 100) / 100;                     // the Slime King mid-leap: how high (0..1; drawn like a flying pony's lift)
