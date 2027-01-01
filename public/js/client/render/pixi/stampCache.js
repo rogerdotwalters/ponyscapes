@@ -3,9 +3,10 @@
  *
  * `stamp(rec, scale, kind)` looks the recording's hash up; on a miss it replays the recorded calls onto a texture page (at the camera's scale, so a
  * picture is as sharp as the canvas backend's live drawing) and remembers where. Pages are shelf-packed canvases wrapped as Pixi textures,
- * uploaded once per frame if anything was added (`flush`). Pictures that change all the time (people walking, things bobbing) go to small pages
- * of their own ('dynamic'), so the big, steady 'static' pages are not re-uploaded each time one of them changes. When a pool is full, its page
- * that has gone longest without being drawn is wiped and reused (its pictures are simply made again if they come back).
+ * uploaded once per frame if anything was added (`flush`: only the boxes painted since the last one). Pictures that change all the time (people
+ * walking, things bobbing) go to small pages of their own ('dynamic'), so the big, steady 'static' pages are not re-uploaded each time one of them
+ * changes. When a pool is full, its page that has gone longest without being drawn is wiped and reused (its pictures are simply made again if they
+ * come back).
  * A change of scale (zoom, window resize) wipes everything. */
 class StampCache {
   constructor() {
@@ -30,13 +31,13 @@ class StampCache {
 
   clear() { for (const pool of Object.values(this.pools)) for (const p of pool.pages) this._wipe(p); this.map.clear(); }
 
-  _wipe(p) { for (const k of p.keys) this.map.delete(k); p.keys.length = 0; p.x = p.y = p.rowH = 0; p.ctx.setTransform(1, 0, 0, 1, 0, 0); p.ctx.clearRect(0, 0, p.canvas.width, p.canvas.height); p.dirty = true; this.stats.wipes++; }
+  _wipe(p) { for (const k of p.keys) this.map.delete(k); p.keys.length = 0; p.x = p.y = p.rowH = 0; p.ctx.setTransform(1, 0, 0, 1, 0, 0); p.ctx.clearRect(0, 0, p.canvas.width, p.canvas.height); this.stats.wipes++; }   // (not uploaded: no picture points at the old ones any more; each new one is uploaded with its box, gutter included)
 
   _page(pool) {
     const spare = pool.spares && pool.spares.pop();
     if (spare) { spare.spare = false; spare.used = this.frame; pool.pages.push(spare); return spare; }
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = pool.size;
-    const page = { canvas, ctx: canvas.getContext('2d'), x: 0, y: 0, rowH: 0, keys: [], used: this.frame, dirty: false, source: new PIXI.CanvasSource({ resource: canvas, scaleMode: 'nearest', autoGenerateMipmaps: false }) };
+    const page = { canvas, ctx: canvas.getContext('2d'), x: 0, y: 0, rowH: 0, keys: [], used: this.frame, dirty: true, rects: null, source: new PIXI.CanvasSource({ resource: canvas, scaleMode: 'nearest', autoGenerateMipmaps: false }) };
     pool.pages.push(page); return page;
   }
 
@@ -83,11 +84,11 @@ class StampCache {
     ctx.translate(x - ix + fx, y - iy + fy); ctx.scale(s, s); ctx.translate(-ax, -ay);            // (recorded coordinates are absolute: the anchor goes to its phase inside the picture)
     CanvasRecorder.replay(ctx, rec.ops);
     ctx.restore();
-    page.dirty = true; page.used = this.frame; this.stats.made++;
+    DynamicAtlas.touch(page, x - 1, y - 1, w + 2, h + 2); page.used = this.frame; this.stats.made++;
     e = { tex: new PIXI.Texture({ source: page.source, frame: new PIXI.Rectangle(x, y, w, h) }), ix, iy, w, h, page };
     page.keys.push(key); this.map.set(key, e);
     return e;
   }
 
-  flush() { for (const pool of Object.values(this.pools)) for (const p of pool.pages) if (p.dirty) { p.source.update(); p.dirty = false; } }
+  flush(renderer) { for (const pool of Object.values(this.pools)) for (const p of pool.pages) DynamicAtlas.upload(renderer, p); }
 }

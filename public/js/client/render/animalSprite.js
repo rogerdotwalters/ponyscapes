@@ -100,6 +100,7 @@ class AnimalSprite {
       if (look.glow) this._glow(look.aura, now);                                                // (in the colour of its mane)
       if (def.mystical) this.g.ellipse(0, -22, 30, 24, this._rgba(look.aura, 0.10 + 0.04 * Math.sin(now / 500)));
       ctx.restore();
+      if (typeof ctx.cut === 'function') ctx.cut();                              // (the Pixi backend: the pulsing glow is a picture of its own)
     }
     if (look.trail) {                                                           // it lays a rainbow behind it (rainbowTrail.js): from the tail, which is at the back of its side view
       const tail = dir === 'right' ? -26 : dir === 'left' ? 26 : 0;

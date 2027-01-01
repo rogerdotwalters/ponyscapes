@@ -259,7 +259,7 @@ class PixiRenderer extends Renderer {
     for (const b of this.blocks.values()) if (b.seen !== this.frameNo) b.sprite.visible = false;
     if (this.frameNo % 300 === 0) this._forgetBlocks();
     for (const p of [this.grassPool, this.itemPool, this.markerPool, this.namePool, this.strokePool]) p.end();
-    this.atlas.flush(); this.stamps.flush();
+    this.atlas.flush(this.app.renderer); this.stamps.flush(this.app.renderer);
     const cam = this.camera, s = cam.scale, ox = Math.round((cam.w / 2 - cam.x) * s), oy = Math.round((cam.h / 2 - cam.y) * s);
     for (const w of [this.worldA, this.worldB, this.worldC, this.worldD]) { w.scale.set(s); w.position.set(ox, oy); }                       // (= Camera.applyTransform)
     this.groundSprite.visible = this.groundDirty.dirty; this.overlaySprite.visible = this.overlayDirty.dirty;
