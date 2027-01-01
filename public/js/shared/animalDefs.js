@@ -51,6 +51,7 @@ const Fauna = {
 const FAUNA_CHANCE = 0.5;                       // chance that a chunk holds an animal group
 const ANIMAL_ACTIVE_RADIUS = 36;                // animals farther than this from every player are frozen
 const ANIMAL_SYNC_RADIUS = 70;                  // ... and not sent to clients
+const ANIMAL_SLIM_SQ = 40 * 40;                  // farther than this (well off every screen, and past what an online player is told about: DeltaCodec.VIEW_RADIUS) an animal is sent as just where it is: { id, type, x, y, owner, captor, far: 1 }, never drawn
 const ANIMAL_RESPAWN_SECONDS = 300;
 /** ANIMAL HOMES: wild animals (not ponies) live around a home in the land (a burrow, a den, a nest...): they wander at most NODE_ROAM_RADIUS tiles from it,
  *  and a home whose animals were hunted fills up again one animal at a time, out of sight of every player. */

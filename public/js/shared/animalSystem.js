@@ -614,7 +614,8 @@ class AnimalSystem {
       for (let i = 0; i < n; i++) { const h = humans[i], dx = h.x - a.x, dy = h.y - a.y, d2 = dx * dx + dy * dy; if (d2 < near && sameGrid(h, a)) near = d2; }
       if (near < R2) {
         const far = reuse && near >= ANIMAL_ACTIVE_SQ && !a.rider && !a.game;             // (frozen: nobody near enough for it to think)
-        if (far) { const m = memo.get(id); if (m && m.a === a && tick - m.at < ANIMAL_FAR_RESEND) { out[id] = m.s; next.set(id, m); continue; } }
+        if (far) { const m = memo.get(id); if (m && m.a === a && tick - m.at < ANIMAL_FAR_RESEND && !m.s.far === near < ANIMAL_SLIM_SQ) { out[id] = m.s; next.set(id, m); continue; } }
+        if (reuse && near >= ANIMAL_SLIM_SQ) { out[id] = { id, type: a.type, x: a.x, y: a.y, owner: a.owner, captor: a.captor, far: 1 }; if (a.grid) out[id].grid = a.grid; next.set(id, { a, s: out[id], at: tick }); continue; }   // (off every screen: only its place is kept, to track it)
         out[id] = { id, type: a.type, level: a.level, x: a.x, y: a.y, vx: a.vx, vy: a.vy, facing: a.facing, hp: a.hp, state: a.state, look: a.look, morph: a.morph, owner: a.owner, captor: a.captor, leashed: a.leashed, rider: a.rider };
         if (a.grid) out[id].grid = a.grid;
         if (a.jumpLift) out[id].lift = Math.round(a.jumpLift * 100) / 100;                     // the Slime King mid-leap: how high (0..1; drawn like a flying pony's lift)

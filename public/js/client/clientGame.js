@@ -739,6 +739,6 @@ class ClientGame {
     };
     for (const id in b.players) if (id !== this.myId) players[id] = blend(a.players[id] || b.players[id], b.players[id]);
     for (const id in b.boats || {}) boats[id] = blend((a.boats && a.boats[id]) || b.boats[id], b.boats[id]);
-    for (const id in b.animals || {}) animals[id] = blend((a.animals && a.animals[id]) || b.animals[id], b.animals[id]);
+    for (const id in b.animals || {}) { const to = b.animals[id]; if (!to.far) animals[id] = blend((a.animals && a.animals[id]) || to, to); }   // (a far one, off every screen, is only a place: not blended or drawn)
   }
 }
