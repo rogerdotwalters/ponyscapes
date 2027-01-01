@@ -481,6 +481,7 @@ const PixelPony = (() => {
 
   /** Live, uncached effects: embers rising off a fiery mane; snowflakes drifting down and a frosty breath. Drawn in art pixels. */
   function drawFx(ctx, look, dir, view, sx, top, now, seed, kind = {}, moving = false) {
+    if (typeof ctx.cut === 'function') ctx.cut();
     const left = dir === 'left', w = W * PX;
     const dot = (ax, ay, color, a) => { ctx.globalAlpha = Math.max(0, Math.min(1, a)); ctx.fillStyle = color; ctx.fillRect(left ? sx + w / 2 - (Math.round(ax) + 1) * PX : sx - w / 2 + Math.round(ax) * PX, top + Math.round(ay) * PX, PX, PX); };
     const plus = (ax, ay, color, a, big) => { dot(ax, ay, '#ffffff', a); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(ax + dx, ay + dy, color, a); if (big) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) dot(ax + dx, ay + dy, color, a * 0.6); };
@@ -540,6 +541,7 @@ const PixelPony = (() => {
       }
     }
     ctx.globalAlpha = 1;
+    if (typeof ctx.cut === 'function') ctx.cut();                                   // (the Pixi backend: the effects move every frame, so they are a picture of their own and the pony's stays the same)
   }
 
   /** One pony frame, painted live (the old way): the body, the outline round it, then frost's twinkles over that. */

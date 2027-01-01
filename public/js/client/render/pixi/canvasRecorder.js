@@ -19,6 +19,10 @@ const CanvasRecorder = (() => {
 
   const strIds = new Map(); let nextStr = 1;                                                // strings (colours, fonts, text) -> small numbers, for hashing
   const strId = s => { let id = strIds.get(s); if (id === undefined) { if (strIds.size > 20000) strIds.clear(); id = nextStr++; strIds.set(s, id); } return id; };
+  const colId = s => {                                                                     // a colour, with an rgba() alpha hashed to the 1/255 steps a canvas keeps (a glow whose alpha eases every frame is then one of a few pictures, not a new one each frame)
+    if (s.charCodeAt(0) === 114 && s.startsWith('rgba(')) { const i = s.lastIndexOf(','), a = +s.slice(i + 1, -1); if (a >= 0 && a <= 1) return strId(s.slice(0, i + 1) + Math.round(a * 255)); }
+    return strId(s);
+  };
   const imgIds = new WeakMap(); let nextImg = 1;
   const imgId = im => { let id = imgIds.get(im); if (id === undefined) { id = nextImg++; imgIds.set(im, id); } return id; };
 
@@ -30,7 +34,7 @@ const CanvasRecorder = (() => {
       for (let i = 0; i < this.stops.length; i += 2) g.addColorStop(this.stops[i], this.stops[i + 1]);
       return g;
     }
-    hash(q) { let h = this.kind === 'linear' ? 7 : 11; for (const a of this.args) h = Math.imul(h ^ q(a), 16777619); for (let i = 0; i < this.stops.length; i += 2) h = Math.imul(h ^ Math.round(this.stops[i] * 100), 16777619) ^ strId(this.stops[i + 1]); return h; }
+    hash(q) { let h = this.kind === 'linear' ? 7 : 11; for (const a of this.args) h = Math.imul(h ^ q(a), 16777619); for (let i = 0; i < this.stops.length; i += 2) h = Math.imul(h ^ Math.round(this.stops[i] * 100), 16777619) ^ colId(this.stops[i + 1]); return h; }
   }
 
   class Recorder {
@@ -185,7 +189,7 @@ const CanvasRecorder = (() => {
       get() { return this.attrs[name]; },
       set(v) {
         this.attrs[name] = v; this.ops.push(OP.ATTR, name, v); this._h(28); this._h(ATTR_ID[name]);
-        if (typeof v === 'number') this._h(this._q(v)); else if (v instanceof RecGradient) this._h(v.hash(x => this._q(x))); else if (typeof v === 'boolean') this._h(v ? 1 : 0); else this._h(strId(String(v)));
+        if (typeof v === 'number') this._h(this._q(v)); else if (v instanceof RecGradient) this._h(v.hash(x => this._q(x))); else if (typeof v === 'boolean') this._h(v ? 1 : 0); else this._h(name === 'fillStyle' || name === 'strokeStyle' || name === 'shadowColor' ? colId(String(v)) : strId(String(v)));
         if (name === 'shadowBlur' && v * 2 > this.pad) this.pad = v * 2;
       },
     });
