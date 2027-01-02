@@ -293,7 +293,7 @@ function launch(choice, query) {
     };
 
     /* loop: it starts once the loading screen has everything the first moments need (Loader.initial); the rest loads while you play */
-    let worldMs = 0, interactAt = -1e9, interactHint = null;
+    let worldMs = 0, interactAt = -1e9, interactHint = null, releaseAt = -1e9, releaseHint = null;
     const touchUI = $('touchUI');
     const loop = new GameLoop({
       tickMs: TICK_MS,
@@ -319,7 +319,7 @@ function launch(choice, query) {
         const ability = game.abilityHint(), abilityKey = ability ? ability.label + (ability.ready ? '+' : '-') : '';                 // the Fly button: only on a pegasus or alicorn
         if (abilityKey !== abilityShown) { abilityShown = abilityKey; const b = $('btnFly'); b.style.display = ability ? '' : 'none'; if (ability) { b.textContent = ability.label; b.classList.toggle('on', !!ability.flying); b.classList.toggle('cooling', !ability.ready); } }
         const mainHint = game.mainPonyHint() + '|' + (game.local.mount || ''); if (mainHint !== mainShown) { mainShown = mainHint; inventoryUI.refreshPony(); }     // (the Make main pony button lives in the bag)
-        const releaseHint = game.releaseHint();
+        if (now - releaseAt >= 100) { releaseAt = now; releaseHint = game.releaseHint(); }                                  // (a walk over every animal: 10 times a second)
         if (releaseHint !== releaseShown) { releaseShown = releaseHint; $('btnRelease').style.display = releaseHint ? '' : 'none'; $('btnRelease').textContent = releaseHint || ''; }
         if (confirmUI.isOpen && confirmUI.kind === 'release' && !game.isMyCatch(confirmUI.animalId)) confirmUI.close();      // it is gone (or already yours): nothing left to confirm
         const rideHint = game.rideHint();                                                                                     // the Ride button: only when a pony of yours stands ready

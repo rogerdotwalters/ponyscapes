@@ -24,6 +24,29 @@ class MiniMap {
     this.draw();
   }
 
+  /** MapUI.badge, with the disc and its picture painted once into a little canvas (a picture of text is slow to draw): only the pulse is drawn each time. */
+  _badge(ctx, x, y, icon, color, r, lit, now) {
+    const C = this.badges || (this.badges = new Map()), key = icon + '|' + color + '|' + r;
+    if (!this.fontsHooked && document.fonts) { this.fontsHooked = true; document.fonts.addEventListener('loadingdone', () => C.clear()); }   // (a font that came late: paint them again)
+    let b = C.get(key);
+    if (!b) { const pad = Math.ceil(r * 1.5) + 4, c = document.createElement('canvas'); c.width = c.height = 2 * pad; MapUI.badge(c.getContext('2d'), pad, pad, icon, color, r); b = { c, pad }; C.set(key, b); }
+    if (lit) { ctx.save(); MapUI.badgeGlow(ctx, x, y, color, r, now); ctx.restore(); }
+    ctx.drawImage(b.c, Math.round(x) - b.pad, Math.round(y) - b.pad);
+  }
+
+  /** A little round tree painted once at each quarter-pixel offset (16 copies): hundreds of them are stamped each draw, not painted as circles. */
+  _treeSprites(r) {
+    if (this.trees && this.trees.r === r) return this.trees;
+    const o = Math.ceil(r * 1.5) + 2, S = []; S.r = r; S.o = o;
+    for (let k = 0; k < 16; k++) {
+      const c = document.createElement('canvas'), ctx = c.getContext('2d'), x = o + (k & 3) / 4, y = o + (k >> 2) / 4; c.width = c.height = 2 * o;
+      ctx.fillStyle = '#3f9a45'; ctx.beginPath(); ctx.arc(x, y - r * 0.4, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#6cc463'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.7, r * 0.45, 0, Math.PI * 2); ctx.fill();
+      S.push(c);
+    }
+    return (this.trees = S);
+  }
+
   /** The room you are in, as one image around you (re-made when you wander 10 tiles from where it was made, or change room). */
   _caveLayer(map, grid, cx, cy) {
     const l = this.caveLayer;
@@ -58,11 +81,11 @@ class MiniMap {
     const inside = (x, y, m = 4) => x > m * u && y > m * u && x < size - m * u && y < size - m * u;
 
     if (!inCave && layer.trees) {                                                  // little round trees
-      const T = layer.trees, r = tilePx * 0.55;
+      const T = layer.trees, S = this._treeSprites(tilePx * 0.55);
       for (let i = 0; i < T.length; i += 2) {
         const [x, y] = toMap(T[i] + 0.5, T[i + 1] + 0.5); if (!inside(x, y, -2)) continue;
-        ctx.fillStyle = '#3f9a45'; ctx.beginPath(); ctx.arc(x, y - r * 0.4, r, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#6cc463'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.7, r * 0.45, 0, Math.PI * 2); ctx.fill();
+        const qx = Math.round(x * 4), qy = Math.round(y * 4), s = S[(qx & 3) + 4 * (qy & 3)];   // (the copy painted at the nearest quarter pixel)
+        ctx.drawImage(s, (qx >> 2) - S.o, (qy >> 2) - S.o);
       }
     }
     if (!inCave) {                                                                 // the places, as picture badges (an arrow on the edge for a waypoint that is on)
@@ -72,7 +95,7 @@ class MiniMap {
         const lit = wp.group === 'quest' || !!(P && P.isTarget(wp.id)), [x, y] = toMap(wp.x, wp.y);
         if (!inside(x, y, 9)) { if (lit) MapUI.edgeArrow(ctx, mid, x, y, wp.color, ''); continue; }
         if (!lit && !['meadows', 'kingdom', 'home', 'quest'].includes(wp.group)) continue;
-        MapUI.badge(ctx, x, y, wp.icon || wp.glyph, wp.color, 7.5 * u, lit, now);
+        this._badge(ctx, x, y, wp.icon || wp.glyph, wp.color, 7.5 * u, lit, now);
       }
     }
     for (const pet of g.pets) {                                                    // your ponies (not the ones away home)

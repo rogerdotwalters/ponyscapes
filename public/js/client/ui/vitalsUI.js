@@ -36,7 +36,7 @@ class SeasonUI {
     const cal = root.querySelector('.sbCal');
     if (cal) cal.addEventListener('click', e => { const c = e.target.closest('i[data-day]'); if (c) this.showDay(+c.dataset.day); });
     if (game && game.events) {
-      game.events.on('petsChanged', () => { this.shown = ''; if (this.openDay) this._refreshEvent(); });   // (a pony's birthday shows once the server has sent it)
+      game.events.on('petsChanged', () => { this.dayKey = ''; if (this.openDay) this._refreshEvent(); });   // (a pony's birthday shows once the server has sent it)
       game.events.on('inventoryChanged', () => { if (this.openDay) this._refreshEvent(); });
       game.events.on('gridChanged', () => { if (this.openDay) this._refreshEvent(); });
     }
@@ -82,11 +82,14 @@ class SeasonUI {
   static mileText(m) { return m.k === 'foal' ? `\u{1F476} ${m.b} was born` : m.k === 'due' ? `\u{1F37C} ${m.a} and ${m.b}'s foal is due` : m.k === 'wedding' ? `\u{1F492} ${m.a} and ${m.b}'s wedding` : m.k === 'married' ? `\u{1F48D} ${m.a} and ${m.b} got married` : m.k === 'engaged' ? `\u{1F48D} ${m.a} and ${m.b} got engaged` : m.k === 'sweetheart' ? `\u{1F495} ${m.a} and ${m.b} became sweethearts` : m.k === 'best' ? `\u{1F91D} ${m.a} and ${m.b} became best friends` : `\u{1F60A} ${m.a} and ${m.b} became friends`; }
   update(info, weather) {
     this.info = info;
+    const s = info.season, day = `${s.id}|${info.index}|${info.day}|${info.dayInSeason}|${info.length}|${info.year}|${weather ? weather.t : ''}`;
+    if (day === this.dayKey) return;                                                 // (same day, same sky, no new pets list: nothing to look at again)
+    this.dayKey = day;
     this.miles = this._miles(info);
-    const bdays = this._birthdays(info), bkey = Object.keys(bdays).map(d => d + ':' + bdays[d].length).join(',') + '|' + Object.keys(this.miles).map(d => d + ':' + this.miles[d].map(q => q.k).join('.')).join(',');
-    const s = info.season, text = `${s.id}|${info.day}|${info.dayInSeason}|${info.length}|${info.year}|${weather ? weather.t : ''}|${bkey}`;
+    const bdays = this._birthdays(info), bkey = Object.keys(bdays).map(d => d + ':' + bdays[d].map(SeasonUI.petName).join('.')).join(',') + '|' + Object.keys(this.miles).map(d => d + ':' + this.miles[d].map(SeasonUI.mileText).join('.')).join(',');   // (the names too: they are in the day boxes' titles)
+    const text = `${day}|${bkey}`;
     this.bdays = bdays;
-    this.holidays = typeof Holidays !== 'undefined' ? Holidays.season(info.index, info.length) : {};       // the town events of this season (townEvents.js)
+    const hk = info.index + ':' + info.length; if (hk !== this.holidaysFor) { this.holidaysFor = hk; this.holidays = typeof Holidays !== 'undefined' ? Holidays.season(info.index, info.length) : {}; }      // the town events of this season (townEvents.js)
     if (text === this.shown) return;
     this.shown = text;
     const els = this.els || (this.els = {}), q = sel => els[sel] || (els[sel] = this.root.querySelector(sel)), put = (el, k, v) => { if (el[k] !== v) el[k] = v; };   // (writes only what changed: this runs again each time the pets list comes in)

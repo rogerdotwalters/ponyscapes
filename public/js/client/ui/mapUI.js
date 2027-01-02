@@ -43,12 +43,14 @@ class MapUI {
   /** A round picture badge: a white disc with a coloured ring and a soft shadow, the picture in the middle. `glow`: it pulses (a waypoint that is on). */
   static badge(ctx, x, y, icon, color, r = 11, glow = false, now = 0) {
     ctx.save();
-    if (glow) { const p = 0.5 + 0.5 * Math.sin(now / 260); ctx.fillStyle = color; ctx.globalAlpha = 0.25 + 0.25 * p; ctx.beginPath(); ctx.arc(x, y, r + 5 + 3 * p, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+    if (glow) MapUI.badgeGlow(ctx, x, y, color, r, now);
     ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.9, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.strokeStyle = color; ctx.lineWidth = Math.max(2, r * 0.22); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.font = `${Math.round(r * 1.15)}px ${MAP_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#333'; ctx.fillText(icon, x, y + r * 0.08);
     ctx.restore();
   }
+  /** The pulse behind a lit badge. */
+  static badgeGlow(ctx, x, y, color, r, now) { const p = 0.5 + 0.5 * Math.sin(now / 260); ctx.fillStyle = color; ctx.globalAlpha = 0.25 + 0.25 * p; ctx.beginPath(); ctx.arc(x, y, r + 5 + 3 * p, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
   /** A rounded name tag, centred at (x, y). Returns its box. */
   static pill(ctx, x, y, text, color = '#3a6ea5', size = 11) {
     ctx.save(); ctx.font = `800 ${size}px ${MAP_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

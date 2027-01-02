@@ -31,7 +31,7 @@ class PonyCommandUI {
     const pet = this.pet(), me = this.game.local;
     const away = pet && me ? Math.hypot(pet.x - me.x, pet.y - me.y) > 14 : false;
     const on = !!pet && !pet.stalled && !pet.away && performance.now() < this.until && !away;
-    this.root.hidden = !on;
+    if (this.root.hidden !== !on) this.root.hidden = !on;                                          // (this runs with every pets list: no DOM write when nothing changed)
     if (!on) { if (!pet || performance.now() >= this.until) this.id = null; return; }
     this.name.textContent = (pet.birthday && pet.birthday.today ? '\u{1F382} ' : '') + (pet.look ? PonyLook.describe(pet.look).name : AnimalDefs[pet.type].name) + (pet.job ? ' · ' + WorkJobs[pet.job].name.toLowerCase() : pet.follow ? ' · following' : pet.stay ? ' · staying' : '');
     for (const b of this.root.querySelectorAll('[data-job]')) { b.classList.toggle('on', pet.job === b.dataset.job); b.disabled = !!pet.main; }
