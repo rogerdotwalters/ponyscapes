@@ -23,6 +23,7 @@ const CanvasRecorder = (() => {
     if (s.charCodeAt(0) === 114 && s.startsWith('rgba(')) { const i = s.lastIndexOf(','), a = +s.slice(i + 1, -1); if (a >= 0 && a <= 1) return strId(s.slice(0, i + 1) + Math.round(a * 255)); }
     return strId(s);
   };
+  const NOTHING = Object.freeze({ rec: Object.freeze({ empty: true, ops: [], h1: 0, h2: 0 }) });           // (a part with nothing drawn in it)
   const imgIds = new WeakMap(); let nextImg = 1;
   const imgId = im => { let id = imgIds.get(im); if (id === undefined) { id = nextImg++; imgIds.set(im, id); } return id; };
 
@@ -48,7 +49,7 @@ const CanvasRecorder = (() => {
     /** Start a recording for an item standing at world (ax, ay). `moving`: its picture changes all the time (people, animals), so hash it coarsely. */
     begin(ax, ay, moving = false) {
       this.kl = moving ? 4 : 32; this.ka = moving ? 64 : 1024;
-      this.ops = []; this.stack.length = 0; Object.assign(this.attrs, DEFAULTS); this.clipped = false;
+      this.ops = []; this.stack.length = 0; Object.assign(this.attrs, DEFAULTS); this.mask = 0; this.clipped = false;   // (mask: the attributes set since, one bit each)
       this.U[0] = 1; this.U[1] = 0; this.U[2] = 0; this.U[3] = 1; this.U[4] = 0; this.U[5] = 0;
       this.ax = ax; this.ay = ay; this.alx = ax; this.aly = ay;                               // the anchor, in current local coordinates
       this.parts = [];                                                                         // pictures drawn by something other than the 2D replay (figure()), with the recordings between them
@@ -62,7 +63,7 @@ const CanvasRecorder = (() => {
      *  `parts` (usually empty) lists, in drawing order, what came before the last recording: { rec } or { figure }. */
     end() { const r = this._rec({}); r.parts = this.parts; return r; }
     _rec(r) {
-      r.h1 = this.h1 >>> 0; r.h2 = this.h2 >>> 0; r.ops = this.ops;
+      r.h1 = this.h1 >>> 0; r.h2 = this.h2 >>> 0; r.ops = this.ops; r.ax = this.ax; r.ay = this.ay;
       r.empty = !(this.minX <= this.maxX);
       r.minX = this.minX; r.minY = this.minY; r.maxX = this.maxX; r.maxY = this.maxY; r.pad = this.pad;
       return r;
@@ -85,14 +86,25 @@ const CanvasRecorder = (() => {
      *  make the picture of the thing they are drawn on a new one every frame. Ignored where a figure() would be. */
     cut() { if (this.figureOk()) this._split(null); }
 
+    /** Like cut(), but the new recording is anchored at world (x, y): a thing that moves about inside a recording anchored somewhere else (Puff
+     *  flying beside you, in the effects' recording) is then the same picture wherever it is, not a new one every frame. Only where the backend
+     *  asks for it (`snap`: rounds a coordinate to a whole device pixel) and between top-level calls. */
+    anchorAt(x, y) {
+      const U = this.U;
+      if (!this.snap || this.stack.length !== 0 || U[0] !== 1 || U[1] !== 0 || U[2] !== 0 || U[3] !== 1 || U[4] !== 0 || U[5] !== 0) return;
+      this._split(null);
+      this.ax = this.snap(x); this.ay = this.snap(y); this._anchor();
+    }
+
     _split(fig) {
       const U = this.U;
       if (fig && !(U[0] === 1 && U[3] === 1 && U[4] === 0 && U[5] === 0)) fig = Object.assign({}, fig, { dx: U[0] * fig.dx + U[4], dy: U[3] * fig.dy + U[5], dw: U[0] * fig.dw, dh: U[3] * fig.dh });   // (its rectangle in world pixels)
-      this.parts.push({ rec: this._rec({}) }); if (fig) this.parts.push({ figure: fig });
+      this.parts.push(this.minX <= this.maxX ? { rec: this._rec({}) } : NOTHING); if (fig) this.parts.push({ figure: fig });   // (nothing drawn since the last split: no recording to look up)
+      if (this.stack.length === 0) return this._splitTop();
       const levels = this.stack.map(l => [l[0], l[1]]).concat([[U.slice(), Object.assign({}, this.attrs)]]);
       this.ops = []; this.h1 = 0x811c9dc5 | 0; this.h2 = 0x2545F491 | 0; this.stack.length = 0;
       this.minX = this.minY = Infinity; this.maxX = this.maxY = -Infinity; this.pad = 1.5; this.pMinX = this.pMinY = Infinity; this.pMaxX = this.pMaxY = -Infinity;
-      this.U = [1, 0, 0, 1, 0, 0]; this.attrs = Object.assign({}, DEFAULTS); this._anchor();
+      this.U = [1, 0, 0, 1, 0, 0]; this.attrs = Object.assign({}, DEFAULTS); this.mask = 0; this._anchor();
       levels.forEach(([M, attrs], i) => {                                                          // the new recording starts in the state the old one left: each saved level's
         for (const name of ATTR_NAME) if (attrs[name] !== this.attrs[name]) this[name] = attrs[name];            // attributes and transform, then a save, up to the current one
         const P = this.U, det = P[0] * P[3] - P[1] * P[2];
@@ -103,6 +115,20 @@ const CanvasRecorder = (() => {
         }
         if (i < levels.length - 1) this.save();
       });
+    }
+    /** The same for a split between top-level calls (nearly all of them): one level, so nothing is copied; the arrays are swapped with spares. */
+    _splitTop() {
+      const M = this.U, A = this.attrs, m = this.mask, fresh = Object.assign(this._spareA || {}, DEFAULTS);
+      this.ops = []; this.h1 = 0x811c9dc5 | 0; this.h2 = 0x2545F491 | 0;
+      this.minX = this.minY = Infinity; this.maxX = this.maxY = -Infinity; this.pad = 1.5; this.pMinX = this.pMinY = Infinity; this.pMaxX = this.pMaxY = -Infinity;
+      const P = this._spareU || [1, 0, 0, 1, 0, 0]; P[0] = 1; P[1] = 0; P[2] = 0; P[3] = 1; P[4] = 0; P[5] = 0;
+      this.U = P; this.attrs = fresh; this._spareU = M; this._spareA = A;                           // (nothing else holds the old ones: save() keeps copies)
+      this.mask = 0;
+      for (let b = m; b; b &= b - 1) { const name = ATTR_NAME[31 - Math.clz32(b & -b)]; if (A[name] !== fresh[name]) this[name] = A[name]; }   // its attributes (only those set: see mask), then its transform
+      if (M[0] !== 1 || M[1] !== 0 || M[2] !== 0 || M[3] !== 1 || M[4] !== 0 || M[5] !== 0) {
+        this.transform(M[0], M[1], M[2], M[3], M[4], M[5]); for (let j = 0; j < 6; j++) P[j] = M[j];
+      }
+      this._anchor();
     }
 
     /* ---- hashing ---- */
@@ -131,11 +157,11 @@ const CanvasRecorder = (() => {
     }
 
     /* ---- state ---- */
-    save() { this.stack.push([this.U.slice(), Object.assign({}, this.attrs), this.clipped]); this.ops.push(OP.SAVE); this._h(1); }
+    save() { this.stack.push([this.U.slice(), Object.assign({}, this.attrs), this.clipped, this.mask]); this.ops.push(OP.SAVE); this._h(1); }
     restore() {
       const s = this.stack.pop(); if (!s) return;                                                  // (a restore with nothing saved does nothing, as on a canvas: it is not recorded either)
       this.ops.push(OP.RESTORE); this._h(2);
-      this.U = s[0]; this.attrs = s[1]; this.clipped = s[2]; this._anchor();
+      this.U = s[0]; this.attrs = s[1]; this.clipped = s[2]; this.mask = s[3]; this._anchor();
     }
     translate(x, y) { const U = this.U; U[4] += U[0] * x + U[2] * y; U[5] += U[1] * x + U[3] * y; this._anchor(); this.ops.push(OP.TRANSLATE, x, y); this._h(3); }   // (only the effect on later points is hashed: the item's position is not)
     scale(x, y) { const U = this.U; U[0] *= x; U[1] *= x; U[2] *= y; U[3] *= y; this._anchor(); this.ops.push(OP.SCALE, x, y); this._h(4); this._h(this._qa(x)); this._h(this._qa(y)); }
@@ -202,10 +228,11 @@ const CanvasRecorder = (() => {
 
   /* attributes: a setter records the assignment; the getter returns what was set (code reads imageSmoothingEnabled and font back) */
   for (const name of ATTR_NAME) {
+    const bit = 1 << ATTR_ID[name];
     Object.defineProperty(Recorder.prototype, name, {
       get() { return this.attrs[name]; },
       set(v) {
-        this.attrs[name] = v; this.ops.push(OP.ATTR, name, v); this._h(28); this._h(ATTR_ID[name]);
+        this.attrs[name] = v; this.mask |= bit; this.ops.push(OP.ATTR, name, v); this._h(28); this._h(ATTR_ID[name]);
         if (typeof v === 'number') this._h(this._q(v)); else if (v instanceof RecGradient) this._h(v.hash(x => this._q(x))); else if (typeof v === 'boolean') this._h(v ? 1 : 0); else this._h(name === 'fillStyle' || name === 'strokeStyle' || name === 'shadowColor' ? colId(String(v)) : strId(String(v)));
         if (name === 'shadowBlur' && v * 2 > this.pad) this.pad = v * 2;
       },

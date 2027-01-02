@@ -21,7 +21,7 @@ class StampCache {
       pool.spares = pool.spares || [];
       pool.pages = pool.pages.filter(p => {
         if (!p.overflow) return true;
-        for (const k of p.keys) this.map.delete(k);
+        for (const e of p.keys) this._forget(e);
         if (pool.spares.length < 2) { p.overflow = false; p.spare = true; this._wipe(p); pool.spares.push(p); } else p.source.destroy();      // (a 2048 page made and thrown away every frame stalls the GPU)
         return false;
       });
@@ -31,7 +31,7 @@ class StampCache {
 
   clear() { for (const pool of Object.values(this.pools)) for (const p of pool.pages) this._wipe(p); this.map.clear(); }
 
-  _wipe(p) { for (const k of p.keys) this.map.delete(k); p.keys.length = 0; p.x = p.y = p.rowH = 0; p.ctx.setTransform(1, 0, 0, 1, 0, 0); p.ctx.clearRect(0, 0, p.canvas.width, p.canvas.height); this.stats.wipes++; }   // (not uploaded: no picture points at the old ones any more; each new one is uploaded with its box, gutter included)
+  _wipe(p) { for (const e of p.keys) this._forget(e); p.keys.length = 0; p.x = p.y = p.rowH = 0; p.ctx.setTransform(1, 0, 0, 1, 0, 0); p.ctx.clearRect(0, 0, p.canvas.width, p.canvas.height); this.stats.wipes++; }   // (not uploaded: no picture points at the old ones any more; each new one is uploaded with its box, gutter included)
 
   _page(pool) {
     const spare = pool.spares && pool.spares.pop();
@@ -70,8 +70,9 @@ class StampCache {
     const s = this.scale;
     let fx = 0, fy = 0;
     if (phased) { fx = Math.floor((ax * s - Math.floor(ax * s)) * 64) / 64; fy = Math.floor((ay * s - Math.floor(ay * s)) * 64) / 64; }
-    const key = rec.h1 + ':' + rec.h2 + ':' + rec.ops.length + (phased ? ':' + fx + ',' + fy : '');
+    const h1 = rec.h1, h2 = rec.h2, n = rec.ops.length, ph = phased ? fx * 64 * 65 + fy * 64 : -1, key = (h1 ^ Math.imul(n, 0x9e3779b1) ^ ph) & 0x3fffffff;   // (a small-integer key, no string: the entry itself is checked)
     let e = this.map.get(key);
+    while (e && !(e.h1 === h1 && e.h2 === h2 && e.n === n && e.ph === ph)) e = e.next;
     if (e) { e.page.used = this.frame; this.stats.hits++; return e; }
     const ix = Math.floor(fx + (rec.minX - rec.pad) * s), iy = Math.floor(fy + (rec.minY - rec.pad) * s);
     const w = Math.ceil(fx + (rec.maxX + rec.pad) * s) - ix, h = Math.ceil(fy + (rec.maxY + rec.pad) * s) - iy;
@@ -85,9 +86,17 @@ class StampCache {
     CanvasRecorder.replay(ctx, rec.ops);
     ctx.restore();
     DynamicAtlas.touch(page, x - 1, y - 1, w + 2, h + 2); page.used = this.frame; this.stats.made++;
-    e = { tex: new PIXI.Texture({ source: page.source, frame: new PIXI.Rectangle(x, y, w, h) }), ix, iy, w, h, page };
-    page.keys.push(key); this.map.set(key, e);
+    e = { tex: new PIXI.Texture({ source: page.source, frame: new PIXI.Rectangle(x, y, w, h) }), ix, iy, w, h, page, h1, h2, n, ph, key, next: this.map.get(key) || null };
+    page.keys.push(e); this.map.set(key, e);
     return e;
+  }
+
+  /** Take an entry out of its key's chain (entries whose keys collide are chained through `next`). */
+  _forget(e) {
+    e.dead = true;                                                                                 // (for anything that kept it: PixiRenderer._keepMemo)
+    let head = this.map.get(e.key);
+    if (head === e) { if (e.next) this.map.set(e.key, e.next); else this.map.delete(e.key); return; }
+    for (; head; head = head.next) if (head.next === e) { head.next = e.next; return; }
   }
 
   flush(renderer) { for (const pool of Object.values(this.pools)) for (const p of pool.pages) DynamicAtlas.upload(renderer, p); }

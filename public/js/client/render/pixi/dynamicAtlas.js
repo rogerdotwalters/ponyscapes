@@ -29,6 +29,9 @@ class DynamicAtlas {
     this.frames.set(key, t); return t;
   }
 
+  /** Free the pages (their textures with them); the atlas is not used again. */
+  destroy() { for (const p of this.pages) p.source.destroy(); this.pages.length = 0; this.frames.clear(); this.bytes = 0; }
+
   /** Upload the pages that gained pictures since the last flush. */
   flush(renderer) { for (const p of this.pages) DynamicAtlas.upload(renderer, p); }
 
@@ -62,17 +65,20 @@ class DynamicAtlas {
   }
 }
 
-/** A pool of sprites drawn in call order: begin(), place() each one, end() hides the unused. */
+/** A pool of sprites drawn in call order: begin(), place() each one, end() hides the unused. A sprite is only told what changed (Pixi rebuilds its
+ *  draw list when a filter comes or goes, so a filter kept from last frame is left alone). `filters`: null or an array kept by the caller. */
 class SpritePool {
   constructor(container) { this.container = container; this.list = []; this.used = 0; }
   begin() { this.used = 0; }
-  place(texture, x, y, w, h) {
+  place(texture, x, y, w, h, filters = null) {
     let s = this.list[this.used];
-    if (!s) { s = new PIXI.Sprite(); this.container.addChild(s); this.list[this.used] = s; }
+    if (!s) { s = new PIXI.Sprite(); s._pf = null; this.container.addChild(s); this.list[this.used] = s; }
     this.used++;
-    s.texture = texture; s.position.set(x, y); s.scale.set(w / texture.width, h / texture.height); s.visible = true;
-    if (s.filters) s.filters = null;
+    if (s._texture !== texture) s.texture = texture;
+    s.position.set(x, y); s.scale.set(w / texture.width, h / texture.height);                    // (both do nothing when unchanged)
+    if (!(s.localDisplayStatus & 2)) s.visible = true;
+    if (s._pf !== filters) { s.filters = filters; s._pf = filters; }
     return s;
   }
-  end() { for (let i = this.used; i < this.list.length; i++) this.list[i].visible = false; }
+  end() { for (let i = this.used; i < this.list.length; i++) { const s = this.list[i]; if (s.localDisplayStatus & 2) s.visible = false; else break; } }   // (the hidden ones are all at the end)
 }
