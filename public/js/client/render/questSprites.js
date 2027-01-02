@@ -6,13 +6,24 @@ const QuestSprites = {
   marker(ctx, x, y, kind, now) {
     if (typeof ctx.cut === 'function') ctx.cut();                                   // (the Pixi backend: drawn as a picture of its own)
     const bob = Math.round(Math.sin(now / 300 + x * 0.03) * 4.4) / 2, cy = y - 10 + bob, gold = kind === '!' || kind === '\u2605';   // (the bob in half pixels and the glow in whole ones:
-    ctx.save();                                                                     //  the Pixi backend then finds each step's picture again instead of painting a new one every frame)
-    ctx.shadowColor = gold ? '#ffd24a' : '#bfe4ff'; ctx.shadowBlur = 8 + Math.round(3 * Math.sin(now / 200));
+    if (typeof PixelPony !== 'undefined' && PixelPony.flat(ctx)) {                 //  the Pixi backend then finds each step's picture again instead of painting a new one every frame)
+      const blur = Math.round(3 * Math.sin(now / 200)), M = QuestSprites._marks || (QuestSprites._marks = new Map()), mk = kind + bob + '|' + blur;   // (the Pixi backend: the mark baked once per step, put down with one drawImage: PixelPony.put)
+      let m = M.get(mk); if (!m) { m = { key: 'qmark|' + mk, paint: g => QuestSprites._mark(g.ctx, 0, bob - 10, gold, kind, blur) }; M.set(mk, m); }
+      PixelPony.put(ctx, m, 80, 90, 40, 50, x, y);                                  // (room for the glow at any zoom)
+      if (typeof ctx.cut === 'function') ctx.cut();
+      return;
+    }
+    QuestSprites._mark(ctx, x, cy, gold, kind, Math.round(3 * Math.sin(now / 200)));
+    if (typeof ctx.cut === 'function') ctx.cut();
+  },
+  /** The mark itself, centred on (x, cy): a glowing coin with the sign on it. */
+  _mark(ctx, x, cy, gold, kind, blur) {
+    ctx.save();
+    ctx.shadowColor = gold ? '#ffd24a' : '#bfe4ff'; ctx.shadowBlur = 8 + blur;
     ctx.beginPath(); ctx.arc(x, cy, 9, 0, Math.PI * 2); ctx.fillStyle = gold ? '#f6c640' : '#cfe7f7'; ctx.fill();
     ctx.shadowBlur = 0; ctx.lineWidth = 1.6; ctx.strokeStyle = gold ? '#8a5a12' : '#52728a'; ctx.stroke();
     ctx.fillStyle = gold ? '#4a2c06' : '#23394a'; ctx.font = 'bold 13px Nunito, "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(kind, x, cy + 0.5);
     ctx.restore();
-    if (typeof ctx.cut === 'function') ctx.cut();
   },
 
   /** A puzzle node standing at (gx, gy) on the ground. `awake`: a quest wants it right now. */
