@@ -714,26 +714,25 @@ class ClientGame {
   /** The state the renderer draws: { tick, players, boats } in the same shape the server uses. */
   getRenderState(alpha) {
     const players = {}, boats = {}, animals = {}, L = this.local, P = this.prevLocal;
-    players[this.myId] = Object.assign({}, L, {
-      x: lerp(P.x, L.x, alpha) + this.correction.x, y: lerp(P.y, L.y, alpha) + this.correction.y,
-      facing: lerpAngle(P.facing, L.facing, alpha),
-      held: this._swingItem(), swingT: this.localSwingT
-    });
+    const me = players[this.myId] = { ...L };                                        // (a spread copy, then the moved fields: quicker than Object.assign with a second object)
+    me.x = lerp(P.x, L.x, alpha) + this.correction.x; me.y = lerp(P.y, L.y, alpha) + this.correction.y;
+    me.facing = lerpAngle(P.facing, L.facing, alpha);
+    me.held = this._swingItem(); me.swingT = this.localSwingT;
     this._addInterpolated(players, boats, animals);
     if (L.boat && this.localBoat) {                    // the boat we row is drawn exactly under us
-      const me = players[this.myId];
       boats[L.boat] = Object.assign({}, this.localBoat, { x: me.x, y: me.y, facing: me.facing, occupant: this.myId });
     }
     if (L.mount && animals[L.mount]) {                  // the pony we ride is drawn exactly under us
-      const me = players[this.myId];
       animals[L.mount] = Object.assign({}, animals[L.mount], { x: me.x, y: me.y, facing: me.facing, vx: me.vx, vy: me.vy, rider: this.myId });
     }
     for (const id in players) players[id].lift = PonyAbilityRules.lift(players[id]);          // how high a flying pair is drawn (0 on the ground .. 1)
     for (const id in animals) { const a = animals[id], rider = a.rider && players[a.rider]; if (rider && rider.lift > 0) animals[id] = Object.assign({}, a, { lift: rider.lift, flying: true }); }
     const npcs = {};                                                                  // villagers glide to where the server says they are
     for (const id in this.npcs) {
-      const n = this.npcs[id], v = this.npcView[id] || (this.npcView[id] = { x: n.x, y: n.y }), k = Math.hypot(n.x - v.x, n.y - v.y) > 3 ? 1 : 0.35;
-      v.x += (n.x - v.x) * k; v.y += (n.y - v.y) * k; npcs[id] = Object.assign({}, n, { x: v.x, y: v.y });
+      const n = this.npcs[id], v = this.npcView[id] || (this.npcView[id] = { x: n.x, y: n.y }), dx = n.x - v.x, dy = n.y - v.y, k = dx * dx + dy * dy > 9 ? 1 : 0.35;   // (more than 3 tiles off: jump)
+      v.x += (n.x - v.x) * k; v.y += (n.y - v.y) * k;
+      if (v.n === n && v.out.x === v.x && v.out.y === v.y) { npcs[id] = v.out; continue; }   // (one standing still: last frame's copy, the same in every field)
+      const o = npcs[id] = { ...n }; o.x = v.x; o.y = v.y; v.n = n; v.out = o;
     }
     return { tick: this.serverTick, players, boats, animals, npcs, drops: this.latestDrops() };
   }
@@ -749,11 +748,19 @@ class ClientGame {
     const late = rt > b.tick && buf.length > 1;                                    // the next snapshot is overdue: carry on along the last movement instead of freezing
     if (late) { a = buf[buf.length - 2]; b = buf[buf.length - 1]; t = b.tick === a.tick ? 1 : clamp((rt - a.tick) / (b.tick - a.tick), 1, 1 + EXTRAPOLATE_TICKS / (b.tick - a.tick)); }
     const blend = (from, to) => {
-      if (late && Math.hypot(to.x - from.x, to.y - from.y) > EXTRAPOLATE_MAX_STEP) return Object.assign({}, to);        // (a teleport / door is not a movement to continue)
-      return Object.assign({}, to, { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t), facing: late ? to.facing : lerpAngle(from.facing, to.facing, t) });
+      if (late && Math.hypot(to.x - from.x, to.y - from.y) > EXTRAPOLATE_MAX_STEP) return { ...to };        // (a teleport / door is not a movement to continue)
+      const o = { ...to }; o.x = lerp(from.x, to.x, t); o.y = lerp(from.y, to.y, t); o.facing = late ? to.facing : lerpAngle(from.facing, to.facing, t); return o;   // (a spread copy: the quick way to copy in V8)
     };
+    const was = this._stillMemo || new Map(), still = this._stillMemo = new Map();   // animals standing still: the same copy every frame until a snapshot moves them
     for (const id in b.players) if (id !== this.myId) players[id] = blend(a.players[id] || b.players[id], b.players[id]);
     for (const id in b.boats || {}) boats[id] = blend((a.boats && a.boats[id]) || b.boats[id], b.boats[id]);
-    for (const id in b.animals || {}) { const to = b.animals[id]; if (!to.far) animals[id] = blend((a.animals && a.animals[id]) || to, to); }   // (a far one, off every screen, is only a place: not blended or drawn)
+    for (const id in b.animals || {}) {
+      const to = b.animals[id]; if (to.far) continue;                                  // (a far one, off every screen, is only a place: not blended or drawn)
+      const from = (a.animals && a.animals[id]) || to;
+      if (from.x !== to.x || from.y !== to.y || (!late && from.facing !== to.facing)) { animals[id] = blend(from, to); continue; }
+      const m = was.get(id);                                                           // (standing still: the blend does not depend on the time, so it is made once)
+      animals[id] = m && m.to === to && m.from === from && m.late === late ? m.out : blend(from, to);
+      still.set(id, m && m.out === animals[id] ? m : { to, from, late, out: animals[id] });
+    }
   }
 }

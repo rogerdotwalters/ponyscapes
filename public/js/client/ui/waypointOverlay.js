@@ -56,7 +56,12 @@ class WaypointOverlay {
   _fit() {
     const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (w === this.w && h === this.h && dpr === this.dpr) return;
-    this.w = w; this.h = h; this.dpr = dpr; this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
+    this.w = w; this.h = h; this.dpr = dpr; this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr); this.blank = true;   // (a resized canvas starts empty)
+  }
+  /** Wipe the layer, unless it is already empty (a whole-screen clear each frame costs even when nothing is on it). */
+  _clear() {
+    if (this.blank) return;
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.blank = true;
   }
 
   /** Where a world spot is on the screen, in CSS pixels (the camera follows the player in iso space). */
@@ -78,7 +83,7 @@ class WaypointOverlay {
   draw(now) {
     this._fit();
     const ctx = this.ctx, g = this.game, me = g.local;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, this.w, this.h);
+    this._clear();
     if (!me || !g.worldMap || g.grid || g.map.kind !== 'world' || !this.camera.w) return;
     const all = Waypoints.collect(g), list = all.filter(wp => wp.group === 'quest'), T = this.prefs && this.prefs.target;
     if (T && !list.some(wp => wp.id === T.id)) {                                                  // the place you picked on the Map (where it is now, if it is a waypoint)
@@ -88,6 +93,7 @@ class WaypointOverlay {
       else this.arrivedAt = 0;
     }
     if (!list.length) return;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.blank = false;
     const [px, py] = this.toScreen(me.x, me.y, 8), pad = 26, top = 70, bottom = this.h - 90;     // (room kept for the bars at the top and the buttons below)
     list.sort((a, b) => Math.hypot(b.x - me.x, b.y - me.y) - Math.hypot(a.x - me.x, a.y - me.y));          // far ones first: the near ones are drawn on top
     const labels = [];

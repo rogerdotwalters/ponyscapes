@@ -36,7 +36,9 @@ class GamepadActions {
 
   /** Once per frame, from the game loop. */
   update(ms) {
-    const pad = this.pad; pad.poll();
+    const pad = this.pad;
+    if (!pad.connected) { this.idleMs = (this.idleMs || 0) + ms; if (this.idleMs < 250) { pad.pressed.clear(); pad.released.clear(); return; } this.idleMs = 0; }   // (no controller yet: look for one 4 times a second, not every frame; 'gamepadconnected' picks one at once)
+    pad.poll();
     if (!pad.connected) return;
     const open = this.panels.anyOpen();
     if (open !== this.menuMode) { this.menuMode = open; if (open) this._enterMenu(); else this._leaveMenu(); }

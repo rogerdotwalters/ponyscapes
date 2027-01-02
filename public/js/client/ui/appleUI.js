@@ -9,6 +9,7 @@ class AppleButton {
     const release = e => { clearTimeout(this.holdTimer); if (e && e.type === 'pointerup' && !this.held) this.use(); };
     root.addEventListener('pointerup', release); root.addEventListener('pointerleave', () => clearTimeout(this.holdTimer)); root.addEventListener('pointercancel', () => clearTimeout(this.holdTimer));
     bus.on('useApple', () => this.use()); bus.on('cycleApple', () => this.cycle());
+    if (game.events) game.events.on('inventoryChanged', () => { this.inv = null; });     // (the counts are looked at again only when the bag changes)
   }
 
   /** What the button would give now: { carried: [{ item, count }], item ('' if none), count }. */
@@ -30,6 +31,8 @@ class AppleButton {
     this.game.events.emit('notice', { to: this.game.myId, text: `${ItemDefs[this.choice].name}: heals ${Math.round(rule.heal * 100)}%` + (rule.speed ? `, speed +${rule.speed[0]}%` : '') + (rule.cooldowns ? ', refreshes powers' : '') + (rule.xp ? ', trains your pony' : '') });
   }
   update() {
+    if (this.inv === this.game.inventory && this.invChoice === this.choice) return;      // (nothing it counts has changed)
+    this.inv = this.game.inventory; this.invChoice = this.choice;
     const { item, count } = this.info(), key = item + '|' + count;
     if (key === this.shown) return;
     this.shown = key;
