@@ -483,26 +483,27 @@ const PixelPony = (() => {
 
   /** On the Pixi backend an effect's dot is a sprite of a one-pixel picture (its colour, its opacity in 16 steps) instead of paint in the pony's recording:
    *  the dots move every frame, and as paint they made the recording a new picture (painted and sent to the GPU) every frame, for every pony. */
-  const fxDots = new Map();
+  const fxDots = new Map();                                                                         // colour -> its pictures by opacity step (looked up without making a key string: a crowd of sparkling ponies asks for hundreds a frame)
+  const fxRow = color => { let row = fxDots.get(color); if (!row) { if (fxDots.size > 400) fxDots.clear(); row = []; fxDots.set(color, row); } return row; };
   function fxDot(color, a) {
     const q = Math.round(a * 16); if (!q) return null;
-    const key = 'fxdot|' + color + '|' + q; let d = fxDots.get(key);
-    if (!d) { d = { key, make: () => { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.globalAlpha = q / 16; g.fillStyle = color; g.fillRect(0, 0, 1, 1); return c; } }; if (fxDots.size > 4000) fxDots.clear(); fxDots.set(key, d); }
+    const row = fxRow(color); let d = row[q];
+    if (!d) { const key = 'fxdot|' + color + '|' + q; d = row[q] = { key, make: () => { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.globalAlpha = q / 16; g.fillStyle = color; g.fillRect(0, 0, 1, 1); return c; } }; }
     return d;
   }
   /** The same for a sparkle (drawFx's plus: a white centre, arms in its colour, longer faint ones when big): one picture instead of five or nine dots. */
   function fxPlus(color, a, big) {
     a = Math.max(0, Math.min(1, a)); const q = Math.round(a * 16), q2 = Math.round(Math.max(0, Math.min(1, a * 0.6)) * 16); if (!q && !(big && q2)) return null;
-    const key = 'fxplus|' + color + '|' + q + '|' + (big ? q2 : ''); let d = fxDots.get(key);
+    const row = fxRow(color), slot = 17 + (big ? 17 * (q2 + 1) + q : q); let d = row[slot];
     if (!d) {
-      d = { key, make: () => {
+      const key = 'fxplus|' + color + '|' + q + '|' + (big ? q2 : '');
+      d = row[slot] = { key, make: () => {
         const r = big ? 2 : 1, n = 2 * r + 1, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
         const px = (x, y, col, k) => { g.globalAlpha = k / 16; g.fillStyle = col; g.fillRect(r + x, r + y, 1, 1); };
         if (q) { px(0, 0, '#ffffff', q); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(x, y, color, q); }
         if (big && q2) for (const [x, y] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) px(x, y, color, q2);
         return c;
       } };
-      if (fxDots.size > 4000) fxDots.clear(); fxDots.set(key, d);
     }
     return d;
   }
@@ -734,11 +735,58 @@ const PixelPony = (() => {
   /** The part of a picture's cache key for what the pony wears (anim.dress: { style, color, trim } or nothing). */
   const dressKey = d => (d ? `|d${d.style}.${d.color || ''}.${d.trim || ''}` : '');
   const crownKey = c => (c ? `|c${c.style}.${c.color || ''}.${c.gem || ''}` : '');            // (and its crown: anim.crown = { style, color, gem })
+  /** Is this the Pixi backend's recorder with nothing saved and no transform in force (where a picture can be put down as it was baked)? */
+  const flat = ctx => typeof ctx.figureOk === 'function' && ctx.stack.length === 0 && ctx.figureOk();
+  /** SpriteCache.stamp for what is drawn round a pony every frame and seldom changes (its shadow, its name tag). `m`: an object the caller keeps, { key, paint }
+   *  (the stamp's key and painter, made once). On the Pixi backend the stamp is a figure: a sprite of the baked picture, placed where the stamp would land, instead
+   *  of a drawImage recorded, hashed and stamped into a texture again every frame (the same pixels: both land on whole device pixels). Elsewhere it is the stamp. */
+  let stampNo = 0;
+  function stamp(ctx, m, w, h, ox, oy, x, y) {
+    if (!flat(ctx)) return SpriteCache.stamp(ctx, m.key, w, h, ox, oy, m.paint, x, y);            // (a foal's, drawn smaller, stays a recorded stamp as before)
+    const s = SpriteCache.scale;
+    if (m.s !== s) { m.s = s; m.k = m.key + '@' + s; }                                             // (SpriteCache's own key: the picture is shared with the canvas path)
+    let c = SpriteCache.stamps.get(m.k);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = Math.ceil(w * s); c.height = Math.ceil(h * s);
+      const g = c.getContext('2d'); g.scale(s, s); g.translate(ox, oy); m.paint(new Gfx(g));
+      SpriteCache.stamps.set(m.k, c);
+    }
+    if (m.c !== c) { m.c = c; m.frame = { key: 'pstamp|' + (++stampNo), make: () => c }; }     // (a picture baked again, at another zoom or in a font that arrived late, is a new texture)
+    ctx.figure({ frame: m.frame, lut: null, wash: 0, mirror: false, dx: Math.round((x - ox) * s) / s, dy: Math.round((y - oy) * s) / s, dw: c.width / s, dh: c.height / s });
+  }
+  /** Puts down a picture baked once (at the camera's scale) with one drawImage, instead of painting it: `m` = { key, paint } (made once by the caller), the
+   *  painter's origin at (ox, oy) in a w x h box, landing on (x, y). It is baked with the origin at (x, y)'s own fraction of a device pixel (in eighths) and
+   *  put down on whole device pixels, so it lands where the painting would have: the same pixels. For the Pixi recorder (flat): the drawImage is all it records. */
+  const baked = new LruCache(1500);
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => baked.clear());   // (a font arriving late: baked again in it)
+  function put(ctx, m, w, h, ox, oy, x, y) {
+    const s = SpriteCache.scale, X = x * s, Y = y * s;
+    let ix = Math.floor(X + 1e-6), iy = Math.floor(Y + 1e-6), fx = Math.round((X - ix) * 8), fy = Math.round((Y - iy) * 8);
+    if (fx === 8) { ix++; fx = 0; } if (fy === 8) { iy++; fy = 0; }
+    if (m.s !== s) { m.s = s; m.ks = []; m.OX = Math.ceil(ox * s - 1e-6); m.OY = Math.ceil(oy * s - 1e-6); }
+    const slot = fy * 8 + fx, k = m.ks[slot] || (m.ks[slot] = m.key + '@' + s + '|' + slot);
+    let c = baked.get(k);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = Math.ceil((w - ox) * s) + m.OX + 1; c.height = Math.ceil((h - oy) * s) + m.OY + 1;
+      const g = c.getContext('2d'); g.translate(m.OX + fx / 8, m.OY + fy / 8); g.scale(s, s); m.paint(new Gfx(g)); baked.set(k, c);
+    }
+    ctx.drawImage(c, (ix - m.OX) / s, (iy - m.OY) / s, c.width / s, c.height / s);
+  }
+  /** A pony's ground shadow: SpriteCache.shadow(ctx, x, y, rx, 6, 0.24), with its key and painter made once per width. */
+  const shadows = {};
+  function shadow(ctx, x, y, rx) {
+    const d = shadows[rx] || (shadows[rx] = { key: 's' + rx + '|6|0.24', paint: g => g.ellipse(0, 0, rx, 6, 'rgba(0,0,0,0.24)') });
+    stamp(ctx, d, rx * 2 + 2, 14, rx + 1, 7, x, y);
+  }
   /** Puts a finished show-style picture on screen. On the Pixi backend it is a figure (ctx.figure, no palette): the 64 x 64 picture is packed into a
    *  texture once and drawn scaled as a sprite, instead of being recorded with the rest of the pony and painted again at the camera's scale (and sent to
    *  the GPU again) every time its frame changes. Anywhere else (the canvas backend, a transform in force: a foal, a portrait) it is drawn with hard edges. */
+  const figKeys = new LruCache(4000);
   function blit(ctx, key, canvas, mirror, dx, dy, w, h) {
-    if (typeof ctx.figureOk === 'function' && ctx.figureOk()) return ctx.figure({ frame: { key: 'mlpc|' + key, make: () => canvas }, lut: null, wash: 0, mirror, dx, dy, dw: w, dh: h });
+    if (typeof ctx.figureOk === 'function' && ctx.figureOk()) {
+      let fk = figKeys.get(key); if (fk === undefined) { fk = 'mlpc|' + key; figKeys.set(key, fk); }                  // (the same key string every frame: not put together and hashed again)
+      return ctx.figure({ frame: { key: fk, make: () => canvas }, lut: null, wash: 0, mirror, dx, dy, dw: w, dh: h });
+    }
     const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     ctx.drawImage(mirror ? SpriteCache.mirror(key, canvas) : canvas, dx, dy, w, h);   // (facing left: a mirrored copy, made once)
     ctx.imageSmoothingEnabled = smooth;
@@ -747,8 +795,20 @@ const PixelPony = (() => {
    *  standing frame for poses that look the same (standing frames 1 and 3; every frame in the air): those would paint the same picture again. */
   const sigs = new WeakMap(), poseSig = F => { let k = sigs.get(F); if (k === undefined) { k = [F.A, F.B, F.bob, F.sway || 0].join(); sigs.set(F, k); } return k; };
   const mlpKey = (look, fx, wings, horn, flying, wf, view, F, blink) => `${lookKey(look)}|${look.sex}|${look.variantId || ''}|${fx === 'flames' || fx === 'frost' ? fx : ''}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${flying ? 'air' : poseSig(F)}|${blink ? 1 : 0}`;
+  /** The keys of a look's show-style pictures, made once per look, dress and frame state (they were put together from strings, and looked up by them,
+   *  for every pony every frame): look -> { seen, dresses: Map(dress key -> Map(frame state number -> 'mlp|' key)) }. The keys are the same strings as before. */
+  const mlpKeys = new WeakMap(), dressKeys = new WeakMap(), poseNos = new WeakMap(), VIEW_NO = { right: 0, down: 1, up: 2 };
+  const dressKeyOf = d => { if (!d) return ''; let k = dressKeys.get(d); if (k === undefined) { k = dressKey(d); dressKeys.set(d, k); } return k; };   // (a dress object is kept by whoever wears it: animalSprite.js)
+  let poses = 0; const poseNo = F => { let n = poseNos.get(F); if (n === undefined) { n = ++poses; poseNos.set(F, n); } return n; };
+  function mlpKeyOf(look, fx, wings, horn, flying, wf, view, F, blink, dress) {
+    let L = mlpKeys.get(look); if (!L) { L = { seen: lookKey(look) + '|mlp', dresses: new Map() }; mlpKeys.set(look, L); }
+    const dk = dressKeyOf(dress); let m = L.dresses.get(dk); if (!m) { m = new Map(); L.dresses.set(dk, m); }
+    const n = ((((flying ? wf : 8 + poseNo(F)) * 3 + VIEW_NO[view]) * 2 + (blink ? 1 : 0)) * 2 + (wings ? 1 : 0)) * 2 + (horn ? 1 : 0);
+    let key = m.get(n); if (key === undefined) { key = 'mlp|' + mlpKey(look, fx, wings, horn, flying, wf, view, F, blink) + dk; m.set(n, key); }
+    return key;
+  }
   function drawMlp(ctx, look, dir, sx, sy, anim, o) {
-    const key = 'mlp|' + o.key, seen = lookKey(look) + '|mlp', s = MLP_S, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
+    const key = o.key, seen = mlpKeys.get(look).seen, s = MLP_S, size = 64 * s, dx = sx - size / 2, dy = sy - (MlpPony.GROUND_ROW + 1) * s, top = dy + 2 * s, h = sy - top;
     let canvas = cache.get(key), drawKey = key;
     if (!canvas) {
       if (capped()) {
@@ -761,8 +821,8 @@ const PixelPony = (() => {
         cache.set(key, canvas); spent += performance.now() - t0;
       }
     }
-    if (drawKey === key) lastShown.set(seen, { key, canvas });
-    if (!anim.lift) SpriteCache.shadow(ctx, sx, sy + 1, o.view === 'right' ? 20 : 12, 6, 0.24);
+    if (drawKey === key) { const last = lastShown.get(seen); if (!last || last.key !== key || last.canvas !== canvas) lastShown.set(seen, { key, canvas }); }   // (only when it changes)
+    if (!anim.lift) shadow(ctx, sx, sy + 1, o.view === 'right' ? 20 : 12);
     blit(ctx, drawKey, canvas, dir === 'left', dx, dy, size, size);
     drawFx(ctx, look, dir, o.view, sx, top, anim.now, anim.seed, o.kind, anim.moving);
     return { top, h };
@@ -778,13 +838,13 @@ const PixelPony = (() => {
     const view = dir === 'left' ? 'right' : dir;
     const ff = Math.floor(now / 120) % 4, tw = Math.floor(now / 350) % 8;                           // flame flicker, frost twinkle
     const fxFrame = fx === 'flames' ? ff : fx === 'frost' || fx === 'stars' ? tw : 0;
-    if (MLP_SIDE.on && typeof MlpPony !== 'undefined') return drawMlp(ctx, look, dir, sx, sy, anim, { key: mlpKey(look, fx, wings, horn, flying, wf, view, F, blink) + dressKey(anim.dress), F, blink, wings, horn, kind, view, flying, wf });
+    if (MLP_SIDE.on && typeof MlpPony !== 'undefined') return drawMlp(ctx, look, dir, sx, sy, anim, { key: mlpKeyOf(look, fx, wings, horn, flying, wf, view, F, blink, anim.dress), F, blink, wings, horn, kind, view, flying, wf });
     const key = `${lookKey(look)}|${fx}${fxFrame}|${wings ? 'w' + (flying ? wf : 'f') : ''}${horn ? 'h' : ''}|${view}|${anim.moving ? 't' : 's'}${frame}|${blink ? 1 : 0}`;
     if (typeof ctx.figureOk === 'function' && ctx.figureOk()) {                                    // (the Pixi backend: the frame is drawn by a shader, see above)
       const fig = markerFigure(look, view, F, blink, pose, { wings, horn, flying, wf, ff, tw, moving: anim.moving, frame });
       if (fig) {
         const w = W * PX, h = H * PX, top = sy - (TOP + GROUND + 1) * PX;
-        if (!anim.lift) SpriteCache.shadow(ctx, sx, sy + 1, view === 'right' ? 20 : 11, 6, 0.24);
+        if (!anim.lift) shadow(ctx, sx, sy + 1, view === 'right' ? 20 : 11);
         ctx.figure({ frame: fig.frame, lut: fig.lut, wash: 0, mirror: dir === 'left', dx: sx - w / 2, dy: top, dw: w, dh: h });
         drawFx(ctx, look, dir, view, sx, top + TOP * PX, anim.now, anim.seed, kind, anim.moving);
         return { top: top + TOP * PX, h: (GROUND + 1) * PX, bob: F.bob * PX };
@@ -806,7 +866,7 @@ const PixelPony = (() => {
       }
     }
     if (drawKey === key) lastShown.set(seen, { key, canvas });
-    if (!anim.lift) SpriteCache.shadow(ctx, sx, sy + 1, view === 'right' ? 20 : 11, 6, 0.24);
+    if (!anim.lift) shadow(ctx, sx, sy + 1, view === 'right' ? 20 : 11);
     const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     ctx.drawImage(dir === 'left' ? SpriteCache.mirror(drawKey, canvas) : canvas, sx - w / 2, top, w, h);   // (facing left: a mirrored copy, made once)
     ctx.imageSmoothingEnabled = smooth;
@@ -841,5 +901,5 @@ const PixelPony = (() => {
 
   /** Whether a kind of animal is drawn as a pixel pony. */
   const covers = type => !!(AnimalDefs[type] && AnimalDefs[type].pony && !PIXEL_PONIES_OFF[type]);
-  return { draw, drawPlayer, marks: MARKS, covers, W, H, PX, pack, beginFrame() { spent = 0; frameAt = performance.now(); }, endFrame() { frameAt = -1e9; }, setBudget(ms) { budgetMs = ms; } };
+  return { draw, drawPlayer, stamp, put, flat, marks: MARKS, covers, W, H, PX, pack, beginFrame() { spent = 0; frameAt = performance.now(); }, endFrame() { frameAt = -1e9; }, setBudget(ms) { budgetMs = ms; } };
 })();

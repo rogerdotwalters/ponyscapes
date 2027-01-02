@@ -9,10 +9,15 @@ const RIVAL_PONY = Object.freeze({ pony: 'v_rival', role: 'Rancher' });   // how
 class Renderer {
   /** What a village pony wears every day: about half of them have a favourite dress or suit (picked from their name, so it never changes). Legends wear none. */
   static villagerWear(def) {
-    const V = def && def.pony && PonyVariantTable.get(def.pony);
-    if (!V || V.legend) return '';
-    const h = [...String(def.pony)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), list = ['dress_sun', 'dress_flower', 'garb_tunic', 'dress_party', 'garb_suit', 'dress_tutu'];
-    return h % 2 ? list[(h >> 3) % list.length] : '';
+    const id = def && def.pony, W = Renderer._wear || (Renderer._wear = new Map());                  // (worked out once per pony: it is asked every frame)
+    let w = W.get(id);
+    if (w === undefined) {
+      const V = id && PonyVariantTable.get(id);
+      const h = [...String(id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), list = ['dress_sun', 'dress_flower', 'garb_tunic', 'dress_party', 'garb_suit', 'dress_tutu'];
+      w = !V || V.legend ? '' : h % 2 ? list[(h >> 3) % list.length] : '';
+      if (V) W.set(id, w);                                                                            // (not before the pony table has it)
+    }
+    return w;
   }
   get backend() { return 'canvas'; }
 
@@ -408,16 +413,31 @@ class Renderer {
     const look = cache[def.pony] || (cache[def.pony] = PonyVillagers.look(def.pony) || PonyLook.fromGene(9100, 0));
     if (def.dragon && typeof DragonSprite !== 'undefined') DragonSprite.draw(g.ctx, sx, sy, now, { walk: n.state === 'walk', left: Math.cos(n.facing || 0) - Math.sin(n.facing || 0) < 0 });   // Spike: a baby dragon, not a pony
     else this.animalSprite.draw({ type: kind, look, x: n.x, y: n.y, vx: n.vx, vy: n.vy, facing: n.facing, state: n.state === 'walk' ? 'walk' : 'idle', level: 1, wear: Renderer.villagerWear(def), dance: n.dance }, item.id, sx, sy, now, null);
-    const label = n.name, width = NameArt.width(label, n.type, 13, (f, t) => SpriteCache.textWidth(f, t)) + 18, lift = SpriteCache.liftTag(sx, sy - 63 - 25, width, 20), tag = sy - 63 + lift, top = tag - 40;   // (just the name, its capitals big, round and in the pony's colours: nameArt.js)
-    SpriteCache.stamp(this.ctx, `v|${label}`, width, 32, width / 2, 30, g2 => {                                         // (the tag is painted once, then stamped)
-      const c = g2.ctx;
-      g2.roundRect(-width / 2, -25, width, 20, 10); c.fillStyle = 'rgba(255,250,238,.9)'; c.fill();
-      NameArt.draw(c, label, n.type, 0, -10.5, 13, '#5a3d22');
-    }, sx, tag);
+    const T = this._vTags || (this._vTags = new Map()), label = n.name;
+    let vt = T.get(item.id);                                                                            // (its width, key and painter, worked out again only when the name, the zoom or the font changes: a font arriving clears the stamps)
+    if (!vt || vt.label !== label || vt.type !== n.type || vt.scale !== SpriteCache.scale || !SpriteCache.stamps.has(vt.sk)) {
+      const width = NameArt.width(label, n.type, 13, (f, t) => SpriteCache.textWidth(f, t)) + 18;
+      vt = { label, type: n.type, width, key: `v|${label}`, scale: SpriteCache.scale, sk: `v|${label}@${SpriteCache.scale}`, paint: g2 => {
+        const c = g2.ctx;
+        g2.roundRect(-width / 2, -25, width, 20, 10); c.fillStyle = 'rgba(255,250,238,.9)'; c.fill();
+        NameArt.draw(c, label, n.type, 0, -10.5, 13, '#5a3d22');
+      } };
+      if (T.size > 500) T.clear(); T.set(item.id, vt);
+    }
+    const width = vt.width, lift = SpriteCache.liftTag(sx, sy - 63 - 25, width, 20), tag = sy - 63 + lift, top = tag - 40;   // (just the name, its capitals big, round and in the pony's colours: nameArt.js)
+    PixelPony.stamp(this.ctx, vt, width, 32, width / 2, 30, sx, tag);                                 // (the tag is painted once, then stamped: on the Pixi backend, a sprite of it)
     if (friend || close < 2.8) HeartMeter.draw(g.ctx, sx, top, friend, now);                                              // (the same heights as a person's: hearts above the tag)
-    const adv = this.game.adventure, mark = n.say ? '' : QuestLog.markerFor(this.game.questLog, n.type) || (adv && !adv.on && (adv.today === n.type || (n.type === 'spike' && adv.spike) || (adv.visit && adv.visit.who === n.type)) ? '\u2605' : '');   // (a star: the pony keen to go on an adventure today)
+    const adv = this.game.adventure, mark = n.say ? '' : this._questMark(n.type) || (adv && !adv.on && (adv.today === n.type || (n.type === 'spike' && adv.spike) || (adv.visit && adv.visit.who === n.type)) ? '\u2605' : '');   // (a star: the pony keen to go on an adventure today)
     if (mark) QuestSprites.marker(g.ctx, sx, top - 12, mark, now);
     if (n.say) this._drawBubble(g, sx, top - 44, n.say);
+  }
+
+  /** QuestLog.markerFor for the world's quest log, worked out once per villager while the log stays the same object (a new one comes with every change). */
+  _questMark(type) {
+    const log = this.game.questLog;
+    if (this._qmLog !== log) { this._qmLog = log; this._qm = new Map(); }
+    let m = this._qm.get(type); if (m === undefined) { m = QuestLog.markerFor(log, type); this._qm.set(type, m); }
+    return m;
   }
 
   /** A world coordinate moved onto the nearest screen pixel (the camera's translation is whole pixels too). Animals and villagers stand on one: on the Pixi

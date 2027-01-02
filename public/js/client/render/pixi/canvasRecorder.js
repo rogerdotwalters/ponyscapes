@@ -97,6 +97,7 @@ const CanvasRecorder = (() => {
     }
 
     _split(fig) {
+      if (!this.ops.length) { if (fig) this.parts.push({ figure: fig }); return; }            // (nothing recorded since the last split: the state is the default one, so no empty recording to close and no state to carry over)
       const U = this.U;
       if (fig && !(U[0] === 1 && U[3] === 1 && U[4] === 0 && U[5] === 0)) fig = Object.assign({}, fig, { dx: U[0] * fig.dx + U[4], dy: U[3] * fig.dy + U[5], dw: U[0] * fig.dw, dh: U[3] * fig.dh });   // (its rectangle in world pixels)
       this.parts.push(this.minX <= this.maxX ? { rec: this._rec({}) } : NOTHING); if (fig) this.parts.push({ figure: fig });   // (nothing drawn since the last split: no recording to look up)

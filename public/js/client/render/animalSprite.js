@@ -67,7 +67,7 @@ class AnimalSprite {
     }
     else if (!drawn) { ctx.save(); ctx.translate(sx, sy); this._drawFacing(dir, animal, st, speed, now, seed); ctx.restore(); }
     const tagY = drawn ? drawn.h + 10 : def.pony || disguised ? 64 : def.shifter ? 78 : 40 * Math.max(1, scale);
-    if (!animal.rider && !(view && view.noTag) && ((animal.owner || animal.captor) || (view && view.near))) this._nameTag(animal, sx, sy, view, tagY);   // your pets carry their name; every animal shows its level up close
+    if (!animal.rider && !(view && view.noTag) && ((animal.owner || animal.captor) || (view && view.near))) this._nameTag(animal, sx, sy, view, tagY, st);   // your pets carry their name; every animal shows its level up close
     const enemy = !disguised && !animal.owner && !animal.captor && (def.hostile || def.boss), bar = enemy && view && (view.near || (def.boss && view.wantNear));
     if (bar) this._hpBar(animal, def, sx, sy - tagY - 13);                                  // an enemy's health, above its name
     const hearts = !animal.rider && view && (view.friend || view.invite);
@@ -92,10 +92,25 @@ class AnimalSprite {
     ctx.restore();
   }
 
+  /** The animal's look, kept on its state while its numbers and mark stay the same (a snapshot brings new arrays of the same numbers: compared, not joined into a key). */
+  _lookOf(animal, st) {
+    const a = animal.look, b = st.lookNums, mk = animal.mk;
+    if (st.look && st.lookMk === mk && (a === b || (a && b && a.length === b.length && a.every((v, i) => v === b[i])))) { st.lookNums = a; return st.look; }
+    st.lookNums = a; st.lookMk = mk; return (st.look = this._look(a, mk));
+  }
+  /** What it wears (dressOf), kept on its state while the item and look stay the same: then it is the same object every frame, which pixelPony.js keys its pictures by. */
+  _dressOf(animal, st, look) {
+    if (st.wearId !== animal.wear || st.wearLook !== look) { st.wearId = animal.wear; st.wearLook = look; st.dress = AnimalSprite.dressOf(animal.wear, look); }
+    return st.dress;
+  }
   /** The retro pixel-art pony (pixelPony.js): its kind's wings and horn, its biome's effects, and a soft glow / magic aura behind it. */
   _drawPixelPony(animal, st, dir, sx, sy, speed, now, seed) {
-    const ctx = this.g.ctx, def = AnimalDefs[animal.type], look = this._look(animal.look, animal.mk);
-    if (look.glow || def.mystical) {                                                              // (only a glowing or magical pony needs the shifted origin)
+    const ctx = this.g.ctx, def = AnimalDefs[animal.type], look = this._lookOf(animal, st);
+    if ((look.glow || def.mystical) && PixelPony.flat(ctx)) {                                     // the Pixi backend: the glow and the aura are pictures baked once per colour and breathing step, each put down with one drawImage
+      if (look.glow) { PixelPony.put(ctx, this._haloOf('g', look.aura, Math.round(Math.sin(now / 650) * 16)), 82, 66, 37, 55, sx, sy); if (def.mystical) ctx.cut(); }   // (recorded as paths, a crowd of magical ponies cost ~1 ms a frame on a phone)
+      if (def.mystical) PixelPony.put(ctx, this._haloOf('a', look.aura, Math.round(Math.sin(now / 500) * 8)), 62, 50, 31, 47, sx, sy);
+      ctx.cut();
+    } else if (look.glow || def.mystical) {                                                       // (only a glowing or magical pony needs the shifted origin)
       ctx.save(); ctx.translate(sx, sy);
       if (look.glow) { ctx.save(); this._glow(look.aura, now); ctx.restore(); if (def.mystical && typeof ctx.cut === 'function') ctx.cut(); }   // (in the colour of its mane; the Pixi backend: a picture apart from the aura, which breathes at another pace)
       if (def.mystical) this.g.ellipse(0, -22, 30, 24, this._rgba(look.aura, 0.10 + 0.04 * Math.round(Math.sin(now / 500) * 8) / 8));   // (the breathing in 17 steps: the Pixi backend then finds each step's picture again)
@@ -113,7 +128,7 @@ class AnimalSprite {
     }
     const behind = animal.act && dir === 'up';                                  // (seen from behind, what it holds is drawn first)
     if (behind && typeof EventSprites !== 'undefined') EventSprites.prop(ctx, animal.act, dir, sx, sy, now, look, animal.facing);
-    const drawn = PixelPony.draw(ctx, look, dir, sx, sy, { moving, phase, now, seed: seed * 0.13, lift: animal.lift, flying: !!animal.flying, dress: AnimalSprite.dressOf(animal.wear, look),
+    const drawn = PixelPony.draw(ctx, look, dir, sx, sy, { moving, phase, now, seed: seed * 0.13, lift: animal.lift, flying: !!animal.flying, dress: this._dressOf(animal, st, look),
       kind: { wings: !!def.wings, horn: !!def.horn, mystical: !!def.mystical } });
     if (animal.bows && typeof CareGamesUI !== 'undefined') CareGamesUI.drawWorldBows(ctx, animal, dir, sx, sy + (drawn && drawn.bob || 0));   // the bows from the care games (careGamesUI.js)
     if (animal.act && !behind && typeof EventSprites !== 'undefined') EventSprites.prop(ctx, animal.act, dir, sx, sy, now, look, animal.facing);   // a cone, pizza, a rod, a trowel at a town event
@@ -168,30 +183,41 @@ class AnimalSprite {
   }
 
   /** Name (for your own animals) and a coloured LEVEL badge: green = easy for you, yellow = even, orange = hard, red = deadly. A wild pony shows its rarity. */
-  _nameTag(animal, sx, sy, view, height) {
-    const g = this.g, ctx = g.ctx, def = AnimalDefs[animal.type], lv = animal.level || 1, mine = !!(animal.owner || animal.captor);
-    const look = def.pony ? this._look(animal.look) : null, rarity = look ? look.rarity : rarityOf(def.rarity);
+  _nameTag(animal, sx, sy, view, height, st) {
+    const def = AnimalDefs[animal.type], lv = animal.level || 1, ref = view ? view.ref : 1, look = def.pony ? this._lookOf(animal, st) : null, foal = animal.foal > 0;
+    let m = st.tag;                                                                                   // (what the tag says and looks like, worked out again only when something on it changes)
+    if (!m || m.type !== animal.type || m.lv !== lv || m.ref !== ref || m.seen !== !!view || m.look !== look || m.foal !== foal || m.owner !== animal.owner || m.captor !== animal.captor || m.main !== animal.main || m.leashed !== animal.leashed || SpriteCache.widths.get(m.wk) !== m.tw0)
+      m = st.tag = this._tagOf(animal, def, lv, ref, look, foal, view);
+    const y = sy - height + SpriteCache.liftTag(sx, sy - height - 7, m.width, 14);
+    PixelPony.stamp(this.g.ctx, m, m.width, 14, m.width / 2, 7, sx, y);                              // (the tag is painted once, then stamped: on the Pixi backend, a sprite of it)
+  }
+  _tagOf(animal, def, lv, ref, look, foal, view) {
+    const mine = !!(animal.owner || animal.captor), rarity = look ? look.rarity : rarityOf(def.rarity);
     let label = '';
     const boss = def.boss ? '\u2605 ' : '';
     if (mine) label = animal.captor ? '\u2022 ' + look.name + ' ' + PonyLook.sexInfo(look.sex).symbol + ' (wild)' : (animal.main ? '\u2605 ' : animal.leashed ? '\u2665 ' : '') + (look ? look.name + ' ' + PonyLook.sexInfo(look.sex).symbol : def.name);
     else label = boss + (rarity.order ? rarity.name + ' ' : '') + (look ? `${look.variantName} ${def.name} ${PonyLook.sexInfo(look.sex).symbol}` : def.name);
     if (def.shifter && animal.look) label = 'Stranger Pony';                                  // (a disguised shapeshifter: it does not give itself away)
-    if (animal.foal > 0) label += typeof Barns !== 'undefined' && Barns.YOUNG[animal.type] ? ` (${Barns.YOUNG[animal.type]})` : typeof RANCH !== 'undefined' && RANCH.kinds[animal.type] ? ` (${RANCH.kinds[animal.type].young.toLowerCase()})` : ' (foal)';   // (young livestock: a chick, lamb or kid, townRanch.js)
+    if (foal) label += typeof Barns !== 'undefined' && Barns.YOUNG[animal.type] ? ` (${Barns.YOUNG[animal.type]})` : typeof RANCH !== 'undefined' && RANCH.kinds[animal.type] ? ` (${RANCH.kinds[animal.type].young.toLowerCase()})` : ' (foal)';   // (young livestock: a chick, lamb or kid, townRanch.js)
     const tamed = def.pony && !!animal.owner && !animal.captor, tm = tamed ? 13 : 0;                              // a tamed pony wears a little heart badge on its tag
-    const threat = AnimalLevels.threat(lv, view ? view.ref : 1), color = { easy: '#8be28b', even: '#ffe08a', hard: '#ffab6b', deadly: '#ff6b6b' }[threat];
+    const threat = AnimalLevels.threat(lv, ref), color = { easy: '#8be28b', even: '#ffe08a', hard: '#ffab6b', deadly: '#ff6b6b' }[threat];
     const marker = !mine && (def.hostile || def.boss) && view ? AnimalLevels.marker(lv, view.ref) : null, mw = marker ? 15 : 0;          // enemies: how its level compares with yours
-    const font = 'bold 11px Nunito, "Trebuchet MS", sans-serif', badge = 'Lv ' + lv, bw = SpriteCache.textWidth(font, badge) + 8, tw = SpriteCache.textWidth(font, label) + 8, width = tm + mw + tw + bw + 4, y = sy - height + SpriteCache.liftTag(sx, sy - height - 7, tm + mw + tw + bw + 4, 14);
+    const font = 'bold 11px Nunito, "Trebuchet MS", sans-serif', badge = 'Lv ' + lv, bw = SpriteCache.textWidth(font, badge) + 8, tw0 = SpriteCache.textWidth(font, label), tw = tw0 + 8, width = tm + mw + tw + bw + 4;
     const textColor = rarity.order ? rarity.color : '#ffd6e8';
-    SpriteCache.stamp(ctx, `a|${tamed ? 'T' : ''}|${label}|${badge}|${color}|${textColor}|${marker ? marker.kind + marker.count : ''}`, width, 14, width / 2, 7, g2 => {                // (the tag is painted once, then stamped)
-      const c = g2.ctx, x0 = -width / 2;
-      c.font = font; c.textAlign = 'left'; c.textBaseline = 'middle';
-      g2.roundRect(x0, -7, width, 14, 6); c.fillStyle = 'rgba(10,18,28,.62)'; c.fill();
-      if (tamed) { c.fillStyle = '#1d120a'; c.fillRect(x0 + 2, -5, 9, 10); c.fillStyle = '#ffd36a'; c.fillRect(x0 + 3, -4, 7, 8); c.fillStyle = '#d6336c'; for (const [hx, hy, hw] of [[4, -3, 2], [7, -3, 2], [4, -2, 5], [4, -1, 5], [5, 0, 3], [6, 1, 1]]) c.fillRect(x0 + hx, hy, hw, 1); }    // (a gold token with a red heart)
-      if (marker) AnimalSprite.drawMarker(c, marker, x0 + tm + 2, -6);
-      g2.roundRect(x0 + tm + mw + tw + 2, -6, bw, 12, 5); c.fillStyle = color; c.fill();
-      c.fillStyle = textColor; c.fillText(label, x0 + tm + mw + 4, 0);
-      c.fillStyle = '#10202f'; c.fillText(badge, x0 + tm + mw + tw + 6, 0);
-    }, sx, y);
+    return {
+      type: animal.type, lv, ref, seen: !!view, look, foal, owner: animal.owner, captor: animal.captor, main: animal.main, leashed: animal.leashed, wk: font + '|' + label, tw0, width,
+      key: `a|${tamed ? 'T' : ''}|${label}|${badge}|${color}|${textColor}|${marker ? marker.kind + marker.count : ''}`,
+      paint: g2 => {
+        const c = g2.ctx, x0 = -width / 2;
+        c.font = font; c.textAlign = 'left'; c.textBaseline = 'middle';
+        g2.roundRect(x0, -7, width, 14, 6); c.fillStyle = 'rgba(10,18,28,.62)'; c.fill();
+        if (tamed) { c.fillStyle = '#1d120a'; c.fillRect(x0 + 2, -5, 9, 10); c.fillStyle = '#ffd36a'; c.fillRect(x0 + 3, -4, 7, 8); c.fillStyle = '#d6336c'; for (const [hx, hy, hw] of [[4, -3, 2], [7, -3, 2], [4, -2, 5], [4, -1, 5], [5, 0, 3], [6, 1, 1]]) c.fillRect(x0 + hx, hy, hw, 1); }    // (a gold token with a red heart)
+        if (marker) AnimalSprite.drawMarker(c, marker, x0 + tm + 2, -6);
+        g2.roundRect(x0 + tm + mw + tw + 2, -6, bw, 12, 5); c.fillStyle = color; c.fill();
+        c.fillStyle = textColor; c.fillText(label, x0 + tm + mw + 4, 0);
+        c.fillStyle = '#10202f'; c.fillText(badge, x0 + tm + mw + tw + 6, 0);
+      },
+    };
   }
 
   /** A pony in profile: round head with a big shiny eye, flowing striped mane and tail, a cutie mark on the flank, wings for
@@ -275,13 +301,26 @@ class AnimalSprite {
     this._sparkle(x + 7, y - 16, 2.5 + Math.abs(Math.sin(now / 250)) * 2, '#fff2a8');
   }
 
+  /** The painter of a glow ('g': _glow at breathing step j of -16..16) or a mystical aura ('a': the ellipse at step j of -8..8) in a colour, centred on the
+   *  hooves, as PixelPony.put wants it: { key, paint }, made once. The paint is the live drawing's own, so the picture is the same. */
+  _haloOf(kind, color, j) {
+    const m = this.halos || (this.halos = new Map()), k = kind + color; let row = m.get(k);
+    if (!row) { if (m.size > 400) m.clear(); row = []; m.set(k, row); }
+    return row[j + 16] || (row[j + 16] = kind === 'g'
+      ? { key: 'halo|g|' + color + '|' + j, paint: g => { const c = g.ctx, pulse = 0.5 + 0.5 * j / 16, grad = c.createRadialGradient(4, -22, 4, 4, -22, 40); grad.addColorStop(0, this._rgba(color, 0.30 + 0.12 * pulse)); grad.addColorStop(1, this._rgba(color, 0)); c.fillStyle = grad; c.beginPath(); c.ellipse(4, -22, 40, 32, 0, 0, Math.PI * 2); c.fill(); } }
+      : { key: 'halo|a|' + color + '|' + j, paint: g => g.ellipse(0, -22, 30, 24, this._rgba(color, 0.10 + 0.04 * j / 8)) });
+  }
   /** A soft coloured glow all round the pony. */
   _glow(color, now) {
     const ctx = this.g.ctx, pulse = 0.5 + 0.5 * Math.round(Math.sin(now / 650) * 16) / 16;   // (in 33 steps, too small to see: the Pixi backend then finds each step's picture again instead of painting a new one every frame)
     const grad = ctx.createRadialGradient(4, -22, 4, 4, -22, 40); grad.addColorStop(0, this._rgba(color, 0.30 + 0.12 * pulse)); grad.addColorStop(1, this._rgba(color, 0));
     ctx.fillStyle = grad; ctx.beginPath(); ctx.ellipse(4, -22, 40, 32, 0, 0, Math.PI * 2); ctx.fill();
   }
-  _rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+  _rgba(hex, a) {
+    const m = this.rgbas || (this.rgbas = new Map()); let row = m.get(hex); if (!row) { if (m.size > 300) m.clear(); row = new Map(); m.set(hex, row); }   // (made once per colour and opacity: the glows ask every frame)
+    let c = row.get(a); if (c === undefined) { const n = parseInt(hex.slice(1), 16); c = `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; if (row.size < 200) row.set(a, c); }
+    return c;
+  }
 
   /** Ember ponies: a mane and tail of licking flames. */
   _flames(now, bob, sway) {
