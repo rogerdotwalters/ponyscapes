@@ -22,7 +22,7 @@ Object.assign(GameServer.prototype, {
     const ridden = p.mount && this.animals.animals[p.mount];
     if (ridden) return this._canWearBags(ridden, id) ? this._ponyBags(ridden) : null;
     let best = null, bestD = CONFIG.sim.inventory.packReach;
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       if (!this._canWearBags(a, id) || !sameGrid(a, p)) continue;
       const d = Math.hypot(a.x - p.x, a.y - p.y) - (a.main ? 0.75 : 0);                  // (your main pony wins a near tie)
       if (d <= bestD) { bestD = d; best = a; }

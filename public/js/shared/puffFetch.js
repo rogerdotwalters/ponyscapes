@@ -15,7 +15,7 @@ Object.assign(GameServer.prototype, {
     if (S.vitals && p.thirst !== undefined && p.thirst < S.thirst.max * 0.35 && !has('jug_water')) return ['jug_water', 1];
     if (S.vitals && p.hunger !== undefined && p.hunger < S.hunger.max * 0.35 && !Object.keys(ItemDefs).some(i => ItemDefs[i].food && ItemDefs[i].food.hunger > 0 && has(i))) return ['apple', 2];
     if (p.maxHp && p.hp < p.maxHp * 0.5 && !has('apple')) return ['apple', 2];
-    if (!has('apple') && Object.values(this.animals.animals).some(a => a.owner === id && AnimalDefs[a.type] && AnimalDefs[a.type].pony)) return ['apple', 3];   // apples for your ponies (the Apple button: appleSystem.js)
+    if (!has('apple') && this.animals.all().some(a => a.owner === id && AnimalDefs[a.type] && AnimalDefs[a.type].pony)) return ['apple', 3];   // apples for your ponies (the Apple button: appleSystem.js)
     if (!gridOf(p) && LightSources.isDark(this.tick) && !has('torch') && p.held !== 'torch') return ['torch', 2];
     return null;
   },

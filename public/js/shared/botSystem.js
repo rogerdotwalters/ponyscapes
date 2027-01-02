@@ -48,7 +48,7 @@ class BotSystem {
     }
 
     let prey = null, best = BOT_HUNT;
-    for (const a of Object.values(s.animals.animals)) {
+    for (const a of s.animals.all()) {
       const def = AnimalDefs[a.type];
       if (!def || !def.hostile || a.hp <= 0 || gridOf(a) !== gridOf(p)) continue;
       const d = Math.hypot(a.x - p.x, a.y - p.y);

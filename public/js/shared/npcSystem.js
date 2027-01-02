@@ -71,8 +71,15 @@ class NpcSystem {
   /* ---- placing and moving ---- */
   /** Is anyone where they could see this villager: in the same room, or out in the village near them (a keeper: near their shop's door)? */
   _humansNear(n, humans) {
-    const ref = n.grid && n.workSite ? this._front(n.workSite) : n;
-    return humans.some(h => (n.grid && gridOf(h) === n.grid) || (!gridOf(h) && Math.hypot(h.x - ref.x, h.y - ref.y) < NPC_ACTIVE_RADIUS));
+    let ref = null;                                                              // (worked out only if someone is outside: every villager asks every tick)
+    for (let i = 0; i < humans.length; i++) {
+      const h = humans[i], g = gridOf(h);
+      if (n.grid && g === n.grid) return true;
+      if (g) continue;
+      if (!ref) ref = n.grid && n.workSite ? BuildingSites.doorFront(n.workSite) : n;
+      if (Math.hypot(h.x - ref.x, h.y - ref.y) < NPC_ACTIVE_RADIUS) return true;
+    }
+    return false;
   }
 
   /** Put a villager straight at one of the three places (no walking). */

@@ -33,7 +33,7 @@ const Birthdays = {
 
 Object.assign(GameServer.prototype, {
   _parties() { return this.parties || (this.parties = {}); },
-  _partyPonies() { return Object.values(this.animals.animals).filter(a => a.owner && Array.isArray(a.look) && AnimalDefs[a.type] && AnimalDefs[a.type].pony && !a.captor && !a.trial); },
+  _partyPonies() { return this.animals.all().filter(a => a.owner && Array.isArray(a.look) && AnimalDefs[a.type] && AnimalDefs[a.type].pony && !a.captor && !a.trial); },
 
   /** Once a second: plan the day's parties in the morning, run the ones under way, tidy up the ones that are over. */
   _partyTick() {

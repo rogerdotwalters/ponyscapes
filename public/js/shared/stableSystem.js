@@ -284,7 +284,7 @@ Object.assign(GameServer.prototype, {
     const young = inside.find(x => x.foal > 0); if (young) return { can: false, reason: `${Stable.nameOf(young)} is still a foal (about ${Stable.ageMin(young)} min old)`, pair };
     const tired = inside.find(x => x.breedRest > 0); if (tired) return { can: false, reason: `${Stable.nameOf(tired)} needs a rest first (${Stable.clock(tired.breedRest)} left)`, pair, rest: Math.ceil(Math.max(...inside.map(x => x.breedRest || 0))) };
     const keeper = (inside.find(x => PonyLook.sexOf(x.look) === 'f') || a).owner;                       // (the foal goes to the mare's owner, who needs the room)
-    const mine = Object.values(this.animals.animals).filter(x => x.owner === keeper && AnimalDefs[x.type].pony).length;
+    const mine = this.animals.all().filter(x => x.owner === keeper && AnimalDefs[x.type].pony).length;
     const cap = this._ponyCapOf(keeper);
     if (mine >= cap) return { can: false, reason: `You already keep ${cap} ponies: send one away first`, pair };
     return { can: true, reason: '', pair };
@@ -390,7 +390,7 @@ Object.assign(GameServer.prototype, {
     const ped = Pedigree.ensure(a, () => this.rng()), rep = Pedigree.reportOf(a), P = Pedigree.pct, g = Pedigree.graph(ped);
     const common = ped[Pedigree.S] && ped[Pedigree.D] ? Pedigree.commonAncestors(g, ped[Pedigree.S][0], ped[Pedigree.D][0]).map(c => ({ name: c.name, sex: c.sex, up: c.up })) : [];
     const kids = [];
-    for (const x of Object.values(this.animals.animals)) {
+    for (const x of this.animals.all()) {
       if (x === a || x.owner !== id || !x.ped) continue;
       const up = Pedigree.depthOfAncestor(x.ped, ped[Pedigree.U]); if (up) kids.push({ id: x.id, name: Stable.nameOf(x), sex: PonyLook.sexOf(x.look), up });
     }
@@ -401,7 +401,7 @@ Object.assign(GameServer.prototype, {
   },
   /** The diversity of everything the player keeps (the Pony Book's herd card). */
   _herdGenetics(id) {
-    const mine = Object.values(this.animals.animals).filter(x => x.owner === id && x.look && AnimalDefs[x.type].pony), r = Pedigree.herdReport(mine, () => this.rng()), P = Pedigree.pct;
+    const mine = this.animals.all().filter(x => x.owner === id && x.look && AnimalDefs[x.type].pony), r = Pedigree.herdReport(mine, () => this.rng()), P = Pedigree.pct;
     this.pendingEvents.push({ type: 'herdGenetics', to: id, herd: r ? { n: r.n, mk: P(r.meanKinship), ne: Math.round(r.ne * 10) / 10, founders: r.founders, fe: Math.round(r.effectiveFounders * 10) / 10, rich: Math.round(r.richness * 10) / 10,
       he: P(r.he, 0), ho: P(r.ho, 0), fis: P(r.fis, 0), meanF: P(r.meanF), score: r.score, grade: r.grade, word: r.word, color: r.color } : null });
   },

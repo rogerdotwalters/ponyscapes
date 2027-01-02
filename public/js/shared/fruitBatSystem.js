@@ -67,7 +67,7 @@ Object.assign(GameServer.prototype, {
   },
   /** Tell the players who care: those with ponies living in the kingdom, and those near it. */
   _batTell(town, text) {
-    const owners = new Set(Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === town.id).map(a => a.owner));
+    const owners = new Set(this.animals.all().filter(a => a.owner && a.town && a.town.id === town.id).map(a => a.owner));
     for (const id of this.humanIds()) { const p = this.players[id]; if (owners.has(id) || (p && !gridOf(p) && Math.hypot(p.x - town.x, p.y - town.y) < 80)) this._notice(id, text); }
   },
   /** What the clients see of the bats (the kingdom's town info). */

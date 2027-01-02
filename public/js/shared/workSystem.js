@@ -463,7 +463,7 @@ Object.assign(GameServer.prototype, {
   _workTick() {
     if (this.tick % secondsToTicks(1)) return;
     const every = secondsToTicks(WORK_OFFSCREEN);
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       const w = a.work;
       if (!w || !a.owner || a.stall || a.rider || a.leashed || a.party || a.trade) continue;
       if (this.tick - (w.seen || 0) < secondsToTicks(2)) continue;            // (it is being walked about: _workThink)

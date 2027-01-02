@@ -116,7 +116,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     const world = this.grids.worlds.get(grid);
     if (world) {
       world.regenerate(0, 0, Interiors.MAX, Interiors.MAX);
-      for (const q of [...Object.values(this.players), ...Object.values(this.animals.animals), ...Object.values(this.npcs.npcs)]) {
+      for (const q of [...Object.values(this.players), ...this.animals.all(), ...Object.values(this.npcs.npcs)]) {
         if (q && gridOf(q) === grid && world.isSolid(Math.floor(q.x), Math.floor(q.y))) { const e = world.entryPoint(); q.x = e.x; q.y = e.y; }
       }
     }

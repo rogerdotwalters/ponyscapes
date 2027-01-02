@@ -27,26 +27,58 @@ const SnapshotBuilder = {
     const reuse = memo.json || (memo.json = {}), copy = {};
     for (const k in rest) {                                                                // (the Pony Book lists are big and often unchanged: parse them again only when they differ)
       const v = rest[k];
-      if (k === 'animals' && v) { copy[k] = SnapshotBuilder._copyAnimals(v, memo); continue; }
+      if (SnapshotBuilder.TABLES[k] && v) { copy[k] = SnapshotBuilder._copyTable(v, memo, k); continue; }
       if (k !== 'pets' && k !== 'varieties' && k !== 'book') { copy[k] = v === undefined ? v : SnapshotBuilder.jsonCopy(v); continue; }
-      const json = JSON.stringify(v), hit = reuse[k];
+      const hit = reuse[k];
+      if (hit && hit.src === v) { copy[k] = hit.value; continue; }                          // (the same list as last time: the server's book cache keeps it a few ticks)
+      const json = JSON.stringify(v);
       copy[k] = hit && hit.json === json ? hit.value : (reuse[k] = { json, value: JSON.parse(json) }).value;
+      reuse[k].src = v;
     }
     copy.trees = trees; copy.forage = forage;
     copy.treesSame = trees === memo.trees; copy.forageSame = forage === memo.forage;
     memo.trees = trees; memo.forage = forage;
     return copy;
   },
+  /** The { id: state } tables of a snapshot whose entries are kept between copies when they did not change. */
+  TABLES: { animals: 1, npcs: 1, players: 1, boats: 1, drops: 1 },
 
-  /** The animals of a local snapshot: a state object the server sent last time too (a far, frozen animal: AnimalSystem.states) keeps last time's copy. */
-  _copyAnimals(animals, memo) {
-    const last = memo.animals || new Map(), next = new Map(), out = {};
-    for (const id in animals) {
-      const s = animals[id], hit = last.get(id), c = hit && hit.s === s ? hit.c : SnapshotBuilder.jsonCopy(s);
-      out[id] = c; next.set(id, { s, c });
+  /** One { id: state } table of a local snapshot: a state the server sent last time too (a far, frozen animal: AnimalSystem.states) keeps last
+   *  time's copy, and so does one that is made afresh but holds the same values (a pony standing still, a villager in a shop): no copy, no garbage. */
+  _copyTable(table, memo, key) {
+    const keep = memo.tables || (memo.tables = {}), m = keep[key] || (keep[key] = { gen: 0, recs: new Map() }), gen = ++m.gen, recs = m.recs, out = {};
+    let n = 0;
+    for (const id in table) {                                                              // (one record per id, kept and reused: no map or records made per copy)
+      const s = table[id]; let r = recs.get(id);
+      if (!r) { recs.set(id, r = { s, c: SnapshotBuilder.jsonCopy(s), gen }); }
+      else { if (r.s !== s && !SnapshotBuilder.sameJson(s, r.c)) r.c = SnapshotBuilder.jsonCopy(s); r.s = s; r.gen = gen; }
+      out[id] = r.c; n++;
     }
-    memo.animals = next;
+    if (recs.size > n) for (const [id, r] of recs) if (r.gen !== gen) recs.delete(id);    // (one that was not in this table starts afresh if it comes back)
     return out;
+  },
+  /** Would jsonCopy(v) give exactly `c` (same keys, same values)? Walks both without making anything. */
+  sameJson(v, c) {
+    if (typeof v !== 'object' || v === null) return v === c || (typeof v === 'number' && !isFinite(v) && c === null);   // (a copy never holds -0, NaN or Infinity)
+    if (typeof c !== 'object' || c === null) return false;
+    if (Array.isArray(v)) {
+      const n = v.length; if (!Array.isArray(c) || c.length !== n) return false;
+      for (let i = 0; i < n; i++) {
+        const x = v[i], y = c[i]; if (x === y) continue;                                      // (the common case: the same number or string)
+        if (x === undefined || typeof x === 'function' || typeof x === 'symbol') { if (y !== null) return false; }
+        else if (!SnapshotBuilder.sameJson(x, y)) return false;
+      }
+      return true;
+    }
+    if (Array.isArray(c) || typeof v.toJSON === 'function') return false;
+    const ks = Object.keys(v); let n = 0;
+    for (let i = 0; i < ks.length; i++) {
+      const x = v[ks[i]], y = c[ks[i]];
+      if (x === y) { if (x !== undefined) n++; continue; }                                    // (the same string, number or flag; or a key with nothing in it, not copied)
+      if (x === undefined || typeof x === 'function' || typeof x === 'symbol') continue;      // (not copied: if c has it, the count below tells)
+      n++; if (!SnapshotBuilder.sameJson(x, y)) return false;                                  // (a key missing from c reads undefined: never what a copy of x would be)
+    }
+    return n === Object.keys(c).length;
   },
 
   /** The same as JSON.parse(JSON.stringify(v)) (undefined and functions dropped, NaN / Infinity to null, -0 to 0) at about twice the speed: no text in between. */

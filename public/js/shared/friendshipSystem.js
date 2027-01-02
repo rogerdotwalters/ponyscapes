@@ -73,7 +73,8 @@ class FriendshipSystem {
   /** { beingId: [level, points] } for everything this player has a bond with. */
   bondsFor(pid) {
     const out = {};
-    for (const set of [this.s.animals.animals, this.s.npcs.npcs]) for (const id in set) { const b = set[id].friends[pid]; if (Friendship.hasBond(b)) out[id] = Friendship.encode(b); }
+    for (const a of this.s.animals.all()) { const b = a.friends[pid]; if (Friendship.hasBond(b)) out[a.id] = Friendship.encode(b); }      // (the kept list of animals: no walk over the big keyed table)
+    for (const id in this.s.npcs.npcs) { const b = this.s.npcs.npcs[id].friends[pid]; if (Friendship.hasBond(b)) out[id] = Friendship.encode(b); }
     return out;
   }
   /** Everything, for a player who has just joined (and marks it as sent). */

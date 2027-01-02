@@ -37,7 +37,7 @@ Object.assign(GameServer.prototype, {
   _arrivalOwner(townId) {
     const humans = this.humanIds().filter(h => this.players[h]), count = {};
     if (!humans.length) return null;
-    for (const a of Object.values(this.animals.animals)) if (a.town && a.town.id === townId && humans.includes(a.owner)) count[a.owner] = (count[a.owner] || 0) + 1;
+    for (const a of this.animals.all()) if (a.town && a.town.id === townId && humans.includes(a.owner)) count[a.owner] = (count[a.owner] || 0) + 1;
     const best = Object.keys(count).sort((x, y) => count[y] - count[x])[0];
     return best || (humans.includes(this.hostId) ? this.hostId : humans[0]);
   },

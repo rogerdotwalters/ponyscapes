@@ -54,7 +54,7 @@ class ShearHandler {
   constructor(deps) { Object.assign(this, deps); }
   find(p, tool) {
     let best = null, shorn = null;
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       const def = AnimalDefs[a.type];
       if (!def.shear || a.game || a.rider || !sameGrid(a, p)) continue;
       const d = Math.hypot(a.x - p.x, a.y - p.y);
@@ -235,7 +235,7 @@ class LeashHandler {
     if (this.roundup().active(p)) return this.roundup().lassoFind(p, tool);                  // in a Round-Up arena the lasso works on the sheep there (roundupSystem.js)
     const hit = this.animals.nearestLassoable(p, tool.reach);
     if (!hit) {
-      const wild = !CONFIG.sim.ponyLasso && Object.values(this.animals.animals).some(a => AnimalDefs[a.type].pony && !a.owner && sameGrid(a, p) && Math.hypot(a.x - p.x, a.y - p.y) <= tool.reach + 1.5);
+      const wild = !CONFIG.sim.ponyLasso && this.animals.all().some(a => AnimalDefs[a.type].pony && !a.owner && sameGrid(a, p) && Math.hypot(a.x - p.x, a.y - p.y) <= tool.reach + 1.5);
       this.emit({ type: 'notice', to: p.id, text: wild ? 'Wild ponies cannot be lassoed: keep your towns happy and new ponies come to them by themselves' : 'Nothing to lasso there' });
       return null;
     }

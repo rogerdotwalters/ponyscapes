@@ -38,7 +38,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** A pony's children still living with it (young ponies in its home). */
   _foalKids(a) {
     if (!a || !a.town) return [];
-    return Object.values(this.animals.animals).filter(x => (x.mother === a.id || x.father === a.id) && x.town && x.town.id === a.town.id && Family.young(x, this.tick));
+    return this.animals.all().filter(x => (x.mother === a.id || x.father === a.id) && x.town && x.town.id === a.town.id && Family.young(x, this.tick));
   },
   /** Could this couple have a foal now? '' if so, else why not. */
   _foalCan(m, f, day) {
@@ -60,14 +60,14 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   },
   /** Each morning (partySystem.js _partyPlan): foals that are due are born; couples may find out they are expecting. */
   _foalPlan(day) {
-    for (const m of Object.values(this.animals.animals)) {
+    for (const m of this.animals.all()) {
       if (!m.due || !m.town) continue;
       const f = this.animals.animals[m.spouse];
       if (m.due > day) continue;
       if (!f || f.spouse !== m.id) { delete m.due; continue; }
       this._foalBirth(m, f, day);
     }
-    for (const m of Object.values(this.animals.animals)) {
+    for (const m of this.animals.all()) {
       if (!m.spouse || !m.town || !m.look || PonyLook.sexOf(m.look) !== 'f') continue;
       const f = this.animals.animals[m.spouse];
       if (this._foalCan(m, f, day) || this._rand() >= FOAL.chance) continue;
@@ -193,7 +193,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** A pony's family, for the Pony Book and the Town window: { mom, dad, kids: [names], due: date } (only what it has), or undefined. */
   _foalFamily(a) {
     const mom = this._foalParent(a, 'mother'), dad = this._foalParent(a, 'father');
-    const kids = Object.values(this.animals.animals).filter(x => x.mother === a.id || x.father === a.id).map(x => Stable.nameOf(x));
+    const kids = this.animals.all().filter(x => x.mother === a.id || x.father === a.id).map(x => Stable.nameOf(x));
     const sp = a.spouse && this.animals.animals[a.spouse], due = a.due || (sp && sp.due);
     if (!mom && !dad && !kids.length && !due) return undefined;
     const out = {};
@@ -206,11 +206,11 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** A town's families for the Town window: [{ a, b, kids: [names], due }] of its married couples with foals or one on the way. */
   _foalSummary(t) {
     const out = [], seen = new Set();
-    for (const m of Object.values(this.animals.animals)) {
+    for (const m of this.animals.all()) {
       if (!m.spouse || !m.town || m.town.id !== t.id || seen.has(m.id)) continue;
       const f = this.animals.animals[m.spouse]; if (!f) continue;
       seen.add(m.id); seen.add(f.id);
-      const kids = Object.values(this.animals.animals).filter(x => x.town && x.town.id === t.id && (x.mother === m.id || x.father === m.id || x.mother === f.id || x.father === f.id)).map(x => Stable.nameOf(x));
+      const kids = this.animals.all().filter(x => x.town && x.town.id === t.id && (x.mother === m.id || x.father === m.id || x.mother === f.id || x.father === f.id)).map(x => Stable.nameOf(x));
       const due = m.due || f.due;
       if (kids.length || due) out.push({ a: Stable.nameOf(m), b: Stable.nameOf(f), kids, due: due ? Households.dateOf(due).name : undefined });
     }

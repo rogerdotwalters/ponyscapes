@@ -215,7 +215,7 @@ class DungeonSystem {
   ensureKing(world) {
     const s = this.server, grid = world.grid, plan = world.plan, def = plan.dungeon;
     const type = def.king.type || 'slime_king';
-    if (this.kingDown.has(grid) || Object.values(s.animals.animals).some(a => a.type === type && a.grid === grid)) return;
+    if (this.kingDown.has(grid) || s.animals.all().some(a => a.type === type && a.grid === grid)) return;
     const R = plan.room, cx = Math.floor(R.w / 2), cy = Math.floor(R.h / 2);
     const id = s.animals.spawn(type, cx + 0.5, cy + 0.5, 0, { level: def.king.level, grid });
     s.animals.animals[id].home = { x: cx + 0.5, y: cy + 0.5 };
@@ -229,7 +229,7 @@ class DungeonSystem {
       if (this.cleared.has(grid)) continue;
       const here = Object.values(s.players).filter(p => gridOf(p) === grid && s.inputQueues[p.id]);
       if (!here.length) continue;
-      const alive = Object.values(s.animals.animals).filter(a => a.wave && a.grid === grid).length;
+      const alive = s.animals.all().filter(a => a.wave && a.grid === grid).length;
       if (w.spawned >= w.total) { if (!alive) this.clear(grid, here); continue; }
       w.timer -= TICK_DT;
       if (w.timer > 0 || alive >= w.max) continue;

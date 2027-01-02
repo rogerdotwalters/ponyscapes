@@ -84,9 +84,9 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       if (hour >= BANK.interestHour && hour < BANK.depositHour && t.interestDay !== S.day) { t.interestDay = S.day; this._bankInterest(t); }
     }
   },
-  /** The map's banks, looked up at most once a tick (the bank tick and every town's summary ask). */
-  _bankList() { const m = this._banksMemo; return m && m.tick === this.tick && m.built === this.map.built ? m.banks : (this._banksMemo = { tick: this.tick, built: this.map.built, banks: TownBank.banks(this.map) }).banks; },
-  _bankResidents(t) { return Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === t.id); },
+  /** The map's banks, looked up again only when something is built or taken down (map.builtRev: buildSystem.js): the bank tick and every town's summary ask. */
+  _bankList() { const m = this._banksMemo, rev = this.map.builtRev || 0; return m && m.rev === rev && m.built === this.map.built ? m.banks : (this._banksMemo = { rev, built: this.map.built, banks: TownBank.banks(this.map) }).banks; },
+  _bankResidents(t) { return this.animals.all().filter(a => a.owner && a.town && a.town.id === t.id); },
   /** Evening: every resident banks what it has above its pocket money. */
   _bankDeposits(t) {
     let n = 0;

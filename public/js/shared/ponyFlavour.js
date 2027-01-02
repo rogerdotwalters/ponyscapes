@@ -58,7 +58,7 @@ Object.assign(GameServer.prototype, {
     if (this.flavourHour === stamp) return;
     const first = this.flavourHour === undefined; this.flavourHour = stamp;
     if (first) return;
-    const workers = Object.values(this.animals.animals).filter(a => a.owner && a.work && !a.stall && a.town && !(this._workNight() && a.work.job !== 'guard'));
+    const workers = this.animals.all().filter(a => a.owner && a.work && !a.stall && a.town && !(this._workNight() && a.work.job !== 'guard'));
     for (const a of workers) if (a.mk === 'blank') this._markHour(a);
     const byJob = {};
     for (const a of workers) (byJob[a.town.id + '|' + a.work.job] || (byJob[a.town.id + '|' + a.work.job] = [])).push(a);

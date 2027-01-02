@@ -126,7 +126,7 @@ Object.assign(GameServer.prototype, {
   _raidOffscreen(raid, town) {
     let guards = 0, others = 0;
     if (raid.wave) raid.helpers = raid.helpers || {};
-    for (const a of Object.values(this.animals.animals)) if (a.owner && a.town && a.town.id === town.id) { if (a.work && a.work.job === 'guard') guards++; else others++; }
+    for (const a of this.animals.all()) if (a.owner && a.town && a.town.id === town.id) { if (a.work && a.work.job === 'guard') guards++; else others++; }
     const defence = guards * 2 + others * 0.5;
     if (defence >= raid.n) { raid.slain = raid.n; this._raidTell(town, `${town.name}'s ponies drove off a raid of ${raid.n} fruit bats in the night`); return; }
     const food = this._raidFood(town);
@@ -146,7 +146,7 @@ Object.assign(GameServer.prototype, {
   },
   _raidTell(town, text) {
     if (this._townNote && !/went without lunch/.test(text)) this._townNote(town.id, text);         // (the morning report: townOrders.js)
-    const owners = new Set(Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === town.id).map(a => a.owner));
+    const owners = new Set(this.animals.all().filter(a => a.owner && a.town && a.town.id === town.id).map(a => a.owner));
     for (const id of this.humanIds()) if (owners.has(id) || town.id === 'meadows') this._notice(id, text);
   },
 

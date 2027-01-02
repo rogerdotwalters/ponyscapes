@@ -47,7 +47,7 @@ Object.assign(GameServer.prototype, {
     if (this.tick % secondsToTicks(CHATTER.every) !== 0) return;
     const humans = this.humanIds().map(id => this.players[id]).filter(p => p && !(p.hp <= 0));
     if (!humans.length) return;
-    const ponies = Object.values(this.animals.animals).filter(a => a.owner && a.look && AnimalDefs[a.type] && AnimalDefs[a.type].pony && !a.stall && !a.inside && !a.captor
+    const ponies = this.animals.all().filter(a => a.owner && a.look && AnimalDefs[a.type] && AnimalDefs[a.type].pony && !a.stall && !a.inside && !a.captor
       && humans.some(p => sameGrid(p, a) && Math.hypot(p.x - a.x, p.y - a.y) < CHATTER.near));
     const night = this._workNight ? this._workNight() : false, hour = GameSettings.totalHours(this.tick) % 24;
     for (const a of ponies) {
@@ -96,7 +96,7 @@ Object.assign(GameServer.prototype, {
     if (job && PonyTalk.job[job]) add(PonyTalk.job[job], 2);
     const t = a.town && this._ensureTowns()[a.town.id], info = t && (this.map.townInfo || {})[t.id];
     if (t) {
-      const all = Object.values(this.animals.animals).filter(x => x.town && x.town.id === t.id && x !== a && x !== b);
+      const all = this.animals.all().filter(x => x.town && x.town.id === t.id && x !== a && x !== b);
       const eng = all.find(x => x.wed && x.heart && this.animals.animals[x.heart]);
       if (eng) add(PonyTalk.wedding, 3, Stable.nameOf(eng), Stable.nameOf(this.animals.animals[eng.heart]));
       const P = this.parties && this.parties[t.id];

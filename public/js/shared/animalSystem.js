@@ -4,7 +4,7 @@
  * Animals only think while a player is within ANIMAL_ACTIVE_RADIUS, so a big world costs nothing.
  * GRIDS: every animal lives on one grid (a.grid: '' the overworld, or an instance such as a cave). It only sees, chases and is reached by players
  * on the same grid, and moves through that grid's World (deps.mapOf). */
-const ANIMAL_ACCEL = 14, ANIMAL_TURN_RATE = 8, HURT_SPEED_FACTOR = 0.75, ANIMAL_ACTIVE_SQ = ANIMAL_ACTIVE_RADIUS * ANIMAL_ACTIVE_RADIUS, ANIMAL_FAR_SQ = 28 * 28, ANIMAL_FAR_EVERY = 3, ANIMAL_FAR_RESEND = 16;   // (a frozen far animal's snapshot state is made again every 16 ticks)
+const ANIMAL_ACCEL = 14, ANIMAL_TURN_RATE = 8, HURT_SPEED_FACTOR = 0.75, ANIMAL_ACTIVE_SQ = ANIMAL_ACTIVE_RADIUS * ANIMAL_ACTIVE_RADIUS, ANIMAL_FAR_SQ = 28 * 28, ANIMAL_FAR_EVERY = 3, ANIMAL_FAR_RESEND = 16, ANIMAL_AWAY_MARGIN = 12, ANIMAL_AWAY_EVERY = 4, ANIMAL_AWAY_SQ = (ANIMAL_ACTIVE_RADIUS + ANIMAL_AWAY_MARGIN) ** 2, ANIMAL_UNSEEN_SQ = (ANIMAL_SYNC_RADIUS + ANIMAL_AWAY_MARGIN) ** 2;   // (a frozen far animal's snapshot state is made again every 16 ticks)
 /** SENSES: how far an animal notices a player. Everyone always moves at full speed (there is no sneaking), so it is the ANIMAL and the PLAYER
  *  that decide it: an animal's own senses (its kind's `detect`: standing still or moving) grow with its level, and a player's Dexterity and
  *  Animal Friendship let them get closer before it notices. All of it is tuned on the Admin page (GameSettings). */
@@ -50,6 +50,7 @@ class AnimalSystem {
     let look = def.pony ? PonyLook.fromGene(gene !== undefined ? gene : Math.floor(this.rng() * 2147483647), variant, def.rarity) : null;   // its rarity is rolled at birth (rarity.js)
     if (look && opts.rarity) look = PonyLook.withRarity(look, opts.rarity);
     const maxHp = Math.max(1, Math.round(def.hp * AnimalLevels.hpFactor(level)));
+    this._ver = (this._ver || 0) + 1;                                                    // (a new animal: the kept list is made again)
     this.animals[id] = new Animal(id, type, x, y, { level, maxHp, facing: this.rng() * Math.PI * 2, timer: 1 + this.rng() * 4, look, nodeId: opts.nodeId });
     if (grid) this.animals[id].grid = grid;
     if (typeof Morphs !== 'undefined' && Morphs.list(type).length) {                                     // its colour (morphs.js): given, else a wild one may wear its biome's colours
@@ -57,6 +58,45 @@ class AnimalSystem {
       if (m && Morphs.valid(type, m)) this.animals[id].morph = m;
     }
     return id;
+  }
+
+  /** Every animal in the world: the same as Object.values(this.animals) (the same animals, in the same order) without a walk over the big keyed table
+   *  each time it is asked for (the towns' summaries ask many times a tick). Read it, never change it: it is kept. */
+  all() { return this._list(); }
+  /** Every animal, in the table's order, as an array kept between ticks: walking the big keyed table is the costly part of a tick's look at every animal.
+   *  Animals join only here (spawn, callBack: _ver); one that left (killed, picked up, deleted by another system) fails the check and the array is made again. */
+  _list() {
+    const c = this._all, A = this.animals;
+    if (c && c.table === A && c.ver === this._ver && this.getTick() - c.at < 30) {       // (and made afresh every second whatever happens)
+      const L = c.list; let i = 0;
+      while (i < L.length && A[L[i].id] === L[i]) i++;
+      if (i === L.length) return L;
+    }
+    const list = []; for (const id in A) list.push(A[id]);
+    this._all = { table: A, ver: this._ver, at: this.getTick(), list };
+    return list;
+  }
+
+  /** Which animals of `all` this tick's look can leave out. Every ANIMAL_AWAY_EVERY ticks (and whenever the list of animals is made again, a player
+   *  changes grid, joins, leaves or has moved ANIMAL_AWAY_MARGIN / 2 tiles since) every animal is looked at and a wild one more than ANIMAL_ACTIVE_RADIUS +
+   *  ANIMAL_AWAY_MARGIN tiles from every player is marked; until the next full look the marked ones are skipped: no player can be within
+   *  ANIMAL_ACTIVE_RADIUS of them (a wild animal nobody is near is never moved: it is frozen). Pets, caught ponies and shorn sheep are never marked.
+   *  Returns { skip, marks } (skip false: this tick is a full look, and it fills marks). */
+  _awayMarks(all, humans, tick) {
+    let w = this._away;
+    if (!w || w.list !== all) w = this._away = { list: all, marks: new Uint8Array(all.length), sync: new Uint8Array(all.length), at: -Infinity, spots: [] };
+    const full = tick - w.at >= ANIMAL_AWAY_EVERY || !this._awayHolds(w, humans);
+    if (full) { w.at = tick; w.spots = humans.map(h => ({ h, g: gridOf(h), x: h.x, y: h.y })); }
+    w.skip = !full;
+    return w;
+  }
+
+  /** Are the marks still good for these players: the same people, on the same grids, none ANIMAL_AWAY_MARGIN / 2 tiles from where they were when they were made? */
+  _awayHolds(w, humans) {
+    const spots = w.spots;
+    if (spots.length !== humans.length) return false;
+    for (let i = 0; i < humans.length; i++) { const h = humans[i], s = spots[i]; if (s.h !== h || s.g !== gridOf(h) || Math.abs(h.x - s.x) + Math.abs(h.y - s.y) > ANIMAL_AWAY_MARGIN / 2) return false; }
+    return true;
   }
 
   /** Found an animal home at a chunk's node (js/shared/world.js: chunk.animalNode) and move its animals in. Returns the node. */
@@ -75,14 +115,18 @@ class AnimalSystem {
   update(tick, humans) {
     const byGrid = {};                                                                   // an animal only reacts to people on its own grid
     for (const h of humans) (byGrid[gridOf(h)] = byGrid[gridOf(h)] || []).push(h);
-    const moved = [];                                                                    // the animals that move this tick (they push each other apart below)
-    for (const id in this.animals) {
-      const a = this.animals[id], near = byGrid[gridOf(a)];
+    const moved = [], all = this._list(), away = this._awayMarks(all, humans, tick), full = !away.skip;   // the animals that move this tick (they push each other apart below)
+    for (let n = 0; n < all.length; n++) {
+      if (away.skip && away.marks[n]) continue;                                          // far beyond every player when last looked at, and nobody can have come near since
+      const a = all[n], near = byGrid[gridOf(a)];
+      if (full) away.marks[n] = away.sync[n] = 0;
       if (a.game) continue;                                                              // a minigame's animal: its system moves it (roundupSystem.js)
       if (a.shornUntil && tick >= a.shornUntil) a.shornUntil = 0;                       // its wool has grown back
-      if (a.rider || !near) continue;                                                    // a ridden pony is steered by its rider
+      if (a.rider) continue;                                                             // a ridden pony is steered by its rider
+      if (!near) { if (full && !a.owner && !a.captor && !a.shornUntil) away.marks[n] = away.sync[n] = 1; continue; }
       let nearest = Infinity;                                                            // (squared distance to the closest player on its grid, no closure: this runs for every animal in the world every tick)
       for (let i = 0; i < near.length; i++) { const dx = near[i].x - a.x, dy = near[i].y - a.y, d2 = dx * dx + dy * dy; if (d2 < nearest) nearest = d2; }
+      if (full && nearest > ANIMAL_AWAY_SQ && !a.owner && !a.captor && !a.shornUntil) { away.marks[n] = 1; away.sync[n] = nearest > ANIMAL_UNSEEN_SQ ? 1 : 0; }   // (wild and far: left out of the next few ticks' look, and of the snapshots' too when it is past what they hold)
       if (nearest >= ANIMAL_ACTIVE_SQ) continue;
       if (nearest > ANIMAL_FAR_SQ) {                                                     // out of sight: it thinks and moves every third tick (staggered by its number), three ticks' worth at once
         if (a._ix === undefined) a._ix = parseInt(a.id.slice(1), 10) || 0;
@@ -507,7 +551,7 @@ class AnimalSystem {
     delete this.away[id];
     a.x = x; a.y = y; a.vx = a.vy = 0; a.home = { x, y }; a.state = 'idle'; a.aloneT = 0; a.stuckT = 0;
     if (grid) a.grid = grid; else delete a.grid;
-    this.animals[id] = a; this._petsMemo = null;
+    this.animals[id] = a; this._petsMemo = null; this._ver = (this._ver || 0) + 1;
     return a;
   }
   /** Every pet in or out of the world (the away ones too): for saves and owner hand-overs. */
@@ -606,9 +650,10 @@ class AnimalSystem {
    *  `reuse` (the snapshot, not a test or a welcome): a frozen animal far from everyone (ANIMAL_ACTIVE_RADIUS) keeps the state object it was last
    *  sent for up to ANIMAL_FAR_RESEND ticks, so it is neither built nor copied again (the same object tells copyForLocal it has not changed). */
   states(humans, reuse) {
-    const out = {}, R2 = ANIMAL_SYNC_RADIUS * ANIMAL_SYNC_RADIUS, n = humans.length, memo = reuse ? this._farSent || new Map() : null, next = reuse ? new Map() : null, tick = reuse ? this.getTick() : 0;
-    for (const id in this.animals) {
-      const a = this.animals[id];
+    const out = {}, R2 = ANIMAL_SYNC_RADIUS * ANIMAL_SYNC_RADIUS, n = humans.length, memo = reuse ? this._farSent || new Map() : null, next = reuse ? new Map() : null, tick = reuse ? this.getTick() : 0, all = this._list(), w = this._away, skip = reuse && w && w.list === all && w.at > -Infinity && this._awayHolds(w, humans) ? w.sync : null;
+    for (let k = 0; k < all.length; k++) {
+      if (skip && skip[k]) continue;                                                    // (wild, and past what is sent to anyone when the animals were last all looked at: AnimalSystem.update)
+      const a = all[k], id = a.id;
       if (a.inside) continue;                                                            // asleep in its home (townSystem.js): not seen
       let near = Infinity;                                                               // (squared distance to the nearest human on its grid, no closure: this runs for every animal in the world every snapshot)
       for (let i = 0; i < n; i++) { const h = humans[i], dx = h.x - a.x, dy = h.y - a.y, d2 = dx * dx + dy * dy; if (d2 < near && sameGrid(h, a)) near = d2; }

@@ -133,7 +133,7 @@ Object.assign(GameServer.prototype, {
         played[k] = true;
         const G = PARTY_GAMES[g.game], got = give(h, G.prize);
         this._notice(h, `${G.icon} ${G.win}${got ? ` You won a ${got}!` : ''}`);
-        const fan = Object.values(this.animals.animals).find(a => a.party === (P.key || P.town) && sameGrid(a, p) && Math.hypot(a.x - p.x, a.y - p.y) < 4);
+        const fan = this.animals.all().find(a => a.party === (P.key || P.town) && sameGrid(a, p) && Math.hypot(a.x - p.x, a.y - p.y) < 4);
         if (fan) this._ponySay(fan, ['Great shot!', 'Wow, you\'re good at this!', 'Hooray!', 'My turn next!'][Math.floor(this._chatRand() * 4)], true);
       });
       if (!played[h + ':food']) {

@@ -42,7 +42,7 @@ Object.assign(GameServer.prototype, {
     const K = CONFIG.sim.ponyCap, room = this.care && this.care[this._stableGridOf(id)];
     return K.base + K.perLevel * ((room && room.cap) | 0);
   },
-  _ponyCount: function (id) { return Object.values(this.animals.animals).filter(a => (a.owner === id || a.captor === id) && AnimalDefs[a.type].pony && !a.trial).length; },        // (a pony on your lasso counts: it is about to be yours)
+  _ponyCount: function (id) { return this.animals.all().filter(a => (a.owner === id || a.captor === id) && AnimalDefs[a.type].pony && !a.trial).length; },        // (a pony on your lasso counts: it is about to be yours)
 
   /* ---------------------------------------- sending a pony away (the desk's menu) ---------------------------------------- */
   _removePony(id, p, aid) {
@@ -69,7 +69,7 @@ Object.assign(GameServer.prototype, {
       const look = PonyLook.fromGene(s.gene, 0, AnimalDefs[s.type].rarity);
       return Object.assign({ i: s.i, price: PonyTrade.price(s.type, s.level, look), sold: sold.includes(s.i) }, PonyTrade.describe(s.type, s.level, look));
     });
-    const mine = Object.values(this.animals.animals).filter(a => a.owner === id && AnimalDefs[a.type].pony && !a.trial);
+    const mine = this.animals.all().filter(a => a.owner === id && AnimalDefs[a.type].pony && !a.trial);
     const sell = !CONFIG.playerSelling ? [] : mine.map(a => Object.assign({ id: a.id, price: PonyTrade.sellPrice(a.type, a.level || 1, a.look), main: !!a.main, locked: Stable.locked(a), ridden: !!a.rider }, PonyTrade.describe(a.type, a.level || 1, a.look)));
     return { fx: f.x, fy: f.y, buy, sell, gold: Math.floor((inv.purse || 0) / Coins.value('gold_coin')), have: mine.length, cap: isFinite(cap) ? cap : -1 };
   },

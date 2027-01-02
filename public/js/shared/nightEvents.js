@@ -9,7 +9,7 @@ class NightEvents {
   nightIndex(tick) { return Math.floor((GameSettings.totalHours(tick) - 12) / 24); }
   /** A moon pony nobody has caught: it belongs to the night. */
   isWildMoon(a) { return !!a && a.type === 'pony_moon' && !a.owner && !a.captor && !a.rider && !a.grid; }
-  moonPonies() { return Object.values(this.s.animals.animals).filter(a => this.isWildMoon(a)); }
+  moonPonies() { return this.s.animals.all().filter(a => this.isWildMoon(a)); }
 
   /** Called every tick; the work happens every two seconds. */
   update(tick) {

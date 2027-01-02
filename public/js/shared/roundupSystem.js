@@ -121,7 +121,7 @@ class RoundupSystem {
       s._moveToGrid(q.id, q, grid, at.x, at.y);
       q.facing = team ? Math.PI : 0;
     });
-    for (const a of Object.values(s.animals.animals)) if (a.grid === grid && !a.game && !crowd.some(q => q.mount === a.id)) this._sendOut(m, a, crowd);   // (pets and an unridden main pony wait where their owner was: only the pony you ride in on comes along)
+    for (const a of s.animals.all()) if (a.grid === grid && !a.game && !crowd.some(q => q.mount === a.id)) this._sendOut(m, a, crowd);   // (pets and an unridden main pony wait where their owner was: only the pony you ride in on comes along)
     if (crowd.length === 1) this._addRival(m);
     const count = R.sheep.base + R.sheep.extra * Math.max(0, crowd.length - 2);
     RoundupArena.sheepSpots(count + 1, () => s.rng()).forEach((spot, i, all) => this._spawnSheep(m, spot, i === all.length - 1));        // (random places in the middle; the last one is the golden sheep)

@@ -247,8 +247,8 @@ Object.assign(GameServer.prototype, {
   _townDirty(id) { (this._townStale || (this._townStale = new Set())).add(id); },
   /** Every town's pony residents: { townId: [animal] } (only these towns, when `ids` is given). */
   _townResidents(ids) {
-    const residents = {}, all = this.animals.animals;
-    for (const k in all) { const a = all[k]; if (a.town && a.owner && (!ids || ids.has(a.town.id))) (residents[a.town.id] = residents[a.town.id] || []).push(a); }
+    const residents = {}, all = this.animals.all();
+    for (let i = 0; i < all.length; i++) { const a = all[i]; if (a.town && a.owner && (!ids || ids.has(a.town.id))) (residents[a.town.id] = residents[a.town.id] || []).push(a); }
     return residents;
   },
   _townSummary() {
@@ -358,7 +358,7 @@ Object.assign(GameServer.prototype, {
     if (a.main) { this._notice(id, `${name} is your main pony and goes where you go`); return; }
     if (a.stall) { this._notice(id, `${name} is in the stable: take it out first`); return; }
     const homes = Towns.homesOf(this.map, town), used = {};
-    for (const b of Object.values(this.animals.animals)) if (b !== a && b.town && b.town.house) used[b.town.house] = (used[b.town.house] || 0) + 1;
+    for (const b of this.animals.all()) if (b !== a && b.town && b.town.house) used[b.town.house] = (used[b.town.house] || 0) + 1;
     let house = '';
     if (cmd.house && cmd.house !== '-') { const h = homes.find(q => q.key === String(cmd.house)); if (!h) return; if ((used[h.key] || 0) >= h.beds) { this._notice(id, 'That home is full'); return; } house = h.key; }
     else if (cmd.house !== '-') { const h = homes.find(q => (used[q.key] || 0) < q.beds); if (h) house = h.key; }
@@ -376,7 +376,7 @@ Object.assign(GameServer.prototype, {
   /** Town ponies nobody can see and with no job: in bed at night, out of the door in the morning. */
   _townSleepers() {
     const night = this._workNight();
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       if (!a.town || a.work || !a.owner || this.tick - (a.town.seen || 0) < secondsToTicks(3)) continue;
       const h = a.town.house && Towns.home(this.map, a.town.house);
       if (night && h && !a.inside) { a.inside = h.key; a.x = h.doorX; a.y = h.doorY; }
@@ -385,7 +385,7 @@ Object.assign(GameServer.prototype, {
   },
   /** A resident's home is gone (taken down): it camps until it gets another. */
   _townCheckHomes() {
-    for (const a of Object.values(this.animals.animals)) if (a.town && a.town.house && !Towns.home(this.map, a.town.house)) { a.town.house = ''; delete a.inside; this.townsDirty = true; }
+    for (const a of this.animals.all()) if (a.town && a.town.house && !Towns.home(this.map, a.town.house)) { a.town.house = ''; delete a.inside; this.townsDirty = true; }
   },
 
   /** A town pony that a player can see (AnimalSystem._thinkPet): bed at night, its job (or a potter round home) by day. Returns true when it did something. */

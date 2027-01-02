@@ -85,7 +85,7 @@ Object.assign(GameServer.prototype, {
   },
   /** The pony that hauls for a town: a resident that is free (not your main pony, not at a party), idle ones first. */
   _tradeHauler(town) {
-    const list = Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === town.id && !a.trade && !a.main && !a.stall && !a.party && !a.captor && !a.follow && !gridOf(a));
+    const list = this.animals.all().filter(a => a.owner && a.town && a.town.id === town.id && !a.trade && !a.main && !a.stall && !a.party && !a.captor && !a.follow && !gridOf(a));
     list.sort((a, b) => (a.work ? (a.work.volunteer ? 1 : 2) : 0) - (b.work ? (b.work.volunteer ? 1 : 2) : 0));
     return list[0] || null;
   },
@@ -136,7 +136,7 @@ Object.assign(GameServer.prototype, {
   /** The players to tell: owners of ponies in either town. */
   _tradeTold(...towns) {
     const ids = new Set(), set = new Set(towns.filter(Boolean).map(t => t.id));
-    for (const a of Object.values(this.animals.animals)) if (a.owner && a.town && set.has(a.town.id)) ids.add(a.owner);
+    for (const a of this.animals.all()) if (a.owner && a.town && set.has(a.town.id)) ids.add(a.owner);
     return [...ids].filter(id => this.players[id]);
   },
   /** One tick of a hauler a player can see (animalSystem.js _thinkPet). Returns true when it handled the pony. */
@@ -157,7 +157,7 @@ Object.assign(GameServer.prototype, {
     if (this.tick % secondsToTicks(1)) return;
     const S = Seasons.at(this.tick), hour = DayCycle.hourAt(this.tick), towns = this._ensureTowns();
     if (hour >= TRADE.hour && hour < TRADE.hour + 4 && this.tradeDay !== S.day) { this.tradeDay = S.day; this._tradeSetOut(); }
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       const T = a.trade;
       if (!T || this.tick - (T.seen || 0) < secondsToTicks(2) || this.tick < T.eta) continue;
       if (T.phase === 'out') { const to = towns[T.to]; if (to) { a.x = to.x; a.y = to.y + 2; } this._tradeArrive(a); }
@@ -169,7 +169,7 @@ Object.assign(GameServer.prototype, {
   _tradeSummary(t) {
     const towns = this._ensureTowns();
     const routes = (t.routes || []).map(r => ({ id: r.id, to: r.to, toName: (towns[r.to] || {}).name || '?', goods: r.goods, count: r.count, on: r.on }));
-    const road = Object.values(this.animals.animals).filter(a => a.trade && a.trade.from === t.id).map(a => ({ name: Stable.nameOf(a), goods: a.trade.goods, n: a.trade.n, to: (towns[a.trade.to] || {}).name || '?', back: a.trade.phase === 'back' }));
+    const road = this.animals.all().filter(a => a.trade && a.trade.from === t.id).map(a => ({ name: Stable.nameOf(a), goods: a.trade.goods, n: a.trade.n, to: (towns[a.trade.to] || {}).name || '?', back: a.trade.phase === 'back' }));
     return { routes, road, grow: t.grow !== false, growing: this._townGrowing(t) };
   },
 
@@ -185,7 +185,7 @@ Object.assign(GameServer.prototype, {
     const info = (this.map.townInfo || {})[t.id];
     if (!info || info.residents <= info.beds || this._townGrowing(t)) return false;
     if (Object.keys(this.map.projects || {}).length >= 12) return false;
-    const builder = Object.values(this.animals.animals).some(a => a.owner && a.town && a.town.id === t.id && a.work && a.work.job === 'build');
+    const builder = this.animals.all().some(a => a.owner && a.town && a.town.id === t.id && a.work && a.work.job === 'build');
     if (!builder) return false;
     const spot = this._townSpot(t, 'pony_cottage');
     if (!spot) return false;

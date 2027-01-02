@@ -61,7 +61,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _ranchDay() { return Math.floor(GameSettings.totalHours(this.tick) / 24); },
   /** The livestock that could belong to a town: yours, loose, on the overworld, in its radius. */
   _ranchLoose(t) {
-    return Object.values(this.animals.animals).filter(a => Ranch.isLivestock(a) && a.owner && !a.stall && !a.keeper && !a.grid && !a.leashed && !a.captor && !a.follow && !a.main && !a.rider
+    return this.animals.all().filter(a => Ranch.isLivestock(a) && a.owner && !a.stall && !a.keeper && !a.grid && !a.leashed && !a.captor && !a.follow && !a.main && !a.rider
       && Math.hypot(a.x - t.x, a.y - t.y) <= t.r);
   },
   /** A town's pastures and strays (worked out at most once a game hour): { pens: [{ id, area, tiles, animals, units, shelter }], strays }. */
@@ -81,7 +81,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       r.home = [Math.floor(a.x), Math.floor(a.y)];
     }
     // strays of this town elsewhere in the world (wandered off past the town's edge)
-    for (const a of Object.values(this.animals.animals)) if (Ranch.isLivestock(a) && a.ranch && a.ranch.town === t.id && !a.grid && !a.leashed && !a.follow && Math.hypot(a.x - t.x, a.y - t.y) > t.r) strays.push(a);
+    for (const a of this.animals.all()) if (Ranch.isLivestock(a) && a.ranch && a.ranch.town === t.id && !a.grid && !a.leashed && !a.follow && Math.hypot(a.x - t.x, a.y - t.y) > t.r) strays.push(a);
     const list = Object.values(pens);
     for (const p of list) p.shelter = this._ranchShelter(p);
     return (cache[t.id] = { hour, pens: list, strays });
@@ -102,7 +102,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     for (const t of Object.values(this._ensureTowns())) {
       if (hours - day * 24 >= RANCH.dayHour && t.ranchDay !== day) { t.ranchDay = day; this._ranchNewDay(t, day); }
     }
-    if (this.tick % secondsToTicks(30) === 0) for (const a of Object.values(this.animals.animals)) {            // (young livestock are drawn small: the foal size)
+    if (this.tick % secondsToTicks(30) === 0) for (const a of this.animals.all()) {            // (young livestock are drawn small: the foal size)
       if (!Ranch.isLivestock(a) || !a.ranch || !a.ranch.grown) continue;
       const k = Ranch.kind(a), left = (a.ranch.grown - hours / 24) / k.grow;
       a.foal = left > 0 ? Math.max(1, Stable.FOAL_SECONDS * Math.min(1, left)) : 0;

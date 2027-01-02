@@ -345,7 +345,7 @@ const SaveData = {
     const spot = SaveData.safeSpot(server, c.x, c.y, p.slot);
     p.x = spot.x; p.y = spot.y; p.vx = p.vy = 0; p.ack = 0; server.map.ensureAround(p.x, p.y, SERVER_STREAM_RADIUS);
     const waiting = server.petsClaimed && server.petsClaimed[id];           // their ponies were already in the world, waiting for them (world save): the character's copies are older
-    if (!waiting) { for (const a of Object.values(server.animals.animals)) if (a.owner === id) delete server.animals.animals[a.id]; for (const a of Object.values(server.animals.away)) if (a.owner === id) delete server.animals.away[a.id]; }      // the starter pony makes way for the real ones
+    if (!waiting) { for (const a of server.animals.all()) if (a.owner === id) delete server.animals.animals[a.id]; for (const a of Object.values(server.animals.away)) if (a.owner === id) delete server.animals.away[a.id]; }      // the starter pony makes way for the real ones
     if (!waiting) for (const q of c.pets) {
       const at = SaveData.safeSpot(server, Number.isFinite(q.x) ? q.x : p.x + 1, Number.isFinite(q.y) ? q.y : p.y, p.slot);
       const pet = server.animals.release(q.type, at.x, at.y, id, undefined, { level: q.level, morph: q.morph || '', variant: q.look ? q.look[4] | 0 : 0 });

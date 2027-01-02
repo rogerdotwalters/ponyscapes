@@ -151,7 +151,7 @@ class NetHandler {
   constructor(deps) { Object.assign(this, deps); }
   find(p, tool) {
     let best = null;
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       const def = AnimalDefs[a.type];
       if (!def || !def.net || a.owner || a.stall || a.game || !sameGrid(a, p)) continue;
       const d = Math.hypot(a.x - p.x, a.y - p.y);
@@ -179,7 +179,7 @@ class NetHandler {
 Object.assign(GameServer.prototype, {
   _barnState(site) { const B = this.barns || (this.barns = {}); return B[site] || (B[site] = { keeper: '', bin: {}, breed: {}, make: {} }); },
   /** The animals in a pen. */
-  _penAnimals(key) { return Object.values(this.animals.animals).filter(a => a.stall === key); },
+  _penAnimals(key) { return this.animals.all().filter(a => a.stall === key); },
   /** Interact at a pen (or the pasture's gate): deliver what you bring, else open the site's window. */
   _penUse(id, p, key) {
     const rules = Barns.rulesOf(key), site = Barns.siteOfPen(key), inv = this.inventories[id];
@@ -198,7 +198,7 @@ Object.assign(GameServer.prototype, {
       return;
     }
     if (ItemDefs[p.held] && ItemDefs[p.held].treat) { this._penTreat(id, p, key, inside); return; }      // a treat: the animals in here have a feast
-    const led = Object.values(this.animals.animals).filter(a => a.owner === id && a.leashed && !a.stall && !AnimalDefs[a.type].pony && sameGrid(a, p) && rules.kinds.includes(a.type));
+    const led = this.animals.all().filter(a => a.owner === id && a.leashed && !a.stall && !AnimalDefs[a.type].pony && sameGrid(a, p) && rules.kinds.includes(a.type));
     if (led.length) {
       let n = 0, why = '';
       for (const a of led) { why = Barns.refuse(rules, a, inside); if (why) break; this._penIn(a, key); inside.push(a); n++; }
@@ -265,7 +265,7 @@ Object.assign(GameServer.prototype, {
   },
   /** Ponies of yours that could be a caretaker. */
   _keeperCandidates(id) {
-    return Object.values(this.animals.animals).filter(a => a.owner === id && AnimalDefs[a.type].pony && !a.main && !a.stall && !a.town && !a.keeper && !a.captor && !a.trial && !(a.foal > 0) && !a.party)
+    return this.animals.all().filter(a => a.owner === id && AnimalDefs[a.type].pony && !a.main && !a.stall && !a.town && !a.keeper && !a.captor && !a.trial && !(a.foal > 0) && !a.party)
       .map(a => ({ id: a.id, name: Stable.nameOf(a), job: a.work ? WorkJobs[a.work.job].name : '' })).slice(0, 30);
   },
   /** Send a player the site's window. `quiet`: only if it is open already (after something changed). */
@@ -406,7 +406,7 @@ Object.assign(GameServer.prototype, {
   /** What the clients see of every site (map.barns): { <site>: { name, keeper: { id, name, owner }, bin, pens: [{ key, name, kinds, cap, n, breed (0-100), animals: [{ id, type, morph, young, owner }] }] } }. */
   _barnSync() {
     const out = {}, sites = new Set(Object.keys(this.barns || {}));
-    for (const a of Object.values(this.animals.animals)) if (a.stall && Barns.rulesOf(a.stall) && (a.stall === Barns.PASTURE || Barns.pieceOfKey(a.stall))) sites.add(Barns.siteOfPen(a.stall));
+    for (const a of this.animals.all()) if (a.stall && Barns.rulesOf(a.stall) && (a.stall === Barns.PASTURE || Barns.pieceOfKey(a.stall))) sites.add(Barns.siteOfPen(a.stall));
     for (const site of sites) {
       if (!Barns.isSite(site)) continue;
       const S = this._barnState(site), k = this.animals.animals[S.keeper];

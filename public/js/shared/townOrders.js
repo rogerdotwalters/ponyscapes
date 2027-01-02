@@ -112,7 +112,7 @@ Object.assign(GameServer.prototype, {
   /** Idle ponies of a town step in as Helpers while one of its orders is not met, and go back to their day once every order is. */
   _orderVolunteers(town) {
     const open = (town.orders || []).filter(o => this._orderOpen(town, o)).length;
-    const residents = Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === town.id && !a.captor && !a.stall && !a.main);
+    const residents = this.animals.all().filter(a => a.owner && a.town && a.town.id === town.id && !a.captor && !a.stall && !a.main);
     const helping = residents.filter(a => a.work && a.work.volunteer);
     const onDuty = a => !this._lifeBlock || (this._lifeBlock(a) === 'work' && (!Number.isFinite(a.born) || Life.canWork(Life.stageOf(a, this.tick).id)));   // (only in work hours, only grown ponies: townLife.js)
     for (const a of helping) if (!onDuty(a)) { this._workRelease(a); delete a.work; this._petsMemo = null; }

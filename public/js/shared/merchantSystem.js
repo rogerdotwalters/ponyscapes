@@ -44,7 +44,7 @@ Object.assign(GameServer.prototype, {
   /** Towns the wagon may visit: those where somebody's ponies live (or Meadowbrook). */
   _wagonTowns() {
     const towns = this._ensureTowns(), lived = new Set();
-    for (const a of Object.values(this.animals.animals)) if (a.owner && a.town && towns[a.town.id]) lived.add(a.town.id);
+    for (const a of this.animals.all()) if (a.owner && a.town && towns[a.town.id]) lived.add(a.town.id);
     const ids = [...lived].sort();
     return ids.length ? ids : Object.keys(towns).filter(id => id === 'meadows' || !towns.meadows).slice(0, 1);
   },

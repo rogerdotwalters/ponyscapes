@@ -92,7 +92,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       BuildingSites.move(piece.site, tx, ty); this._sitesMoved();
       const site = BuildingSites.list[piece.site], out = BuildingSites.doorFront(site);
       const inside = q => !gridOf(q) && q.x >= site.x0 && q.x < site.x1 + 1 && q.y >= site.y0 && q.y < site.y1 + 1;
-      for (const q of [...Object.values(this.players), ...Object.values(this.animals.animals), ...Object.values(this.npcs.npcs)]) if (q && inside(q)) { q.x = out.x; q.y = out.y; }   // (anyone standing where it lands steps out of its door)
+      for (const q of [...Object.values(this.players), ...this.animals.all(), ...Object.values(this.npcs.npcs)]) if (q && inside(q)) { q.x = out.x; q.y = out.y; }   // (anyone standing where it lands steps out of its door)
     } else if (piece.plan) {                                                                   // a blueprint: just its place
       const proj = map.projects[ok]; delete map.projects[ok];
       proj.tx = tx; proj.ty = ty; map.projects[nk] = proj;
@@ -101,7 +101,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
       for (let y = 0; y < piece.h; y++) for (let x = 0; x < piece.w; x++) { const k = tileKey(tx + x, ty + y); if (map.floors[k] === PATHS.type) delete map.floors[k]; }   // (a path under its new spot)
       BuildSystem.remove(map, piece.tx, piece.ty, 'c'); BuildSystem.place(map, tx, ty, piece.type, 'c');
       for (const dict of [map.stockpiles, map.buildingLevels, map.craftXp, map.roomStores]) if (dict && dict[old] !== undefined) { dict[nk] = dict[old]; delete dict[old]; }
-      for (const a of Object.values(this.animals.animals)) {                            // its residents follow their home; a pony inside walks out of the new door
+      for (const a of this.animals.all()) {                            // its residents follow their home; a pony inside walks out of the new door
         if (a.town && String(a.town.house) === ok) { a.town.house = String(nk); if (a.inside) { const d = doorOf(piece.type, tx, ty); a.x = d.x; a.y = d.y; delete a.inside; } }
       }
     }

@@ -150,7 +150,7 @@ Object.assign(GameServer.prototype, {
       return { size: t.size, count: t.count, max: C.tank.maxCount, supply: PonyCare.supply(room, kind), used: PonyCare.used(room, kind),
         buyCost: none ? C.tank.buy[1] : t.count < C.tank.maxCount ? C.tank.buy[t.size] : null, upCost: !none && t.size + 1 < C.tank.supply.length ? C.tank.upsize[t.size] : null, perTank: C.tank.supply[none ? 1 : t.size] };
     };
-    const cap = this._ponyCapOf(id), K = CONFIG.sim.ponyCap, mine = Object.values(this.animals.animals).filter(a => a.owner === id && AnimalDefs[a.type].pony);
+    const cap = this._ponyCapOf(id), K = CONFIG.sim.ponyCap, mine = this.animals.all().filter(a => a.owner === id && AnimalDefs[a.type].pony);
     const access = id === this.hostId ? this._humans().filter(q => q && q.id !== id).map(q => ({ id: q.id, name: q.name || 'Player', level: this._stableAccess(q.id) })) : undefined;       // (the host's list of who may do what)
     return { access, fx: f.x, fy: f.y, bank: PonyCare.coins(bank), food: tank('food'), water: tank('water'), mine: this._isMyStable(id, grid), care: PonyCare.isOn(this),
       cap: { have: mine.length, max: isFinite(cap) ? cap : -1, level: room.cap | 0, maxLevel: K.cost.length - 1, perLevel: K.perLevel, upCost: (room.cap | 0) + 1 < K.cost.length ? K.cost[(room.cap | 0) + 1] : null },

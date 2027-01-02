@@ -207,7 +207,7 @@ Object.assign(GameServer.prototype, {
     }
     this._townsChanged();
   },
-  _craftArtisans(town) { return Object.values(this.animals.animals).filter(a => a.owner && a.town && a.town.id === town.id && a.work && a.work.job === 'craft').length; },
+  _craftArtisans(town) { return this.animals.all().filter(a => a.owner && a.town && a.town.id === town.id && a.work && a.work.job === 'craft').length; },
   /** Take things off the town's shelf: { town, item, count }. Only standing in the town. */
   _townShelf(id, cmd) {
     const p = this.players[id], town = cmd && this._ensureTowns()[cmd.town], shelf = town && town.shelf;

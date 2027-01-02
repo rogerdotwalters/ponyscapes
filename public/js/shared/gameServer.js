@@ -121,7 +121,7 @@ class GameServer {
     if (p.flying) { p.flying = false; p.flyT = 0; }
     const mount = p.mount && this.animals.animals[p.mount];
     if (mount) { mount.grid = grid; mount.x = x; mount.y = y; mount.vx = mount.vy = 0; }
-    for (const a of Object.values(this.animals.animals)) {                  // a pet on a rope comes too, and so does your main pony
+    for (const a of this.animals.all()) {                  // a pet on a rope comes too, and so does your main pony
       if ((a.leashed && (a.owner === id || a.captor === id) || ponyFollows(a) && a.owner === id) && a.id !== p.mount && !a.stall) { a.grid = grid; a.x = x - 0.8; a.y = y + 0.4; a.vx = a.vy = 0; a.home = { x: a.x, y: a.y }; }
     }
     this.eventGrid = grid;
@@ -513,7 +513,7 @@ class GameServer {
   /** Who has which ponies with them (ridden or on a leash), what their buffs add up to (their own ponies' buffs, plus the
    *  affectsOthers buffs of anyone's pony within range), how much they may carry, and which abilities the pony they ride has. */
   _updateCompanions() {
-    const withOwner = Object.values(this.animals.animals).filter(a => a.look && a.owner && this.players[a.owner] && (a.rider === a.owner || a.leashed));
+    const withOwner = this.animals.all().filter(a => a.look && a.owner && this.players[a.owner] && (a.rider === a.owner || a.leashed));
     for (const id in this.players) {
       const p = this.players[id], buffs = noBuffs();
       let companions = 0, abilities = [];
@@ -927,7 +927,7 @@ class GameServer {
   /** Every rope put on an animal is counted per kind (future quests ask for it); what is on a rope right now is `leashedNow`. */
   _logLeash(ownerId, animal) { const log = this.leashLog[ownerId] = this.leashLog[ownerId] || {}; log[animal.type] = (log[animal.type] || 0) + 1; }
   /** The animals on a rope for this player right now: [{ id, type, level }]. */
-  leashedNow(ownerId) { return Object.values(this.animals.animals).filter(a => (a.owner === ownerId && a.leashed) || a.captor === ownerId).map(a => ({ id: a.id, type: a.type, level: a.level })); }
+  leashedNow(ownerId) { return this.animals.all().filter(a => (a.owner === ownerId && a.leashed) || a.captor === ownerId).map(a => ({ id: a.id, type: a.type, level: a.level })); }
 
   /** The Pony Book remembers every kind (and every biome variety) of pony you have ever kept. */
   _remember(ownerId, animal) {
@@ -1231,10 +1231,11 @@ class GameServer {
   }
   /** Boats near a human player (the rest are not worth sending). */
   boatStates() {
-    const out = {}, humans = this._humans().filter(p => !gridOf(p));                        // (boats are in the overworld)
+    const out = {}, humans = this._humans().filter(p => !gridOf(p)), n = humans.length;   // (boats are in the overworld)
+    if (!n) return out;
     for (const id in this.boats) {
       const b = this.boats[id];
-      if (humans.some(p => Math.hypot(p.x - b.x, p.y - b.y) < BOAT_SYNC_RADIUS)) out[id] = cloneBoat(b);
+      for (let i = 0; i < n; i++) { const dx = humans[i].x - b.x, dy = humans[i].y - b.y; if (Math.abs(dx) < BOAT_SYNC_RADIUS && Math.abs(dy) < BOAT_SYNC_RADIUS && Math.hypot(dx, dy) < BOAT_SYNC_RADIUS) { out[id] = cloneBoat(b); break; } }   // (no closure per boat: there is one per coast chunk ever made; most are far off on both axes)
     }
     return out;
   }

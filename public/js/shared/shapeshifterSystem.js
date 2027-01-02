@@ -19,7 +19,7 @@ Object.assign(GameServer.prototype, {
   /** This week's attack: { week, day, town } (day = the day of the game, as Seasons.at(tick).day). */
   _shiftPlan(day) {
     const week = Math.floor(day / SHIFT.week), h = Birthdays._hash((this.map.seed | 0) + ':shift:' + week);
-    const towns = this._ensureTowns(), lived = new Set(Object.values(this.animals.animals).filter(a => a.owner && a.town).map(a => a.town.id));
+    const towns = this._ensureTowns(), lived = new Set(this.animals.all().filter(a => a.owner && a.town).map(a => a.town.id));
     const list = Object.keys(towns).filter(id => lived.has(id)).sort();
     const town = list.length ? list[h % list.length] : 'meadows';
     return { week, day: week * SHIFT.week + 1 + (h >>> 8) % (SHIFT.week - 1), town: towns[town] ? town : Object.keys(towns)[0] };   // (never the first day of a week: there is always a day's notice)
@@ -120,7 +120,7 @@ Object.assign(GameServer.prototype, {
   /** Nobody near: settle it at once. */
   _shiftOffscreen(raid, town) {
     let guards = 0, others = 0;
-    for (const a of Object.values(this.animals.animals)) if (a.owner && a.town && a.town.id === town.id) { if (a.work && a.work.job === 'guard') guards++; else others++; }
+    for (const a of this.animals.all()) if (a.owner && a.town && a.town.id === town.id) { if (a.work && a.work.job === 'guard') guards++; else others++; }
     const defence = guards * 2 + others * 0.5;
     this._shiftState().warned = null; this._townsChanged();
     if (defence >= raid.n) { raid.slain = raid.n; this._raidTell(town, `${town.name}'s ponies saw through ${raid.n} shapeshifters and drove them off`); return; }
@@ -158,7 +158,7 @@ Object.assign(GameServer.prototype, {
     const inUpdate = !!this.animals.active;
     if (inUpdate && this._guardsAt === this.tick && this._guards) return this._guards;
     const list = [];
-    for (const a of Object.values(this.animals.animals)) if (a.owner && a.work && a.work.job === 'guard') list.push(a);
+    for (const a of this.animals.all()) if (a.owner && a.work && a.work.job === 'guard') list.push(a);
     if (inUpdate) { this._guardsAt = this.tick; this._guards = list; }
     return list;
   },
@@ -167,7 +167,7 @@ Object.assign(GameServer.prototype, {
     if (!b.look) return;
     b.look = null; b.hurt = true;
     this.pendingEvents.push({ type: 'shiftReveal', id: b.id, x: b.x, y: b.y });
-    const guard = Object.values(this.animals.animals).find(a => a.owner && a.work && a.work.job === 'guard' && Math.hypot(a.x - b.x, a.y - b.y) < SHIFT.guardSees + 1);
+    const guard = this.animals.all().find(a => a.owner && a.work && a.work.job === 'guard' && Math.hypot(a.x - b.x, a.y - b.y) < SHIFT.guardSees + 1);
     if (guard && this._ponySay) this._ponySay(guard, 'That pony is a shapeshifter!', true);
   },
 

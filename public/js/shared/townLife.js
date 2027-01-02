@@ -49,7 +49,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** Every 5 seconds: town ponies get a birth day, and a pony that reaches a new stage of life is announced (a child or elder stops working). */
   _lifeTick() {
     if (this.tick % secondsToTicks(5)) return;
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       if (!a.owner || !a.look || !AnimalDefs[a.type] || !AnimalDefs[a.type].pony) continue;
       if (!Number.isFinite(a.born)) { if (!a.town) continue; a.born = a.foal > 0 ? Life.today(this.tick) : Life.adultBorn(a.id, this.tick); }
       const stage = Life.stageOf(a, this.tick).id;

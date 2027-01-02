@@ -114,7 +114,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** Town ponies who are not asleep, away or in a stall: { town id: [pony] }. */
   _friendsTowns() {
     const out = {};
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       if (!a.town || !a.owner || !a.look || a.stall || (this.animals.away && this.animals.away[a.id])) continue;
       (out[a.town.id] || (out[a.town.id] = [])).push(a);
     }
@@ -268,7 +268,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** Before a save: every pony in a friendship has a pedigree id to be saved by. */
   _friendsPrepSave() {
     if (typeof Pedigree === 'undefined') return;
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       if (!a.pals && !a.heart && !a.spouse && !a.mother && !a.father) continue;
       Pedigree.ensure(a);
       for (const k of ['mother', 'father']) { const p = a[k] && (this.animals.animals[a[k]] || (this.animals.away || {})[a[k]]); if (p && p.look) Pedigree.ensure(p); }
@@ -301,7 +301,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   _friendsRestore(list) {
     if (typeof Pedigree === 'undefined') return;
     const byUid = {};
-    for (const a of Object.values(this.animals.animals)) if (Array.isArray(a.ped)) byUid[a.ped[Pedigree.U]] = a;
+    for (const a of this.animals.all()) if (Array.isArray(a.ped)) byUid[a.ped[Pedigree.U]] = a;
     for (const a of Object.values(this.animals.away || {})) if (Array.isArray(a.ped) && !byUid[a.ped[Pedigree.U]]) byUid[a.ped[Pedigree.U]] = a;
     for (const [a, q] of list) {
       if (q.palsU) for (const [u, n] of Object.entries(q.palsU)) { const b = byUid[u]; if (b && b !== a) (a.pals || (a.pals = {}))[b.id] = n; }

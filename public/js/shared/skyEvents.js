@@ -35,7 +35,7 @@ class SkyEvents {
   constructor(server) { this.s = server; this.rolled = {}; this.won = {}; }
 
   isWild(a, kind) { return !!a && a.type === kind && !a.owner && !a.captor && !a.rider && !a.grid; }
-  wildOf(kind) { return Object.values(this.s.animals.animals).filter(a => this.isWild(a, kind)); }
+  wildOf(kind) { return this.s.animals.all().filter(a => this.isWild(a, kind)); }
   /** Which sky episode this is (one value for the whole spell / day / night, so each player rolls once). */
   episode(entry, tick) {
     const hours = GameSettings.totalHours(tick);

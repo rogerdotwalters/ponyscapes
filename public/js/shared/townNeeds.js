@@ -35,11 +35,11 @@ const TownNeeds = {
 };
 
 if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
-  _needsResidents(t) { const out = [], all = this.animals.animals; for (const id in all) { const a = all[id]; if (a.owner && a.town && a.town.id === t.id && AnimalDefs[a.type] && AnimalDefs[a.type].pony) out.push(a); } return out; },
+  _needsResidents(t) { const out = [], all = this.animals.all(); for (let i = 0; i < all.length; i++) { const a = all[i]; if (a.owner && a.town && a.town.id === t.id && AnimalDefs[a.type] && AnimalDefs[a.type].pony) out.push(a); } return out; },
   /** Every town's residents at once: { townId: [pony] } (one walk over the animals instead of one per town). */
   _needsResidentsByTown() {
-    const out = {}, all = this.animals.animals;
-    for (const id in all) { const a = all[id]; if (a.owner && a.town && AnimalDefs[a.type] && AnimalDefs[a.type].pony) (out[a.town.id] || (out[a.town.id] = [])).push(a); }
+    const out = {}, all = this.animals.all();
+    for (let i = 0; i < all.length; i++) { const a = all[i]; if (a.owner && a.town && AnimalDefs[a.type] && AnimalDefs[a.type].pony) (out[a.town.id] || (out[a.town.id] = [])).push(a); }
     return out;
   },
   _needsGranary(t) { return Stockpiles.keysNear(this.map, t.x, t.y, t.r).filter(k => Stockpiles.resourceAt(this.map, k) === 'produce').map(k => this.map.stockpiles[k].items); },

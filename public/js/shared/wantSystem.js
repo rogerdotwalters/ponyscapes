@@ -47,7 +47,7 @@ class WantSystem {
     a.wantN = !done && w.need ? `${this.progress[ring] || 0}/${w.need}` : '';
   }
   update(tick) {
-    if (tick % 10 === 0) for (const a of Object.values(this.s.animals.animals)) if (AnimalDefs[a.type].wants) this.refresh(a);
+    if (tick % 10 === 0) for (const a of this.s.animals.all()) if (AnimalDefs[a.type].wants) this.refresh(a);
     if (tick % 300 === 1) this._keepQuestsGoing();
   }
 
@@ -101,9 +101,9 @@ class WantSystem {
       if (!q || !def.boss || !Dungeons.all().some(d => d.lair !== undefined && d.ring === def.bossRing) || this.appeased[def.bossRing] || s.worldProgress.isDefeated(def.bossRing)) continue;
       const item = Object.keys(ItemDefs).find(k => ItemDefs[k].creature === q.creature);
       let found = this.progress[def.bossRing] || 0;
-      for (const a of Object.values(s.animals.animals)) if (a.type === q.creature && !a.delivered) found++;
+      for (const a of s.animals.all()) if (a.type === q.creature && !a.delivered) found++;
       for (const inv of Object.values(s.inventories)) if (item) found += inv.count(item);
-      for (const a of Object.values(s.animals.animals)) if (item && a.pack) found += a.pack.count(item);           // (one stowed in a pony's pack)
+      for (const a of s.animals.all()) if (item && a.pack) found += a.pack.count(item);           // (one stowed in a pony's pack)
       for (const d of Object.values(s.drops)) if (d.item === item) found += d.count;
       for (let n = found; n < q.count; n++) this._placeLost(q.creature, def.bossRing);
     }
@@ -149,7 +149,7 @@ class WantSystem {
     for (const [ring, set] of Object.entries(this.trackers)) {
       if (!set[key] || this.appeased[ring] || s.worldProgress.isDefeated(Number(ring))) continue;
       const q = Fauna.bossOf(Number(ring)).wants.quest, item = Object.keys(ItemDefs).find(k => ItemDefs[k].creature === q.creature);
-      for (const a of Object.values(s.animals.animals)) if (a.type === q.creature && !a.delivered && !gridOf(a)) marks.push({ x: Math.round(a.x), y: Math.round(a.y), ring: Number(ring), kind: a.fed ? 'fed' : 'lost' });
+      for (const a of s.animals.all()) if (a.type === q.creature && !a.delivered && !gridOf(a)) marks.push({ x: Math.round(a.x), y: Math.round(a.y), ring: Number(ring), kind: a.fed ? 'fed' : 'lost' });
       for (const d of Object.values(s.drops)) if (d.item === item && !gridOf(d)) marks.push({ x: Math.round(d.x), y: Math.round(d.y), ring: Number(ring), kind: 'fed' });
     }
     const json = JSON.stringify(marks);

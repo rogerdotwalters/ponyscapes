@@ -38,7 +38,7 @@ const Households = {
   /** The households of a town: [{ home: key, members: [pony], couple: [a, b] or null }], from who lives in which home. */
   of(server, t) {
     const byHome = {};
-    for (const a of Object.values(server.animals.animals)) if (a.owner && a.town && a.town.id === t.id && a.town.house) (byHome[a.town.house] = byHome[a.town.house] || []).push(a);
+    for (const a of server.animals.all()) if (a.owner && a.town && a.town.id === t.id && a.town.house) (byHome[a.town.house] = byHome[a.town.house] || []).push(a);
     return Object.entries(byHome).map(([home, members]) => {
       const a = members.find(x => x.spouse && members.some(y => y.id === x.spouse));
       return { home, members, couple: a ? [a, server.animals.animals[a.spouse]] : null };
@@ -86,7 +86,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** Each morning (partySystem.js _partyPlan, before the birthdays): today's weddings, overdue ones, and couples still waiting for a home. */
   _wedPlan(day) {
     const done = new Set();
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       if (!a.wed || done.has(a.id)) continue;
       const b = this.animals.animals[a.heart];
       if (!b || b.heart !== a.id || b.wed !== a.wed || !a.town || !b.town || a.town.id !== b.town.id) { delete a.wed; continue; }
@@ -114,7 +114,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** A home of this town by key, and who lives where: { homes, used: { key: n }, who: { key: [pony] } }. */
   _wedOccupancy(t) {
     const homes = Towns.homesOf(this.map, t), used = {}, who = {};
-    for (const x of Object.values(this.animals.animals)) if (x.town && x.town.house) { used[x.town.house] = (used[x.town.house] || 0) + 1; (who[x.town.house] = who[x.town.house] || []).push(x); }
+    for (const x of this.animals.all()) if (x.town && x.town.house) { used[x.town.house] = (used[x.town.house] || 0) + 1; (who[x.town.house] = who[x.town.house] || []).push(x); }
     return { homes, used, who };
   },
   _wedMoveTo(a, h) {
@@ -152,7 +152,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** Every morning: couples without a Family House of their own move into one that has come free (or been built). */
   _wedHomes() {
     const seen = new Set();
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       if (!a.spouse || !a.town || seen.has(a.id)) continue;
       const b = this.animals.animals[a.spouse];
       if (!b) { if (!(this.animals.away && this.animals.away[a.spouse])) delete a.spouse; continue; }   // (a spouse gone for good: sold or let go)
@@ -165,7 +165,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
     if (t.grow === false || !Projects.types().includes(WED.home)) return false;
     if (this._townGrowing && this._townGrowing(t)) return false;
     if (Object.keys(this.map.projects || {}).length >= 12) return false;
-    if (!Object.values(this.animals.animals).some(x => x.owner && x.town && x.town.id === t.id && x.work && x.work.job === 'build')) return false;
+    if (!this.animals.all().some(x => x.owner && x.town && x.town.id === t.id && x.work && x.work.job === 'build')) return false;
     const spot = this._townSpot && this._townSpot(t, WED.home);
     if (!spot) return false;
     (this.map.projects || (this.map.projects = {}))[tileKey(spot[0], spot[1])] = Projects.create(WED.home, spot[0], spot[1]);
@@ -207,7 +207,7 @@ if (typeof GameServer !== 'undefined') Object.assign(GameServer.prototype, {
   /** { married: [{ a, b }], engaged: [{ a, b, on }] } of a town's ponies. */
   _wedSummary(t) {
     const married = [], engaged = [], seen = new Set();
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       if (!a.town || a.town.id !== t.id || seen.has(a.id)) continue;
       const b = this.animals.animals[a.spouse || (a.wed && a.heart)];
       if (!b) continue;

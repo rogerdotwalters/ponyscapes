@@ -12,9 +12,9 @@ class WildPonies {
   isWild(a) { return !!a && AnimalDefs[a.type].pony && !a.owner && !a.captor && !a.rider && !a.grid; }
   cap(biome) { const b = Biomes.get(biome); return b && Number.isFinite(b.ponyMax) ? b.ponyMax : CONFIG.sim.wildPonies.perBiome; }
   /** How many wild ponies are in view of a player (within `screenRadius` tiles). */
-  _nearby(h) { const R = CONFIG.sim.wildPonies.screenRadius; let n = 0; for (const a of Object.values(this.s.animals.animals)) if (this.isWild(a) && Math.hypot(a.x - h.x, a.y - h.y) < R) n++; return n; }
+  _nearby(h) { const R = CONFIG.sim.wildPonies.screenRadius; let n = 0; for (const a of this.s.animals.all()) if (this.isWild(a) && Math.hypot(a.x - h.x, a.y - h.y) < R) n++; return n; }
   /** The wild ponies that belong to a region. */
-  inRegion(key) { return Object.values(this.s.animals.animals).filter(a => a.regionKey === key && this.isWild(a)); }
+  inRegion(key) { return this.s.animals.all().filter(a => a.regionKey === key && this.isWild(a)); }
 
   /** Called every tick; the work happens every two seconds, near players only. */
   update(tick) {

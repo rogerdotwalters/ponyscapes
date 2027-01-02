@@ -26,7 +26,7 @@ Object.assign(GameServer.prototype, {
       a.owner = id; n++; this._remember(id, a);
       if (a.parkedFriend) { a.friends[id] = a.parkedFriend; delete a.parkedFriend; }
     }
-    if (n) for (const a of Object.values(this.animals.animals)) if (a.owner === id && a.starter) delete this.animals.animals[a.id];
+    if (n) for (const a of this.animals.all()) if (a.owner === id && a.starter) delete this.animals.animals[a.id];
     if (n) this._ensureMainPony(id);
     return n;
   },
@@ -235,10 +235,10 @@ Object.assign(GameServer.prototype, {
 
   /* ---------------------------------------- your main pony ---------------------------------------- */
   /** Your main pony: the one pony that follows you everywhere (into buildings and caves too). */
-  _mainPonyOf(id) { return Object.values(this.animals.animals).find(a => a.owner === id && a.main && !a.stall) || null; },        // (a pony in a stall is never the main pony)
+  _mainPonyOf(id) { return this.animals.all().find(a => a.owner === id && a.main && !a.stall) || null; },        // (a pony in a stall is never the main pony)
   /** A pony in a stall cannot be the main pony: one that still is (an old save, a stall filled some other way) gives it up, so it stays put instead of being pulled out to you. */
   _releaseStalledMain(id) {
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       if (a.owner !== id || !a.main || !a.stall) continue;
       a.main = false;
       this._notice(id, `${Stable.nameOf(a)} is in a stall, so it is no longer your main pony: set it again after taking it out`);
@@ -278,7 +278,7 @@ Object.assign(GameServer.prototype, {
       this._releaseStalledMain(id);
       const p = this.players[id];
       if (!p || p.boat || (p.rt === 0 || p.rt === 1)) continue;                                                          // (a round-up is played on foot: the ponies wait outside)
-      for (const a of Object.values(this.animals.animals)) {                                                             // (the main pony, and every pony told to follow)
+      for (const a of this.animals.all()) {                                                             // (the main pony, and every pony told to follow)
         if (a.owner !== id || !ponyFollows(a) || a.stall || a.rider || a.leashed || p.mount === a.id) continue;
         if (sameGrid(a, p) && Math.hypot(a.x - p.x, a.y - p.y) < 12) continue;
         const spot = findLanding(this.mapOf(p), p.x - Math.cos(p.facing) * 1.5, p.y - Math.sin(p.facing) * 1.5, AnimalDefs[a.type].radius);
@@ -291,7 +291,7 @@ Object.assign(GameServer.prototype, {
   _ponyAwayTick(dt) {
     const R = CONFIG.sim.ponyAway;
     if (!R || !(R.after > 0)) return;
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       const def = AnimalDefs[a.type];
       if (!a.owner || !def || !def.pony || a.captor || a.trial || a.main || ponyFollows(a) || a.town || a.work || a.stall || a.roam || a.rider || a.foal > 0 || a.leashed || (a.pen && a.pen.enclosed)) { a.aloneT = 0; continue; }
       const p = this.players[a.owner];
@@ -317,7 +317,7 @@ Object.assign(GameServer.prototype, {
   /** Somebody with ponies but no main pony (an older save): their first pony becomes it. */
   _ensureMainPony(id) {
     if (this._mainPonyOf(id)) return;
-    const first = Object.values(this.animals.animals).find(a => a.owner === id && AnimalDefs[a.type].pony && !a.trial && !a.stall);
+    const first = this.animals.all().find(a => a.owner === id && AnimalDefs[a.type].pony && !a.trial && !a.stall);
     if (first) first.main = true;
   },
 
@@ -366,7 +366,7 @@ class GroomHandler {
   constructor(deps) { Object.assign(this, deps); }
   find(p, tool) {
     let best = null;
-    for (const a of Object.values(this.animals.animals)) {
+    for (const a of this.animals.all()) {
       const d = Math.hypot(a.x - p.x, a.y - p.y);
       if (a.owner === p.id && !a.rider && sameGrid(a, p) && d <= tool.reach + AnimalDefs[a.type].radius && (!best || d < best.d)) best = { a, d };
     }
