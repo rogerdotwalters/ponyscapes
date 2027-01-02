@@ -288,6 +288,7 @@ const HelperFriend = (() => {
     _colorOf(look) { return Array.isArray(look) && Number.isInteger(look[19]) ? look[19] : 0; },
     _drawFairy(ctx, x, y, now, P, happy, q = 2 * P, glow = true, pal = DRAGON.pal) {
       const ox = Math.round(x / q) * q - 8 * q, oy = Math.round(y / q) * q - 8 * q;
+      if (typeof ctx.anchorAt === 'function') ctx.anchorAt(ox, oy);                          // (the Pixi backend: she is the same picture wherever she flies)
       const paint = (rows, dy = 0, dx = 0) => rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) { const col = pal[row[c]]; if (col) { ctx.fillStyle = col; ctx.fillRect(ox + (c + dx) * q, oy + (r + dy) * q, q, q); } } });
       if (glow) { ctx.globalAlpha = 0.22; ctx.fillStyle = '#ffd6f0'; ctx.beginPath(); ctx.arc(ox + 8 * q, oy + 8 * q, 10 * q, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
       const flap = Math.sin(now / (happy ? 55 : 110)) > 0, blink = !happy && (now % 3600) < 140;
